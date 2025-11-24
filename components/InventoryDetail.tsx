@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { Community, InventoryItem } from '../types';
 import { MOCK_INVENTORY } from '../constants';
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 
 interface InventoryDetailProps {
   community: Community;
@@ -211,6 +213,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [typeFilter, setTypeFilter] = useState('All');
   const [priceSort, setPriceSort] = useState<'asc' | 'desc' | 'none'>('none');
   const [showFilters, setShowFilters] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   // --- Filtering Logic ---
   const filteredInventory = useMemo(() => {
@@ -269,6 +272,147 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     return { total, available, pending, avgPrice, statusData, typeData };
   }, [filteredInventory]);
 
+  // --- PDF Download Handler ---
+  const handleDownloadPDF = () => {
+    setIsGeneratingPdf(true);
+    
+    try {
+        // Landscape orientation for more columns
+        const doc = new jsPDF({ orientation: 'landscape' });
+        
+        // --- Header Section ---
+        doc.setFillColor(16, 185, 129); // Emerald 500
+        doc.rect(0, 0, 297, 20, "F"); // Green top bar (297mm width for landscape)
+        
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(18);
+        doc.setFont("helvetica", "bold");
+        doc.text("MOZAIC INVENTORY REPORT", 14, 13);
+        
+        // --- Community Info ---
+        doc.setTextColor(33, 33, 33); // Dark Gray
+        doc.setFontSize(14);
+        doc.setFont("helvetica", "bold");
+        doc.text(community.name.toUpperCase(), 14, 35);
+        
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.text(`${community.type} | Sherwood Park`, 14, 40);
+        doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 45);
+        
+        // --- Summary Stats Section ---
+        // Wider box for landscape
+        doc.setFillColor(248, 250, 252); // Slate 50
+        doc.rect(14, 50, 269, 20, "F");
+        doc.setDrawColor(226, 232, 240); // Slate 200
+        doc.rect(14, 50, 269, 20, "S");
+        
+        doc.setFontSize(10);
+        
+        // Stat 1
+        doc.text("TOTAL INVENTORY", 20, 63);
+        doc.setFont("helvetica", "bold");
+        doc.text(stats.total.toString(), 60, 63);
+        
+        // Stat 2
+        doc.setFont("helvetica", "normal");
+        doc.text("AVAILABLE", 90, 63);
+        doc.setTextColor(16, 185, 129); // Green text
+        doc.setFont("helvetica", "bold");
+        doc.text(stats.available.toString(), 115, 63);
+        
+        // Stat 3
+        doc.setTextColor(33, 33, 33);
+        doc.setFont("helvetica", "normal");
+        doc.text("AVG PRICE", 145, 63);
+        doc.setFont("helvetica", "bold");
+        doc.text(`$${stats.avgPrice.toLocaleString()}`, 170, 63);
+        
+        // --- Table ---
+        // All details included
+        const tableColumn = [
+            "Status", 
+            "Address Details", 
+            "Model Info", 
+            "Specs", 
+            "Interior", 
+            "Garage", 
+            "Site Specs", 
+            "Price", 
+            "Possession"
+        ];
+
+        const tableRows = filteredInventory.map(item => [
+          item.status,
+          `${item.address}\nLot: ${item.blockLot}`,
+          `${item.model}\n${item.type}`,
+          `${item.bed} Bed | ${item.bath} Bath\n${item.sqft} SqFt`,
+          item.interior,
+          item.garageType,
+          `Side Entry: ${item.sideEntry}\nLandscaped: ${item.landscaped}`,
+          item.price,
+          item.possession
+        ]);
+
+        autoTable(doc, {
+          startY: 80,
+          head: [tableColumn],
+          body: tableRows,
+          theme: 'grid',
+          headStyles: { 
+              fillColor: [16, 185, 129], 
+              fontSize: 9,
+              fontStyle: 'bold',
+              halign: 'left'
+          },
+          bodyStyles: { 
+              fontSize: 8, 
+              textColor: [50, 50, 50],
+              cellPadding: 3,
+              valign: 'middle'
+          },
+          alternateRowStyles: { 
+              fillColor: [248, 250, 252] 
+          },
+          columnStyles: {
+            0: { fontStyle: 'bold', cellWidth: 20 }, // Status
+            1: { cellWidth: 45 }, // Address
+            2: { cellWidth: 35 }, // Model
+            3: { cellWidth: 30 }, // Specs
+            4: { cellWidth: 35 }, // Interior
+            5: { cellWidth: 25 }, // Garage
+            6: { cellWidth: 30 }, // Site Specs
+            7: { fontStyle: 'bold', halign: 'right', cellWidth: 25 }, // Price
+            8: { cellWidth: 25 }  // Possession
+          },
+          didParseCell: function(data: any) {
+              if (data.section === 'body' && data.column.index === 0) {
+                  const status = data.cell.raw;
+                  if (status === 'Available') {
+                      data.cell.styles.textColor = [16, 185, 129];
+                  } else if (status === 'Pending') {
+                      data.cell.styles.textColor = [245, 158, 11];
+                  }
+              }
+          }
+        });
+        
+        // --- Footer ---
+        const finalY = (doc as any).lastAutoTable.finalY + 10;
+        doc.setFontSize(8);
+        doc.setTextColor(150);
+        doc.text("Disclaimer: Prices and availability subject to change without notice.", 14, finalY);
+        doc.text("© 2025 Mozaic Realty Group", 14, finalY + 5);
+
+        doc.save(`${community.name}_Inventory_Report.pdf`);
+    } catch (error) {
+        console.error("PDF Generation failed:", error);
+        alert("Failed to generate PDF. Please try again.");
+    } finally {
+        setIsGeneratingPdf(false);
+    }
+  };
+
 
   return (
     <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300">
@@ -299,9 +443,22 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                     <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
                     Filters
                 </button>
-                <button className="flex-1 md:flex-none flex items-center justify-center bg-slate-900 dark:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-800 dark:hover:bg-emerald-700 transition-colors shadow-lg shadow-slate-900/10">
-                    <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                    Download PDF
+                <button 
+                    onClick={handleDownloadPDF}
+                    disabled={isGeneratingPdf}
+                    className="flex-1 md:flex-none flex items-center justify-center bg-slate-900 dark:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-800 dark:hover:bg-emerald-700 transition-colors shadow-lg shadow-slate-900/10 disabled:opacity-50 disabled:cursor-wait"
+                >
+                    {isGeneratingPdf ? (
+                        <>
+                           <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                           Generating...
+                        </>
+                    ) : (
+                        <>
+                            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                            Download PDF
+                        </>
+                    )}
                 </button>
             </div>
         </div>
