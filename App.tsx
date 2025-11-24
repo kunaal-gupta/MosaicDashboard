@@ -1,30 +1,76 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Header } from './components/Header';
 import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
+import { InventoryDetail } from './components/InventoryDetail';
 import { Terms } from './components/Terms';
 import { ViewMode, Community } from './types';
 import { COMMUNITIES } from './constants';
 
 const App: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
+  const [filterType, setFilterType] = useState<string>('All');
+  const [sortBy, setSortBy] = useState<string>('name');
+  const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
+
+  const toggleTheme = () => setIsDarkMode(!isDarkMode);
+
+  // Filter and Sort Logic
+  const filteredCommunities = useMemo(() => {
+    let result = [...COMMUNITIES];
+
+    // Filter
+    if (filterType !== 'All') {
+      result = result.filter(c => c.type === filterType);
+    }
+
+    // Sort
+    result.sort((a, b) => {
+      switch (sortBy) {
+        case 'name':
+          return a.name.localeCompare(b.name);
+        case 'inventory':
+          return b.inventoryCount - a.inventoryCount;
+        case 'price':
+          // Extract numeric value from strings like "$650k" -> 650
+          const priceA = parseInt(a.minPrice?.replace(/[^0-9]/g, '') || '0');
+          const priceB = parseInt(b.minPrice?.replace(/[^0-9]/g, '') || '0');
+          return priceA - priceB;
+        default:
+          return 0;
+      }
+    });
+
+    return result;
+  }, [filterType, sortBy]);
+
+  // Handle Community Selection
+  const handleSelectCommunity = (community: Community) => {
+    setSelectedCommunity(community);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackToDashboard = () => {
+    setSelectedCommunity(null);
+  };
 
   // Helper for list view
   const CommunityListItem: React.FC<{ community: Community }> = ({ community }) => (
-    <div className="flex items-center justify-between p-4 hover:bg-slate-50 border-b border-slate-100 last:border-0 transition-colors group">
+    <div className="flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors group cursor-pointer" onClick={() => handleSelectCommunity(community)}>
       <div>
-        <h4 className="font-bold text-slate-800 group-hover:text-emerald-700 transition-colors">{community.name}</h4>
-        <p className="text-xs text-slate-500">{community.type}</p>
+        <h4 className="font-bold font-serif text-slate-800 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{community.name}</h4>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{community.type}</p>
       </div>
       <div className="flex items-center gap-4">
          <div className="text-right">
-             <p className="text-xs text-slate-400">From</p>
-             <p className="font-medium text-slate-700">{community.minPrice}</p>
+             <p className="text-xs text-slate-400 dark:text-slate-500">From</p>
+             <p className="font-medium text-slate-700 dark:text-slate-300">{community.minPrice}</p>
          </div>
-         <div className="bg-emerald-50 text-emerald-700 font-bold py-1 px-3 rounded-full text-sm">
+         <div className="bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 font-bold py-1 px-3 rounded-full text-sm">
             {community.inventoryCount}
          </div>
-         <button className="text-slate-300 hover:text-emerald-600">
+         <button className="text-slate-300 dark:text-slate-600 hover:text-emerald-600 dark:hover:text-emerald-400">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
             </svg>
@@ -34,88 +80,137 @@ const App: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <Header />
+    <div className={isDarkMode ? 'dark' : ''}>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col transition-colors duration-300">
+        <Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} />
 
-      <main className="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-        
-        {/* Page Title Section */}
-        <div className="mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-                <span className="text-emerald-600 font-semibold text-sm tracking-wider uppercase">New Construction</span>
-                <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 mt-1">Available Inventory</h1>
+        <main className="flex-grow w-full">
+          
+          {selectedCommunity ? (
+            <InventoryDetail community={selectedCommunity} onBack={handleBackToDashboard} />
+          ) : (
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+              {/* Page Title Section */}
+              <div className="mb-8">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-sm tracking-wider uppercase">New Construction</span>
+                      <h1 className="text-3xl sm:text-4xl font-bold font-serif text-slate-900 dark:text-white mt-1">Available Inventory</h1>
+                  </div>
+                  
+                  {/* View Toggle */}
+                  <div className="bg-white dark:bg-slate-800 p-1 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 inline-flex transition-colors duration-300">
+                    <button 
+                      onClick={() => setViewMode(ViewMode.MAP)}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${viewMode === ViewMode.MAP ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-md' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
+                    >
+                      Map View
+                    </button>
+                    <button 
+                      onClick={() => setViewMode(ViewMode.LIST)}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${viewMode === ViewMode.LIST ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-md' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
+                    >
+                      List View
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                {/* Left Column (Map/List) */}
+                <div className="lg:col-span-8 space-y-6">
+                  <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors duration-300">
+                    {viewMode === ViewMode.MAP ? (
+                      <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} />
+                    ) : (
+                      <div className="divide-y divide-slate-100 dark:divide-slate-700">
+                        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">
+                            <div className="flex items-center gap-4 w-full sm:w-auto">
+                                <h3 className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">Communities</h3>
+                                <span className="text-xs bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 px-2 py-1 rounded text-slate-500 dark:text-slate-300 whitespace-nowrap">
+                                  {filteredCommunities.length} results
+                                </span>
+                            </div>
+                            
+                            <div className="flex gap-2 w-full sm:w-auto">
+                                <select 
+                                    value={filterType}
+                                    onChange={(e) => setFilterType(e.target.value)}
+                                    className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                >
+                                    <option value="All">All Types</option>
+                                    <option value="Single Family">Single Family</option>
+                                    <option value="Townhouse">Townhouse</option>
+                                    <option value="Duplex">Duplex</option>
+                                    <option value="Estate">Estate</option>
+                                </select>
+                                
+                                <select 
+                                    value={sortBy}
+                                    onChange={(e) => setSortBy(e.target.value)}
+                                    className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                >
+                                    <option value="name">Name (A-Z)</option>
+                                    <option value="inventory">Inventory</option>
+                                    <option value="price">Price (Low-High)</option>
+                                </select>
+                            </div>
+                        </div>
+                        {filteredCommunities.length > 0 ? (
+                            filteredCommunities.map(c => <CommunityListItem key={c.id} community={c} />)
+                        ) : (
+                            <div className="p-12 text-center">
+                                <p className="text-slate-500 dark:text-slate-400">No communities match your filters.</p>
+                                <button 
+                                    onClick={() => {setFilterType('All'); setSortBy('name');}}
+                                    className="mt-2 text-emerald-600 dark:text-emerald-400 text-sm font-medium hover:underline"
+                                >
+                                    Clear filters
+                                </button>
+                            </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Column (Agent & Terms) */}
+                <div className="lg:col-span-4 space-y-6">
+                  <AgentCard />
+                  <Terms />
+                  
+                  {/* Quick Action Banner */}
+                  <div className="bg-gradient-to-br from-emerald-600 to-teal-800 rounded-xl p-6 text-white shadow-lg relative overflow-hidden">
+                    {/* Abstract decorative circle */}
+                    <div className="absolute -top-10 -right-10 w-40 h-40 bg-white opacity-10 rounded-full blur-2xl"></div>
+                    
+                    <h3 className="font-bold font-serif text-lg mb-2 relative z-10">Ready to view a home?</h3>
+                    <p className="text-emerald-100 text-sm mb-4 relative z-10">
+                      Schedule a private viewing with George today.
+                    </p>
+                    <button className="w-full bg-white text-emerald-700 font-bold py-3 rounded-lg hover:bg-emerald-50 transition-colors shadow-sm relative z-10">
+                      Book Appointment
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-            
-            {/* View Toggle */}
-            <div className="bg-white p-1 rounded-lg shadow-sm border border-slate-200 inline-flex">
-              <button 
-                onClick={() => setViewMode(ViewMode.MAP)}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${viewMode === ViewMode.MAP ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}
-              >
-                Map View
-              </button>
-              <button 
-                onClick={() => setViewMode(ViewMode.LIST)}
-                className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${viewMode === ViewMode.LIST ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}
-              >
-                List View
-              </button>
+          )}
+        </main>
+
+        {/* Footer */}
+        <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 mt-12 transition-colors duration-300">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+              <p className="text-slate-500 dark:text-slate-400 text-sm">© 2025 Mozaic Realty Group. All rights reserved.</p>
+              <div className="flex gap-6 text-sm text-slate-500 dark:text-slate-400">
+                <a href="#" className="hover:text-slate-900 dark:hover:text-white transition-colors">Privacy Policy</a>
+                <a href="#" className="hover:text-slate-900 dark:hover:text-white transition-colors">Terms of Service</a>
+              </div>
             </div>
           </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Left Column (Map/List) */}
-          <div className="lg:col-span-8 space-y-6">
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-               {viewMode === ViewMode.MAP ? (
-                 <InventoryMap />
-               ) : (
-                 <div className="divide-y divide-slate-100">
-                   <div className="p-4 bg-slate-50 border-b border-slate-100 flex justify-between items-center">
-                      <h3 className="font-semibold text-slate-700">All Communities</h3>
-                      <span className="text-xs bg-white border border-slate-200 px-2 py-1 rounded text-slate-500">
-                        {COMMUNITIES.reduce((acc, curr) => acc + curr.inventoryCount, 0)} Total Units
-                      </span>
-                   </div>
-                   {COMMUNITIES.map(c => <CommunityListItem key={c.id} community={c} />)}
-                 </div>
-               )}
-            </div>
-          </div>
-
-          {/* Right Column (Agent & Terms) */}
-          <div className="lg:col-span-4 space-y-6">
-            <AgentCard />
-            <Terms />
-            
-            {/* Quick Action Banner */}
-            <div className="bg-gradient-to-br from-emerald-600 to-teal-800 rounded-xl p-6 text-white shadow-lg">
-              <h3 className="font-bold text-lg mb-2">Ready to view a home?</h3>
-              <p className="text-emerald-100 text-sm mb-4">
-                Schedule a private viewing with George today.
-              </p>
-              <button className="w-full bg-white text-emerald-700 font-bold py-3 rounded-lg hover:bg-emerald-50 transition-colors shadow-sm">
-                Book Appointment
-              </button>
-            </div>
-          </div>
-        </div>
-      </main>
-
-      {/* Footer */}
-      <footer className="bg-white border-t border-slate-200 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-             <p className="text-slate-500 text-sm">© 2025 Mozaic Realty Group. All rights reserved.</p>
-             <div className="flex gap-6 text-sm text-slate-500">
-               <a href="#" className="hover:text-slate-900">Privacy Policy</a>
-               <a href="#" className="hover:text-slate-900">Terms of Service</a>
-             </div>
-          </div>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 };
