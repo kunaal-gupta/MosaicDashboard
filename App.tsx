@@ -55,11 +55,15 @@ const App: React.FC = () => {
     setSelectedCommunity(null);
   };
 
-  // Helper for list view
-  const CommunityListItem: React.FC<{ community: Community }> = ({ community }) => (
-    <div className="flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors group cursor-pointer" onClick={() => handleSelectCommunity(community)}>
+  // Helper for list view with staggered animation
+  const CommunityListItem: React.FC<{ community: Community; index: number }> = ({ community, index }) => (
+    <div 
+        className="flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-all duration-200 group cursor-pointer animate-slide-up hover:pl-6" 
+        style={{ animationDelay: `${index * 50}ms` }}
+        onClick={() => handleSelectCommunity(community)}
+    >
       <div>
-        <h4 className="font-bold font-serif text-slate-800 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{community.name}</h4>
+        <h4 className="font-medium font-serif text-slate-800 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{community.name}</h4>
         <p className="text-xs text-slate-500 dark:text-slate-400">{community.type}</p>
       </div>
       <div className="flex items-center gap-4">
@@ -67,10 +71,10 @@ const App: React.FC = () => {
              <p className="text-xs text-slate-400 dark:text-slate-500">From</p>
              <p className="font-medium text-slate-700 dark:text-slate-300">{community.minPrice}</p>
          </div>
-         <div className="bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 font-bold py-1 px-3 rounded-full text-sm">
+         <div className="bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 font-semibold py-1 px-3 rounded-full text-sm group-hover:scale-110 transition-transform">
             {community.inventoryCount}
          </div>
-         <button className="text-slate-300 dark:text-slate-600 hover:text-emerald-600 dark:hover:text-emerald-400">
+         <button className="text-slate-300 dark:text-slate-600 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-1 transition-all">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
             </svg>
@@ -91,24 +95,24 @@ const App: React.FC = () => {
           ) : (
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
               {/* Page Title Section */}
-              <div className="mb-8">
+              <div className="mb-8 animate-fade-in">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
-                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-sm tracking-wider uppercase">New Construction</span>
-                      <h1 className="text-3xl sm:text-4xl font-bold font-serif text-slate-900 dark:text-white mt-1">Available Inventory</h1>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-medium text-sm tracking-wider uppercase animate-slide-up">New Construction</span>
+                      <h1 className="text-3xl sm:text-4xl font-medium font-serif text-slate-900 dark:text-white mt-1 animate-slide-up delay-100">Available Inventory</h1>
                   </div>
                   
                   {/* View Toggle */}
-                  <div className="bg-white dark:bg-slate-800 p-1 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 inline-flex transition-colors duration-300">
+                  <div className="bg-white dark:bg-slate-800 p-1 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 inline-flex transition-colors duration-300 animate-scale-in delay-200">
                     <button 
                       onClick={() => setViewMode(ViewMode.MAP)}
-                      className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${viewMode === ViewMode.MAP ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-md' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-300 ${viewMode === ViewMode.MAP ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-md transform scale-105' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
                     >
                       Map View
                     </button>
                     <button 
                       onClick={() => setViewMode(ViewMode.LIST)}
-                      className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${viewMode === ViewMode.LIST ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-md' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-300 ${viewMode === ViewMode.LIST ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-md transform scale-105' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
                     >
                       List View
                     </button>
@@ -117,9 +121,31 @@ const App: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                {/* Left Column (Map/List) */}
-                <div className="lg:col-span-8 space-y-6">
-                  <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors duration-300">
+                
+                {/* Left Column (Agent & Terms) */}
+                <div className="lg:col-span-4 space-y-6 order-last lg:order-first animate-slide-up delay-300">
+                  <AgentCard />
+                  <Terms />
+                  
+                  {/* Quick Action Banner */}
+                  <div className="group bg-gradient-to-br from-emerald-600 to-teal-800 rounded-xl p-6 text-white shadow-lg relative overflow-hidden transition-all hover:shadow-2xl hover:scale-[1.02]">
+                    {/* Abstract decorative circle */}
+                    <div className="absolute -top-10 -right-10 w-40 h-40 bg-white opacity-10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700"></div>
+                    <div className="absolute inset-0 bg-white/20 skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
+                    
+                    <h3 className="font-semibold font-serif text-lg mb-2 relative z-10">Ready to view a home?</h3>
+                    <p className="text-emerald-100 text-sm mb-4 relative z-10">
+                      Schedule a private viewing with George today.
+                    </p>
+                    <button className="w-full bg-white text-emerald-700 font-bold py-3 rounded-lg hover:bg-emerald-50 transition-colors shadow-sm relative z-10 hover:shadow-md active:scale-95">
+                      Book Appointment
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right Column (Map/List) */}
+                <div className="lg:col-span-8 space-y-6 animate-slide-up delay-200">
+                  <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md">
                     {viewMode === ViewMode.MAP ? (
                       <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} />
                     ) : (
@@ -136,7 +162,7 @@ const App: React.FC = () => {
                                 <select 
                                     value={filterType}
                                     onChange={(e) => setFilterType(e.target.value)}
-                                    className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                    className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-shadow"
                                 >
                                     <option value="All">All Types</option>
                                     <option value="Single Family">Single Family</option>
@@ -148,7 +174,7 @@ const App: React.FC = () => {
                                 <select 
                                     value={sortBy}
                                     onChange={(e) => setSortBy(e.target.value)}
-                                    className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                    className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-shadow"
                                 >
                                     <option value="name">Name (A-Z)</option>
                                     <option value="inventory">Inventory</option>
@@ -157,7 +183,7 @@ const App: React.FC = () => {
                             </div>
                         </div>
                         {filteredCommunities.length > 0 ? (
-                            filteredCommunities.map(c => <CommunityListItem key={c.id} community={c} />)
+                            filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />)
                         ) : (
                             <div className="p-12 text-center">
                                 <p className="text-slate-500 dark:text-slate-400">No communities match your filters.</p>
@@ -174,25 +200,6 @@ const App: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Right Column (Agent & Terms) */}
-                <div className="lg:col-span-4 space-y-6">
-                  <AgentCard />
-                  <Terms />
-                  
-                  {/* Quick Action Banner */}
-                  <div className="bg-gradient-to-br from-emerald-600 to-teal-800 rounded-xl p-6 text-white shadow-lg relative overflow-hidden">
-                    {/* Abstract decorative circle */}
-                    <div className="absolute -top-10 -right-10 w-40 h-40 bg-white opacity-10 rounded-full blur-2xl"></div>
-                    
-                    <h3 className="font-bold font-serif text-lg mb-2 relative z-10">Ready to view a home?</h3>
-                    <p className="text-emerald-100 text-sm mb-4 relative z-10">
-                      Schedule a private viewing with George today.
-                    </p>
-                    <button className="w-full bg-white text-emerald-700 font-bold py-3 rounded-lg hover:bg-emerald-50 transition-colors shadow-sm relative z-10">
-                      Book Appointment
-                    </button>
-                  </div>
-                </div>
               </div>
             </div>
           )}

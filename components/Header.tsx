@@ -14,12 +14,12 @@ export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme }) => {
         <div className="flex justify-between h-16">
           <div className="flex items-center">
             <div className="flex-shrink-0 flex items-center gap-2">
-              <div className="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-bold shadow-lg shadow-emerald-600/20">
+              <div className="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-semibold shadow-lg shadow-emerald-600/20">
                 M
               </div>
               <div>
-                <span className="block font-serif font-bold text-xl text-slate-800 dark:text-white leading-none tracking-tight">MOZAIC</span>
-                <span className="hidden md:block text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-[0.2em]">New Home Inventory</span>
+                <span className="block font-serif font-semibold text-xl text-slate-800 dark:text-white leading-none tracking-tight">MOZAIC</span>
+                <span className="hidden md:block text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-[0.2em] font-medium">New Home Inventory</span>
               </div>
             </div>
           </div>

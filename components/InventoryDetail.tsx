@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Community, InventoryItem } from '../types';
-import { MOCK_INVENTORY } from '../constants';
+import { INVENTORY_DATA } from '../constants';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -9,51 +9,81 @@ interface InventoryDetailProps {
   onBack: () => void;
 }
 
-// --- Helper Components for Charts ---
+// --- Icons ---
+const BedIcon = () => (
+  <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
+  </svg>
+);
 
-const DonutChart = ({ data }: { data: { label: string; value: number; color: string }[] }) => {
+const BathIcon = () => (
+  <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+  </svg>
+);
+
+const AreaIcon = () => (
+  <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+  </svg>
+);
+
+// --- Animated SVG Pie Chart ---
+const StatusPieChart = ({ data }: { data: { label: string; value: number; color: string }[] }) => {
   const total = data.reduce((acc, item) => acc + item.value, 0);
-  let currentAngle = 0;
+  const radius = 40;
+  const circumference = 2 * Math.PI * radius;
+  
+  let currentOffset = 0;
 
   if (total === 0) return <div className="text-gray-400 text-xs text-center p-4">No Data</div>;
 
   return (
     <div className="flex items-center gap-6">
-      <div className="relative w-32 h-32">
-        <svg viewBox="0 0 36 36" className="w-full h-full transform -rotate-90">
+      <div className="relative w-32 h-32 group">
+        <svg viewBox="0 0 100 100" className="transform -rotate-90 w-full h-full drop-shadow-lg">
           {data.map((item, index) => {
-            const percentage = (item.value / total) * 100;
-            const dashArray = `${percentage} 100`;
-            const offset = 100 - currentAngle;
-            currentAngle += percentage;
+            const strokeDasharray = `${(item.value / total) * circumference} ${circumference}`;
+            const strokeDashoffset = -currentOffset;
+            currentOffset += (item.value / total) * circumference;
             
             return (
               <circle
                 key={index}
-                cx="18"
-                cy="18"
-                r="15.91549430918954"
+                cx="50"
+                cy="50"
+                r={radius}
                 fill="transparent"
                 stroke={item.color}
-                strokeWidth="5"
-                strokeDasharray={dashArray}
-                strokeDashoffset={offset}
-                className="transition-all duration-500 ease-out"
+                strokeWidth="12"
+                strokeDasharray={strokeDasharray}
+                strokeDashoffset={strokeDashoffset}
+                className="transition-all duration-700 ease-out hover:stroke-[14] cursor-pointer"
+                style={{ 
+                    transformOrigin: '50% 50%',
+                    opacity: 0,
+                    animation: `fadeIn 0.5s ease-out forwards ${index * 0.2}s`
+                }}
               />
             );
           })}
-          {/* Center Text */}
-          <text x="50%" y="50%" dominantBaseline="middle" textAnchor="middle" className="fill-slate-700 dark:fill-white text-[0.4rem] font-bold">
-            {total} Units
-          </text>
         </svg>
+        {/* Inner Text */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+          <span className="text-2xl font-semibold text-slate-900 dark:text-white leading-none animate-scale-in">{total}</span>
+          <span className="text-[10px] text-slate-500 uppercase tracking-wide mt-1 animate-fade-in delay-200">Total</span>
+        </div>
       </div>
-      <div className="space-y-2">
+      
+      {/* Legend */}
+      <div className="space-y-3 flex-1">
         {data.map((item, index) => (
-          <div key={index} className="flex items-center text-xs">
-            <span className="w-3 h-3 rounded-full mr-2" style={{ backgroundColor: item.color }}></span>
+          <div key={index} className="flex items-center text-xs animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
+            <span className="w-3 h-3 rounded-full mr-2 shadow-sm" style={{ backgroundColor: item.color }}></span>
             <span className="text-slate-600 dark:text-slate-300 font-medium">{item.label}</span>
-            <span className="ml-auto pl-4 font-bold text-slate-900 dark:text-white">{item.value}</span>
+            <span className="ml-auto pl-4 font-semibold text-slate-900 dark:text-white">
+              {Math.round((item.value / total) * 100)}%
+            </span>
           </div>
         ))}
       </div>
@@ -61,29 +91,31 @@ const DonutChart = ({ data }: { data: { label: string; value: number; color: str
   );
 };
 
+// --- Animated Bar Chart ---
 const BarChart = ({ data }: { data: { label: string; value: number }[] }) => {
   const max = Math.max(...data.map(d => d.value));
   return (
     <div className="space-y-3 w-full">
       {data.map((item, index) => (
-        <div key={index} className="flex items-center text-xs group">
-          <span className="w-24 text-slate-500 dark:text-slate-400 font-medium truncate pr-2">{item.label}</span>
+        <div key={index} className="flex items-center text-xs group animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
+          <span className="w-24 text-slate-500 dark:text-slate-400 font-medium truncate pr-2 group-hover:text-emerald-600 transition-colors">{item.label}</span>
           <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
             <div 
-              className="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-1000 ease-out group-hover:bg-emerald-600"
-              style={{ width: `${(item.value / max) * 100}%` }}
-            ></div>
+              className="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-1000 ease-out group-hover:bg-emerald-600 relative overflow-hidden"
+              style={{ width: `${(item.value / max) * 100}%`, animation: 'widthGrow 1s ease-out forwards' }}
+            >
+                <div className="absolute inset-0 bg-white/20 skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
+            </div>
           </div>
-          <span className="w-8 text-right font-bold text-slate-700 dark:text-slate-200">{item.value}</span>
+          <span className="w-8 text-right font-semibold text-slate-700 dark:text-slate-200 group-hover:scale-110 transition-transform">{item.value}</span>
         </div>
       ))}
     </div>
   );
 };
 
-// --- Helper Component for Collapsible Row ---
-
-const InventoryRow = ({ item }: { item: InventoryItem }) => {
+// --- Collapsible Row with Animations ---
+const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string }> = ({ item, index, context }) => {
   const [isOpen, setIsOpen] = useState(false);
 
   // Status Badge Colors
@@ -96,43 +128,46 @@ const InventoryRow = ({ item }: { item: InventoryItem }) => {
     }
   };
 
+  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${context}`)}`;
+
   return (
     <React.Fragment>
       <tr 
         onClick={() => setIsOpen(!isOpen)}
         className={`
-          group cursor-pointer transition-colors duration-200
-          ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800'}
+          group cursor-pointer transition-all duration-200 animate-slide-up
+          ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
           border-b border-slate-100 dark:border-slate-700 last:border-0
         `}
+        style={{ animationDelay: `${index * 50}ms` }}
       >
         <td className="p-4">
-            <button className={`p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}>
+            <button className={`p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-transform duration-300 ${isOpen ? 'rotate-180 bg-slate-200 dark:bg-slate-700' : ''}`}>
                 <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
             </button>
         </td>
         <td className="p-4">
-          <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusColor(item.status)}`}>
+          <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(item.status)} shadow-sm`}>
             {item.status}
           </span>
         </td>
         <td className="p-4">
-          <div className="font-bold text-slate-900 dark:text-white">{item.address}</div>
+          <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
           <div className="text-xs text-slate-500 dark:text-slate-400">{item.blockLot}</div>
         </td>
         <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.model}</td>
         <td className="p-4 text-slate-600 dark:text-slate-300">{item.type}</td>
-        <td className="p-4 font-bold text-slate-900 dark:text-white">{item.price}</td>
+        <td className="p-4 font-semibold text-slate-900 dark:text-white">{item.price}</td>
         <td className="p-4">
-          <div className="flex gap-2 text-xs font-medium text-slate-600 dark:text-slate-400">
-            <span className="flex items-center bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">
-                <span className="mr-1 opacity-70">🛏</span> {item.bed}
+          <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                <BedIcon /> {item.bed}
             </span>
-            <span className="flex items-center bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">
-                <span className="mr-1 opacity-70">🚿</span> {item.bath}
+            <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                <BathIcon /> {item.bath}
             </span>
-            <span className="flex items-center bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded">
-                <span className="mr-1 opacity-70">📐</span> {item.sqft} sqft
+            <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                <AreaIcon /> {item.sqft}
             </span>
           </div>
         </td>
@@ -142,10 +177,10 @@ const InventoryRow = ({ item }: { item: InventoryItem }) => {
       {isOpen && (
         <tr className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-700">
           <td colSpan={7} className="p-0">
-            <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-8 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-8 animate-slide-up">
               {/* Column 1: Property Details */}
               <div className="space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Property Details</h4>
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Property Details</h4>
                 <div className="grid grid-cols-2 gap-y-3 text-sm">
                    <div className="text-slate-500 dark:text-slate-400">Interior</div>
                    <div className="font-medium text-slate-900 dark:text-white">{item.interior}</div>
@@ -163,12 +198,12 @@ const InventoryRow = ({ item }: { item: InventoryItem }) => {
 
               {/* Column 2: Status & Possession */}
               <div className="space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Possession & Status</h4>
-                <div className="p-4 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Possession & Status</h4>
+                <div className="p-4 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-shadow">
                    <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">Approx. Possession</div>
                    <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400 mb-3">{item.possession}</div>
                    <div className="w-full bg-slate-100 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
-                      <div className="bg-emerald-500 h-full w-2/3"></div>
+                      <div className="bg-emerald-500 h-full w-2/3 animate-[widthGrow_1.5s_ease-out_forwards]"></div>
                    </div>
                    <div className="mt-3 text-xs text-slate-400">Construction in progress</div>
                 </div>
@@ -177,23 +212,28 @@ const InventoryRow = ({ item }: { item: InventoryItem }) => {
               {/* Column 3: Actions */}
               <div className="space-y-4 flex flex-col justify-between">
                  <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Quick Actions</h4>
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Quick Actions</h4>
                     <div className="flex flex-col gap-2">
-                        <a href="#" className="flex items-center text-sm text-emerald-600 dark:text-emerald-400 hover:underline">
+                        <a 
+                            href={googleMapsUrl} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="flex items-center text-sm text-emerald-600 dark:text-emerald-400 hover:underline hover:translate-x-1 transition-transform"
+                        >
                             <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                             View on Google Maps
                         </a>
-                        <a href="#" className="flex items-center text-sm text-emerald-600 dark:text-emerald-400 hover:underline">
+                        <a href="#" className="flex items-center text-sm text-emerald-600 dark:text-emerald-400 hover:underline hover:translate-x-1 transition-transform">
                             <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                             Community Info & Documents
                         </a>
-                        <a href="#" className="flex items-center text-sm text-emerald-600 dark:text-emerald-400 hover:underline">
+                        <a href="#" className="flex items-center text-sm text-emerald-600 dark:text-emerald-400 hover:underline hover:translate-x-1 transition-transform">
                             <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
                             Floor Plan & Photos
                         </a>
                     </div>
                  </div>
-                 <button className="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-2 rounded-lg text-sm hover:shadow-lg transition-all">
+                 <button className="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-2 rounded-lg text-sm hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all">
                     Inquire About This Home
                  </button>
               </div>
@@ -205,20 +245,32 @@ const InventoryRow = ({ item }: { item: InventoryItem }) => {
   );
 };
 
+// --- Sorting Types ---
+type SortKey = 'status' | 'address' | 'model' | 'type' | 'price' | 'sqft';
+interface SortConfig {
+  key: SortKey;
+  direction: 'asc' | 'desc';
+}
 
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack }) => {
   // State for Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
-  const [priceSort, setPriceSort] = useState<'asc' | 'desc' | 'none'>('none');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  
+  // State for Sorting
+  const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
 
-  // --- Filtering Logic ---
+  // --- Filtering & Sorting Logic ---
   const filteredInventory = useMemo(() => {
-    let result = MOCK_INVENTORY; // In real app, filter by community.id
+    // Dynamically fetch inventory based on the selected community ID
+    let result = INVENTORY_DATA[community.id] || []; 
 
+    // 1. Text Search
     if (searchTerm) {
         const lowerTerm = searchTerm.toLowerCase();
         result = result.filter(item => 
@@ -226,21 +278,82 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
             item.model.toLowerCase().includes(lowerTerm)
         );
     }
+    
+    // 2. Status Filter
     if (statusFilter !== 'All') {
         result = result.filter(item => item.status === statusFilter);
     }
+    
+    // 3. Type Filter
     if (typeFilter !== 'All') {
         result = result.filter(item => item.type.includes(typeFilter));
     }
-    if (priceSort !== 'none') {
+
+    // 4. Price Range Filter
+    if (minPrice) {
+        const min = parseInt(minPrice.replace(/\D/g, '')) || 0;
+        result = result.filter(item => parseInt(item.price.replace(/\D/g, '')) >= min);
+    }
+    if (maxPrice) {
+        const max = parseInt(maxPrice.replace(/\D/g, '')) || 0;
+        result = result.filter(item => parseInt(item.price.replace(/\D/g, '')) <= max);
+    }
+
+    // 5. Sorting
+    if (sortConfig) {
         result = [...result].sort((a, b) => {
-            const priceA = parseInt(a.price.replace(/[^0-9]/g, ''));
-            const priceB = parseInt(b.price.replace(/[^0-9]/g, ''));
-            return priceSort === 'asc' ? priceA - priceB : priceB - priceA;
+            let aValue: any = '';
+            let bValue: any = '';
+
+            // Extract values based on sort key
+            switch (sortConfig.key) {
+                case 'price':
+                    aValue = parseInt(a.price.replace(/[^0-9]/g, '')) || 0;
+                    bValue = parseInt(b.price.replace(/[^0-9]/g, '')) || 0;
+                    break;
+                case 'sqft':
+                    aValue = a.sqft;
+                    bValue = b.sqft;
+                    break;
+                case 'status':
+                    // Custom order: Available < Pending < Sold
+                    const statusOrder = { 'Available': 1, 'Pending': 2, 'Sold': 3 };
+                    aValue = statusOrder[a.status as keyof typeof statusOrder] || 99;
+                    bValue = statusOrder[b.status as keyof typeof statusOrder] || 99;
+                    break;
+                case 'address':
+                    aValue = a.address.toLowerCase();
+                    bValue = b.address.toLowerCase();
+                    break;
+                case 'model':
+                    aValue = a.model.toLowerCase();
+                    bValue = b.model.toLowerCase();
+                    break;
+                case 'type':
+                    aValue = a.type.toLowerCase();
+                    bValue = b.type.toLowerCase();
+                    break;
+                default:
+                    return 0;
+            }
+
+            if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+            return 0;
         });
     }
+
     return result;
-  }, [searchTerm, statusFilter, typeFilter, priceSort]);
+  }, [searchTerm, statusFilter, typeFilter, minPrice, maxPrice, sortConfig, community.id]);
+
+  // --- Sort Handler ---
+  const handleSort = (key: SortKey) => {
+    let direction: 'asc' | 'desc' = 'asc';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
 
   // --- Summary Statistics Calculation ---
   const stats = useMemo(() => {
@@ -277,12 +390,11 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     setIsGeneratingPdf(true);
     
     try {
-        // Landscape orientation for more columns
         const doc = new jsPDF({ orientation: 'landscape' });
         
         // --- Header Section ---
         doc.setFillColor(16, 185, 129); // Emerald 500
-        doc.rect(0, 0, 297, 20, "F"); // Green top bar (297mm width for landscape)
+        doc.rect(0, 0, 297, 20, "F"); 
         
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(18);
@@ -290,7 +402,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         doc.text("MOZAIC INVENTORY REPORT", 14, 13);
         
         // --- Community Info ---
-        doc.setTextColor(33, 33, 33); // Dark Gray
+        doc.setTextColor(33, 33, 33);
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
         doc.text(community.name.toUpperCase(), 14, 35);
@@ -300,28 +412,23 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         doc.text(`${community.type} | Sherwood Park`, 14, 40);
         doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 45);
         
-        // --- Summary Stats Section ---
-        // Wider box for landscape
-        doc.setFillColor(248, 250, 252); // Slate 50
+        // --- Summary Stats ---
+        doc.setFillColor(248, 250, 252); 
         doc.rect(14, 50, 269, 20, "F");
-        doc.setDrawColor(226, 232, 240); // Slate 200
+        doc.setDrawColor(226, 232, 240); 
         doc.rect(14, 50, 269, 20, "S");
         
         doc.setFontSize(10);
-        
-        // Stat 1
         doc.text("TOTAL INVENTORY", 20, 63);
         doc.setFont("helvetica", "bold");
         doc.text(stats.total.toString(), 60, 63);
         
-        // Stat 2
         doc.setFont("helvetica", "normal");
         doc.text("AVAILABLE", 90, 63);
-        doc.setTextColor(16, 185, 129); // Green text
+        doc.setTextColor(16, 185, 129);
         doc.setFont("helvetica", "bold");
         doc.text(stats.available.toString(), 115, 63);
         
-        // Stat 3
         doc.setTextColor(33, 33, 33);
         doc.setFont("helvetica", "normal");
         doc.text("AVG PRICE", 145, 63);
@@ -329,7 +436,6 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         doc.text(`$${stats.avgPrice.toLocaleString()}`, 170, 63);
         
         // --- Table ---
-        // All details included
         const tableColumn = [
             "Status", 
             "Address Details", 
@@ -375,15 +481,15 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
               fillColor: [248, 250, 252] 
           },
           columnStyles: {
-            0: { fontStyle: 'bold', cellWidth: 20 }, // Status
-            1: { cellWidth: 45 }, // Address
-            2: { cellWidth: 35 }, // Model
-            3: { cellWidth: 30 }, // Specs
-            4: { cellWidth: 35 }, // Interior
-            5: { cellWidth: 25 }, // Garage
-            6: { cellWidth: 30 }, // Site Specs
-            7: { fontStyle: 'bold', halign: 'right', cellWidth: 25 }, // Price
-            8: { cellWidth: 25 }  // Possession
+            0: { fontStyle: 'bold', cellWidth: 20 },
+            1: { cellWidth: 45 },
+            2: { cellWidth: 35 },
+            3: { cellWidth: 30 },
+            4: { cellWidth: 35 },
+            5: { cellWidth: 25 },
+            6: { cellWidth: 30 },
+            7: { fontStyle: 'bold', halign: 'right', cellWidth: 25 },
+            8: { cellWidth: 25 }
           },
           didParseCell: function(data: any) {
               if (data.section === 'body' && data.column.index === 0) {
@@ -397,13 +503,6 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
           }
         });
         
-        // --- Footer ---
-        const finalY = (doc as any).lastAutoTable.finalY + 10;
-        doc.setFontSize(8);
-        doc.setTextColor(150);
-        doc.text("Disclaimer: Prices and availability subject to change without notice.", 14, finalY);
-        doc.text("© 2025 Mozaic Realty Group", 14, finalY + 5);
-
         doc.save(`${community.name}_Inventory_Report.pdf`);
     } catch (error) {
         console.error("PDF Generation failed:", error);
@@ -413,32 +512,65 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     }
   };
 
+  const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) => {
+    if (!active) {
+        return (
+            <svg className="w-4 h-4 text-slate-300 opacity-0 group-hover:opacity-50 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+            </svg>
+        );
+    }
+    return direction === 'asc' ? (
+        <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+        </svg>
+    ) : (
+        <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4h13M3 8h9m-9 4h5m4 0v12m0 0l4-4m-4 4l-4-4" />
+        </svg>
+    );
+  };
+
+  const renderSortableHeader = (label: string, sortKey: SortKey, alignRight = false) => (
+    <th 
+        className={`p-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group select-none`}
+        onClick={() => handleSort(sortKey)}
+    >
+        <div className={`flex items-center gap-1 ${alignRight ? 'justify-end' : ''}`}>
+            {label}
+            <SortIcon 
+                active={sortConfig?.key === sortKey} 
+                direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'} 
+            />
+        </div>
+    </th>
+  );
 
   return (
-    <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300">
+    <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       {/* Top Navigation Bar */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30">
+      <div className="bg-white/95 backdrop-blur dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30 transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button 
                     onClick={onBack}
-                    className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-colors"
+                    className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-all hover:-translate-x-1"
                     aria-label="Back"
                 >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                 </button>
-                <div>
-                    <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">
+                <div className="animate-slide-up">
+                    <h1 className="text-xl md:text-2xl font-medium font-serif text-slate-900 dark:text-white">
                         {community.name}
                     </h1>
                     <p className="text-xs text-slate-500 dark:text-slate-400">Sherwood Park • {community.type}</p>
                 </div>
             </div>
             
-            <div className="flex gap-3 w-full md:w-auto">
+            <div className="flex gap-3 w-full md:w-auto animate-slide-up delay-100">
                 <button 
                   onClick={() => setShowFilters(!showFilters)}
-                  className="flex-1 md:flex-none flex items-center justify-center px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                  className={`flex-1 md:flex-none flex items-center justify-center px-4 py-2 border rounded-lg text-sm font-medium transition-all hover:shadow-md active:scale-95 ${showFilters ? 'bg-slate-100 border-slate-300 dark:bg-slate-800 dark:border-slate-500' : 'border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'} text-slate-700 dark:text-slate-200`}
                 >
                     <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
                     Filters
@@ -446,7 +578,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                 <button 
                     onClick={handleDownloadPDF}
                     disabled={isGeneratingPdf}
-                    className="flex-1 md:flex-none flex items-center justify-center bg-slate-900 dark:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-800 dark:hover:bg-emerald-700 transition-colors shadow-lg shadow-slate-900/10 disabled:opacity-50 disabled:cursor-wait"
+                    className="flex-1 md:flex-none flex items-center justify-center bg-slate-900 dark:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-800 dark:hover:bg-emerald-700 transition-all shadow-lg shadow-slate-900/10 hover:shadow-slate-900/20 active:scale-95 disabled:opacity-50 disabled:cursor-wait"
                 >
                     {isGeneratingPdf ? (
                         <>
@@ -464,9 +596,9 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         </div>
         
         {/* Collapsible Filter Panel */}
-        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-60 opacity-100' : 'max-h-0 opacity-0'}`}>
+        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-80 opacity-100' : 'max-h-0 opacity-0'}`}>
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                {/* Filter Inputs */}
+                {/* Search */}
                 <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Search</label>
                     <div className="relative">
@@ -475,18 +607,19 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                             placeholder="Address, Model..." 
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+                            className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-shadow"
                         />
                         <svg className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                     </div>
                 </div>
                 
+                {/* Status */}
                 <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Status</label>
                     <select 
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
                     >
                         <option value="All">All Statuses</option>
                         <option value="Available">Available</option>
@@ -495,12 +628,13 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                     </select>
                 </div>
 
+                {/* Home Type */}
                 <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Home Type</label>
                     <select 
                         value={typeFilter}
                         onChange={(e) => setTypeFilter(e.target.value)}
-                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
                     >
                         <option value="All">All Types</option>
                         <option value="Single Family">Single Family</option>
@@ -509,23 +643,24 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                     </select>
                 </div>
 
-                 <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Sort Price</label>
-                    <div className="flex rounded-md shadow-sm" role="group">
-                        <button
-                            type="button"
-                            onClick={() => setPriceSort('asc')}
-                            className={`flex-1 px-4 py-2 text-sm font-medium border border-slate-300 dark:border-slate-600 rounded-l-lg focus:z-10 focus:ring-2 focus:ring-emerald-500 ${priceSort === 'asc' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-500' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
-                        >
-                            Low-High
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setPriceSort('desc')}
-                            className={`flex-1 px-4 py-2 text-sm font-medium border border-l-0 border-slate-300 dark:border-slate-600 rounded-r-lg focus:z-10 focus:ring-2 focus:ring-emerald-500 ${priceSort === 'desc' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border-emerald-500' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
-                        >
-                            High-Low
-                        </button>
+                {/* Price Range Filter */}
+                <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Price Range</label>
+                    <div className="flex gap-2">
+                        <input
+                            type="number"
+                            placeholder="Min $"
+                            value={minPrice}
+                            onChange={(e) => setMinPrice(e.target.value)}
+                            className="w-1/2 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
+                        />
+                        <input
+                            type="number"
+                            placeholder="Max $"
+                            value={maxPrice}
+                            onChange={(e) => setMaxPrice(e.target.value)}
+                            className="w-1/2 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
+                        />
                     </div>
                 </div>
             </div>
@@ -537,52 +672,52 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Card 1: Key Metrics */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between">
+            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
                 <div>
-                    <h3 className="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-4">Market Snapshot</h3>
+                    <h3 className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-4">Market Snapshot</h3>
                     <div className="flex items-baseline gap-2 mb-1">
-                        <span className="text-4xl font-serif font-bold text-slate-900 dark:text-white">{stats.available}</span>
+                        <span className="text-4xl font-semibold font-serif text-slate-900 dark:text-white">{stats.available}</span>
                         <span className="text-sm text-emerald-600 font-medium">Available</span>
                     </div>
                     <p className="text-xs text-slate-400 mb-6">out of {stats.total} total listings</p>
                 </div>
                 <div className="pt-4 border-t border-slate-100 dark:border-slate-700">
                     <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Average List Price</p>
-                    <p className="text-xl font-bold text-slate-800 dark:text-slate-100">${stats.avgPrice.toLocaleString()}</p>
+                    <p className="text-xl font-semibold text-slate-800 dark:text-slate-100">${stats.avgPrice.toLocaleString()}</p>
                 </div>
             </div>
 
             {/* Card 2: Status Distribution */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                <h3 className="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-4">Inventory Status</h3>
-                <DonutChart data={stats.statusData} />
+            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-100">
+                <h3 className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-4">Inventory Status</h3>
+                <StatusPieChart data={stats.statusData} />
             </div>
 
              {/* Card 3: Type Distribution */}
-             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                <h3 className="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-4">Home Types</h3>
+             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-200">
+                <h3 className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-4">Home Types</h3>
                 <BarChart data={stats.typeData} />
             </div>
         </div>
 
         {/* Results Table */}
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                             <th className="p-4 w-12">{/* Expand Toggle */}</th>
-                            <th className="p-4">Status</th>
-                            <th className="p-4">Address</th>
-                            <th className="p-4">Model</th>
-                            <th className="p-4">Type</th>
-                            <th className="p-4">Price</th>
-                            <th className="p-4">Specs</th>
+                            {renderSortableHeader('Status', 'status')}
+                            {renderSortableHeader('Address', 'address')}
+                            {renderSortableHeader('Model', 'model')}
+                            {renderSortableHeader('Type', 'type')}
+                            {renderSortableHeader('Price', 'price')}
+                            {renderSortableHeader('Specs (SqFt)', 'sqft')}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                         {filteredInventory.length > 0 ? (
-                            filteredInventory.map(item => <InventoryRow key={item.id} item={item} />)
+                            filteredInventory.map((item, idx) => <InventoryRow key={item.id} item={item} index={idx} context={`${community.name}, AB`} />)
                         ) : (
                             <tr>
                                 <td colSpan={7} className="p-8 text-center text-slate-500 dark:text-slate-400">
