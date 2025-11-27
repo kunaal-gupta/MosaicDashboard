@@ -3,6 +3,7 @@ import { Header } from './components/Header';
 import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
+import { SearchFilterView } from './components/SearchFilterView';
 import { Terms } from './components/Terms';
 import { ViewMode, Community } from './types';
 import { COMMUNITIES } from './constants';
@@ -16,7 +17,7 @@ const App: React.FC = () => {
 
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
-  // Filter and Sort Logic
+  // Filter and Sort Logic for Dashboard
   const filteredCommunities = useMemo(() => {
     let result = [...COMMUNITIES];
 
@@ -54,6 +55,17 @@ const App: React.FC = () => {
   const handleBackToDashboard = () => {
     setSelectedCommunity(null);
   };
+  
+  // Handle Navigation from Header
+  const handleNavigation = (mode: string) => {
+     if (mode === 'SEARCH') {
+        setViewMode(ViewMode.SEARCH);
+        setSelectedCommunity(null);
+     } else {
+        setViewMode(ViewMode.MAP);
+        setSelectedCommunity(null);
+     }
+  };
 
   // Helper for list view with staggered animation
   const CommunityListItem: React.FC<{ community: Community; index: number }> = ({ community, index }) => (
@@ -86,11 +98,13 @@ const App: React.FC = () => {
   return (
     <div className={isDarkMode ? 'dark' : ''}>
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col transition-colors duration-300">
-        <Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} />
+        <Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} onNavigate={handleNavigation} />
 
         <main className="flex-grow w-full">
           
-          {selectedCommunity ? (
+          {viewMode === ViewMode.SEARCH ? (
+            <SearchFilterView isDarkMode={isDarkMode} />
+          ) : selectedCommunity ? (
             <InventoryDetail community={selectedCommunity} onBack={handleBackToDashboard} />
           ) : (
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

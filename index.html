@@ -70,11 +70,23 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
+    <!-- Leaflet Draw for Polygon Sketching -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+
     <style>
+      /* FULL HEIGHT FIX */
+      html, body, #root {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+      }
+      
       body {
         font-family: 'Plus Jakarta Sans', sans-serif;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
+        overflow-x: hidden;
       }
       /* Updated Heading Font to Outfit */
       h1, h2, h3, h4, h5, h6 {
@@ -168,6 +180,43 @@
         border: 1px solid rgba(255,255,255,0.1);
         border-top: none;
         border-left: none;
+      }
+
+      /* Leaflet Draw Customization & Fixes */
+      .leaflet-draw-toolbar {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        margin-top: 12px !important;
+        margin-left: 12px !important;
+      }
+      .leaflet-draw-toolbar a {
+        color: #10b981 !important;
+        /* Fix missing sprite icons by pointing to CDN explicitly */
+        background-image: url('https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/images/spritesheet.png') !important;
+        background-repeat: no-repeat;
+      }
+      /* Retina support for icons */
+      @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+        .leaflet-draw-toolbar a {
+          background-image: url('https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/images/spritesheet-2x.png') !important;
+          background-size: 300px 30px !important;
+        }
+      }
+      
+      .dark .leaflet-draw-toolbar {
+        background: #1e293b;
+        border-color: #334155;
+      }
+      .dark .leaflet-draw-actions {
+        background: #1e293b;
+        color: white;
+      }
+      .dark .leaflet-draw-actions li a {
+        background: #334155;
+        color: white;
       }
     </style>
   <script type="importmap">

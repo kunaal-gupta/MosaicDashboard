@@ -38,5 +38,6 @@ export interface AgentProfile {
 
 export enum ViewMode {
   MAP = 'MAP',
-  LIST = 'LIST'
+  LIST = 'LIST',
+  SEARCH = 'SEARCH'
 }

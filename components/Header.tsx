@@ -3,16 +3,17 @@ import React, { useState } from 'react';
 interface HeaderProps {
   isDarkMode: boolean;
   toggleTheme: () => void;
+  onNavigate?: (mode: string) => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme }) => {
+export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavigate }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
     <header className="bg-white dark:bg-slate-900 shadow-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
-          <div className="flex items-center">
+          <div className="flex items-center cursor-pointer" onClick={() => onNavigate && onNavigate('HOME')}>
             <div className="flex-shrink-0 flex items-center gap-2">
               <div className="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-semibold shadow-lg shadow-emerald-600/20">
                 M
@@ -26,10 +27,12 @@ export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme }) => {
           
           <div className="hidden md:flex items-center space-x-8">
             <nav className="flex gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
-              <a href="#" className="text-emerald-600 dark:text-emerald-400">Home</a>
-              <a href="#" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Inventory</a>
-              <a href="#" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Communities</a>
-              <a href="#" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Agents</a>
+              <button onClick={() => onNavigate && onNavigate('HOME')} className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Home</button>
+              <button onClick={() => onNavigate && onNavigate('SEARCH')} className="flex items-center gap-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                Search
+              </button>
+              <button className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Communities</button>
             </nav>
 
             <div className="flex items-center gap-3 pl-6 border-l border-slate-200 dark:border-slate-700">
@@ -84,9 +87,8 @@ export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme }) => {
       {isMenuOpen && (
         <div className="md:hidden bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800">
           <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
-            <a href="#" className="block px-3 py-2 rounded-md text-base font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20">Home</a>
-            <a href="#" className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 dark:text-slate-300 hover:text-emerald-600 hover:bg-slate-50 dark:hover:bg-slate-800">Inventory</a>
-            <a href="#" className="block px-3 py-2 rounded-md text-base font-medium text-slate-700 dark:text-slate-300 hover:text-emerald-600 hover:bg-slate-50 dark:hover:bg-slate-800">Contact</a>
+            <button onClick={() => { onNavigate && onNavigate('HOME'); setIsMenuOpen(false); }} className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20">Home</button>
+            <button onClick={() => { onNavigate && onNavigate('SEARCH'); setIsMenuOpen(false); }} className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-slate-700 dark:text-slate-300 hover:text-emerald-600 hover:bg-slate-50 dark:hover:bg-slate-800">Search</button>
           </div>
         </div>
       )}
