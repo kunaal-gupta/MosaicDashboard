@@ -29,22 +29,131 @@ const isPointInPolygon = (point: { lat: number, lng: number }, vs: { lat: number
   return inside;
 };
 
+// --- Helper Component: Dual Range Slider ---
+const DualRangeSlider: React.FC<{
+  min: number;
+  max: number;
+  value: [number, number];
+  onChange: (val: [number, number]) => void;
+  formatLabel?: (val: number) => string;
+}> = ({ min, max, value, onChange, formatLabel }) => {
+  const [minVal, maxVal] = value;
+  const minRef = useRef<HTMLInputElement>(null);
+  const maxRef = useRef<HTMLInputElement>(null);
+  const range = useRef<HTMLDivElement>(null);
+
+  // Convert to percentage
+  const getPercent = (v: number) => Math.round(((v - min) / (max - min)) * 100);
+
+  useEffect(() => {
+    if (maxRef.current && range.current) {
+      const minPercent = getPercent(minVal);
+      const maxPercent = getPercent(maxRef.current ? +maxRef.current.value : maxVal);
+
+      if (range.current) {
+        range.current.style.left = `${minPercent}%`;
+        range.current.style.width = `${maxPercent - minPercent}%`;
+      }
+    }
+  }, [minVal, getPercent]);
+
+  useEffect(() => {
+    if (minRef.current && range.current) {
+      const minPercent = getPercent(minRef.current ? +minRef.current.value : minVal);
+      const maxPercent = getPercent(maxVal);
+
+      if (range.current) {
+        range.current.style.width = `${maxPercent - minPercent}%`;
+      }
+    }
+  }, [maxVal, getPercent]);
+
+  return (
+    <div className="relative w-full h-12 flex items-center">
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={minVal}
+        ref={minRef}
+        onChange={(event) => {
+          const value = Math.min(+event.target.value, maxVal - 1);
+          onChange([value, maxVal]);
+        }}
+        className="thumb thumb--zindex-3"
+        style={{ zIndex: minVal > max - 100 ? 5 : 3 }}
+      />
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={maxVal}
+        ref={maxRef}
+        onChange={(event) => {
+          const value = Math.max(+event.target.value, minVal + 1);
+          onChange([minVal, value]);
+        }}
+        className="thumb thumb--zindex-4"
+      />
+
+      <div className="slider">
+        <div className="slider__track bg-slate-200 dark:bg-slate-700" />
+        <div ref={range} className="slider__range bg-emerald-500" />
+      </div>
+      
+      {/* Labels */}
+      <div className="absolute top-8 left-0 text-xs font-medium text-slate-500 dark:text-slate-400">
+        {formatLabel ? formatLabel(minVal) : minVal}
+      </div>
+      <div className="absolute top-8 right-0 text-xs font-medium text-slate-500 dark:text-slate-400">
+        {formatLabel ? formatLabel(maxVal) : maxVal}
+      </div>
+
+      <style>{`
+        .slider { position: relative; width: 100%; }
+        .slider__track, .slider__range { position: absolute; height: 4px; border-radius: 2px; }
+        .slider__track { width: 100%; z-index: 1; }
+        .slider__range { z-index: 2; }
+        .thumb {
+          position: absolute; pointer-events: none; -webkit-appearance: none; z-index: 3;
+          height: 0; width: 100%; outline: none;
+        }
+        .thumb::-webkit-slider-thumb {
+          -webkit-appearance: none; pointer-events: all;
+          width: 16px; height: 16px; border-radius: 50%; border: 2px solid white;
+          background-color: #10b981; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+          margin-top: -6px; /* center thumb on track */
+        }
+      `}</style>
+    </div>
+  );
+};
+
+
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
-  
-  // Use State for map instance to trigger effects reliably
   const [mapInstance, setMapInstance] = useState<any>(null);
-  
   const drawnItemsRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
 
-  // Filter States
+  // --- Filter States ---
+  // Core
+  const [statusFilter, setStatusFilter] = useState<string>('All');
   const [priceRange, setPriceRange] = useState<[number, number]>([300000, 1000000]);
+  
+  // Property Details
   const [sqftRange, setSqftRange] = useState<[number, number]>([500, 4000]);
   const [minBeds, setMinBeds] = useState(0);
   const [minBaths, setMinBaths] = useState(0);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [modelFilter, setModelFilter] = useState('');
+  
+  // Specific Features
+  const [sideEntryFilter, setSideEntryFilter] = useState<string>('Any');
+  const [landscapedFilter, setLandscapedFilter] = useState<string>('Any');
+  const [garageFilter, setGarageFilter] = useState<string>('Any');
+  
+  // Map
   const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 
   // --- Data Preparation ---
@@ -53,7 +162,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     COMMUNITIES.forEach(comm => {
       const commInventory = INVENTORY_DATA[comm.id] || [];
       commInventory.forEach((item, index) => {
-        // Add slight random jitter to community center
         const latOffset = (Math.random() - 0.5) * 0.02; 
         const lngOffset = (Math.random() - 0.5) * 0.02;
         items.push({
@@ -70,29 +178,69 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   // --- Filtering Logic ---
   const filteredInventory = useMemo(() => {
     return allInventory.filter(item => {
+      // 1. Price
       const price = parseInt(item.price.replace(/[^0-9]/g, '')) || 0;
       if (price < priceRange[0] || price > priceRange[1]) return false;
-      if (item.sqft < sqftRange[0] || item.sqft > sqftRange[1]) return false;
-      if (item.bed < minBeds) return false;
-      if (item.bath < minBaths) return false;
+
+      // 2. Status
       if (statusFilter !== 'All' && item.status !== statusFilter) return false;
+
+      // 3. Type
       if (selectedTypes.length > 0) {
         const matchesType = selectedTypes.some(t => item.type.toLowerCase().includes(t.toLowerCase()));
         if (!matchesType) return false;
       }
+
+      // 4. Model
+      if (modelFilter && !item.model.toLowerCase().includes(modelFilter.toLowerCase())) return false;
+
+      // 5. SqFt
+      if (item.sqft < sqftRange[0] || item.sqft > sqftRange[1]) return false;
+
+      // 6. Bed/Bath
+      if (item.bed < minBeds) return false;
+      if (item.bath < minBaths) return false;
+
+      // 7. Side Entry
+      if (sideEntryFilter !== 'Any') {
+        // Simple check: if filter is Yes, item must be Yes. If No, item must be No.
+        // Some items have 'TBD', we exclude those if strict Yes/No is asked, or include in Any.
+        if (sideEntryFilter === 'Yes' && item.sideEntry !== 'Yes') return false;
+        if (sideEntryFilter === 'No' && item.sideEntry !== 'No') return false;
+      }
+
+      // 8. Landscaped
+      if (landscapedFilter !== 'Any') {
+        const isLandscaped = item.landscaped.toLowerCase() === 'yes' || item.landscaped.toLowerCase() === 'front yard';
+        if (landscapedFilter === 'Yes' && !isLandscaped) return false;
+        if (landscapedFilter === 'No' && isLandscaped) return false;
+      }
+
+      // 9. Garage Type
+      if (garageFilter !== 'Any') {
+        if (!item.garageType.toLowerCase().includes(garageFilter.toLowerCase())) return false;
+      }
+
+      // 10. Geographic Area
       if (searchArea) {
         const inside = isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea);
         if (!inside) return false;
       }
+
       return true;
     });
-  }, [allInventory, priceRange, sqftRange, minBeds, minBaths, selectedTypes, statusFilter, searchArea]);
+  }, [
+    allInventory, priceRange, statusFilter, selectedTypes, modelFilter, 
+    sqftRange, minBeds, minBaths, sideEntryFilter, landscapedFilter, 
+    garageFilter, searchArea
+  ]);
 
-  // --- Effect 1: Map Initialization (Runs Once) ---
+  // --- Map Effects (Init, Tiles, Drawing, Markers) ---
+  
+  // 1. Init Map
   useEffect(() => {
     if (!mapContainerRef.current) return;
     
-    // Init Map
     const map = L.map(mapContainerRef.current, {
       center: [53.50, -113.55],
       zoom: 10,
@@ -101,12 +249,12 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
     L.control.zoom({ position: 'topright' }).addTo(map);
     
-    // Feature Group for Drawn Items
+    // Feature Group
     const drawnItems = new L.FeatureGroup();
     map.addLayer(drawnItems);
     drawnItemsRef.current = drawnItems;
 
-    // Expose function for popup button
+    // Helper for popup button
     (window as any).selectPropertyCommunity = (communityId: string) => {
       const community = COMMUNITIES.find(c => c.id === communityId);
       if (community && onSelectCommunity) {
@@ -114,157 +262,74 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       }
     };
 
-    // Styles for drawing visibility
+    // Drawing Config
     const drawStyles = {
-      color: '#10b981', // emerald-500
-      weight: 5,        // Extra thick for visibility
-      opacity: 1,
-      fillColor: '#10b981',
-      fillOpacity: 0.4, // Darker fill to see area clearly
-      dashArray: ''
+      color: '#10b981', weight: 5, opacity: 1, fillColor: '#10b981', fillOpacity: 0.4, dashArray: ''
     };
 
-    // Init Draw Control
     const drawControl = new L.Control.Draw({
-      edit: {
-        featureGroup: drawnItems,
-        remove: true
-      },
+      edit: { featureGroup: drawnItems, remove: true },
       draw: {
-        polygon: {
-          allowIntersection: false,
-          showArea: true,
-          drawError: {
-            color: '#ef4444',
-            message: '<strong>Error:</strong> Shapes cannot intersect!'
-          },
-          shapeOptions: drawStyles
-        },
-        rectangle: {
-            shapeOptions: drawStyles
-        },
-        circle: false,
-        polyline: false,
-        marker: false,
-        circlemarker: false
+        polygon: { allowIntersection: false, showArea: true, drawError: { color: '#ef4444' }, shapeOptions: drawStyles },
+        rectangle: { shapeOptions: drawStyles },
+        circle: false, polyline: false, marker: false, circlemarker: false
       }
     });
     map.addControl(drawControl);
 
-    // Handle Draw Events
     map.on(L.Draw.Event.CREATED, (e: any) => {
       const layer = e.layer;
       layer.setStyle(drawStyles);
       drawnItems.clearLayers(); 
       drawnItems.addLayer(layer);
-      
       const latlngs = layer.getLatLngs()[0]; 
       setSearchArea(latlngs);
     });
 
-    map.on(L.Draw.Event.DELETED, () => {
-      setSearchArea(null);
-    });
+    map.on(L.Draw.Event.DELETED, () => { setSearchArea(null); });
 
-    // Save map instance to state to trigger other effects
     setMapInstance(map);
     
-    // Resize Handling
-    const resizeObserver = new ResizeObserver(() => {
-        map.invalidateSize();
-    });
+    const resizeObserver = new ResizeObserver(() => { map.invalidateSize(); });
     resizeObserver.observe(mapContainerRef.current);
     
     return () => {
       resizeObserver.disconnect();
       map.remove();
     };
-  }, []); // Runs once on mount
+  }, []);
 
-
-  // --- Effect 2: Handle Tiles (Runs when map is ready OR theme changes) ---
+  // 2. Tile Layer
   useEffect(() => {
     if (!mapInstance) return;
-
     const tileUrl = isDarkMode 
       ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
       : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
     
-    // Aggressively clear any existing tile layers to prevent conflicts/grey screen
-    mapInstance.eachLayer((layer: any) => {
-        if (layer instanceof L.TileLayer) {
-            mapInstance.removeLayer(layer);
-        }
-    });
-
-    // Add the correct tile layer
-    L.tileLayer(tileUrl, {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: 'abcd',
-        maxZoom: 20
-    }).addTo(mapInstance);
-    
-    // Force a resize calculation after adding tiles
-    setTimeout(() => {
-        mapInstance.invalidateSize();
-    }, 200);
-
+    mapInstance.eachLayer((layer: any) => { if (layer instanceof L.TileLayer) mapInstance.removeLayer(layer); });
+    L.tileLayer(tileUrl, { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(mapInstance);
+    setTimeout(() => { mapInstance.invalidateSize(); }, 200);
   }, [mapInstance, isDarkMode]);
 
-
-  // --- Effect 3: Restore Shape if Exists (Runs when searchArea changes) ---
+  // 3. Restore Shape
   useEffect(() => {
       if (!mapInstance || !drawnItemsRef.current) return;
-      
-      // If we have a search area but no visual layer (e.g. after remount), restore it
       if (searchArea && drawnItemsRef.current.getLayers().length === 0) {
-          const polygon = L.polygon(searchArea, {
-            color: '#10b981',
-            weight: 5,
-            opacity: 1,
-            fillColor: '#10b981',
-            fillOpacity: 0.4
-          });
+          const polygon = L.polygon(searchArea, { color: '#10b981', weight: 5, opacity: 1, fillColor: '#10b981', fillOpacity: 0.4 });
           drawnItemsRef.current.addLayer(polygon);
       }
   }, [mapInstance, searchArea]);
 
-
-  // --- Effect 4: Update Markers (Runs when filteredInventory changes) ---
+  // 4. Update Markers
   useEffect(() => {
     if (!mapInstance) return;
-
-    // Clear old markers
     markersRef.current.forEach(m => m.remove());
     markersRef.current = [];
 
     filteredInventory.forEach(item => {
         const color = item.status === 'Available' ? '#10b981' : (item.status === 'Pending' ? '#f59e0b' : '#64748b');
-        
-        const markerHtml = `
-            <div style="
-                background-color: ${color};
-                width: 14px;
-                height: 14px;
-                border-radius: 50%;
-                border: 2px solid white;
-                box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-            "></div>
-        `;
-
-        const icon = L.divIcon({
-            className: 'custom-dot-marker',
-            html: markerHtml,
-            iconSize: [14, 14],
-            iconAnchor: [7, 7]
-        });
-
-        const tooltipContent = `
-            <div class="font-sans text-center">
-                <div class="font-bold text-slate-900">${item.price}</div>
-                <div class="text-[10px] text-slate-500 font-medium truncate max-w-[120px]">${item.address}</div>
-            </div>
-        `;
+        const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
+        const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
 
         const popupContent = `
             <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden min-w-[200px]">
@@ -278,52 +343,25 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                          <span class="font-bold text-slate-900 dark:text-white">${item.price}</span>
                     </div>
                     <div class="grid grid-cols-3 gap-1 text-center text-xs text-slate-500 dark:text-slate-400 mb-3 bg-slate-50 dark:bg-slate-900 rounded p-2">
-                        <div>
-                            <span class="block font-bold text-slate-800 dark:text-slate-200">${item.bed}</span>
-                            <span class="text-[9px] uppercase">Beds</span>
-                        </div>
-                        <div>
-                            <span class="block font-bold text-slate-800 dark:text-slate-200">${item.bath}</span>
-                            <span class="text-[9px] uppercase">Baths</span>
-                        </div>
-                        <div>
-                            <span class="block font-bold text-slate-800 dark:text-slate-200">${item.sqft}</span>
-                            <span class="text-[9px] uppercase">SqFt</span>
-                        </div>
+                        <div><span class="block font-bold text-slate-800 dark:text-slate-200">${item.bed}</span><span class="text-[9px] uppercase">Beds</span></div>
+                        <div><span class="block font-bold text-slate-800 dark:text-slate-200">${item.bath}</span><span class="text-[9px] uppercase">Baths</span></div>
+                        <div><span class="block font-bold text-slate-800 dark:text-slate-200">${item.sqft}</span><span class="text-[9px] uppercase">SqFt</span></div>
                     </div>
-                    <button 
-                        onclick="window.selectPropertyCommunity('${item.communityId}')"
-                        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm"
-                    >
-                        View Community
-                    </button>
+                    <button onclick="window.selectPropertyCommunity('${item.communityId}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button>
                 </div>
             </div>
         `;
 
         const marker = L.marker([item.lat, item.lng], { icon })
-            .bindTooltip(tooltipContent, {
-                direction: 'top',
-                offset: [0, -8],
-                opacity: 1
-            })
-            .bindPopup(popupContent, {
-                closeButton: false,
-                offset: L.point(0, -5),
-                className: isDarkMode ? 'dark-popup' : 'light-popup'
-            })
+            .bindPopup(popupContent, { closeButton: false, offset: L.point(0, -5), className: isDarkMode ? 'dark-popup' : 'light-popup' })
             .addTo(mapInstance);
-        
         markersRef.current.push(marker);
     });
   }, [filteredInventory, isDarkMode, onSelectCommunity, mapInstance]);
 
   const toggleType = (type: string) => {
-    if (selectedTypes.includes(type)) {
-        setSelectedTypes(selectedTypes.filter(t => t !== type));
-    } else {
-        setSelectedTypes([...selectedTypes, type]);
-    }
+    if (selectedTypes.includes(type)) { setSelectedTypes(selectedTypes.filter(t => t !== type)); } 
+    else { setSelectedTypes([...selectedTypes, type]); }
   };
 
   return (
@@ -332,30 +370,47 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         {/* LEFT PANEL: FILTERS & LIST */}
         <div className="w-full h-1/2 lg:h-full lg:w-1/3 flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 z-10 shadow-lg">
             
-            {/* Filter Header */}
-            <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-y-auto max-h-[40vh] lg:max-h-none">
-                <h2 className="text-xl font-medium font-serif text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+            {/* Filter Header - Scrollable */}
+            <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-y-auto max-h-[50vh]">
+                <h2 className="text-xl font-medium font-serif text-slate-900 dark:text-white mb-6 flex items-center gap-2">
                     <svg className="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
                     Advanced Filters
                 </h2>
                 
                 <div className="space-y-6">
-                    {/* Price Range */}
+                    {/* Status & Model */}
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Status</label>
+                            <select 
+                                value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
+                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none"
+                            >
+                                <option value="All">All</option>
+                                <option value="Available">Available</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Sold">Sold</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Model</label>
+                            <input 
+                                type="text" 
+                                placeholder="Any Model"
+                                value={modelFilter} onChange={(e) => setModelFilter(e.target.value)}
+                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Price Range - Dual Slider */}
                     <div>
                         <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Price Range</label>
-                        <div className="flex gap-4 items-center">
-                            <input 
-                                type="number" 
-                                value={priceRange[0]} 
-                                onChange={(e) => setPriceRange([parseInt(e.target.value) || 0, priceRange[1]])}
-                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm"
-                            />
-                            <span className="text-slate-400">-</span>
-                            <input 
-                                type="number" 
-                                value={priceRange[1]} 
-                                onChange={(e) => setPriceRange([priceRange[0], parseInt(e.target.value) || 0])}
-                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm"
+                        <div className="px-2">
+                            <DualRangeSlider 
+                                min={300000} max={1200000} value={priceRange} 
+                                onChange={setPriceRange}
+                                formatLabel={(val) => `$${(val/1000).toFixed(0)}k`}
                             />
                         </div>
                     </div>
@@ -365,40 +420,58 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                         <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Square Footage</label>
                         <div className="flex gap-4 items-center">
                             <input 
-                                type="number" 
-                                value={sqftRange[0]} 
-                                onChange={(e) => setSqftRange([parseInt(e.target.value) || 0, sqftRange[1]])}
-                                placeholder="Min"
-                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm"
+                                type="number" value={sqftRange[0]} 
+                                onChange={(e) => setSqftRange([parseInt(e.target.value)||0, sqftRange[1]])}
+                                placeholder="Min" className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs"
                             />
                             <span className="text-slate-400">-</span>
                             <input 
-                                type="number" 
-                                value={sqftRange[1]} 
-                                onChange={(e) => setSqftRange([sqftRange[0], parseInt(e.target.value) || 0])}
-                                placeholder="Max"
-                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm"
+                                type="number" value={sqftRange[1]} 
+                                onChange={(e) => setSqftRange([sqftRange[0], parseInt(e.target.value)||0])}
+                                placeholder="Max" className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs"
                             />
                         </div>
                     </div>
 
                     {/* Beds & Baths */}
-                    <div className="flex gap-4">
-                        <div className="w-1/2">
-                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Min Beds: {minBeds}</label>
-                            <input 
-                                type="range" min="0" max="6" step="1" 
-                                value={minBeds} onChange={(e) => setMinBeds(parseInt(e.target.value))}
-                                className="w-full accent-emerald-500 cursor-pointer"
-                            />
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Min Beds: {minBeds}+</label>
+                            <input type="range" min="0" max="6" step="1" value={minBeds} onChange={(e) => setMinBeds(parseInt(e.target.value))} className="w-full accent-emerald-500 cursor-pointer h-1 bg-slate-200 rounded-lg appearance-none"/>
                         </div>
-                        <div className="w-1/2">
-                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Min Baths: {minBaths}</label>
-                            <input 
-                                type="range" min="0" max="5" step="0.5" 
-                                value={minBaths} onChange={(e) => setMinBaths(parseFloat(e.target.value))}
-                                className="w-full accent-emerald-500 cursor-pointer"
-                            />
+                        <div>
+                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Min Baths: {minBaths}+</label>
+                            <input type="range" min="0" max="5" step="0.5" value={minBaths} onChange={(e) => setMinBaths(parseFloat(e.target.value))} className="w-full accent-emerald-500 cursor-pointer h-1 bg-slate-200 rounded-lg appearance-none"/>
+                        </div>
+                    </div>
+
+                    {/* Detailed Features */}
+                    <div className="grid grid-cols-3 gap-3">
+                        <div>
+                            <label className="text-[10px] font-semibold text-slate-500 uppercase mb-1 block">Side Entry</label>
+                            <select value={sideEntryFilter} onChange={(e) => setSideEntryFilter(e.target.value)} className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none">
+                                <option value="Any">Any</option>
+                                <option value="Yes">Yes</option>
+                                <option value="No">No</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="text-[10px] font-semibold text-slate-500 uppercase mb-1 block">Landscaped</label>
+                            <select value={landscapedFilter} onChange={(e) => setLandscapedFilter(e.target.value)} className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none">
+                                <option value="Any">Any</option>
+                                <option value="Yes">Yes</option>
+                                <option value="No">No</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="text-[10px] font-semibold text-slate-500 uppercase mb-1 block">Garage</label>
+                            <select value={garageFilter} onChange={(e) => setGarageFilter(e.target.value)} className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none">
+                                <option value="Any">Any</option>
+                                <option value="Double Attached">Dbl Att</option>
+                                <option value="Double Detached">Dbl Det</option>
+                                <option value="Single">Single</option>
+                                <option value="No Garage">None</option>
+                            </select>
                         </div>
                     </div>
 
@@ -429,15 +502,8 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                 <div className="flex justify-between items-center mb-4 px-2">
                     <span className="text-sm text-slate-500 font-medium">{filteredInventory.length} Properties Found</span>
                     {searchArea && (
-                        <button 
-                            onClick={() => {
-                                setSearchArea(null);
-                                drawnItemsRef.current?.clearLayers();
-                            }}
-                            className="text-xs text-red-500 hover:underline flex items-center"
-                        >
-                            <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                            Clear Map Selection
+                        <button onClick={() => { setSearchArea(null); drawnItemsRef.current?.clearLayers(); }} className="text-xs text-red-500 hover:underline flex items-center">
+                            <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg> Clear Map
                         </button>
                     )}
                 </div>
@@ -467,7 +533,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                         </div>
                     )) : (
                         <div className="text-center py-10">
-                            <p className="text-slate-400 text-sm">No properties found in this area.</p>
+                            <p className="text-slate-400 text-sm">No properties found.</p>
                         </div>
                     )}
                 </div>
@@ -477,11 +543,9 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         {/* RIGHT PANEL: MAP */}
         <div className="w-full h-1/2 lg:h-full lg:w-2/3 relative border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800">
             <div ref={mapContainerRef} className="absolute inset-0 z-0 bg-slate-100 dark:bg-slate-900" />
-            
-            {/* Draw Help Text Overlay */}
             <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-[1000] bg-white/90 dark:bg-slate-900/90 backdrop-blur px-4 py-2 rounded-full shadow-lg border border-slate-200 dark:border-slate-700 flex items-center gap-2 pointer-events-none">
                  <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Use the toolbar to sketch an area to filter</span>
+                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Draw on map to filter</span>
             </div>
         </div>
     </div>
