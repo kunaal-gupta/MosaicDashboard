@@ -203,8 +203,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
       // 7. Side Entry
       if (sideEntryFilter !== 'Any') {
-        // Simple check: if filter is Yes, item must be Yes. If No, item must be No.
-        // Some items have 'TBD', we exclude those if strict Yes/No is asked, or include in Any.
         if (sideEntryFilter === 'Yes' && item.sideEntry !== 'Yes') return false;
         if (sideEntryFilter === 'No' && item.sideEntry !== 'No') return false;
       }
@@ -262,17 +260,38 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       }
     };
 
-    // Drawing Config
+    // Drawing Config - High Visibility Styles
     const drawStyles = {
-      color: '#10b981', weight: 5, opacity: 1, fillColor: '#10b981', fillOpacity: 0.4, dashArray: ''
+      color: '#059669', // Emerald 600 - Stronger outline
+      weight: 6,        // Thicker stroke for visibility
+      opacity: 1,
+      fillColor: '#10b981', // Emerald 500
+      fillOpacity: 0.5, // More visible fill
+      dashArray: ''
     };
 
     const drawControl = new L.Control.Draw({
       edit: { featureGroup: drawnItems, remove: true },
       draw: {
-        polygon: { allowIntersection: false, showArea: true, drawError: { color: '#ef4444' }, shapeOptions: drawStyles },
-        rectangle: { shapeOptions: drawStyles },
-        circle: false, polyline: false, marker: false, circlemarker: false
+        // Enforce Polygon as the custom line drawing tool
+        polygon: { 
+            allowIntersection: false, 
+            showArea: true,
+            metric: false, // Imperial Units (Acres/SqFt)
+            feet: true,
+            drawError: { color: '#ef4444' }, 
+            shapeOptions: drawStyles
+        },
+        rectangle: { 
+            shapeOptions: drawStyles,
+            metric: false, // Imperial Units
+            showArea: true
+        },
+        // Explicitly disable everything else
+        circle: false, 
+        polyline: false, 
+        marker: false, 
+        circlemarker: false
       }
     });
     map.addControl(drawControl);
@@ -311,14 +330,51 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     setTimeout(() => { mapInstance.invalidateSize(); }, 200);
   }, [mapInstance, isDarkMode]);
 
-  // 3. Restore Shape
+  // 3. Restore Shape & Add Count Tooltip
   useEffect(() => {
       if (!mapInstance || !drawnItemsRef.current) return;
-      if (searchArea && drawnItemsRef.current.getLayers().length === 0) {
-          const polygon = L.polygon(searchArea, { color: '#10b981', weight: 5, opacity: 1, fillColor: '#10b981', fillOpacity: 0.4 });
+      
+      const layers = drawnItemsRef.current.getLayers();
+      
+      // If we have a search area but no visual layer (e.g. after remount), restore it
+      if (searchArea && layers.length === 0) {
+          const polygon = L.polygon(searchArea, { 
+            color: '#059669', 
+            weight: 6, 
+            opacity: 1, 
+            fillColor: '#10b981', 
+            fillOpacity: 0.5 
+          });
           drawnItemsRef.current.addLayer(polygon);
       }
-  }, [mapInstance, searchArea]);
+      
+      // Update Tooltip with Dynamic Count & Area
+      if (searchArea && layers.length > 0) {
+          const layer = layers[0];
+          
+          // Calculate Area in Acres (approx)
+          // Leaflet Draw GeometryUtil usually available, if not we fallback
+          let areaText = "";
+          if (L.GeometryUtil) {
+             const areaSqMeters = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
+             const areaAcres = (areaSqMeters * 0.000247105).toFixed(2);
+             areaText = `${areaAcres} Acres`;
+          }
+
+          const count = filteredInventory.length;
+          
+          // Bind/Update Tooltip
+          layer.unbindTooltip();
+          layer.bindTooltip(
+              `<div class="text-center">
+                 <div class="font-bold text-emerald-700">${count} Properties Found</div>
+                 ${areaText ? `<div class="text-xs text-slate-500">${areaText}</div>` : ''}
+               </div>`, 
+              { permanent: true, direction: 'center', className: 'bg-white/90 border border-emerald-500 text-sm p-2 rounded shadow-lg' }
+          ).openTooltip();
+      }
+      
+  }, [mapInstance, searchArea, filteredInventory.length]);
 
   // 4. Update Markers
   useEffect(() => {
@@ -498,7 +554,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
             </div>
 
             {/* Filtered Results List */}
-            <div className="flex-1 overflow-y-auto p-4 bg-slate-50 dark:bg-slate-950">
+            <div className="flex-1 overflow-y-auto p-4 bg-slate-50 dark:bg-slate-900">
                 <div className="flex justify-between items-center mb-4 px-2">
                     <span className="text-sm text-slate-500 font-medium">{filteredInventory.length} Properties Found</span>
                     {searchArea && (

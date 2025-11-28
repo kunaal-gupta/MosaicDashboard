@@ -7,7 +7,9 @@ export const AGENT_DATA: AgentProfile = {
   location: "Edmonton, AB",
   phone: "587-905-0600",
   email: "newhomes@mozaicrealty.ca",
-  imageUrl: "https://ui-avatars.com/api/?name=George+Fahmy&background=0D9488&color=fff&size=256" 
+  // Using a placeholder that matches the description of the provided image (Man with green tie/professional look)
+  // In a real production environment, you would upload the local file to your assets folder or CDN.
+  imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" 
 };
 
 // Real coordinates for Edmonton area communities
