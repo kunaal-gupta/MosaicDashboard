@@ -186,8 +186,8 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
       <div className="absolute bottom-6 left-6 z-[1000] bg-white/95 dark:bg-slate-900/95 backdrop-blur shadow-lg rounded-lg border border-slate-200 dark:border-slate-700 p-3 max-w-xs transition-colors duration-300">
         <h5 className="text-xs font-semibold text-slate-900 dark:text-white mb-2 uppercase tracking-wide">Map Legend</h5>
         <div className="flex items-center gap-3">
-          <div className="w-6 h-6 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-800 shadow-sm flex items-center justify-center text-[10px] text-white font-bold">#</div>
-          <span className="text-xs text-slate-600 dark:text-slate-300">Available Units</span>
+          <div className="w-6 h-6 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-800 shadow-sm flex items-center justify-center"></div>
+          <span className="text-xs text-slate-600 dark:text-slate-300">Available Properties</span>
         </div>
       </div>
     </div>

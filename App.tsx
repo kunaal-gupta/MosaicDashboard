@@ -6,7 +6,7 @@ import { InventoryDetail } from './components/InventoryDetail';
 import { SearchFilterView } from './components/SearchFilterView';
 import { Terms } from './components/Terms';
 import { ViewMode, Community } from './types';
-import { COMMUNITIES } from './constants';
+import { COMMUNITIES, AGENT_DATA } from './constants';
 
 const App: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
@@ -151,9 +151,12 @@ const App: React.FC = () => {
                     <p className="text-emerald-100 text-sm mb-4 relative z-10">
                       Schedule a private viewing with George today.
                     </p>
-                    <button className="w-full bg-white text-emerald-700 font-bold py-3 rounded-lg hover:bg-emerald-50 transition-colors shadow-sm relative z-10 hover:shadow-md active:scale-95">
+                    <a 
+                      href={`tel:${AGENT_DATA.phone}`} 
+                      className="block w-full bg-white text-emerald-700 font-bold py-3 rounded-lg hover:bg-emerald-50 transition-colors shadow-sm relative z-10 hover:shadow-md active:scale-95 text-center"
+                    >
                       Book Appointment
-                    </button>
+                    </a>
                   </div>
                 </div>
 

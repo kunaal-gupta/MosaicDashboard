@@ -28,6 +28,12 @@ const AreaIcon = () => (
   </svg>
 );
 
+const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) => (
+  <svg className={`w-3 h-3 ml-1 transition-all transform ${active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100'} ${active && direction === 'desc' ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+  </svg>
+);
+
 // --- Animated SVG Pie Chart ---
 const StatusPieChart = ({ data }: { data: { label: string; value: number; color: string }[] }) => {
   const total = data.reduce((acc, item) => acc + item.value, 0);
@@ -157,6 +163,8 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         </td>
         <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.model}</td>
         <td className="p-4 text-slate-600 dark:text-slate-300">{item.type}</td>
+        {/* Garage Type moved to main row */}
+        <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType}</td>
         <td className="p-4 font-semibold text-slate-900 dark:text-white">{item.price}</td>
         <td className="p-4">
           <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -176,7 +184,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
       {/* Expanded Detail Row */}
       {isOpen && (
         <tr className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-700">
-          <td colSpan={7} className="p-0">
+          <td colSpan={8} className="p-0">
             <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-8 animate-slide-up">
               {/* Column 1: Property Details */}
               <div className="space-y-4">
@@ -185,8 +193,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                    <div className="text-slate-500 dark:text-slate-400">Interior</div>
                    <div className="font-medium text-slate-900 dark:text-white">{item.interior}</div>
                    
-                   <div className="text-slate-500 dark:text-slate-400">Garage</div>
-                   <div className="font-medium text-slate-900 dark:text-white">{item.garageType}</div>
+                   {/* Garage removed from here */}
                    
                    <div className="text-slate-500 dark:text-slate-400">Side Entry</div>
                    <div className="font-medium text-slate-900 dark:text-white">{item.sideEntry}</div>
@@ -246,7 +253,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
 };
 
 // --- Sorting Types ---
-type SortKey = 'status' | 'address' | 'model' | 'type' | 'price' | 'sqft';
+type SortKey = 'status' | 'address' | 'model' | 'type' | 'garageType' | 'price' | 'sqft';
 interface SortConfig {
   key: SortKey;
   direction: 'asc' | 'desc';
@@ -332,6 +339,10 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                 case 'type':
                     aValue = a.type.toLowerCase();
                     bValue = b.type.toLowerCase();
+                    break;
+                case 'garageType':
+                    aValue = a.garageType.toLowerCase();
+                    bValue = b.garageType.toLowerCase();
                     break;
                 default:
                     return 0;
@@ -510,25 +521,6 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     } finally {
         setIsGeneratingPdf(false);
     }
-  };
-
-  const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) => {
-    if (!active) {
-        return (
-            <svg className="w-4 h-4 text-slate-300 opacity-0 group-hover:opacity-50 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
-            </svg>
-        );
-    }
-    return direction === 'asc' ? (
-        <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
-        </svg>
-    ) : (
-        <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4h13M3 8h9m-9 4h5m4 0v12m0 0l4-4m-4 4l-4-4" />
-        </svg>
-    );
   };
 
   const renderSortableHeader = (label: string, sortKey: SortKey, alignRight = false) => (
@@ -711,6 +703,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                             {renderSortableHeader('Address', 'address')}
                             {renderSortableHeader('Model', 'model')}
                             {renderSortableHeader('Type', 'type')}
+                            {renderSortableHeader('Garage', 'garageType')}
                             {renderSortableHeader('Price', 'price')}
                             {renderSortableHeader('Specs (SqFt)', 'sqft')}
                         </tr>
