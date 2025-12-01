@@ -44,23 +44,35 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
         iconAnchor: [16, 16]
       });
 
-      // Tooltip Content (Show on Hover)
+      // Tooltip Content (Styled Professional Card)
       const tooltipContent = `
-        <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden shadow-xl border border-slate-100 dark:border-slate-700 min-w-[200px]">
-          <div class="bg-slate-900 dark:bg-black text-white p-3">
-            <h4 class="font-semibold text-sm font-serif">${c.name}</h4>
-            <p class="text-xs text-slate-300 font-medium">${c.type}</p>
+        <div class="font-sans bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-700 min-w-[240px] transform transition-all">
+          <div class="relative bg-slate-950 p-4 border-b border-slate-800">
+            <div class="flex justify-between items-start">
+              <div>
+                <h4 class="text-lg font-bold text-white font-serif tracking-tight leading-snug mb-1">${c.name}</h4>
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-white/10 text-slate-300 border border-white/10">
+                    ${c.type}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
-          <div class="p-3 bg-white dark:bg-slate-800">
-            <div class="flex justify-between items-center mb-2">
-              <span class="text-xs text-slate-500 dark:text-slate-400">Starting From</span>
-              <span class="font-semibold text-emerald-600 dark:text-emerald-400">${c.minPrice}</span>
+          <div class="p-4 bg-white dark:bg-slate-900">
+            <div class="flex justify-between items-end mb-1">
+              <div>
+                <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-1">Starting From</p>
+                <p class="text-xl font-bold text-emerald-600 dark:text-emerald-400 font-serif leading-none tracking-tight">${c.minPrice}</p>
+              </div>
+              <div class="text-right">
+                <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-1">Inventory</p>
+                <div class="flex items-baseline justify-end gap-1">
+                   <span class="text-xl font-bold text-slate-900 dark:text-white leading-none">${c.inventoryCount}</span>
+                   <span class="text-[10px] font-medium text-slate-500">Units</span>
+                </div>
+              </div>
             </div>
-            <div class="flex justify-between items-center border-t border-slate-100 dark:border-slate-700 pt-2 mt-1">
-              <span class="text-xs text-slate-500 dark:text-slate-400">Available</span>
-              <span class="text-xs font-semibold bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">${c.inventoryCount} Units</span>
-            </div>
-            <div class="mt-2 text-[10px] text-slate-400 text-center italic">Click to view inventory</div>
           </div>
         </div>
       `;
@@ -68,12 +80,12 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
       const marker = L.marker([c.lat, c.lng], { icon: icon })
         .addTo(map);
 
-      // Bind Tooltip for Hover
+      // Bind Tooltip for Hover (No Click Required)
       marker.bindTooltip(tooltipContent, {
         direction: 'top',
-        offset: [0, -12],
+        offset: [0, -16],
         opacity: 1,
-        className: 'leaflet-tooltip-custom' // We can target this class if needed, or rely on inner HTML styles
+        className: 'leaflet-tooltip-custom' // Targets the CSS added to index.html
       });
 
       // Navigate on Click
@@ -88,7 +100,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
         mapInstanceRef.current = null;
       }
     };
-  }, [onSelectCommunity]); // Added onSelectCommunity as dependency
+  }, [onSelectCommunity]);
 
   // Handle Theme Switching for Tiles
   useEffect(() => {

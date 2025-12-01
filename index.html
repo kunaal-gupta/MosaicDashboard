@@ -155,7 +155,17 @@
         z-index: 1000;
       }
       
-      /* Custom Popup Styles */
+      /* Custom Tooltip/Popup Styles - Remove default Leaflet box */
+      .leaflet-tooltip-custom {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      .leaflet-tooltip-custom:before {
+        display: none !important;
+      }
+
       .leaflet-popup-content-wrapper {
         border-radius: 12px;
         padding: 0;
