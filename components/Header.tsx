@@ -11,7 +11,7 @@ export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavig
 
   return (
     <header className="bg-white dark:bg-slate-900 shadow-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
           <div className="flex items-center cursor-pointer" onClick={() => onNavigate && onNavigate('HOME')}>
             <div className="flex-shrink-0 flex items-center gap-2">

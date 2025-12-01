@@ -542,7 +542,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       {/* Top Navigation Bar */}
       <div className="bg-white/95 backdrop-blur dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30 transition-all">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button 
                     onClick={onBack}
@@ -589,7 +589,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         
         {/* Collapsible Filter Panel */}
         <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-80 opacity-100' : 'max-h-0 opacity-0'}`}>
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                 {/* Search */}
                 <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Search</label>
@@ -659,7 +659,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

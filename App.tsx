@@ -107,7 +107,7 @@ const App: React.FC = () => {
           ) : selectedCommunity ? (
             <InventoryDetail community={selectedCommunity} onBack={handleBackToDashboard} />
           ) : (
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
               {/* Page Title Section */}
               <div className="mb-8 animate-fade-in">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -137,12 +137,12 @@ const App: React.FC = () => {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                 
                 {/* Left Column (Agent & Terms) */}
-                <div className="lg:col-span-4 space-y-6 order-last lg:order-first animate-slide-up delay-300">
+                <div className="lg:col-span-4 space-y-6 order-last lg:order-first animate-slide-up delay-300 flex flex-col h-full">
                   <AgentCard />
                   <Terms />
                   
-                  {/* Quick Action Banner */}
-                  <div className="group bg-gradient-to-br from-emerald-600 to-teal-800 rounded-xl p-6 text-white shadow-lg relative overflow-hidden transition-all hover:shadow-2xl hover:scale-[1.02]">
+                  {/* Quick Action Banner - Pushes to bottom if flex */}
+                  <div className="group bg-gradient-to-br from-emerald-600 to-teal-800 rounded-xl p-6 text-white shadow-lg relative overflow-hidden transition-all hover:shadow-2xl hover:scale-[1.02] mt-auto">
                     {/* Abstract decorative circle */}
                     <div className="absolute -top-10 -right-10 w-40 h-40 bg-white opacity-10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700"></div>
                     <div className="absolute inset-0 bg-white/20 skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
@@ -161,8 +161,8 @@ const App: React.FC = () => {
                 </div>
 
                 {/* Right Column (Map/List) */}
-                <div className="lg:col-span-8 space-y-6 animate-slide-up delay-200">
-                  <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md">
+                <div className="lg:col-span-8 space-y-6 animate-slide-up delay-200 flex flex-col h-full">
+                  <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-grow h-full">
                     {viewMode === ViewMode.MAP ? (
                       <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} />
                     ) : (
@@ -224,7 +224,7 @@ const App: React.FC = () => {
 
         {/* Footer */}
         <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 mt-12 transition-colors duration-300">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
               <p className="text-slate-500 dark:text-slate-400 text-sm">© 2025 Mozaic Realty Group. All rights reserved.</p>
               <div className="flex gap-6 text-sm text-slate-500 dark:text-slate-400">
