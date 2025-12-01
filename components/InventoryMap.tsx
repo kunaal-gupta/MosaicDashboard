@@ -29,18 +29,10 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
     L.control.zoom({ position: 'topright' }).addTo(map);
     mapInstanceRef.current = map;
 
-    // Expose select function to global scope so popup button can call it
-    (window as any).selectCommunity = (id: string) => {
-      const community = COMMUNITIES.find(c => c.id === id);
-      if (community) {
-        onSelectCommunity(community);
-      }
-    };
-
     // Add Markers
     COMMUNITIES.forEach((c: Community) => {
       const markerHtml = `
-        <div class="marker-pin h-8 w-8 text-xs font-semibold">
+        <div class="marker-pin h-8 w-8 text-xs font-semibold cursor-pointer">
           ${c.inventoryCount}
         </div>
       `;
@@ -52,9 +44,9 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
         iconAnchor: [16, 16]
       });
 
-      // Popup Content
-      const popupContent = `
-        <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden">
+      // Tooltip Content (Show on Hover)
+      const tooltipContent = `
+        <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden shadow-xl border border-slate-100 dark:border-slate-700 min-w-[200px]">
           <div class="bg-slate-900 dark:bg-black text-white p-3">
             <h4 class="font-semibold text-sm font-serif">${c.name}</h4>
             <p class="text-xs text-slate-300 font-medium">${c.type}</p>
@@ -68,22 +60,26 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
               <span class="text-xs text-slate-500 dark:text-slate-400">Available</span>
               <span class="text-xs font-semibold bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">${c.inventoryCount} Units</span>
             </div>
-            <button 
-              onclick="window.selectCommunity('${c.id}')"
-              class="w-full mt-3 bg-slate-100 dark:bg-slate-700 hover:bg-emerald-50 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 hover:text-emerald-700 text-xs font-semibold py-2 rounded transition-colors border border-slate-200 dark:border-slate-600">
-              View Inventory
-            </button>
+            <div class="mt-2 text-[10px] text-slate-400 text-center italic">Click to view inventory</div>
           </div>
         </div>
       `;
 
-      L.marker([c.lat, c.lng], { icon: icon })
-        .bindPopup(popupContent, {
-          closeButton: false,
-          offset: L.point(0, -10),
-          className: isDarkMode ? 'dark-popup' : 'light-popup'
-        })
+      const marker = L.marker([c.lat, c.lng], { icon: icon })
         .addTo(map);
+
+      // Bind Tooltip for Hover
+      marker.bindTooltip(tooltipContent, {
+        direction: 'top',
+        offset: [0, -12],
+        opacity: 1,
+        className: 'leaflet-tooltip-custom' // We can target this class if needed, or rely on inner HTML styles
+      });
+
+      // Navigate on Click
+      marker.on('click', () => {
+        onSelectCommunity(c);
+      });
     });
 
     return () => {
@@ -92,7 +88,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
         mapInstanceRef.current = null;
       }
     };
-  }, []);
+  }, [onSelectCommunity]); // Added onSelectCommunity as dependency
 
   // Handle Theme Switching for Tiles
   useEffect(() => {
