@@ -123,16 +123,6 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
     </svg>
 );
 
-const IconCalendar = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-      <rect x="7" y="14" width="4" height="4" className={accentClass} fill="currentColor" fillOpacity="0.2" stroke="none"/>
-  </svg>
-);
-
 
 // --- Helper Component: Dual Range Slider ---
 const DualRangeSlider: React.FC<{
@@ -240,6 +230,9 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const drawnItemsRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
 
+  // --- UI State ---
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+
   // --- Filter States ---
   // Core
   const [statusFilter, setStatusFilter] = useState<string>('All');
@@ -252,6 +245,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [modelFilter, setModelFilter] = useState('');
   const [possessionFilter, setPossessionFilter] = useState('Any');
+  const [searchTerm, setSearchTerm] = useState('');
   
   // Specific Features
   const [sideEntryFilter, setSideEntryFilter] = useState<string>('Any');
@@ -310,6 +304,12 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   // --- Filtering Logic ---
   const filteredInventory = useMemo(() => {
     return allInventory.filter(item => {
+      // 0. Search Term
+      if (searchTerm) {
+          const lower = searchTerm.toLowerCase();
+          if (!item.address.toLowerCase().includes(lower) && !item.model.toLowerCase().includes(lower)) return false;
+      }
+
       // 1. Price
       const price = parseInt(item.price.replace(/[^0-9]/g, '')) || 0;
       if (price < priceRange[0] || price > priceRange[1]) return false;
@@ -354,7 +354,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       // 10. Possession
       if (possessionFilter !== 'Any') {
           const months = getMonthsToPossession(item.possession);
-          if (months === null) return false; // Exclude TBD/Unknown if strict filter? Or maybe include? Let's exclude.
+          if (months === null) return false;
           
           if (possessionFilter === 'Immediate') {
               if (months > 1) return false;
@@ -378,7 +378,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   }, [
     allInventory, priceRange, statusFilter, selectedTypes, modelFilter, 
     sqftRange, minBeds, minBaths, sideEntryFilter, landscapedFilter, 
-    garageFilter, possessionFilter, searchArea
+    garageFilter, possessionFilter, searchArea, searchTerm
   ]);
 
   // --- Map Effects (Init, Tiles, Drawing, Markers) ---
@@ -650,124 +650,160 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   );
 
   return (
-    <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in">
+    <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in relative">
         
-        {/* LEFT PANEL: FILTERS & LIST */}
-        <div className="w-full h-1/2 lg:h-full lg:w-1/3 flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 z-10 shadow-lg">
-            
-            {/* Filter Header - Scrollable */}
-            <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-y-auto max-h-[65vh]">
-                <h2 className="text-xl font-medium font-serif text-slate-900 dark:text-white mb-6 flex items-center gap-2">
-                    <svg className="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
-                    Advanced Filters
-                </h2>
-                
-                <div className="space-y-8">
-                    
-                    {/* Home Type - New Graphical Cards */}
-                    <div>
-                        <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-3 block">Home Type</label>
-                        <div className="grid grid-cols-1 gap-3">
-                            {renderPropertyTypeCard('Bungalow', IllustrationBungalow)}
-                            {renderPropertyTypeCard('Duplex', IllustrationDuplex)}
-                            {renderPropertyTypeCard('Single Family', IllustrationSingleFamily)}
-                            {renderPropertyTypeCard('Townhouse', IllustrationTownhouse)}
+        {/* MODAL OVERLAY - ADVANCED FILTERS */}
+        {isFilterModalOpen && (
+            <div className="absolute inset-0 z-[3000] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
+                <div className="bg-white dark:bg-slate-900 w-full max-w-4xl max-h-[85vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-scale-in border border-slate-200 dark:border-slate-800">
+                    {/* Modal Header */}
+                    <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
+                         <h2 className="text-xl font-medium font-serif text-slate-900 dark:text-white flex items-center gap-2">
+                            <svg className="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
+                            Advanced Filters
+                        </h2>
+                        <button 
+                            onClick={() => setIsFilterModalOpen(false)}
+                            className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-colors"
+                        >
+                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+
+                    {/* Modal Body - Scrollable */}
+                    <div className="flex-1 overflow-y-auto p-6 space-y-8">
+                         {/* Search */}
+                        <div>
+                             <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-3 block">Keyword Search</label>
+                            <div className="relative">
+                                <input 
+                                    type="text" 
+                                    placeholder="Search by address, model name..." 
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-shadow"
+                                />
+                                <svg className="w-5 h-5 text-slate-400 absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                            </div>
                         </div>
-                    </div>
 
-                    {/* Bed / Bath - New Counter Style */}
-                    <div className="grid grid-cols-2 gap-6">
-                        {renderCounter('Bedrooms', minBeds, setMinBeds, IconBedLarge)}
-                        {renderCounter('Bathrooms', minBaths, setMinBaths, IconBathLarge)}
-                    </div>
-
-                    {/* Price Range - Dual Slider */}
-                    <div>
-                        <label className="text-xs font-semibold text-slate-500 uppercase mb-4 block">Price Range</label>
-                        <div className="px-2">
-                            <DualRangeSlider 
-                                min={300000} max={1200000} value={priceRange} 
-                                onChange={setPriceRange}
-                                formatLabel={(val) => `$${(val/1000).toFixed(0)}k`}
-                            />
+                         {/* Home Type */}
+                         <div>
+                            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-3 block">Home Type</label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {renderPropertyTypeCard('Bungalow', IllustrationBungalow)}
+                                {renderPropertyTypeCard('Duplex', IllustrationDuplex)}
+                                {renderPropertyTypeCard('Single Family', IllustrationSingleFamily)}
+                                {renderPropertyTypeCard('Townhouse', IllustrationTownhouse)}
+                            </div>
                         </div>
-                    </div>
 
-                     {/* Possession - New Segmented Control */}
-                    <div>
-                        <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Possession</label>
-                        <div className="grid grid-cols-2 gap-2">
-                            {[
-                                { id: 'Any', label: 'Any' },
-                                { id: 'Immediate', label: 'Immediate' },
-                                { id: 'ShortTerm', label: '< 6 Months' },
-                                { id: 'MediumTerm', label: '6-12 Months' },
-                                { id: 'LongTerm', label: '12+ Months' },
-                            ].map((opt) => (
-                                <button
-                                    key={opt.id}
-                                    onClick={() => setPossessionFilter(opt.id)}
-                                    className={`py-2 px-3 rounded-md text-xs font-medium border transition-all ${
-                                        possessionFilter === opt.id 
-                                            ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-500 text-emerald-700 dark:text-emerald-400' 
-                                            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-300'
-                                    }`}
+                        {/* Bed / Bath */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            {renderCounter('Bedrooms', minBeds, setMinBeds, IconBedLarge)}
+                            {renderCounter('Bathrooms', minBaths, setMinBaths, IconBathLarge)}
+                        </div>
+
+                        {/* Price Range */}
+                        <div>
+                            <label className="text-xs font-semibold text-slate-500 uppercase mb-4 block">Price Range</label>
+                            <div className="px-2">
+                                <DualRangeSlider 
+                                    min={300000} max={1200000} value={priceRange} 
+                                    onChange={setPriceRange}
+                                    formatLabel={(val) => `$${(val/1000).toFixed(0)}k`}
+                                />
+                            </div>
+                        </div>
+
+                        {/* Status, Model, Possession */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                            <div>
+                                <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Status</label>
+                                <select 
+                                    value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
+                                    className="w-full p-2.5 border rounded-lg bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors"
                                 >
-                                    {opt.label}
-                                </button>
-                            ))}
+                                    <option value="All">All Statuses</option>
+                                    <option value="Available">Available</option>
+                                    <option value="Pending">Pending</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Model</label>
+                                <select 
+                                    value={modelFilter} onChange={(e) => setModelFilter(e.target.value)}
+                                    className="w-full p-2.5 border rounded-lg bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors"
+                                >
+                                    <option value="">Any Model</option>
+                                    {uniqueModels.map(model => (
+                                        <option key={model} value={model}>{model}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Possession</label>
+                                <div className="grid grid-cols-1 gap-2">
+                                    <select
+                                        value={possessionFilter} onChange={(e) => setPossessionFilter(e.target.value)}
+                                         className="w-full p-2.5 border rounded-lg bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors"
+                                    >
+                                        <option value="Any">Any Time</option>
+                                        <option value="Immediate">Immediate</option>
+                                        <option value="ShortTerm">&lt; 6 Months</option>
+                                        <option value="MediumTerm">6-12 Months</option>
+                                        <option value="LongTerm">12+ Months</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    
-                    {/* Status & Model */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Status</label>
-                            <select 
-                                value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
-                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none focus:border-emerald-500 transition-colors"
-                            >
-                                <option value="All">All Statuses</option>
-                                <option value="Available">Available</option>
-                                <option value="Pending">Pending</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Model</label>
-                            <select 
-                                value={modelFilter} onChange={(e) => setModelFilter(e.target.value)}
-                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none focus:border-emerald-500 transition-colors"
-                            >
-                                <option value="">Any Model</option>
-                                {uniqueModels.map(model => (
-                                    <option key={model} value={model}>{model}</option>
-                                ))}
-                            </select>
+
+                         {/* Detailed Features */}
+                        <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Additional Features</p>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                                {renderIconToggle('Side Entry', sideEntryFilter, setSideEntryFilter, IconDoor)}
+                                {renderIconToggle('Landscaped', landscapedFilter, setLandscapedFilter, IconTree)}
+                                {/* Add Garage filter toggle just for completeness if needed, or keep simpler */}
+                            </div>
                         </div>
                     </div>
 
-                    {/* Detailed Features - Icon Toggle Style */}
-                    <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Additional Features</p>
-                        <div className="grid grid-cols-2 gap-4">
-                            {renderIconToggle('Side Entry', sideEntryFilter, setSideEntryFilter, IconDoor)}
-                            {renderIconToggle('Landscaped', landscapedFilter, setLandscapedFilter, IconTree)}
-                        </div>
+                    {/* Modal Footer - Submit */}
+                    <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex justify-center">
+                         <button 
+                            onClick={() => setIsFilterModalOpen(false)}
+                            className="w-full sm:w-auto px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg shadow-emerald-600/20 transform active:scale-95 transition-all flex items-center justify-center gap-2"
+                         >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                            Show {filteredInventory.length} Properties
+                         </button>
                     </div>
-
                 </div>
             </div>
+        )}
 
-            {/* Filtered Results List */}
+        {/* LEFT PANEL: RESULTS LIST ONLY */}
+        <div className="w-full h-1/2 lg:h-full lg:w-1/3 flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 z-10 shadow-lg">
+            {/* Header for List */}
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex justify-between items-center">
+                 <h2 className="text-lg font-medium font-serif text-slate-900 dark:text-white">Search Results</h2>
+                 <span className="text-xs font-bold bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded text-slate-500 dark:text-slate-400">{filteredInventory.length} Found</span>
+            </div>
+
+            {/* List Content */}
             <div className="flex-1 overflow-y-auto p-4 bg-slate-50 dark:bg-slate-900">
-                <div className="flex justify-between items-center mb-4 px-2">
-                    <span className="text-sm text-slate-500 font-medium">{filteredInventory.length} Properties Found</span>
-                    {searchArea && (
-                        <button onClick={() => { setSearchArea(null); drawnItemsRef.current?.clearLayers(); }} className="text-xs text-red-500 hover:underline flex items-center">
-                            <svg className="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg> Clear Map
+                {searchArea && (
+                     <div className="mb-4 flex justify-between items-center bg-emerald-50 dark:bg-emerald-900/20 p-3 rounded-lg border border-emerald-100 dark:border-emerald-800">
+                        <span className="text-xs text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1">
+                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                             Filtering by Map Area
+                        </span>
+                        <button onClick={() => { setSearchArea(null); drawnItemsRef.current?.clearLayers(); }} className="text-xs text-red-500 hover:text-red-700 font-bold">
+                            Clear
                         </button>
-                    )}
-                </div>
+                    </div>
+                )}
                 
                 <div className="space-y-3 pb-8">
                     {filteredInventory.length > 0 ? filteredInventory.map(item => (
@@ -793,21 +829,41 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                             </div>
                         </div>
                     )) : (
-                        <div className="text-center py-10">
-                            <p className="text-slate-400 text-sm">No properties found.</p>
+                        <div className="text-center py-10 flex flex-col items-center">
+                            <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4 text-slate-400">
+                                <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                            </div>
+                            <h3 className="text-slate-900 dark:text-white font-medium mb-1">No properties found</h3>
+                            <p className="text-slate-400 text-sm mb-4">Try adjusting your filters or search area.</p>
+                            <button onClick={() => setIsFilterModalOpen(true)} className="text-emerald-600 font-medium text-sm hover:underline">Open Filters</button>
                         </div>
                     )}
                 </div>
             </div>
         </div>
 
-        {/* RIGHT PANEL: MAP */}
+        {/* RIGHT PANEL: MAP & FAB */}
         <div className="w-full h-1/2 lg:h-full lg:w-2/3 relative border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800">
             <div ref={mapContainerRef} className="absolute inset-0 z-0 bg-slate-100 dark:bg-slate-900" />
             <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-[1000] bg-white/90 dark:bg-slate-900/90 backdrop-blur px-4 py-2 rounded-full shadow-lg border border-slate-200 dark:border-slate-700 flex items-center gap-2 pointer-events-none">
                  <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Draw on map to filter</span>
             </div>
+
+            {/* FLOATING ACTION BUTTON (FAB) FOR FILTERS */}
+            <button 
+                onClick={() => setIsFilterModalOpen(true)}
+                className="absolute bottom-8 right-8 z-[2000] w-16 h-16 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-2xl flex items-center justify-center transition-transform hover:scale-105 active:scale-95 group"
+                title="Open Filters"
+            >
+                <div className="relative">
+                    <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
+                    {/* Badge if filters are active */}
+                    {(priceRange[0] > 300000 || priceRange[1] < 1200000 || statusFilter !== 'All' || selectedTypes.length > 0 || minBeds > 0) && (
+                        <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-emerald-600"></span>
+                    )}
+                </div>
+            </button>
         </div>
     </div>
   );
