@@ -6,7 +6,7 @@ import { InventoryDetail } from './components/InventoryDetail';
 import { SearchFilterView } from './components/SearchFilterView';
 import { Terms } from './components/Terms';
 import { ViewMode, Community } from './types';
-import { COMMUNITIES, AGENT_DATA } from './constants';
+import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA } from './constants';
 
 const App: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
@@ -19,6 +19,20 @@ const App: React.FC = () => {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
 
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
+
+  // Helper to calculate accurate minimum price from inventory data
+  const getDynamicMinPrice = (communityId: string, fallback: string) => {
+    const inventory = INVENTORY_DATA[communityId];
+    if (!inventory || inventory.length === 0) return fallback;
+    
+    // Extract numeric values from price strings like "$483,700.00"
+    const prices = inventory.map(item => parseInt(item.price.replace(/[^0-9]/g, ''))).filter(p => !isNaN(p));
+    
+    if (prices.length === 0) return fallback;
+    
+    const min = Math.min(...prices);
+    return `$${min.toLocaleString()}`;
+  };
 
   // Filter and Sort Logic for Dashboard
   const filteredCommunities = useMemo(() => {
@@ -37,9 +51,9 @@ const App: React.FC = () => {
         case 'inventory':
           return b.inventoryCount - a.inventoryCount;
         case 'price':
-          // Extract numeric value from strings like "$650k" -> 650
-          const priceA = parseInt(a.minPrice?.replace(/[^0-9]/g, '') || '0');
-          const priceB = parseInt(b.minPrice?.replace(/[^0-9]/g, '') || '0');
+          // Use dynamic price for sorting
+          const priceA = parseInt(getDynamicMinPrice(a.id, '0').replace(/[^0-9]/g, ''));
+          const priceB = parseInt(getDynamicMinPrice(b.id, '0').replace(/[^0-9]/g, ''));
           return priceA - priceB;
         default:
           return 0;
@@ -72,33 +86,84 @@ const App: React.FC = () => {
      }
   };
 
-  // Helper for list view with staggered animation
-  const CommunityListItem: React.FC<{ community: Community; index: number }> = ({ community, index }) => (
-    <div 
-        className="flex items-center justify-between p-4 hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100 dark:border-slate-700 last:border-0 transition-all duration-200 group cursor-pointer animate-slide-up hover:pl-6" 
-        style={{ animationDelay: `${index * 50}ms` }}
-        onClick={() => handleSelectCommunity(community)}
-    >
-      <div>
-        <h4 className="font-medium font-serif text-slate-800 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{community.name}</h4>
-        <p className="text-xs text-slate-500 dark:text-slate-400">{community.type}</p>
+  // Icons for Community Types
+  const CommunityIcon = ({ type }: { type: string }) => {
+    if (type === 'Estate') {
+      return (
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+        </svg>
+      );
+    }
+    if (type === 'Duplex' || type === 'Townhouse') {
+      return (
+         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+         </svg>
+      );
+    }
+    // Default / Single Family
+    return (
+      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+      </svg>
+    );
+  };
+
+  // Revamped List Item Component
+  const CommunityListItem: React.FC<{ community: Community; index: number }> = ({ community, index }) => {
+    const realMinPrice = getDynamicMinPrice(community.id, community.minPrice || '$0');
+    
+    return (
+      <div 
+          className="relative group p-5 mb-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-lg hover:shadow-emerald-500/10 transition-all duration-300 cursor-pointer animate-slide-up" 
+          style={{ animationDelay: `${index * 50}ms` }}
+          onClick={() => handleSelectCommunity(community)}
+      >
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          
+          <div className="flex items-center gap-4">
+            {/* Icon Box */}
+            <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-700/50 flex items-center justify-center text-slate-400 group-hover:bg-emerald-500 group-hover:text-white transition-colors duration-300">
+                <CommunityIcon type={community.type} />
+            </div>
+            
+            {/* Text Info */}
+            <div>
+              <h4 className="font-bold font-serif text-lg text-slate-800 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">
+                {community.name}
+              </h4>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 group-hover:text-slate-500 dark:group-hover:text-slate-400">
+                {community.type}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-6 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 border-slate-100 dark:border-slate-700 pt-3 sm:pt-0 mt-2 sm:mt-0">
+             {/* Stats */}
+             <div className="text-right">
+                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-0.5">Starting From</p>
+                 <p className="font-bold text-lg text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                    {realMinPrice}
+                 </p>
+             </div>
+
+             <div className="flex items-center gap-3">
+                 <div className="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 font-bold px-3 py-1.5 rounded-lg text-sm border border-emerald-100 dark:border-emerald-900/50">
+                    {community.inventoryCount} Units
+                 </div>
+                 
+                 <div className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-400 group-hover:border-emerald-500 group-hover:text-emerald-500 transition-all">
+                    <svg className="w-4 h-4 transform group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                    </svg>
+                 </div>
+             </div>
+          </div>
+        </div>
       </div>
-      <div className="flex items-center gap-4">
-         <div className="text-right">
-             <p className="text-xs text-slate-400 dark:text-slate-500">From</p>
-             <p className="font-medium text-slate-700 dark:text-slate-300">{community.minPrice}</p>
-         </div>
-         <div className="bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 font-semibold py-1 px-3 rounded-full text-sm group-hover:scale-110 transition-transform">
-            {community.inventoryCount}
-         </div>
-         <button className="text-slate-300 dark:text-slate-600 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-1 transition-all">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-            </svg>
-         </button>
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className={isDarkMode ? 'dark' : ''}>
@@ -198,54 +263,69 @@ const App: React.FC = () => {
                            </div>
                        </div>
                    ) : (
-                       /* List View - Full Height */
-                       <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-grow h-full min-h-[600px]">
-                           <div className="divide-y divide-slate-100 dark:divide-slate-700 h-full overflow-y-auto">
-                                <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4 sticky top-0 z-10 backdrop-blur-md bg-opacity-90">
-                                    <div className="flex items-center gap-4 w-full sm:w-auto">
-                                        <h3 className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">Communities</h3>
-                                        <span className="text-xs bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 px-2 py-1 rounded text-slate-500 dark:text-slate-300 whitespace-nowrap">
-                                        {filteredCommunities.length} results
+                       /* List View - Full Height Container */
+                       <div className="h-full flex flex-col">
+                           <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex-grow flex flex-col min-h-[600px]">
+                               {/* Filter Header */}
+                               <div className="p-6 border-b border-slate-100 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 backdrop-blur sticky top-0 z-10 flex flex-col md:flex-row justify-between items-center gap-4">
+                                    <div className="flex items-center gap-3">
+                                        <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">All Communities</h2>
+                                        <span className="bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 text-xs font-bold px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/50">
+                                            {filteredCommunities.length} Found
                                         </span>
                                     </div>
                                     
-                                    <div className="flex gap-2 w-full sm:w-auto">
-                                        <select 
-                                            value={filterType}
-                                            onChange={(e) => setFilterType(e.target.value)}
-                                            className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-shadow"
-                                        >
-                                            <option value="All">All Types</option>
-                                            <option value="Single Family">Single Family</option>
-                                            <option value="Townhouse">Townhouse</option>
-                                            <option value="Duplex">Duplex</option>
-                                            <option value="Estate">Estate</option>
-                                        </select>
+                                    <div className="flex items-center gap-3 w-full md:w-auto">
+                                        <div className="relative group">
+                                            <select 
+                                                value={filterType}
+                                                onChange={(e) => setFilterType(e.target.value)}
+                                                className="appearance-none pl-3 pr-8 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer hover:bg-white dark:hover:bg-slate-700 transition-colors"
+                                            >
+                                                <option value="All">All Types</option>
+                                                <option value="Single Family">Single Family</option>
+                                                <option value="Townhouse">Townhouse</option>
+                                                <option value="Duplex">Duplex</option>
+                                                <option value="Estate">Estate</option>
+                                            </select>
+                                            <svg className="w-4 h-4 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                                        </div>
                                         
-                                        <select 
-                                            value={sortBy}
-                                            onChange={(e) => setSortBy(e.target.value)}
-                                            className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-shadow"
-                                        >
-                                            <option value="name">Name (A-Z)</option>
-                                            <option value="inventory">Inventory</option>
-                                            <option value="price">Price (Low-High)</option>
-                                        </select>
+                                        <div className="relative group">
+                                            <select 
+                                                value={sortBy}
+                                                onChange={(e) => setSortBy(e.target.value)}
+                                                className="appearance-none pl-3 pr-8 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer hover:bg-white dark:hover:bg-slate-700 transition-colors"
+                                            >
+                                                <option value="name">Name (A-Z)</option>
+                                                <option value="inventory">Inventory Count</option>
+                                                <option value="price">Starting Price</option>
+                                            </select>
+                                            <svg className="w-4 h-4 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" /></svg>
+                                        </div>
                                     </div>
-                                </div>
-                                {filteredCommunities.length > 0 ? (
-                                    filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />)
-                                ) : (
-                                    <div className="p-12 text-center">
-                                        <p className="text-slate-500 dark:text-slate-400">No communities match your filters.</p>
-                                        <button 
-                                            onClick={() => {setFilterType('All'); setSortBy('name');}}
-                                            className="mt-2 text-emerald-600 dark:text-emerald-400 text-sm font-medium hover:underline"
-                                        >
-                                            Clear filters
-                                        </button>
-                                    </div>
-                                )}
+                               </div>
+
+                               {/* Scrollable List */}
+                               <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50/50 dark:bg-slate-900/50 custom-scrollbar">
+                                    {filteredCommunities.length > 0 ? (
+                                        filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />)
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center h-64 text-center">
+                                            <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4">
+                                                <svg className="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                            </div>
+                                            <p className="text-slate-900 dark:text-white font-medium">No communities found</p>
+                                            <p className="text-slate-500 text-sm mt-1">Try adjusting your filters.</p>
+                                            <button 
+                                                onClick={() => {setFilterType('All'); setSortBy('name');}}
+                                                className="mt-4 text-emerald-600 dark:text-emerald-400 text-sm font-bold hover:underline uppercase tracking-wide"
+                                            >
+                                                Clear all filters
+                                            </button>
+                                        </div>
+                                    )}
+                               </div>
                            </div>
                        </div>
                    )}
