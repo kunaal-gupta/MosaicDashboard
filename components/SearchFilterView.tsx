@@ -224,6 +224,9 @@ const DualRangeSlider: React.FC<{
   );
 };
 
+// --- CONSTANTS FOR STYLING ---
+const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
+
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
@@ -583,7 +586,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
             <div className={`w-14 h-10 flex items-center justify-center rounded-lg ${isSelected ? 'bg-white/80 dark:bg-slate-800' : 'bg-slate-100 dark:bg-slate-700/50'}`}>
                 <Icon className={`w-8 h-8 ${isSelected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`} accentClass={isSelected ? 'text-emerald-400' : 'text-amber-400'} />
             </div>
-            <span className={`font-medium ${isSelected ? 'text-emerald-900 dark:text-emerald-100' : 'text-slate-700 dark:text-slate-200'}`}>
+            <span className={`font-medium text-sm ${isSelected ? 'text-emerald-900 dark:text-emerald-100' : 'text-slate-700 dark:text-slate-200'}`}>
                 {type}
             </span>
         </div>
@@ -600,7 +603,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
   const renderCounter = (label: string, value: number, onChange: (val: number) => void, Icon: React.ElementType) => (
     <div>
-        <label className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-3 block">{label}</label>
+        <label className={SECTION_LABEL_CLASS}>{label}</label>
         <div className="flex items-center gap-4">
             <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-400 shadow-sm">
                  <Icon className="w-8 h-8" accentClass="text-amber-400" />
@@ -629,7 +632,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
   const renderIconToggle = (label: string, value: string, onChange: (val: string) => void, Icon: React.ElementType) => (
       <div>
-          <label className="text-[10px] font-semibold text-slate-500 uppercase mb-2 block">{label}</label>
+          <label className={SECTION_LABEL_CLASS}>{label}</label>
           <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-1 gap-1">
               {['Any', 'Yes', 'No'].map((opt) => (
                   <button
@@ -657,9 +660,11 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
             <div className="absolute inset-0 z-[3000] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade-in">
                 <div className="bg-white dark:bg-slate-900 w-full max-w-4xl max-h-[85vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-scale-in border border-slate-200 dark:border-slate-800">
                     {/* Modal Header */}
-                    <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
-                         <h2 className="text-xl font-medium font-serif text-slate-900 dark:text-white flex items-center gap-2">
-                            <svg className="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
+                    <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900">
+                         <h2 className="text-2xl font-semibold font-serif text-slate-900 dark:text-white flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
+                            </div>
                             Advanced Filters
                         </h2>
                         <button 
@@ -671,10 +676,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                     </div>
 
                     {/* Modal Body - Scrollable */}
-                    <div className="flex-1 overflow-y-auto p-6 space-y-8">
+                    <div className="flex-1 overflow-y-auto p-8 space-y-8">
                          {/* Search */}
                         <div>
-                             <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-3 block">Keyword Search</label>
+                             <label className={SECTION_LABEL_CLASS}>Keyword Search</label>
                             <div className="relative">
                                 <input 
                                     type="text" 
@@ -689,8 +694,8 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
                          {/* Home Type */}
                          <div>
-                            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-3 block">Home Type</label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label className={SECTION_LABEL_CLASS}>Home Type</label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 {renderPropertyTypeCard('Bungalow', IllustrationBungalow)}
                                 {renderPropertyTypeCard('Duplex', IllustrationDuplex)}
                                 {renderPropertyTypeCard('Single Family', IllustrationSingleFamily)}
@@ -699,15 +704,15 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                         </div>
 
                         {/* Bed / Bath */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
                             {renderCounter('Bedrooms', minBeds, setMinBeds, IconBedLarge)}
                             {renderCounter('Bathrooms', minBaths, setMinBaths, IconBathLarge)}
                         </div>
 
                         {/* Price Range */}
                         <div>
-                            <label className="text-xs font-semibold text-slate-500 uppercase mb-4 block">Price Range</label>
-                            <div className="px-2">
+                            <label className={SECTION_LABEL_CLASS}>Price Range</label>
+                            <div className="px-2 pt-2 pb-6">
                                 <DualRangeSlider 
                                     min={300000} max={1200000} value={priceRange} 
                                     onChange={setPriceRange}
@@ -719,10 +724,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                         {/* Status, Model, Possession */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                             <div>
-                                <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Status</label>
+                                <label className={SECTION_LABEL_CLASS}>Status</label>
                                 <select 
                                     value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
-                                    className="w-full p-2.5 border rounded-lg bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors"
+                                    className="w-full p-3 border rounded-xl bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors cursor-pointer"
                                 >
                                     <option value="All">All Statuses</option>
                                     <option value="Available">Available</option>
@@ -730,10 +735,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                                 </select>
                             </div>
                             <div>
-                                <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Model</label>
+                                <label className={SECTION_LABEL_CLASS}>Model</label>
                                 <select 
                                     value={modelFilter} onChange={(e) => setModelFilter(e.target.value)}
-                                    className="w-full p-2.5 border rounded-lg bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors"
+                                    className="w-full p-3 border rounded-xl bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors cursor-pointer"
                                 >
                                     <option value="">Any Model</option>
                                     {uniqueModels.map(model => (
@@ -742,11 +747,11 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                                 </select>
                             </div>
                             <div>
-                                <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Possession</label>
+                                <label className={SECTION_LABEL_CLASS}>Possession</label>
                                 <div className="grid grid-cols-1 gap-2">
                                     <select
                                         value={possessionFilter} onChange={(e) => setPossessionFilter(e.target.value)}
-                                         className="w-full p-2.5 border rounded-lg bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors"
+                                         className="w-full p-3 border rounded-xl bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors cursor-pointer"
                                     >
                                         <option value="Any">Any Time</option>
                                         <option value="Immediate">Immediate</option>
@@ -759,9 +764,9 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                         </div>
 
                          {/* Detailed Features */}
-                        <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Additional Features</p>
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                        <div className="pt-6 border-t border-slate-100 dark:border-slate-800">
+                            <p className={SECTION_LABEL_CLASS}>Additional Features</p>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
                                 {renderIconToggle('Side Entry', sideEntryFilter, setSideEntryFilter, IconDoor)}
                                 {renderIconToggle('Landscaped', landscapedFilter, setLandscapedFilter, IconTree)}
                                 {/* Add Garage filter toggle just for completeness if needed, or keep simpler */}
@@ -770,10 +775,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                     </div>
 
                     {/* Modal Footer - Submit */}
-                    <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex justify-center">
+                    <div className="p-6 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex justify-center">
                          <button 
                             onClick={() => setIsFilterModalOpen(false)}
-                            className="w-full sm:w-auto px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg shadow-emerald-600/20 transform active:scale-95 transition-all flex items-center justify-center gap-2"
+                            className="w-full sm:w-auto px-10 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-lg shadow-emerald-600/20 transform active:scale-95 transition-all flex items-center justify-center gap-2"
                          >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                             Show {filteredInventory.length} Properties
