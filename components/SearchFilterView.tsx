@@ -102,6 +102,38 @@ const IconBathLarge = ({ className, accentClass }: { className?: string, accentC
   </svg>
 );
 
+const IconDoor = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M13 22H5V4H19V10" />
+        <path d="M19 16L22 19L19 22" />
+        <path d="M11 22V4" />
+        <path d="M13 4H5" />
+        <circle cx="16" cy="14" r="1" className={accentClass} fill="currentColor" stroke="none" />
+        <path d="M15 19H22" />
+    </svg>
+);
+
+const IconTree = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 22V12" />
+        <path d="M12 12L7 20H17L12 12Z" className={accentClass} fill="currentColor" fillOpacity="0.2" stroke="none"/>
+        <path d="M12 12L7 20H17L12 12Z" />
+        <path d="M12 12C14.7614 12 17 9.76142 17 7C17 4.23858 14.7614 2 12 2C9.23858 2 7 4.23858 7 7C7 9.76142 9.23858 12 12 12Z" />
+        <path d="M4 22H20" />
+    </svg>
+);
+
+const IconCalendar = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+      <rect x="7" y="14" width="4" height="4" className={accentClass} fill="currentColor" fillOpacity="0.2" stroke="none"/>
+  </svg>
+);
+
+
 // --- Helper Component: Dual Range Slider ---
 const DualRangeSlider: React.FC<{
   min: number;
@@ -219,6 +251,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [minBaths, setMinBaths] = useState(0);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [modelFilter, setModelFilter] = useState('');
+  const [possessionFilter, setPossessionFilter] = useState('Any');
   
   // Specific Features
   const [sideEntryFilter, setSideEntryFilter] = useState<string>('Any');
@@ -252,6 +285,27 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     const models = new Set(allInventory.map(item => item.model).filter(Boolean));
     return Array.from(models).sort();
   }, [allInventory]);
+
+  // --- Helper: Parse Possession to Months ---
+  const getMonthsToPossession = (possession: string): number | null => {
+      const p = possession.toLowerCase();
+      if (p.includes('immediate')) return 0;
+      if (p.includes('month')) {
+          const matches = p.match(/(\d+)/g);
+          if (matches) {
+              const avg = matches.reduce((sum, v) => sum + parseInt(v), 0) / matches.length;
+              return avg;
+          }
+      }
+      const date = new Date(possession);
+      if (!isNaN(date.getTime())) {
+          const now = new Date();
+          const diffTime = date.getTime() - now.getTime();
+          const diffMonths = diffTime / (1000 * 60 * 60 * 24 * 30);
+          return diffMonths;
+      }
+      return null;
+  };
 
   // --- Filtering Logic ---
   const filteredInventory = useMemo(() => {
@@ -297,7 +351,23 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         if (!item.garageType.toLowerCase().includes(garageFilter.toLowerCase())) return false;
       }
 
-      // 10. Geographic Area
+      // 10. Possession
+      if (possessionFilter !== 'Any') {
+          const months = getMonthsToPossession(item.possession);
+          if (months === null) return false; // Exclude TBD/Unknown if strict filter? Or maybe include? Let's exclude.
+          
+          if (possessionFilter === 'Immediate') {
+              if (months > 1) return false;
+          } else if (possessionFilter === 'ShortTerm') { // < 6 Months
+              if (months >= 6) return false;
+          } else if (possessionFilter === 'MediumTerm') { // 6-12 Months
+              if (months < 6 || months > 12) return false;
+          } else if (possessionFilter === 'LongTerm') { // 12+ Months
+              if (months <= 12) return false;
+          }
+      }
+
+      // 11. Geographic Area
       if (searchArea) {
         const inside = isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea);
         if (!inside) return false;
@@ -308,7 +378,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   }, [
     allInventory, priceRange, statusFilter, selectedTypes, modelFilter, 
     sqftRange, minBeds, minBaths, sideEntryFilter, landscapedFilter, 
-    garageFilter, searchArea
+    garageFilter, possessionFilter, searchArea
   ]);
 
   // --- Map Effects (Init, Tiles, Drawing, Markers) ---
@@ -557,6 +627,28 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     </div>
   );
 
+  const renderIconToggle = (label: string, value: string, onChange: (val: string) => void, Icon: React.ElementType) => (
+      <div>
+          <label className="text-[10px] font-semibold text-slate-500 uppercase mb-2 block">{label}</label>
+          <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-1 gap-1">
+              {['Any', 'Yes', 'No'].map((opt) => (
+                  <button
+                      key={opt}
+                      onClick={() => onChange(opt)}
+                      className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-medium transition-all ${
+                          value === opt 
+                              ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm ring-1 ring-emerald-500/20' 
+                              : 'text-slate-500 dark:text-slate-400 hover:bg-white/50 dark:hover:bg-slate-700/50'
+                      }`}
+                  >
+                      {opt === 'Yes' && <Icon className="w-3 h-3" accentClass="text-emerald-400" />}
+                      {opt}
+                  </button>
+              ))}
+          </div>
+      </div>
+  );
+
   return (
     <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in">
         
@@ -600,6 +692,32 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                             />
                         </div>
                     </div>
+
+                     {/* Possession - New Segmented Control */}
+                    <div>
+                        <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Possession</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {[
+                                { id: 'Any', label: 'Any' },
+                                { id: 'Immediate', label: 'Immediate' },
+                                { id: 'ShortTerm', label: '< 6 Months' },
+                                { id: 'MediumTerm', label: '6-12 Months' },
+                                { id: 'LongTerm', label: '12+ Months' },
+                            ].map((opt) => (
+                                <button
+                                    key={opt.id}
+                                    onClick={() => setPossessionFilter(opt.id)}
+                                    className={`py-2 px-3 rounded-md text-xs font-medium border transition-all ${
+                                        possessionFilter === opt.id 
+                                            ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-500 text-emerald-700 dark:text-emerald-400' 
+                                            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-300'
+                                    }`}
+                                >
+                                    {opt.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                     
                     {/* Status & Model */}
                     <div className="grid grid-cols-2 gap-4">
@@ -607,9 +725,9 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                             <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Status</label>
                             <select 
                                 value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
-                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none focus:border-emerald-500"
+                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none focus:border-emerald-500 transition-colors"
                             >
-                                <option value="All">All</option>
+                                <option value="All">All Statuses</option>
                                 <option value="Available">Available</option>
                                 <option value="Pending">Pending</option>
                             </select>
@@ -618,7 +736,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                             <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Model</label>
                             <select 
                                 value={modelFilter} onChange={(e) => setModelFilter(e.target.value)}
-                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none focus:border-emerald-500"
+                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none focus:border-emerald-500 transition-colors"
                             >
                                 <option value="">Any Model</option>
                                 {uniqueModels.map(model => (
@@ -628,26 +746,12 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                         </div>
                     </div>
 
-                    {/* Detailed Features */}
-                    <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    {/* Detailed Features - Icon Toggle Style */}
+                    <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
                         <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Additional Features</p>
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label className="text-[10px] font-semibold text-slate-500 uppercase mb-1 block">Side Entry</label>
-                                <select value={sideEntryFilter} onChange={(e) => setSideEntryFilter(e.target.value)} className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none">
-                                    <option value="Any">Any</option>
-                                    <option value="Yes">Yes</option>
-                                    <option value="No">No</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="text-[10px] font-semibold text-slate-500 uppercase mb-1 block">Landscaped</label>
-                                <select value={landscapedFilter} onChange={(e) => setLandscapedFilter(e.target.value)} className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none">
-                                    <option value="Any">Any</option>
-                                    <option value="Yes">Yes</option>
-                                    <option value="No">No</option>
-                                </select>
-                            </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            {renderIconToggle('Side Entry', sideEntryFilter, setSideEntryFilter, IconDoor)}
+                            {renderIconToggle('Landscaped', landscapedFilter, setLandscapedFilter, IconTree)}
                         </div>
                     </div>
 
