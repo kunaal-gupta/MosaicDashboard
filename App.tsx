@@ -157,41 +157,42 @@ const App: React.FC = () => {
                 <div className="lg:col-span-8 space-y-6 animate-slide-up delay-200 flex flex-col h-full">
                    
                    {/* Main Content Area: Map or List */}
-                   {/* If Map Mode: Use split layout (60% Map / 40% Appt). If List Mode: Full height list? User asked to reduce map height specifically. Let's apply split to Map Mode. */}
                    {viewMode === ViewMode.MAP ? (
                        <div className="flex flex-col h-full gap-6">
-                           {/* Map Container - Takes 60% approx (flex-grow with min-height constraint) */}
-                           <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-[3] min-h-[400px] relative">
+                           {/* Map Container - Takes 80% (flex-4) */}
+                           <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-[4] min-h-[500px] relative">
                                 <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={(c) => handleSelectCommunity(c)} />
                            </div>
 
-                           {/* Appointment Section - Takes 40% approx */}
-                           <div className="flex-[2] min-h-[250px] relative group rounded-[2rem] p-8 text-white shadow-xl overflow-hidden cursor-pointer flex flex-row items-center justify-between">
+                           {/* Appointment Section - Takes 20% (flex-1) */}
+                           <div className="flex-[1] min-h-[140px] relative group rounded-[2rem] px-8 py-0 text-white shadow-xl overflow-hidden cursor-pointer flex flex-row items-center justify-between">
                                 {/* Background Gradient */}
                                 <div className="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-900 transition-all duration-500 group-hover:scale-105"></div>
                                 {/* Glassy Overlay */}
                                 <div className="absolute inset-0 bg-white/5 backdrop-blur-[1px] group-hover:bg-white/10 transition-colors"></div>
                                 
-                                <div className="relative z-10 max-w-[60%]">
-                                    <div className="flex items-center gap-3 mb-3">
-                                        <span className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-300">
-                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                        </span>
-                                        <span className="text-xs font-bold uppercase tracking-widest text-emerald-300">Schedule Viewing</span>
+                                <div className="relative z-10 max-w-[60%] flex items-center gap-6">
+                                    <div className="hidden sm:flex items-center justify-center w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 shrink-0">
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                                     </div>
-                                    <h3 className="font-bold font-serif text-2xl lg:text-3xl mb-2 leading-tight">Ready to find your<br/>dream home?</h3>
-                                    <p className="text-slate-300 text-sm">
-                                        Book a private tour with George Fahmy today.
-                                    </p>
+                                    <div>
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">Schedule Viewing</span>
+                                        </div>
+                                        <h3 className="font-bold font-serif text-xl sm:text-2xl leading-none mb-1">Book a private tour</h3>
+                                        <p className="text-slate-300 text-xs hidden sm:block">
+                                            Find your dream home today.
+                                        </p>
+                                    </div>
                                 </div>
                                 
                                 <div className="relative z-10">
                                     <a 
                                         href={`tel:${AGENT_DATA.phone}`} 
-                                        className="inline-flex items-center justify-center bg-white text-slate-900 font-bold py-4 px-8 rounded-xl hover:bg-emerald-50 transition-all shadow-lg shadow-black/20 transform group-hover:translate-x-2 whitespace-nowrap"
+                                        className="inline-flex items-center justify-center bg-white text-slate-900 font-bold py-3 px-6 rounded-xl hover:bg-emerald-50 transition-all shadow-lg shadow-black/20 transform group-hover:translate-x-2 whitespace-nowrap text-sm"
                                     >
-                                        Book Appointment
-                                        <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                                        Book Now
+                                        <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
                                     </a>
                                 </div>
                            </div>
