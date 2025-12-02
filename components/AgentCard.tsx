@@ -3,51 +3,79 @@ import { AGENT_DATA } from '../constants';
 
 export const AgentCard: React.FC = () => {
   return (
-    <div className="group bg-white dark:bg-slate-800 rounded-xl shadow-md border border-slate-100 dark:border-slate-700 overflow-hidden transition-all duration-500 hover:shadow-2xl hover:shadow-emerald-900/10 hover:-translate-y-2">
-      <div className="h-28 bg-gradient-to-r from-slate-800 to-slate-900 dark:from-black dark:to-slate-900 relative overflow-hidden">
-        {/* Subtle shimmer effect on background */}
-        <div className="absolute inset-0 bg-white/5 skew-x-12 -translate-x-full group-hover:animate-[shimmer_2s_infinite]"></div>
-        <div className="absolute bottom-0 left-0 w-full h-1/2 bg-white dark:bg-slate-800 rounded-t-3xl transition-colors duration-300"></div>
+    <div className="relative group bg-white dark:bg-slate-900 rounded-[2rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-slate-800 overflow-hidden transition-all duration-500 hover:-translate-y-1">
+      {/* Decorative Header Background */}
+      <div className="absolute top-0 left-0 w-full h-36 bg-slate-900 dark:bg-slate-950 overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-emerald-900/40 to-slate-900 opacity-60"></div>
+        {/* Abstract Pattern */}
+        <svg className="absolute top-0 right-0 text-white/5 w-64 h-64 transform translate-x-1/2 -translate-y-1/2" fill="currentColor" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="50" />
+        </svg>
+        <svg className="absolute bottom-0 left-0 text-emerald-500/10 w-48 h-48 transform -translate-x-1/3 translate-y-1/3" fill="currentColor" viewBox="0 0 100 100">
+            <rect width="100" height="100" rx="20" />
+        </svg>
       </div>
-      <div className="px-6 pb-6 -mt-16 relative text-center">
-        <div className="relative inline-block">
-          <div className="w-32 h-32 rounded-full overflow-hidden ring-4 ring-white dark:ring-slate-700 shadow-xl mx-auto bg-slate-200 transition-transform duration-500 group-hover:scale-105">
+
+      <div className="relative z-10 px-6 pt-6 pb-8 flex flex-col items-center">
+        {/* Profile Image with Unique Shape */}
+        <div className="relative mt-8 mb-6">
+          <div className="w-32 h-32 rounded-3xl rotate-3 overflow-hidden border-4 border-white dark:border-slate-800 shadow-2xl transition-transform duration-500 group-hover:rotate-0 bg-slate-200">
             <img 
               src={AGENT_DATA.imageUrl} 
               alt={AGENT_DATA.name} 
-              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+              className="w-full h-full object-cover scale-110 transition-transform duration-700 group-hover:scale-100"
             />
           </div>
-          <div className="absolute bottom-2 right-2 bg-emerald-500 text-white p-1.5 rounded-full ring-4 ring-white dark:ring-slate-800 animate-bounce" style={{ animationDuration: '3s' }} title="Verified Agent">
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
-            </svg>
+          {/* Verification / Top Agent Badge */}
+          <div className="absolute -bottom-4 -right-4 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-700">
+             <div className="bg-emerald-500 text-white px-3 py-1 rounded-xl flex items-center gap-1.5 shadow-sm">
+                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                </svg>
+                <span className="text-[10px] font-bold uppercase tracking-wider">Top Agent</span>
+             </div>
           </div>
         </div>
         
-        <h2 className="mt-4 text-2xl font-semibold font-serif text-slate-900 dark:text-white">{AGENT_DATA.name}</h2>
-        <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mt-1">{AGENT_DATA.title}</p>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">{AGENT_DATA.brokerage}</p>
-        <p className="text-sm text-slate-400 dark:text-slate-500">{AGENT_DATA.location}</p>
-        
-        <div className="mt-6 space-y-3">
+        {/* Name & Title */}
+        <div className="text-center w-full">
+            <h2 className="text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">{AGENT_DATA.name}</h2>
+            <div className="flex items-center justify-center gap-2 mt-2 mb-4">
+                <span className="h-px w-8 bg-slate-200 dark:bg-slate-700"></span>
+                <p className="text-emerald-600 dark:text-emerald-400 font-bold text-xs uppercase tracking-widest">{AGENT_DATA.title}</p>
+                <span className="h-px w-8 bg-slate-200 dark:bg-slate-700"></span>
+            </div>
+            
+            <div className="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 text-sm bg-slate-50 dark:bg-slate-800/50 py-2 px-4 rounded-full inline-flex mx-auto">
+                <svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+                <span className="font-medium">{AGENT_DATA.brokerage}</span>
+                <span className="text-slate-300 dark:text-slate-600">•</span>
+                <span>{AGENT_DATA.location}</span>
+            </div>
+        </div>
+
+        {/* Action Grid */}
+        <div className="grid grid-cols-2 gap-3 w-full mt-8">
           <a 
             href={`tel:${AGENT_DATA.phone}`}
-            className="flex items-center justify-center w-full px-4 py-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-sm font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-all hover:scale-[1.02] active:scale-[0.98]"
+            className="group/btn flex flex-col items-center justify-center p-4 rounded-2xl bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-all duration-300"
           >
-            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-            </svg>
-            {AGENT_DATA.phone}
+            <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 group-hover/btn:bg-emerald-500 group-hover/btn:text-white flex items-center justify-center transition-colors mb-2">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>
+            </div>
+            <span className="text-xs font-bold text-slate-900 dark:text-white">Call Now</span>
+            <span className="text-[10px] text-slate-400 mt-0.5">{AGENT_DATA.phone}</span>
           </a>
+
           <a 
             href={`mailto:${AGENT_DATA.email}`}
-            className="flex items-center justify-center w-full px-4 py-3 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-bold hover:bg-slate-800 dark:hover:bg-slate-100 transition-all shadow-lg shadow-slate-900/10 hover:shadow-slate-900/20 hover:scale-[1.02] active:scale-[0.98]"
+            className="group/btn flex flex-col items-center justify-center p-4 rounded-2xl bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-all duration-300"
           >
-            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-            </svg>
-            Email Agent
+             <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 group-hover/btn:bg-emerald-500 group-hover/btn:text-white flex items-center justify-center transition-colors mb-2">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+            </div>
+            <span className="text-xs font-bold text-slate-900 dark:text-white">Email</span>
+            <span className="text-[10px] text-slate-400 mt-0.5">Send Message</span>
           </a>
         </div>
       </div>

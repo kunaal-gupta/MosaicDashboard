@@ -148,30 +148,46 @@ const App: React.FC = () => {
                 {/* Left Column (Agent & Terms) */}
                 <div className="lg:col-span-4 space-y-6 order-last lg:order-first animate-slide-up delay-300 flex flex-col h-full">
                   <AgentCard />
-                  <Terms />
+                  <div className="flex-grow">
+                      <Terms />
+                  </div>
                   
-                  {/* Quick Action Banner - Pushes to bottom if flex */}
-                  <div className="group bg-gradient-to-br from-emerald-600 to-teal-800 rounded-xl p-6 text-white shadow-lg relative overflow-hidden transition-all hover:shadow-2xl hover:scale-[1.02] mt-auto">
-                    {/* Abstract decorative circle */}
-                    <div className="absolute -top-10 -right-10 w-40 h-40 bg-white opacity-10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700"></div>
-                    <div className="absolute inset-0 bg-white/20 skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
+                  {/* Quick Action Banner - Revamped styling */}
+                  <div className="relative group rounded-[2rem] p-8 text-white shadow-2xl overflow-hidden cursor-pointer mt-4">
+                    {/* Background Gradient */}
+                    <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900 transition-all duration-500 group-hover:scale-105"></div>
                     
-                    <h3 className="font-semibold font-serif text-lg mb-2 relative z-10">Ready to view a home?</h3>
-                    <p className="text-emerald-100 text-sm mb-4 relative z-10">
-                      Schedule a private viewing with George today.
-                    </p>
-                    <a 
-                      href={`tel:${AGENT_DATA.phone}`} 
-                      className="block w-full bg-white text-emerald-700 font-bold py-3 rounded-lg hover:bg-emerald-50 transition-colors shadow-sm relative z-10 hover:shadow-md active:scale-95 text-center"
-                    >
-                      Book Appointment
-                    </a>
+                    {/* Glassy Overlay */}
+                    <div className="absolute inset-0 bg-white/5 backdrop-blur-[1px] group-hover:bg-white/10 transition-colors"></div>
+
+                    {/* Decorative Elements */}
+                    <div className="absolute -top-12 -right-12 w-48 h-48 bg-emerald-500 rounded-full blur-[60px] opacity-40 group-hover:opacity-60 transition-opacity"></div>
+                    
+                    <div className="relative z-10">
+                        <div className="flex items-center gap-3 mb-4">
+                            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-300">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                            </span>
+                            <span className="text-xs font-bold uppercase tracking-widest text-emerald-300">Schedule Viewing</span>
+                        </div>
+                        <h3 className="font-bold font-serif text-2xl mb-2 leading-tight">Ready to find your<br/>dream home?</h3>
+                        <p className="text-slate-300 text-sm mb-6 max-w-[200px]">
+                        Book a private tour with George Fahmy today.
+                        </p>
+                        <a 
+                            href={`tel:${AGENT_DATA.phone}`} 
+                            className="inline-flex items-center justify-center bg-white text-slate-900 font-bold py-3 px-6 rounded-xl hover:bg-emerald-50 transition-all shadow-lg shadow-black/20 transform group-hover:translate-x-2"
+                        >
+                            Book Appointment
+                            <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                        </a>
+                    </div>
                   </div>
                 </div>
 
                 {/* Right Column (Map/List) */}
                 <div className="lg:col-span-8 space-y-6 animate-slide-up delay-200 flex flex-col h-full">
-                  <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-grow h-full">
+                  <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-grow h-full min-h-[600px]">
                     {viewMode === ViewMode.MAP ? (
                       <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={(c) => handleSelectCommunity(c)} />
                     ) : (
