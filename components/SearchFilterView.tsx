@@ -6,7 +6,7 @@ declare const L: any;
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
-  onSelectCommunity?: (community: Community) => void;
+  onSelectCommunity?: (community: Community, propertyId?: string) => void;
 }
 
 // Extension to InventoryItem to include location for map placement
@@ -258,6 +258,24 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   // Map
   const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 
+  // --- Reset Function ---
+  const resetFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('All');
+    setPriceRange([300000, 1200000]);
+    setSqftRange([500, 4000]);
+    setMinBeds(0);
+    setMinBaths(0);
+    setSelectedTypes([]);
+    setModelFilter('');
+    setPossessionFilter('Any');
+    setSideEntryFilter('Any');
+    setLandscapedFilter('Any');
+    setGarageFilter('Any');
+    setSearchArea(null);
+    drawnItemsRef.current?.clearLayers();
+  };
+
   // --- Data Preparation ---
   const allInventory: ExtendedInventoryItem[] = useMemo(() => {
     let items: ExtendedInventoryItem[] = [];
@@ -404,10 +422,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     drawnItemsRef.current = drawnItems;
 
     // Helper for popup button
-    (window as any).selectPropertyCommunity = (communityId: string) => {
+    (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
       const community = COMMUNITIES.find(c => c.id === communityId);
       if (community && onSelectCommunity) {
-          onSelectCommunity(community);
+          onSelectCommunity(community, propertyId);
       }
     };
 
@@ -554,7 +572,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                         <div><span class="block font-bold text-slate-800 dark:text-slate-200">${item.bath}</span><span class="text-[9px] uppercase">Baths</span></div>
                         <div><span class="block font-bold text-slate-800 dark:text-slate-200">${item.sqft}</span><span class="text-[9px] uppercase">SqFt</span></div>
                     </div>
-                    <button onclick="window.selectPropertyCommunity('${item.communityId}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button>
+                    <button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button>
                 </div>
             </div>
         `;
@@ -565,6 +583,14 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         markersRef.current.push(marker);
     });
   }, [filteredInventory, isDarkMode, onSelectCommunity, mapInstance]);
+
+  // --- Click Handler for List Items ---
+  const handlePropertyClick = (item: ExtendedInventoryItem) => {
+    const community = COMMUNITIES.find(c => c.id === item.communityId);
+    if (community && onSelectCommunity) {
+        onSelectCommunity(community, item.id);
+    }
+  };
 
   const toggleType = (type: string) => {
     if (selectedTypes.includes(type)) { setSelectedTypes(selectedTypes.filter(t => t !== type)); } 
@@ -769,16 +795,21 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
                                 {renderIconToggle('Side Entry', sideEntryFilter, setSideEntryFilter, IconDoor)}
                                 {renderIconToggle('Landscaped', landscapedFilter, setLandscapedFilter, IconTree)}
-                                {/* Add Garage filter toggle just for completeness if needed, or keep simpler */}
                             </div>
                         </div>
                     </div>
 
-                    {/* Modal Footer - Submit */}
-                    <div className="p-6 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex justify-center">
+                    {/* Modal Footer - Actions */}
+                    <div className="p-6 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-col sm:flex-row gap-4 justify-between items-center">
+                         <button
+                            onClick={resetFilters}
+                            className="order-2 sm:order-1 px-6 py-3.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 font-semibold text-sm transition-colors hover:underline"
+                         >
+                            Reset Filters
+                         </button>
                          <button 
                             onClick={() => setIsFilterModalOpen(false)}
-                            className="w-full sm:w-auto px-10 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-lg shadow-emerald-600/20 transform active:scale-95 transition-all flex items-center justify-center gap-2"
+                            className="order-1 sm:order-2 w-full sm:w-auto px-10 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-lg shadow-emerald-600/20 transform active:scale-95 transition-all flex items-center justify-center gap-2"
                          >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                             Show {filteredInventory.length} Properties
@@ -812,14 +843,18 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                 
                 <div className="space-y-3 pb-8">
                     {filteredInventory.length > 0 ? filteredInventory.map(item => (
-                        <div key={item.id} className="bg-white dark:bg-slate-800 p-4 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-all group cursor-pointer animate-slide-up">
+                        <div 
+                            key={item.id} 
+                            onClick={() => handlePropertyClick(item)}
+                            className="bg-white dark:bg-slate-800 p-4 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-all group cursor-pointer animate-slide-up hover:border-emerald-400 dark:hover:border-emerald-600 hover:-translate-y-1"
+                        >
                             <div className="flex justify-between items-start">
                                 <div>
                                     <div className="flex items-center gap-2 mb-1">
                                         <span className={`w-2 h-2 rounded-full ${item.status === 'Available' ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
                                         <span className="text-xs font-bold text-slate-400 uppercase tracking-wide">{item.status}</span>
                                     </div>
-                                    <h4 className="font-semibold text-slate-900 dark:text-white">{item.address}</h4>
+                                    <h4 className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">{item.address}</h4>
                                     <p className="text-xs text-slate-500 dark:text-slate-400">{item.model} • {item.type}</p>
                                 </div>
                                 <div className="text-right">

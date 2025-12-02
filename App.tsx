@@ -13,7 +13,10 @@ const App: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
+  
+  // State for Navigation
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
 
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
@@ -46,14 +49,16 @@ const App: React.FC = () => {
     return result;
   }, [filterType, sortBy]);
 
-  // Handle Community Selection
-  const handleSelectCommunity = (community: Community) => {
+  // Handle Community Selection - Updated to accept propertyId
+  const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSelectedCommunity(community);
+    setSelectedPropertyId(propertyId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleBackToDashboard = () => {
     setSelectedCommunity(null);
+    setSelectedPropertyId(undefined);
   };
   
   // Handle Navigation from Header
@@ -102,10 +107,14 @@ const App: React.FC = () => {
 
         <main className="flex-grow w-full">
           
-          {viewMode === ViewMode.SEARCH ? (
-            <SearchFilterView isDarkMode={isDarkMode} />
+          {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
+            <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} />
           ) : selectedCommunity ? (
-            <InventoryDetail community={selectedCommunity} onBack={handleBackToDashboard} />
+            <InventoryDetail 
+                community={selectedCommunity} 
+                initialExpandedPropertyId={selectedPropertyId}
+                onBack={handleBackToDashboard} 
+            />
           ) : (
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
               {/* Page Title Section */}
@@ -164,7 +173,7 @@ const App: React.FC = () => {
                 <div className="lg:col-span-8 space-y-6 animate-slide-up delay-200 flex flex-col h-full">
                   <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-grow h-full">
                     {viewMode === ViewMode.MAP ? (
-                      <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} />
+                      <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={(c) => handleSelectCommunity(c)} />
                     ) : (
                       <div className="divide-y divide-slate-100 dark:divide-slate-700">
                         <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">

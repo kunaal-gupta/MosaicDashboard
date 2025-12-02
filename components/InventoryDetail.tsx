@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Community, InventoryItem } from '../types';
 import { INVENTORY_DATA } from '../constants';
 import { jsPDF } from "jspdf";
@@ -7,6 +7,7 @@ import autoTable from "jspdf-autotable";
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
+  initialExpandedPropertyId?: string;
 }
 
 // --- Icons ---
@@ -121,8 +122,17 @@ const BarChart = ({ data }: { data: { label: string; value: number }[] }) => {
 };
 
 // --- Collapsible Row with Animations ---
-const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string }> = ({ item, index, context }) => {
-  const [isOpen, setIsOpen] = useState(false);
+const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean }> = ({ item, index, context, defaultOpen = false }) => {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const rowRef = useRef<HTMLTableRowElement>(null);
+
+  useEffect(() => {
+    if (defaultOpen && rowRef.current) {
+         setTimeout(() => {
+            rowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+         }, 300);
+    }
+  }, [defaultOpen]);
 
   // Status Badge Colors
   const getStatusColor = (status: string) => {
@@ -139,6 +149,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
   return (
     <React.Fragment>
       <tr 
+        ref={rowRef}
         onClick={() => setIsOpen(!isOpen)}
         className={`
           group cursor-pointer transition-all duration-200 animate-slide-up
@@ -259,7 +270,7 @@ interface SortConfig {
   direction: 'asc' | 'desc';
 }
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId }) => {
   // State for Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -710,7 +721,15 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                         {filteredInventory.length > 0 ? (
-                            filteredInventory.map((item, idx) => <InventoryRow key={item.id} item={item} index={idx} context={`${community.name}, AB`} />)
+                            filteredInventory.map((item, idx) => (
+                                <InventoryRow 
+                                    key={item.id} 
+                                    item={item} 
+                                    index={idx} 
+                                    context={`${community.name}, AB`} 
+                                    defaultOpen={initialExpandedPropertyId === item.id}
+                                />
+                            ))
                         ) : (
                             <tr>
                                 <td colSpan={7} className="p-8 text-center text-slate-500 dark:text-slate-400">
