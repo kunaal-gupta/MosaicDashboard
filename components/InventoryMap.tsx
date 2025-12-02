@@ -86,6 +86,11 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
       });
     });
 
+    // Invalidate size after mount to ensure full fill
+    setTimeout(() => {
+        map.invalidateSize();
+    }, 100);
+
     return () => {
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
@@ -176,7 +181,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
   };
 
   return (
-    <div className="relative w-full h-[500px] lg:h-[600px] bg-slate-100 dark:bg-slate-900 rounded-lg overflow-hidden group">
+    <div className="relative w-full h-full min-h-[500px] bg-slate-100 dark:bg-slate-900 rounded-lg overflow-hidden group">
       <div ref={mapContainerRef} className="absolute inset-0 z-0" style={{ zIndex: 0 }} />
       
       {/* Custom Smart Tooltip Overlay */}
