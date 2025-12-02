@@ -151,95 +151,103 @@ const App: React.FC = () => {
                   <div className="flex-grow">
                       <Terms />
                   </div>
-                  
-                  {/* Quick Action Banner - Revamped styling */}
-                  <div className="relative group rounded-[2rem] p-8 text-white shadow-2xl overflow-hidden cursor-pointer mt-4">
-                    {/* Background Gradient */}
-                    <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-900 transition-all duration-500 group-hover:scale-105"></div>
-                    
-                    {/* Glassy Overlay */}
-                    <div className="absolute inset-0 bg-white/5 backdrop-blur-[1px] group-hover:bg-white/10 transition-colors"></div>
-
-                    {/* Decorative Elements */}
-                    <div className="absolute -top-12 -right-12 w-48 h-48 bg-emerald-500 rounded-full blur-[60px] opacity-40 group-hover:opacity-60 transition-opacity"></div>
-                    
-                    <div className="relative z-10">
-                        <div className="flex items-center gap-3 mb-4">
-                            <span className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-300">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                            </span>
-                            <span className="text-xs font-bold uppercase tracking-widest text-emerald-300">Schedule Viewing</span>
-                        </div>
-                        <h3 className="font-bold font-serif text-2xl mb-2 leading-tight">Ready to find your<br/>dream home?</h3>
-                        <p className="text-slate-300 text-sm mb-6 max-w-[200px]">
-                        Book a private tour with George Fahmy today.
-                        </p>
-                        <a 
-                            href={`tel:${AGENT_DATA.phone}`} 
-                            className="inline-flex items-center justify-center bg-white text-slate-900 font-bold py-3 px-6 rounded-xl hover:bg-emerald-50 transition-all shadow-lg shadow-black/20 transform group-hover:translate-x-2"
-                        >
-                            Book Appointment
-                            <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
-                        </a>
-                    </div>
-                  </div>
                 </div>
 
-                {/* Right Column (Map/List) */}
+                {/* Right Column (Map/List + Appointment Section) */}
                 <div className="lg:col-span-8 space-y-6 animate-slide-up delay-200 flex flex-col h-full">
-                  <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-grow h-full min-h-[600px]">
-                    {viewMode === ViewMode.MAP ? (
-                      <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={(c) => handleSelectCommunity(c)} />
-                    ) : (
-                      <div className="divide-y divide-slate-100 dark:divide-slate-700">
-                        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">
-                            <div className="flex items-center gap-4 w-full sm:w-auto">
-                                <h3 className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">Communities</h3>
-                                <span className="text-xs bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 px-2 py-1 rounded text-slate-500 dark:text-slate-300 whitespace-nowrap">
-                                  {filteredCommunities.length} results
-                                </span>
-                            </div>
-                            
-                            <div className="flex gap-2 w-full sm:w-auto">
-                                <select 
-                                    value={filterType}
-                                    onChange={(e) => setFilterType(e.target.value)}
-                                    className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-shadow"
-                                >
-                                    <option value="All">All Types</option>
-                                    <option value="Single Family">Single Family</option>
-                                    <option value="Townhouse">Townhouse</option>
-                                    <option value="Duplex">Duplex</option>
-                                    <option value="Estate">Estate</option>
-                                </select>
+                   
+                   {/* Main Content Area: Map or List */}
+                   {/* If Map Mode: Use split layout (60% Map / 40% Appt). If List Mode: Full height list? User asked to reduce map height specifically. Let's apply split to Map Mode. */}
+                   {viewMode === ViewMode.MAP ? (
+                       <div className="flex flex-col h-full gap-6">
+                           {/* Map Container - Takes 60% approx (flex-grow with min-height constraint) */}
+                           <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-[3] min-h-[400px] relative">
+                                <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={(c) => handleSelectCommunity(c)} />
+                           </div>
+
+                           {/* Appointment Section - Takes 40% approx */}
+                           <div className="flex-[2] min-h-[250px] relative group rounded-[2rem] p-8 text-white shadow-xl overflow-hidden cursor-pointer flex flex-row items-center justify-between">
+                                {/* Background Gradient */}
+                                <div className="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-900 transition-all duration-500 group-hover:scale-105"></div>
+                                {/* Glassy Overlay */}
+                                <div className="absolute inset-0 bg-white/5 backdrop-blur-[1px] group-hover:bg-white/10 transition-colors"></div>
                                 
-                                <select 
-                                    value={sortBy}
-                                    onChange={(e) => setSortBy(e.target.value)}
-                                    className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-shadow"
-                                >
-                                    <option value="name">Name (A-Z)</option>
-                                    <option value="inventory">Inventory</option>
-                                    <option value="price">Price (Low-High)</option>
-                                </select>
-                            </div>
-                        </div>
-                        {filteredCommunities.length > 0 ? (
-                            filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />)
-                        ) : (
-                            <div className="p-12 text-center">
-                                <p className="text-slate-500 dark:text-slate-400">No communities match your filters.</p>
-                                <button 
-                                    onClick={() => {setFilterType('All'); setSortBy('name');}}
-                                    className="mt-2 text-emerald-600 dark:text-emerald-400 text-sm font-medium hover:underline"
-                                >
-                                    Clear filters
-                                </button>
-                            </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                                <div className="relative z-10 max-w-[60%]">
+                                    <div className="flex items-center gap-3 mb-3">
+                                        <span className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-300">
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                        </span>
+                                        <span className="text-xs font-bold uppercase tracking-widest text-emerald-300">Schedule Viewing</span>
+                                    </div>
+                                    <h3 className="font-bold font-serif text-2xl lg:text-3xl mb-2 leading-tight">Ready to find your<br/>dream home?</h3>
+                                    <p className="text-slate-300 text-sm">
+                                        Book a private tour with George Fahmy today.
+                                    </p>
+                                </div>
+                                
+                                <div className="relative z-10">
+                                    <a 
+                                        href={`tel:${AGENT_DATA.phone}`} 
+                                        className="inline-flex items-center justify-center bg-white text-slate-900 font-bold py-4 px-8 rounded-xl hover:bg-emerald-50 transition-all shadow-lg shadow-black/20 transform group-hover:translate-x-2 whitespace-nowrap"
+                                    >
+                                        Book Appointment
+                                        <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                                    </a>
+                                </div>
+                           </div>
+                       </div>
+                   ) : (
+                       /* List View - Full Height */
+                       <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-grow h-full min-h-[600px]">
+                           <div className="divide-y divide-slate-100 dark:divide-slate-700 h-full overflow-y-auto">
+                                <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4 sticky top-0 z-10 backdrop-blur-md bg-opacity-90">
+                                    <div className="flex items-center gap-4 w-full sm:w-auto">
+                                        <h3 className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">Communities</h3>
+                                        <span className="text-xs bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 px-2 py-1 rounded text-slate-500 dark:text-slate-300 whitespace-nowrap">
+                                        {filteredCommunities.length} results
+                                        </span>
+                                    </div>
+                                    
+                                    <div className="flex gap-2 w-full sm:w-auto">
+                                        <select 
+                                            value={filterType}
+                                            onChange={(e) => setFilterType(e.target.value)}
+                                            className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-shadow"
+                                        >
+                                            <option value="All">All Types</option>
+                                            <option value="Single Family">Single Family</option>
+                                            <option value="Townhouse">Townhouse</option>
+                                            <option value="Duplex">Duplex</option>
+                                            <option value="Estate">Estate</option>
+                                        </select>
+                                        
+                                        <select 
+                                            value={sortBy}
+                                            onChange={(e) => setSortBy(e.target.value)}
+                                            className="w-full sm:w-auto text-sm bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-md px-3 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition-shadow"
+                                        >
+                                            <option value="name">Name (A-Z)</option>
+                                            <option value="inventory">Inventory</option>
+                                            <option value="price">Price (Low-High)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                {filteredCommunities.length > 0 ? (
+                                    filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />)
+                                ) : (
+                                    <div className="p-12 text-center">
+                                        <p className="text-slate-500 dark:text-slate-400">No communities match your filters.</p>
+                                        <button 
+                                            onClick={() => {setFilterType('All'); setSortBy('name');}}
+                                            className="mt-2 text-emerald-600 dark:text-emerald-400 text-sm font-medium hover:underline"
+                                        >
+                                            Clear filters
+                                        </button>
+                                    </div>
+                                )}
+                           </div>
+                       </div>
+                   )}
                 </div>
 
               </div>
@@ -251,7 +259,7 @@ const App: React.FC = () => {
         <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 mt-12 transition-colors duration-300">
           <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-              <p className="text-slate-500 dark:text-slate-400 text-sm">© 2025 Mozaic Realty Group. All rights reserved.</p>
+              <p className="text-slate-500 dark:text-slate-400 text-sm">© 2025 The Amazing Things Company. All rights reserved.</p>
               <div className="flex gap-6 text-sm text-slate-500 dark:text-slate-400">
                 <a href="#" className="hover:text-slate-900 dark:hover:text-white transition-colors">Privacy Policy</a>
                 <a href="#" className="hover:text-slate-900 dark:hover:text-white transition-colors">Terms of Service</a>

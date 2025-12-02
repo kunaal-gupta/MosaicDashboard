@@ -91,7 +91,18 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
         map.invalidateSize();
     }, 100);
 
+    // Add ResizeObserver to handle container size changes robustly
+    const resizeObserver = new ResizeObserver(() => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.invalidateSize();
+      }
+    });
+    if (mapContainerRef.current) {
+      resizeObserver.observe(mapContainerRef.current);
+    }
+
     return () => {
+      resizeObserver.disconnect();
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -181,7 +192,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
   };
 
   return (
-    <div className="relative w-full h-full min-h-[500px] bg-slate-100 dark:bg-slate-900 rounded-lg overflow-hidden group">
+    <div className="relative w-full h-full bg-slate-100 dark:bg-slate-900 overflow-hidden group">
       <div ref={mapContainerRef} className="absolute inset-0 z-0" style={{ zIndex: 0 }} />
       
       {/* Custom Smart Tooltip Overlay */}

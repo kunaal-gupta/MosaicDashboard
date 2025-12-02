@@ -29,8 +29,89 @@ const isPointInPolygon = (point: { lat: number, lng: number }, vs: { lat: number
   return inside;
 };
 
-// --- Illustrative Icons ---
+// --- Custom Dual Range Slider Component ---
+const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: { 
+  min: number, 
+  max: number, 
+  value: [number, number], 
+  onChange: (val: [number, number]) => void, 
+  formatLabel: (v: number) => string 
+}) => {
+  const [minVal, maxVal] = value;
+  const range = useRef<HTMLDivElement>(null);
 
+  // Convert to percentage
+  const getPercent = (value: number) => Math.round(((value - min) / (max - min)) * 100);
+
+  // Update the visual range bar
+  useEffect(() => {
+    if (range.current) {
+      const minPercent = getPercent(minVal);
+      const maxPercent = getPercent(maxVal);
+      range.current.style.left = `${minPercent}%`;
+      range.current.style.width = `${maxPercent - minPercent}%`;
+    }
+  }, [minVal, maxVal, min, max]);
+
+  return (
+    <div className="relative w-full py-5 select-none">
+       {/* Track Background */}
+       <div className="relative h-1.5 rounded-full bg-slate-200 dark:bg-slate-700">
+          {/* Active Range */}
+          <div 
+             ref={range}
+             className="absolute h-1.5 rounded-full bg-emerald-500 z-10"
+          />
+       </div>
+
+       {/* Left Thumb Input */}
+       <input 
+         type="range" 
+         min={min} 
+         max={max} 
+         value={minVal} 
+         onChange={(event) => {
+           const value = Math.min(+event.target.value, maxVal - 1);
+           onChange([value, maxVal]);
+         }}
+         className="absolute top-0 pointer-events-none appearance-none z-20 h-full w-full opacity-0 cursor-pointer [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:appearance-none"
+         style={{ height: '0', top: '12px' }} // Positioning hack to align thumb with track
+       />
+       {/* Visual Left Thumb */}
+       <div 
+         className="absolute top-2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5"
+         style={{ left: `${getPercent(minVal)}%` }}
+       />
+
+       {/* Right Thumb Input */}
+       <input 
+         type="range" 
+         min={min} 
+         max={max} 
+         value={maxVal} 
+         onChange={(event) => {
+           const value = Math.max(+event.target.value, minVal + 1);
+           onChange([minVal, value]);
+         }}
+         className="absolute top-0 pointer-events-none appearance-none z-20 h-full w-full opacity-0 cursor-pointer [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:appearance-none"
+         style={{ height: '0', top: '12px' }}
+       />
+       {/* Visual Right Thumb */}
+       <div 
+         className="absolute top-2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5"
+         style={{ left: `${getPercent(maxVal)}%` }}
+       />
+
+       {/* Labels */}
+       <div className="flex justify-between mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">
+          <span>{formatLabel(minVal)}</span>
+          <span>{formatLabel(maxVal)}</span>
+       </div>
+    </div>
+  );
+};
+
+// --- Illustrative Icons ---
 const IllustrationSingleFamily = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
   <svg className={className} viewBox="0 0 64 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
     <path d="M32 4L6 20H10V36H54V20H58L32 4Z" />
@@ -123,108 +204,6 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
     </svg>
 );
 
-
-// --- Helper Component: Dual Range Slider ---
-const DualRangeSlider: React.FC<{
-  min: number;
-  max: number;
-  value: [number, number];
-  onChange: (val: [number, number]) => void;
-  formatLabel?: (val: number) => string;
-}> = ({ min, max, value, onChange, formatLabel }) => {
-  const [minVal, maxVal] = value;
-  const minRef = useRef<HTMLInputElement>(null);
-  const maxRef = useRef<HTMLInputElement>(null);
-  const range = useRef<HTMLDivElement>(null);
-
-  // Convert to percentage
-  const getPercent = (v: number) => Math.round(((v - min) / (max - min)) * 100);
-
-  useEffect(() => {
-    if (maxRef.current && range.current) {
-      const minPercent = getPercent(minVal);
-      const maxPercent = getPercent(maxRef.current ? +maxRef.current.value : maxVal);
-
-      if (range.current) {
-        range.current.style.left = `${minPercent}%`;
-        range.current.style.width = `${maxPercent - minPercent}%`;
-      }
-    }
-  }, [minVal, getPercent]);
-
-  useEffect(() => {
-    if (minRef.current && range.current) {
-      const minPercent = getPercent(minRef.current ? +minRef.current.value : minVal);
-      const maxPercent = getPercent(maxVal);
-
-      if (range.current) {
-        range.current.style.width = `${maxPercent - minPercent}%`;
-      }
-    }
-  }, [maxVal, getPercent]);
-
-  return (
-    <div className="relative w-full h-12 flex items-center">
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={minVal}
-        ref={minRef}
-        onChange={(event) => {
-          const value = Math.min(+event.target.value, maxVal - 1);
-          onChange([value, maxVal]);
-        }}
-        className="thumb thumb--zindex-3"
-        style={{ zIndex: minVal > max - 100 ? 5 : 3 }}
-      />
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={maxVal}
-        ref={maxRef}
-        onChange={(event) => {
-          const value = Math.max(+event.target.value, minVal + 1);
-          onChange([minVal, value]);
-        }}
-        className="thumb thumb--zindex-4"
-      />
-
-      <div className="slider">
-        <div className="slider__track bg-slate-200 dark:bg-slate-700" />
-        <div ref={range} className="slider__range bg-emerald-500" />
-      </div>
-      
-      {/* Labels */}
-      <div className="absolute top-8 left-0 text-xs font-medium text-slate-500 dark:text-slate-400">
-        {formatLabel ? formatLabel(minVal) : minVal}
-      </div>
-      <div className="absolute top-8 right-0 text-xs font-medium text-slate-500 dark:text-slate-400">
-        {formatLabel ? formatLabel(maxVal) : maxVal}
-      </div>
-
-      <style>{`
-        .slider { position: relative; width: 100%; }
-        .slider__track, .slider__range { position: absolute; height: 4px; border-radius: 2px; }
-        .slider__track { width: 100%; z-index: 1; }
-        .slider__range { z-index: 2; }
-        .thumb {
-          position: absolute; pointer-events: none; -webkit-appearance: none; z-index: 3;
-          height: 0; width: 100%; outline: none;
-        }
-        .thumb::-webkit-slider-thumb {
-          -webkit-appearance: none; pointer-events: all;
-          width: 16px; height: 16px; border-radius: 50%; border: 2px solid white;
-          background-color: #10b981; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
-          margin-top: -6px; /* center thumb on track */
-        }
-      `}</style>
-    </div>
-  );
-};
-
-// --- CONSTANTS FOR STYLING ---
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity }) => {
@@ -403,8 +382,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   ]);
 
   // --- Map Effects (Init, Tiles, Drawing, Markers) ---
-  
-  // 1. Init Map
   useEffect(() => {
     if (!mapContainerRef.current) return;
     
@@ -416,12 +393,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
     L.control.zoom({ position: 'topright' }).addTo(map);
     
-    // Feature Group
     const drawnItems = new L.FeatureGroup();
     map.addLayer(drawnItems);
     drawnItemsRef.current = drawnItems;
 
-    // Helper for popup button
     (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
       const community = COMMUNITIES.find(c => c.id === communityId);
       if (community && onSelectCommunity) {
@@ -429,34 +404,31 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       }
     };
 
-    // Drawing Config - High Visibility Styles
     const drawStyles = {
-      color: '#059669', // Emerald 600 - Stronger outline
-      weight: 6,        // Thicker stroke for visibility
+      color: '#059669', 
+      weight: 6,        
       opacity: 1,
-      fillColor: '#10b981', // Emerald 500
-      fillOpacity: 0.5, // More visible fill
+      fillColor: '#10b981', 
+      fillOpacity: 0.5, 
       dashArray: ''
     };
 
     const drawControl = new L.Control.Draw({
       edit: { featureGroup: drawnItems, remove: true },
       draw: {
-        // Enforce Polygon as the custom line drawing tool
         polygon: { 
             allowIntersection: false, 
             showArea: true,
-            metric: false, // Imperial Units (Acres/SqFt)
+            metric: false, 
             feet: true,
             drawError: { color: '#ef4444' }, 
             shapeOptions: drawStyles
         },
         rectangle: { 
             shapeOptions: drawStyles,
-            metric: false, // Imperial Units
+            metric: false, 
             showArea: true
         },
-        // Explicitly disable everything else
         circle: false, 
         polyline: false, 
         marker: false, 
@@ -478,6 +450,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
     setMapInstance(map);
     
+    // Add ResizeObserver to properly handle layout changes
     const resizeObserver = new ResizeObserver(() => { map.invalidateSize(); });
     resizeObserver.observe(mapContainerRef.current);
     
@@ -487,7 +460,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     };
   }, []);
 
-  // 2. Tile Layer
   useEffect(() => {
     if (!mapInstance) return;
     const tileUrl = isDarkMode 
@@ -499,13 +471,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     setTimeout(() => { mapInstance.invalidateSize(); }, 200);
   }, [mapInstance, isDarkMode]);
 
-  // 3. Restore Shape & Add Count Tooltip
   useEffect(() => {
       if (!mapInstance || !drawnItemsRef.current) return;
-      
       const layers = drawnItemsRef.current.getLayers();
       
-      // If we have a search area but no visual layer (e.g. after remount), restore it
       if (searchArea && layers.length === 0) {
           const polygon = L.polygon(searchArea, { 
             color: '#059669', 
@@ -517,22 +486,15 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
           drawnItemsRef.current.addLayer(polygon);
       }
       
-      // Update Tooltip with Dynamic Count & Area
       if (searchArea && layers.length > 0) {
           const layer = layers[0];
-          
-          // Calculate Area in Acres (approx)
-          // Leaflet Draw GeometryUtil usually available, if not we fallback
           let areaText = "";
           if (L.GeometryUtil) {
              const areaSqMeters = L.GeometryUtil.geodesicArea(layer.getLatLngs()[0]);
              const areaAcres = (areaSqMeters * 0.000247105).toFixed(2);
              areaText = `${areaAcres} Acres`;
           }
-
           const count = filteredInventory.length;
-          
-          // Bind/Update Tooltip
           layer.unbindTooltip();
           layer.bindTooltip(
               `<div class="text-center">
@@ -545,7 +507,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       
   }, [mapInstance, searchArea, filteredInventory.length]);
 
-  // 4. Update Markers
   useEffect(() => {
     if (!mapInstance) return;
     markersRef.current.forEach(m => m.remove());
@@ -583,14 +544,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         markersRef.current.push(marker);
     });
   }, [filteredInventory, isDarkMode, onSelectCommunity, mapInstance]);
-
-  // --- Click Handler for List Items ---
-  const handlePropertyClick = (item: ExtendedInventoryItem) => {
-    const community = COMMUNITIES.find(c => c.id === item.communityId);
-    if (community && onSelectCommunity) {
-        onSelectCommunity(community, item.id);
-    }
-  };
 
   const toggleType = (type: string) => {
     if (selectedTypes.includes(type)) { setSelectedTypes(selectedTypes.filter(t => t !== type)); } 
@@ -679,7 +632,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   );
 
   return (
-    <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in relative">
+    <div className="flex flex-col h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in relative">
         
         {/* MODAL OVERLAY - ADVANCED FILTERS */}
         {isFilterModalOpen && (
@@ -721,186 +674,164 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                          {/* Home Type */}
                          <div>
                             <label className={SECTION_LABEL_CLASS}>Home Type</label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                {renderPropertyTypeCard('Bungalow', IllustrationBungalow)}
-                                {renderPropertyTypeCard('Duplex', IllustrationDuplex)}
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                                 {renderPropertyTypeCard('Single Family', IllustrationSingleFamily)}
+                                {renderPropertyTypeCard('Duplex', IllustrationDuplex)}
                                 {renderPropertyTypeCard('Townhouse', IllustrationTownhouse)}
+                                {renderPropertyTypeCard('Bungalow', IllustrationBungalow)}
                             </div>
                         </div>
 
-                        {/* Bed / Bath */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-                            {renderCounter('Bedrooms', minBeds, setMinBeds, IconBedLarge)}
-                            {renderCounter('Bathrooms', minBaths, setMinBaths, IconBathLarge)}
-                        </div>
-
-                        {/* Price Range */}
-                        <div>
-                            <label className={SECTION_LABEL_CLASS}>Price Range</label>
-                            <div className="px-2 pt-2 pb-6">
-                                <DualRangeSlider 
-                                    min={300000} max={1200000} value={priceRange} 
-                                    onChange={setPriceRange}
-                                    formatLabel={(val) => `$${(val/1000).toFixed(0)}k`}
-                                />
-                            </div>
-                        </div>
-
-                        {/* Status, Model, Possession */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                        {/* Price & SqFt */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <div>
-                                <label className={SECTION_LABEL_CLASS}>Status</label>
-                                <select 
-                                    value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
-                                    className="w-full p-3 border rounded-xl bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors cursor-pointer"
-                                >
-                                    <option value="All">All Statuses</option>
-                                    <option value="Available">Available</option>
-                                    <option value="Pending">Pending</option>
-                                </select>
+                                <label className={SECTION_LABEL_CLASS}>Price Range</label>
+                                <div className="px-2 pt-2">
+                                    <DualRangeSlider 
+                                        min={300000} 
+                                        max={1200000} 
+                                        value={priceRange} 
+                                        onChange={setPriceRange}
+                                        formatLabel={(v) => `$${(v/1000).toFixed(0)}k`}
+                                    />
+                                </div>
                             </div>
                             <div>
-                                <label className={SECTION_LABEL_CLASS}>Model</label>
-                                <select 
-                                    value={modelFilter} onChange={(e) => setModelFilter(e.target.value)}
-                                    className="w-full p-3 border rounded-xl bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors cursor-pointer"
-                                >
-                                    <option value="">Any Model</option>
-                                    {uniqueModels.map(model => (
-                                        <option key={model} value={model}>{model}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className={SECTION_LABEL_CLASS}>Possession</label>
-                                <div className="grid grid-cols-1 gap-2">
-                                    <select
-                                        value={possessionFilter} onChange={(e) => setPossessionFilter(e.target.value)}
-                                         className="w-full p-3 border rounded-xl bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm outline-none focus:border-emerald-500 transition-colors cursor-pointer"
-                                    >
-                                        <option value="Any">Any Time</option>
-                                        <option value="Immediate">Immediate</option>
-                                        <option value="ShortTerm">&lt; 6 Months</option>
-                                        <option value="MediumTerm">6-12 Months</option>
-                                        <option value="LongTerm">12+ Months</option>
-                                    </select>
+                                <label className={SECTION_LABEL_CLASS}>Square Footage</label>
+                                <div className="px-2 pt-2">
+                                    <DualRangeSlider 
+                                        min={500} 
+                                        max={4000} 
+                                        value={sqftRange} 
+                                        onChange={setSqftRange}
+                                        formatLabel={(v) => `${v} sf`}
+                                    />
                                 </div>
                             </div>
                         </div>
 
-                         {/* Detailed Features */}
-                        <div className="pt-6 border-t border-slate-100 dark:border-slate-800">
-                            <p className={SECTION_LABEL_CLASS}>Additional Features</p>
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
-                                {renderIconToggle('Side Entry', sideEntryFilter, setSideEntryFilter, IconDoor)}
-                                {renderIconToggle('Landscaped', landscapedFilter, setLandscapedFilter, IconTree)}
+                        <hr className="border-slate-100 dark:border-slate-800" />
+
+                        {/* Beds & Baths - New Icon UI */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                           {renderCounter("Bedrooms", minBeds, setMinBeds, IconBedLarge)}
+                           {renderCounter("Bathrooms", minBaths, setMinBaths, IconBathLarge)}
+                        </div>
+
+                        <hr className="border-slate-100 dark:border-slate-800" />
+                        
+                        {/* More Filters */}
+                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            {renderIconToggle("Side Entry", sideEntryFilter, setSideEntryFilter, IconDoor)}
+                            {renderIconToggle("Landscaped", landscapedFilter, setLandscapedFilter, IconTree)}
+                            
+                            <div>
+                                <label className={SECTION_LABEL_CLASS}>Status</label>
+                                <select 
+                                    value={statusFilter} 
+                                    onChange={(e) => setStatusFilter(e.target.value)}
+                                    className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-800 border-none rounded-lg text-sm text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500"
+                                >
+                                    <option value="All">All Statuses</option>
+                                    <option value="Available">Available</option>
+                                    <option value="Pending">Pending</option>
+                                    {/* Removed Sold option as requested */}
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label className={SECTION_LABEL_CLASS}>Possession</label>
+                                <select 
+                                    value={possessionFilter} 
+                                    onChange={(e) => setPossessionFilter(e.target.value)}
+                                    className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-800 border-none rounded-lg text-sm text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500"
+                                >
+                                    <option value="Any">Any Possession</option>
+                                    <option value="Immediate">Immediate</option>
+                                    <option value="ShortTerm">Less than 6 Months</option>
+                                    <option value="MediumTerm">6-12 Months</option>
+                                    <option value="LongTerm">12+ Months</option>
+                                </select>
                             </div>
                         </div>
+
+                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                             <div>
+                                <label className={SECTION_LABEL_CLASS}>Garage Type</label>
+                                <select 
+                                    value={garageFilter} 
+                                    onChange={(e) => setGarageFilter(e.target.value)}
+                                    className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-800 border-none rounded-lg text-sm text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500"
+                                >
+                                    <option value="Any">Any Garage</option>
+                                    <option value="Double">Double Garage</option>
+                                    <option value="Single">Single Garage</option>
+                                    <option value="Detached">Detached</option>
+                                    <option value="Attached">Attached</option>
+                                </select>
+                             </div>
+                             <div>
+                                <label className={SECTION_LABEL_CLASS}>Model</label>
+                                <select 
+                                    value={modelFilter} 
+                                    onChange={(e) => setModelFilter(e.target.value)}
+                                    className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-800 border-none rounded-lg text-sm text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500"
+                                >
+                                    <option value="">Any Model</option>
+                                    {uniqueModels.map(m => (
+                                        <option key={m} value={m}>{m}</option>
+                                    ))}
+                                </select>
+                             </div>
+                         </div>
                     </div>
 
-                    {/* Modal Footer - Actions */}
-                    <div className="p-6 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-col sm:flex-row gap-4 justify-between items-center">
-                         <button
+                    {/* Modal Footer */}
+                    <div className="px-8 py-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex justify-between items-center">
+                        <button 
                             onClick={resetFilters}
-                            className="order-2 sm:order-1 px-6 py-3.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 font-semibold text-sm transition-colors hover:underline"
-                         >
+                            className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white text-sm font-medium transition-colors"
+                        >
                             Reset Filters
-                         </button>
-                         <button 
+                        </button>
+                        <button 
                             onClick={() => setIsFilterModalOpen(false)}
-                            className="order-1 sm:order-2 w-full sm:w-auto px-10 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-lg shadow-emerald-600/20 transform active:scale-95 transition-all flex items-center justify-center gap-2"
-                         >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                            Show {filteredInventory.length} Properties
-                         </button>
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-xl font-bold text-sm shadow-lg shadow-emerald-600/20 transform active:scale-95 transition-all"
+                        >
+                            Show {filteredInventory.length} Results
+                        </button>
                     </div>
                 </div>
             </div>
         )}
 
-        {/* LEFT PANEL: RESULTS LIST ONLY */}
-        <div className="w-full h-1/2 lg:h-full lg:w-1/3 flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 z-10 shadow-lg">
-            {/* Header for List */}
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex justify-between items-center">
-                 <h2 className="text-lg font-medium font-serif text-slate-900 dark:text-white">Search Results</h2>
-                 <span className="text-xs font-bold bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded text-slate-500 dark:text-slate-400">{filteredInventory.length} Found</span>
-            </div>
-
-            {/* List Content */}
-            <div className="flex-1 overflow-y-auto p-4 bg-slate-50 dark:bg-slate-900">
-                {searchArea && (
-                     <div className="mb-4 flex justify-between items-center bg-emerald-50 dark:bg-emerald-900/20 p-3 rounded-lg border border-emerald-100 dark:border-emerald-800">
-                        <span className="text-xs text-emerald-700 dark:text-emerald-400 font-medium flex items-center gap-1">
-                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                             Filtering by Map Area
-                        </span>
-                        <button onClick={() => { setSearchArea(null); drawnItemsRef.current?.clearLayers(); }} className="text-xs text-red-500 hover:text-red-700 font-bold">
-                            Clear
-                        </button>
-                    </div>
-                )}
-                
-                <div className="space-y-3 pb-8">
-                    {filteredInventory.length > 0 ? filteredInventory.map(item => (
-                        <div 
-                            key={item.id} 
-                            onClick={() => handlePropertyClick(item)}
-                            className="bg-white dark:bg-slate-800 p-4 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-all group cursor-pointer animate-slide-up hover:border-emerald-400 dark:hover:border-emerald-600 hover:-translate-y-1"
-                        >
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <span className={`w-2 h-2 rounded-full ${item.status === 'Available' ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
-                                        <span className="text-xs font-bold text-slate-400 uppercase tracking-wide">{item.status}</span>
-                                    </div>
-                                    <h4 className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">{item.address}</h4>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">{item.model} • {item.type}</p>
-                                </div>
-                                <div className="text-right">
-                                    <div className="font-bold text-emerald-600 dark:text-emerald-400">{item.price}</div>
-                                    <div className="text-xs text-slate-400 mt-1">{item.sqft} sqft</div>
-                                </div>
-                            </div>
-                            <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700 flex gap-4 text-xs text-slate-600 dark:text-slate-400">
-                                <span>{item.bed} Beds</span>
-                                <span>{item.bath} Baths</span>
-                                <span>{item.garageType}</span>
-                            </div>
-                        </div>
-                    )) : (
-                        <div className="text-center py-10 flex flex-col items-center">
-                            <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-4 text-slate-400">
-                                <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                            </div>
-                            <h3 className="text-slate-900 dark:text-white font-medium mb-1">No properties found</h3>
-                            <p className="text-slate-400 text-sm mb-4">Try adjusting your filters or search area.</p>
-                            <button onClick={() => setIsFilterModalOpen(true)} className="text-emerald-600 font-medium text-sm hover:underline">Open Filters</button>
-                        </div>
-                    )}
+        {/* FULL SCREEN MAP CONTAINER */}
+        <div className="flex-1 w-full h-full relative">
+            <div ref={mapContainerRef} className="absolute inset-0 z-0 bg-slate-100 dark:bg-slate-900" />
+            
+            {/* Legend & Instructions Overlay */}
+            <div className="absolute top-4 left-4 z-[1000] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-4 rounded-xl shadow-lg max-w-xs">
+                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-2 font-medium">
+                    Use the <span className="text-emerald-600 font-bold">Polygon Tool</span> (top left) to draw a search area.
+                 </p>
+                 <div className="flex items-center gap-3">
+                    <div className="w-3 h-3 rounded-full bg-[#10b981] shadow-sm"></div>
+                    <span className="text-xs text-slate-600 dark:text-slate-300">Available</span>
+                     <div className="w-3 h-3 rounded-full bg-[#f59e0b] shadow-sm"></div>
+                    <span className="text-xs text-slate-600 dark:text-slate-300">Pending</span>
                 </div>
             </div>
-        </div>
 
-        {/* RIGHT PANEL: MAP & FAB */}
-        <div className="w-full h-1/2 lg:h-full lg:w-2/3 relative border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800">
-            <div ref={mapContainerRef} className="absolute inset-0 z-0 bg-slate-100 dark:bg-slate-900" />
-            <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-[1000] bg-white/90 dark:bg-slate-900/90 backdrop-blur px-4 py-2 rounded-full shadow-lg border border-slate-200 dark:border-slate-700 flex items-center gap-2 pointer-events-none">
-                 <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Draw on map to filter</span>
-            </div>
-
-            {/* FLOATING ACTION BUTTON (FAB) FOR FILTERS */}
+            {/* FLOATING ACTION BUTTON (FAB) */}
             <button 
                 onClick={() => setIsFilterModalOpen(true)}
-                className="absolute bottom-8 right-8 z-[2000] w-16 h-16 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full shadow-2xl flex items-center justify-center transition-transform hover:scale-105 active:scale-95 group"
-                title="Open Filters"
+                className="absolute bottom-8 right-8 z-[1000] w-16 h-16 bg-slate-900 dark:bg-emerald-600 text-white rounded-full shadow-2xl shadow-slate-900/40 hover:scale-110 active:scale-95 transition-all duration-300 flex items-center justify-center group"
             >
                 <div className="relative">
-                    <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
-                    {/* Badge if filters are active */}
-                    {(priceRange[0] > 300000 || priceRange[1] < 1200000 || statusFilter !== 'All' || selectedTypes.length > 0 || minBeds > 0) && (
-                        <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-emerald-600"></span>
+                    <svg className="w-7 h-7 transition-transform duration-300 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
+                    {/* Notification dot if filters active */}
+                    {(statusFilter !== 'All' || priceRange[0] !== 300000 || priceRange[1] !== 1200000) && (
+                        <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-slate-900 dark:border-emerald-600"></span>
                     )}
                 </div>
             </button>
