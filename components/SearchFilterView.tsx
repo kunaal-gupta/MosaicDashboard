@@ -29,6 +29,79 @@ const isPointInPolygon = (point: { lat: number, lng: number }, vs: { lat: number
   return inside;
 };
 
+// --- Illustrative Icons ---
+
+const IllustrationSingleFamily = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
+  <svg className={className} viewBox="0 0 64 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M32 4L6 20H10V36H54V20H58L32 4Z" />
+    <path d="M26 36V24H38V36" />
+    <path d="M36 14H42V18" />
+    <rect x="28" y="26" width="8" height="10" className={accentClass} stroke="none" fill="currentColor" fillOpacity="0.2"/>
+    <path d="M16 24H20V28H16V24Z" /> 
+    <path d="M44 24H48V28H44V24Z" />
+  </svg>
+);
+
+const IllustrationDuplex = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
+  <svg className={className} viewBox="0 0 64 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M32 4L4 20H8V36H56V20H60L32 4Z" />
+    <path d="M32 4V36" />
+    <path d="M14 36V26H22V36" />
+    <path d="M42 36V26H50V36" />
+    <rect x="14" y="26" width="8" height="10" className={accentClass} stroke="none" fill="currentColor" fillOpacity="0.2"/>
+    <rect x="42" y="26" width="8" height="10" className={accentClass} stroke="none" fill="currentColor" fillOpacity="0.2"/>
+    <path d="M14 16H22" />
+    <path d="M42 16H50" />
+  </svg>
+);
+
+const IllustrationTownhouse = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
+  <svg className={className} viewBox="0 0 64 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 36V16L2 22H4V36H12ZM12 36H20M12 36V16L22 10L32 16V36M32 36H20M32 36V16L42 10L52 16V36M52 36H60V22H62L52 16M52 36H32" />
+    <path d="M16 36V26" />
+    <path d="M26 36V26" />
+    <path d="M38 36V26" />
+    <rect x="25" y="28" width="4" height="8" className={accentClass} stroke="none" fill="currentColor" fillOpacity="0.2"/>
+    <rect x="37" y="28" width="4" height="8" className={accentClass} stroke="none" fill="currentColor" fillOpacity="0.2"/>
+    <rect x="15" y="28" width="4" height="8" className={accentClass} stroke="none" fill="currentColor" fillOpacity="0.2"/>
+  </svg>
+);
+
+const IllustrationBungalow = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
+  <svg className={className} viewBox="0 0 64 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 22L32 6L60 22" />
+    <path d="M8 22V36H56V22" />
+    <path d="M42 6V12" />
+    <path d="M24 36V24H32" />
+    <rect x="24" y="24" width="8" height="12" className={accentClass} stroke="none" fill="currentColor" fillOpacity="0.2"/>
+    <path d="M12 24H18V28H12V24Z" />
+    <path d="M46 24H52V28H46V24Z" />
+  </svg>
+);
+
+const IconBedLarge = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
+  <svg className={className} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 24H28" />
+    <path d="M4 14V24" />
+    <path d="M28 14V24" />
+    <path d="M4 16H28V20H4V16Z" />
+    <path d="M6 16V12C6 9.79086 7.79086 8 10 8H13C14.6569 8 16 9.34315 16 11V16" />
+    <rect x="8" y="10" width="6" height="4" className={accentClass} stroke="none" fill="currentColor" />
+  </svg>
+);
+
+const IconBathLarge = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
+  <svg className={className} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 18H28C28 23.5228 23.5228 28 18 28H14C8.47715 28 4 23.5228 4 18Z" />
+    <path d="M24 18V8" />
+    <path d="M24 8L20 10" />
+    <path d="M8 18V16" />
+    <rect x="6" y="18" width="6" height="6" className={accentClass} stroke="none" fill="currentColor" />
+    <path d="M20 13L19 15" className={accentClass} />
+    <path d="M22 14L21 16" className={accentClass} />
+  </svg>
+);
+
 // --- Helper Component: Dual Range Slider ---
 const DualRangeSlider: React.FC<{
   min: number;
@@ -129,7 +202,6 @@ const DualRangeSlider: React.FC<{
   );
 };
 
-
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
@@ -175,6 +247,12 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     return items;
   }, []);
 
+  // --- Unique Models ---
+  const uniqueModels = useMemo(() => {
+    const models = new Set(allInventory.map(item => item.model).filter(Boolean));
+    return Array.from(models).sort();
+  }, [allInventory]);
+
   // --- Filtering Logic ---
   const filteredInventory = useMemo(() => {
     return allInventory.filter(item => {
@@ -192,7 +270,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       }
 
       // 4. Model
-      if (modelFilter && !item.model.toLowerCase().includes(modelFilter.toLowerCase())) return false;
+      if (modelFilter && item.model !== modelFilter) return false;
 
       // 5. SqFt
       if (item.sqft < sqftRange[0] || item.sqft > sqftRange[1]) return false;
@@ -420,6 +498,65 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     else { setSelectedTypes([...selectedTypes, type]); }
   };
 
+  const renderPropertyTypeCard = (type: string, Icon: React.ElementType) => {
+    const isSelected = selectedTypes.includes(type);
+    return (
+      <button
+        onClick={() => toggleType(type)}
+        className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all duration-200 group ${
+          isSelected
+            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 shadow-sm'
+            : 'border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/80'
+        }`}
+      >
+        <div className="flex items-center gap-4">
+            <div className={`w-14 h-10 flex items-center justify-center rounded-lg ${isSelected ? 'bg-white/80 dark:bg-slate-800' : 'bg-slate-100 dark:bg-slate-700/50'}`}>
+                <Icon className={`w-8 h-8 ${isSelected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`} accentClass={isSelected ? 'text-emerald-400' : 'text-amber-400'} />
+            </div>
+            <span className={`font-medium ${isSelected ? 'text-emerald-900 dark:text-emerald-100' : 'text-slate-700 dark:text-slate-200'}`}>
+                {type}
+            </span>
+        </div>
+        {isSelected && (
+           <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center text-white">
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                </svg>
+           </div>
+        )}
+      </button>
+    );
+  };
+
+  const renderCounter = (label: string, value: number, onChange: (val: number) => void, Icon: React.ElementType) => (
+    <div>
+        <label className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-3 block">{label}</label>
+        <div className="flex items-center gap-4">
+            <div className="w-12 h-12 flex-shrink-0 flex items-center justify-center bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-400 shadow-sm">
+                 <Icon className="w-8 h-8" accentClass="text-amber-400" />
+            </div>
+            <div className="flex-grow flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl overflow-hidden p-1">
+                <button
+                    onClick={() => onChange(Math.max(0, value - 1))}
+                    className="w-10 h-10 flex items-center justify-center bg-white dark:bg-slate-700 rounded-lg text-slate-500 hover:text-emerald-600 shadow-sm transition-colors"
+                >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 12H4"/></svg>
+                </button>
+                <div className="flex-1 flex items-center justify-center font-bold text-lg text-slate-800 dark:text-white">
+                    {value === 0 ? 'Any' : value}
+                    {value > 0 && <span className="text-xs font-normal text-slate-400 ml-0.5">+</span>}
+                </div>
+                <button
+                    onClick={() => onChange(value + 1)}
+                    className="w-10 h-10 flex items-center justify-center bg-white dark:bg-slate-700 rounded-lg text-slate-500 hover:text-emerald-600 shadow-sm transition-colors"
+                >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+  );
+
   return (
     <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in">
         
@@ -427,41 +564,34 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         <div className="w-full h-1/2 lg:h-full lg:w-1/3 flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 z-10 shadow-lg">
             
             {/* Filter Header - Scrollable */}
-            <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-y-auto max-h-[50vh]">
+            <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-y-auto max-h-[65vh]">
                 <h2 className="text-xl font-medium font-serif text-slate-900 dark:text-white mb-6 flex items-center gap-2">
                     <svg className="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
                     Advanced Filters
                 </h2>
                 
-                <div className="space-y-6">
-                    {/* Status & Model */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Status</label>
-                            <select 
-                                value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
-                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none"
-                            >
-                                <option value="All">All</option>
-                                <option value="Available">Available</option>
-                                <option value="Pending">Pending</option>
-                                <option value="Sold">Sold</option>
-                            </select>
+                <div className="space-y-8">
+                    
+                    {/* Home Type - New Graphical Cards */}
+                    <div>
+                        <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-3 block">Home Type</label>
+                        <div className="grid grid-cols-1 gap-3">
+                            {renderPropertyTypeCard('Bungalow', IllustrationBungalow)}
+                            {renderPropertyTypeCard('Duplex', IllustrationDuplex)}
+                            {renderPropertyTypeCard('Single Family', IllustrationSingleFamily)}
+                            {renderPropertyTypeCard('Townhouse', IllustrationTownhouse)}
                         </div>
-                        <div>
-                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Model</label>
-                            <input 
-                                type="text" 
-                                placeholder="Any Model"
-                                value={modelFilter} onChange={(e) => setModelFilter(e.target.value)}
-                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none"
-                            />
-                        </div>
+                    </div>
+
+                    {/* Bed / Bath - New Counter Style */}
+                    <div className="grid grid-cols-2 gap-6">
+                        {renderCounter('Bedrooms', minBeds, setMinBeds, IconBedLarge)}
+                        {renderCounter('Bathrooms', minBaths, setMinBaths, IconBathLarge)}
                     </div>
 
                     {/* Price Range - Dual Slider */}
                     <div>
-                        <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Price Range</label>
+                        <label className="text-xs font-semibold text-slate-500 uppercase mb-4 block">Price Range</label>
                         <div className="px-2">
                             <DualRangeSlider 
                                 min={300000} max={1200000} value={priceRange} 
@@ -470,86 +600,57 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                             />
                         </div>
                     </div>
-
-                    {/* SqFt Range */}
-                    <div>
-                        <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Square Footage</label>
-                        <div className="flex gap-4 items-center">
-                            <input 
-                                type="number" value={sqftRange[0]} 
-                                onChange={(e) => setSqftRange([parseInt(e.target.value)||0, sqftRange[1]])}
-                                placeholder="Min" className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs"
-                            />
-                            <span className="text-slate-400">-</span>
-                            <input 
-                                type="number" value={sqftRange[1]} 
-                                onChange={(e) => setSqftRange([sqftRange[0], parseInt(e.target.value)||0])}
-                                placeholder="Max" className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs"
-                            />
-                        </div>
-                    </div>
-
-                    {/* Beds & Baths */}
+                    
+                    {/* Status & Model */}
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Min Beds: {minBeds}+</label>
-                            <input type="range" min="0" max="6" step="1" value={minBeds} onChange={(e) => setMinBeds(parseInt(e.target.value))} className="w-full accent-emerald-500 cursor-pointer h-1 bg-slate-200 rounded-lg appearance-none"/>
+                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Status</label>
+                            <select 
+                                value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
+                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none focus:border-emerald-500"
+                            >
+                                <option value="All">All</option>
+                                <option value="Available">Available</option>
+                                <option value="Pending">Pending</option>
+                            </select>
                         </div>
                         <div>
-                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Min Baths: {minBaths}+</label>
-                            <input type="range" min="0" max="5" step="0.5" value={minBaths} onChange={(e) => setMinBaths(parseFloat(e.target.value))} className="w-full accent-emerald-500 cursor-pointer h-1 bg-slate-200 rounded-lg appearance-none"/>
+                            <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Model</label>
+                            <select 
+                                value={modelFilter} onChange={(e) => setModelFilter(e.target.value)}
+                                className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none focus:border-emerald-500"
+                            >
+                                <option value="">Any Model</option>
+                                {uniqueModels.map(model => (
+                                    <option key={model} value={model}>{model}</option>
+                                ))}
+                            </select>
                         </div>
                     </div>
 
                     {/* Detailed Features */}
-                    <div className="grid grid-cols-3 gap-3">
-                        <div>
-                            <label className="text-[10px] font-semibold text-slate-500 uppercase mb-1 block">Side Entry</label>
-                            <select value={sideEntryFilter} onChange={(e) => setSideEntryFilter(e.target.value)} className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none">
-                                <option value="Any">Any</option>
-                                <option value="Yes">Yes</option>
-                                <option value="No">No</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="text-[10px] font-semibold text-slate-500 uppercase mb-1 block">Landscaped</label>
-                            <select value={landscapedFilter} onChange={(e) => setLandscapedFilter(e.target.value)} className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none">
-                                <option value="Any">Any</option>
-                                <option value="Yes">Yes</option>
-                                <option value="No">No</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label className="text-[10px] font-semibold text-slate-500 uppercase mb-1 block">Garage</label>
-                            <select value={garageFilter} onChange={(e) => setGarageFilter(e.target.value)} className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none">
-                                <option value="Any">Any</option>
-                                <option value="Double Attached">Dbl Att</option>
-                                <option value="Double Detached">Dbl Det</option>
-                                <option value="Single">Single</option>
-                                <option value="No Garage">None</option>
-                            </select>
+                    <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Additional Features</p>
+                        <div className="grid grid-cols-2 gap-3">
+                            <div>
+                                <label className="text-[10px] font-semibold text-slate-500 uppercase mb-1 block">Side Entry</label>
+                                <select value={sideEntryFilter} onChange={(e) => setSideEntryFilter(e.target.value)} className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none">
+                                    <option value="Any">Any</option>
+                                    <option value="Yes">Yes</option>
+                                    <option value="No">No</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="text-[10px] font-semibold text-slate-500 uppercase mb-1 block">Landscaped</label>
+                                <select value={landscapedFilter} onChange={(e) => setLandscapedFilter(e.target.value)} className="w-full p-2 border rounded bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-xs outline-none">
+                                    <option value="Any">Any</option>
+                                    <option value="Yes">Yes</option>
+                                    <option value="No">No</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
-                    {/* Property Type */}
-                    <div>
-                        <label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Property Type</label>
-                        <div className="flex flex-wrap gap-2">
-                            {['Single Family', 'Duplex', 'Townhouse', 'Estate'].map(type => (
-                                <button
-                                    key={type}
-                                    onClick={() => toggleType(type)}
-                                    className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                                        selectedTypes.includes(type)
-                                            ? 'bg-emerald-100 border-emerald-500 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100'
-                                            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-emerald-300'
-                                    }`}
-                                >
-                                    {type}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
                 </div>
             </div>
 
