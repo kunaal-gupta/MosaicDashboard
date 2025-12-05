@@ -1,4 +1,6 @@
+
 import React, { useState } from 'react';
+import { useConfig } from '../contexts/ConfigContext';
 
 interface HeaderProps {
   isDarkMode: boolean;
@@ -8,6 +10,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavigate }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { config } = useConfig();
 
   return (
     <header className="bg-white dark:bg-slate-900 shadow-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 transition-colors duration-300">
@@ -15,11 +18,15 @@ export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavig
         <div className="flex justify-between h-16">
           <div className="flex items-center cursor-pointer" onClick={() => onNavigate && onNavigate('HOME')}>
             <div className="flex-shrink-0 flex items-center gap-2">
-              <div className="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-semibold shadow-lg shadow-emerald-600/20">
-                M
-              </div>
+              {config.logoUrl ? (
+                 <img src={config.logoUrl} alt={config.companyName} className="h-10 w-auto object-contain" />
+              ) : (
+                <div className="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-semibold shadow-lg shadow-emerald-600/20">
+                    {config.companyName.charAt(0)}
+                </div>
+              )}
               <div>
-                <span className="block font-serif font-semibold text-xl text-slate-800 dark:text-white leading-none tracking-tight">MOZAIC</span>
+                <span className="block font-serif font-semibold text-xl text-slate-800 dark:text-white leading-none tracking-tight">{config.companyName}</span>
                 <span className="hidden md:block text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-[0.2em] font-medium">New Home Inventory</span>
               </div>
             </div>

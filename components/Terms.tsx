@@ -1,7 +1,11 @@
+
 import React from 'react';
-import { TERMS_TEXT } from '../constants';
+import { useConfig } from '../contexts/ConfigContext';
 
 export const Terms: React.FC = () => {
+  const { config } = useConfig();
+  const terms = config.terms;
+
   return (
     <div className="bg-white dark:bg-slate-900 rounded-[2rem] p-8 shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-slate-800 flex flex-col h-full">
       <div className="flex items-center gap-4 mb-8">
@@ -15,7 +19,7 @@ export const Terms: React.FC = () => {
       </div>
 
       <div className="flex-1 space-y-5">
-        {TERMS_TEXT.map((term, index) => (
+        {terms.map((term, index) => (
           <div key={index} className="flex gap-4 group">
             <div className="flex-shrink-0 mt-0.5">
                 <div className="w-5 h-5 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center group-hover:border-emerald-500 transition-colors bg-slate-50 dark:bg-slate-800">

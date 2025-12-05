@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, INVENTORY_DATA } from '../constants';
 import { InventoryItem, Community } from '../types';
@@ -473,27 +474,50 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
             {/* List */}
             <div className="flex-1 overflow-y-auto custom-scrollbar p-4 bg-slate-50 dark:bg-slate-900/50">
-                 <div className="space-y-3">
+                 <div className="space-y-4">
                     {filteredInventory.map(item => (
                         <div 
                             key={item.id} 
                             onClick={() => {
                                 (window as any).selectPropertyCommunity(item.communityId, item.id);
                             }}
-                            className="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-100 dark:border-slate-700 shadow-sm hover:shadow-md hover:border-emerald-500 dark:hover:border-emerald-500 cursor-pointer transition-all group"
+                            className="group relative bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-emerald-900/5 hover:border-emerald-500/50 transition-all duration-300 cursor-pointer"
                         >
-                            <div className="flex justify-between items-start mb-2">
-                                <div>
-                                    <h4 className="font-serif font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">{item.address}</h4>
-                                    <p className="text-xs text-slate-500">{item.model} • {item.type}</p>
-                                </div>
-                                <span className="font-bold text-emerald-600 dark:text-emerald-400">{item.price}</span>
+                            <div className="flex justify-between items-start mb-1">
+                                <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
+                                    {COMMUNITIES.find(c => c.id === item.communityId)?.name}
+                                </span>
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${item.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/30' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/30'}`}>
+                                    {item.status}
+                                </span>
                             </div>
-                            <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-                                <span className="flex items-center gap-1"><IconBedLarge className="w-3 h-3" /> {item.bed}</span>
-                                <span className="flex items-center gap-1"><IconBathLarge className="w-3 h-3" /> {item.bath}</span>
-                                <span>{item.sqft} sqft</span>
-                                <span className={`ml-auto px-2 py-0.5 rounded-full text-[10px] uppercase font-bold ${item.status === 'Available' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{item.status}</span>
+                            
+                            <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
+                                {item.address}
+                            </h4>
+                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
+                                {item.model} • {item.type}
+                            </p>
+
+                            <div className="flex items-end justify-between">
+                                <div className="flex items-center gap-3">
+                                    <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
+                                        <IconBedLarge className="w-3.5 h-3.5 text-slate-400" />
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.bed}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
+                                        <IconBathLarge className="w-3.5 h-3.5 text-slate-400" />
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.bath}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
+                                        <span className="text-[10px] font-bold text-slate-400 uppercase">SqFt</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.sqft}</span>
+                                    </div>
+                                </div>
+                                
+                                <div className="text-right">
+                                    <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{item.price}</span>
+                                </div>
                             </div>
                         </div>
                     ))}
