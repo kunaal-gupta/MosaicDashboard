@@ -66,6 +66,11 @@ export interface User {
   role: 'SuperAdmin' | 'PartnerAdmin' | 'Agent'; // Updated Roles
   status: 'Active' | 'Inactive';
   lastActive: string;
+  
+  // New Fields
+  phone?: string;
+  company?: string;
+  persona?: 'Buyer' | 'Seller' | 'Agent' | 'Investor' | 'Builder' | 'Other';
 }
 
 export interface Partner {
@@ -77,4 +82,12 @@ export interface Partner {
   domain: string;
   status: 'Live' | 'Draft';
   brandConfig?: BrandConfig; // New: Partners have their own branding
+  
+  // Extended Profile Details
+  website?: string;
+  address?: string;
+  city?: string;
+  province?: string;
+  phone?: string;
+  description?: string;
 }
