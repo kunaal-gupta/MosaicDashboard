@@ -12,8 +12,19 @@
         theme: {
           extend: {
             fontFamily: {
-              sans: ['"Plus Jakarta Sans"', 'sans-serif'],
-              serif: ['"Outfit"', 'sans-serif'], 
+              sans: ['var(--font-body)', '"Plus Jakarta Sans"', 'sans-serif'],
+              serif: ['var(--font-heading)', '"Outfit"', 'serif'], 
+            },
+            borderRadius: {
+              'none': '0',
+              'sm': 'calc(var(--radius-base) * 0.25)',
+              'DEFAULT': 'calc(var(--radius-base) * 0.5)',
+              'md': 'calc(var(--radius-base) * 0.75)',
+              'lg': 'var(--radius-base)',
+              'xl': 'calc(var(--radius-base) * 1.5)',
+              '2xl': 'calc(var(--radius-base) * 2)',
+              '3xl': 'calc(var(--radius-base) * 2.5)',
+              'full': '9999px',
             },
             colors: {
               emerald: {
@@ -79,7 +90,7 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@200;300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link id="dynamic-fonts" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@200;300;400;500;600;700;800&display=swap" rel="stylesheet">
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
@@ -97,6 +108,11 @@
         --brand-accent: #ec4899;
         --brand-gradient: linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #06b6d4 100%);
         --brand-gradient-hover: linear-gradient(135deg, #db2777 0%, #7c3aed 50%, #0891b2 100%);
+        
+        /* Dynamic Styling */
+        --font-heading: 'Outfit', sans-serif;
+        --font-body: 'Plus Jakarta Sans', sans-serif;
+        --radius-base: 1rem;
       }
 
       html, body, #root {
@@ -106,13 +122,13 @@
       }
       
       body {
-        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-family: var(--font-body);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
         overflow-x: hidden;
       }
       h1, h2, h3, h4, h5, h6 {
-        font-family: 'Outfit', sans-serif;
+        font-family: var(--font-heading);
         letter-spacing: -0.02em; 
       }
       ::-webkit-scrollbar {
@@ -134,7 +150,7 @@
       }
       
       body, div, nav, button, p, h1, h2, h3, span, td, tr, input, select {
-        transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform;
+        transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, border-radius;
         transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
         transition-duration: 300ms;
       }
@@ -159,7 +175,7 @@
         border: 2px solid white;
         border-radius: 50%;
         color: white;
-        font-family: 'Outfit', sans-serif;
+        font-family: var(--font-heading);
         font-weight: 700;
         display: flex; align-items: center; justify-content: center;
         box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
@@ -167,7 +183,7 @@
       }
       .marker-pin:hover { transform: scale(1.25); z-index: 1000; }
       
-      .leaflet-popup-content-wrapper { border-radius: 16px; padding: 0; overflow: hidden; }
+      .leaflet-popup-content-wrapper { border-radius: var(--radius-base); padding: 0; overflow: hidden; }
       .leaflet-popup-content { margin: 0; width: 280px !important; }
       
       /* Text Gradient Utility */

@@ -390,13 +390,12 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
   useEffect(() => {
     if (!mapInstance) return;
-    const tileUrl = isDarkMode 
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    // Forced Light Mode Tile URL
+    const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
     mapInstance.eachLayer((layer: any) => { if (layer instanceof L.TileLayer) mapInstance.removeLayer(layer); });
     L.tileLayer(tileUrl, { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(mapInstance);
     setTimeout(() => { mapInstance.invalidateSize(); }, 200);
-  }, [mapInstance, isDarkMode]);
+  }, [mapInstance]); // Removed isDarkMode dependency to prevent switching
 
   useEffect(() => {
     if (!mapInstance) return;

@@ -1,4 +1,3 @@
-
 import React, { useState, useMemo } from 'react';
 import { ConfigProvider } from './contexts/ConfigContext';
 import { Header } from './components/Header';
@@ -101,17 +100,17 @@ const Dashboard: React.FC = () => {
     const realMinPrice = getDynamicMinPrice(community.id, community.minPrice || '$0');
     return (
       <div 
-          className="relative group p-5 mb-4 rounded-2xl bg-white dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 hover:border-mozaic-purple dark:hover:border-mozaic-cyan hover:shadow-lg hover:shadow-mozaic-purple/10 transition-all duration-300 cursor-pointer animate-slide-up backdrop-blur-sm" 
+          className="relative group p-5 mb-4 rounded-2xl bg-white dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 hover:border-brand-accent dark:hover:border-brand-primary hover:shadow-lg hover:shadow-brand-accent/10 transition-all duration-300 cursor-pointer animate-slide-up backdrop-blur-sm" 
           style={{ animationDelay: `${index * 50}ms` }}
           onClick={() => handleSelectCommunity(community)}
       >
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-700/50 flex items-center justify-center text-slate-400 group-hover:bg-gradient-to-br group-hover:from-mozaic-pink group-hover:to-mozaic-purple group-hover:text-white transition-all duration-300">
+            <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-700/50 flex items-center justify-center text-slate-400 group-hover:bg-gradient-to-br group-hover:from-brand-accent group-hover:to-brand-primary group-hover:text-white transition-all duration-300">
                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
             </div>
             <div>
-              <h4 className="font-bold font-serif text-lg text-slate-800 dark:text-slate-100 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-mozaic-pink group-hover:to-mozaic-purple transition-all">{community.name}</h4>
+              <h4 className="font-bold font-serif text-lg text-slate-800 dark:text-slate-100 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-brand-accent group-hover:to-brand-primary transition-all">{community.name}</h4>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{community.type}</p>
             </div>
           </div>
@@ -168,13 +167,15 @@ const Dashboard: React.FC = () => {
 
                      {viewMode === ViewMode.MAP ? (
                          <div className="flex flex-col gap-6">
-                             <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 min-h-[600px] relative group">
+                             {/* Map Container - Height Fixed to 600px to ensure Leaflet renders correctly */}
+                             <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 h-[600px] relative group">
                                   <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={(c) => handleSelectCommunity(c)} />
                              </div>
                              
                              {/* CTA Card with Gradient */}
                              <div className="relative group rounded-[2rem] px-8 py-8 text-white shadow-2xl overflow-hidden cursor-pointer flex flex-col sm:flex-row items-center justify-between bg-slate-900">
-                                  <div className="absolute inset-0 bg-mozaic-gradient opacity-90 transition-all duration-500 group-hover:opacity-100"></div>
+                                  {/* Fixed: Use brand-gradient instead of missing mozaic-gradient */}
+                                  <div className="absolute inset-0 bg-brand-gradient opacity-90 transition-all duration-500 group-hover:opacity-100"></div>
                                   
                                   {/* Pattern Overlay */}
                                   <svg className="absolute right-0 top-0 h-full w-1/2 opacity-10" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -191,7 +192,7 @@ const Dashboard: React.FC = () => {
                                       </div>
                                   </div>
                                   <div className="relative z-10">
-                                      <a href={`tel:${AGENT_DATA.phone}`} className="inline-flex items-center justify-center bg-white text-mozaic-purple font-bold py-4 px-8 rounded-xl hover:bg-slate-50 transition-all shadow-lg transform group-hover:scale-105 active:scale-95">
+                                      <a href={`tel:${AGENT_DATA.phone}`} className="inline-flex items-center justify-center bg-white text-brand-primary font-bold py-4 px-8 rounded-xl hover:bg-slate-50 transition-all shadow-lg transform group-hover:scale-105 active:scale-95">
                                           Call Now
                                       </a>
                                   </div>
@@ -205,17 +206,17 @@ const Dashboard: React.FC = () => {
                                   </div>
                                   <div className="flex items-center gap-3 w-full md:w-auto">
                                       <div className="relative group">
-                                          <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="appearance-none pl-4 pr-10 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-mozaic-purple cursor-pointer"><option value="All">All Types</option><option value="Single Family">Single Family</option><option value="Townhouse">Townhouse</option><option value="Duplex">Duplex</option><option value="Estate">Estate</option></select>
+                                          <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="appearance-none pl-4 pr-10 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-primary cursor-pointer"><option value="All">All Types</option><option value="Single Family">Single Family</option><option value="Townhouse">Townhouse</option><option value="Duplex">Duplex</option><option value="Estate">Estate</option></select>
                                           <svg className="w-4 h-4 text-slate-400 absolute right-3 top-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
                                       </div>
                                       <div className="relative group">
-                                          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="appearance-none pl-4 pr-10 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-mozaic-purple cursor-pointer"><option value="name">Name (A-Z)</option><option value="inventory">Inventory Count</option><option value="price">Starting Price</option></select>
+                                          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="appearance-none pl-4 pr-10 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-primary cursor-pointer"><option value="name">Name (A-Z)</option><option value="inventory">Inventory Count</option><option value="price">Starting Price</option></select>
                                           <svg className="w-4 h-4 text-slate-400 absolute right-3 top-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
                                       </div>
                                   </div>
                              </div>
                              <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50/50 dark:bg-slate-900/50 custom-scrollbar">
-                                  {filteredCommunities.length > 0 ? filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />) : <div className="flex flex-col items-center justify-center h-64 text-center text-slate-400"><p>No communities found</p><button onClick={() => {setFilterType('All'); setSortBy('name');}} className="mt-4 text-mozaic-purple font-bold uppercase tracking-wide text-xs">Clear all filters</button></div>}
+                                  {filteredCommunities.length > 0 ? filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />) : <div className="flex flex-col items-center justify-center h-64 text-center text-slate-400"><p>No communities found</p><button onClick={() => {setFilterType('All'); setSortBy('name');}} className="mt-4 text-brand-primary font-bold uppercase tracking-wide text-xs">Clear all filters</button></div>}
                              </div>
                          </div>
                      )}
@@ -231,15 +232,15 @@ const Dashboard: React.FC = () => {
               <div className="flex items-center gap-2 opacity-50 grayscale hover:grayscale-0 transition-all duration-500">
                   {/* Small Footer Logo */}
                   <svg width="24" height="20" viewBox="0 0 48 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M14 2L22 6.6V15.8L14 20.4L6 15.8V6.6L14 2Z" fill="#ec4899" />
-                    <path d="M24 2L32 6.6V15.8L24 20.4L16 15.8V6.6L24 2Z" fill="#8b5cf6" style={{ mixBlendMode: 'multiply' }} />
-                    <path d="M34 2L42 6.6V15.8L34 20.4L26 15.8V6.6L34 2Z" fill="#06b6d4" style={{ mixBlendMode: 'multiply' }} />
+                    <path d="M14 2L22 6.6V15.8L14 20.4L6 15.8V6.6L14 2Z" fill="var(--brand-accent)" />
+                    <path d="M24 2L32 6.6V15.8L24 20.4L16 15.8V6.6L24 2Z" fill="var(--brand-primary)" style={{ mixBlendMode: 'multiply' }} />
+                    <path d="M34 2L42 6.6V15.8L34 20.4L26 15.8V6.6L34 2Z" fill="var(--brand-primary)" style={{ mixBlendMode: 'multiply' }} />
                   </svg>
                   <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold">© 2025 Mozaic Realty Group</p>
               </div>
               <div className="flex gap-8 text-sm font-medium text-slate-500 dark:text-slate-400">
-                <a href="#" className="hover:text-mozaic-purple transition-colors">Privacy Policy</a>
-                <a href="#" className="hover:text-mozaic-purple transition-colors">Terms of Service</a>
+                <a href="#" className="hover:text-brand-primary transition-colors">Privacy Policy</a>
+                <a href="#" className="hover:text-brand-primary transition-colors">Terms of Service</a>
                 <button onClick={() => setIsLoginOpen(true)} className="text-slate-300 dark:text-slate-600 hover:text-white transition-colors uppercase tracking-widest text-xs">Admin</button>
               </div>
             </div>
@@ -251,11 +252,11 @@ const Dashboard: React.FC = () => {
 };
 
 const App: React.FC = () => {
-    return (
-        <ConfigProvider>
-            <Dashboard />
-        </ConfigProvider>
-    );
+  return (
+    <ConfigProvider>
+      <Dashboard />
+    </ConfigProvider>
+  );
 };
 
 export default App;

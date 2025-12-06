@@ -52,22 +52,25 @@ export interface BrandConfig {
   secondaryColor: string;
   accentColor: string;
   
+  // Comprehensive Styling
+  fontHeading?: string;
+  fontBody?: string;
+  borderRadius?: string; // '0px', '8px', '16px', '24px'
+  
   agent: AgentProfile;
   terms: string[];
 }
 
 export interface User {
   id: string;
-  username: string; // New: For login
-  password?: string; // New: For login (simulated)
-  partnerId?: string; // New: null if Super Admin, set if Partner Agency
+  username: string;
+  password?: string;
+  partnerId?: string;
   name: string;
   email: string;
-  role: 'SuperAdmin' | 'PartnerAdmin' | 'Agent'; // Updated Roles
+  role: 'SuperAdmin' | 'PartnerAdmin' | 'Agent';
   status: 'Active' | 'Inactive';
   lastActive: string;
-  
-  // New Fields
   phone?: string;
   company?: string;
   persona?: 'Buyer' | 'Seller' | 'Agent' | 'Investor' | 'Builder' | 'Other';
@@ -75,15 +78,13 @@ export interface User {
 
 export interface Partner {
   id: string;
-  slug: string; // New: for URL generation e.g. /apex-homes
+  slug: string;
   companyName: string;
   contactName: string;
   email: string;
   domain: string;
   status: 'Live' | 'Draft';
-  brandConfig?: BrandConfig; // New: Partners have their own branding
-  
-  // Extended Profile Details
+  brandConfig?: BrandConfig;
   website?: string;
   address?: string;
   city?: string;

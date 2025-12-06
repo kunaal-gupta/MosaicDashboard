@@ -1,3 +1,4 @@
+
 import React, { useEffect, useRef, useState } from 'react';
 import { COMMUNITIES } from '../constants';
 import { Community } from '../types';
@@ -118,9 +119,8 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
       tileLayerRef.current.remove();
     }
 
-    const tileUrl = isDarkMode 
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    // Force Light Mode Tiles
+    const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
 
     tileLayerRef.current = L.tileLayer(tileUrl, {
       attribution: '&copy; CARTO',
@@ -128,7 +128,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ isDarkMode, onSelect
       maxZoom: 20
     }).addTo(mapInstanceRef.current);
 
-  }, [isDarkMode]);
+  }, []); // Depend on empty array or remove isDarkMode dependency to prevent switching
 
   // --- Render Smart Tooltip ---
   const renderTooltip = () => {

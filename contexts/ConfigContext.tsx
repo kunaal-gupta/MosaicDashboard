@@ -42,6 +42,12 @@ const defaultConfig: BrandConfig = {
   primaryColor: "#06b6d4", // Cyan 500
   secondaryColor: "#0f172a", // Slate 900
   accentColor: "#ec4899", // Pink 500
+  
+  // Default Typography and Styling
+  fontHeading: "Outfit",
+  fontBody: "Plus Jakarta Sans",
+  borderRadius: "1rem",
+
   agent: AGENT_DATA,
   terms: TERMS_TEXT
 };
@@ -55,7 +61,7 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     const root = document.documentElement;
 
-    // 1. Generate Full Primary Palette (for buttons, highlights, etc)
+    // 1. Generate Full Primary Palette
     const palette = generatePalette(config.primaryColor);
     if (palette) {
         Object.entries(palette).forEach(([shade, value]) => {
@@ -63,20 +69,16 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         });
     }
 
-    // 2. Set specific brand variables used in Tailwind config
+    // 2. Set specific brand variables
     root.style.setProperty('--brand-primary', config.primaryColor);
     root.style.setProperty('--brand-secondary', config.secondaryColor);
     root.style.setProperty('--brand-accent', config.accentColor);
 
     // 3. Generate Dynamic Gradients
-    // If it's the default Mozaic config, use the 3-color brand gradient
-    // Otherwise, create a 2-color gradient from Accent -> Primary
     const isDefault = config.primaryColor === '#06b6d4' && config.accentColor === '#ec4899';
-    
     const gradient = isDefault 
         ? 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #06b6d4 100%)'
         : `linear-gradient(135deg, ${config.accentColor} 0%, ${config.primaryColor} 100%)`;
-        
     const gradientHover = isDefault
         ? 'linear-gradient(135deg, #db2777 0%, #7c3aed 50%, #0891b2 100%)'
         : `linear-gradient(135deg, ${config.accentColor} 0%, ${config.primaryColor} 80%)`;
@@ -84,7 +86,34 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     root.style.setProperty('--brand-gradient', gradient);
     root.style.setProperty('--brand-gradient-hover', gradientHover);
 
-  }, [config.primaryColor, config.secondaryColor, config.accentColor]);
+    // 4. Update Styling Variables (Radius)
+    root.style.setProperty('--radius-base', config.borderRadius || '1rem');
+
+    // 5. Update Fonts & Inject
+    const headingFont = config.fontHeading || 'Outfit';
+    const bodyFont = config.fontBody || 'Plus Jakarta Sans';
+    
+    root.style.setProperty('--font-heading', `"${headingFont}", sans-serif`);
+    root.style.setProperty('--font-body', `"${bodyFont}", sans-serif`);
+
+    const fontsToLoad = [headingFont, bodyFont].filter((v, i, a) => a.indexOf(v) === i);
+    const fontQuery = fontsToLoad.map(f => `family=${f.replace(/ /g, '+')}:wght@300;400;500;600;700;800`).join('&');
+    
+    const linkId = 'dynamic-fonts';
+    let link = document.getElementById(linkId) as HTMLLinkElement;
+    if (!link) {
+        link = document.createElement('link');
+        link.id = linkId;
+        link.rel = 'stylesheet';
+        document.head.appendChild(link);
+    }
+    // Only update href if changed to avoid flicker
+    const newHref = `https://fonts.googleapis.com/css2?${fontQuery}&display=swap`;
+    if (link.href !== newHref) {
+        link.href = newHref;
+    }
+
+  }, [config]);
 
   const updateConfig = (newConfig: Partial<BrandConfig>) => {
     setConfig(prev => ({ ...prev, ...newConfig }));
