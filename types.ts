@@ -72,12 +72,20 @@ export interface User {
   partnerId?: string;
   name: string;
   email: string;
-  role: 'SuperAdmin' | 'PartnerAdmin' | 'Agent';
+  role: 'SuperAdmin' | 'PartnerAdmin' | 'Agent'; // Access Role
   status: 'Active' | 'Inactive';
   lastActive: string;
   phone?: string;
   company?: string;
   persona?: 'Buyer' | 'Seller' | 'Agent' | 'Investor' | 'Builder' | 'Other';
+  
+  // New Fields
+  professionalRole?: 'Agent' | 'Broker' | 'Builder / Developer';
+  brokerageName?: string;
+  licenseNumber?: string;
+  licenseExpiry?: string;
+  profilePhoto?: string;
+  notes?: string;
 }
 
 export interface Partner {
@@ -95,4 +103,5 @@ export interface Partner {
   province?: string;
   phone?: string;
   description?: string;
+  notes?: string;
 }

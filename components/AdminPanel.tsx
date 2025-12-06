@@ -58,9 +58,15 @@ const FONT_OPTIONS = [
 ];
 
 const INITIAL_USERS: User[] = [
-    { id: '1', username: 'admin', role: 'SuperAdmin', name: 'George Fahmy', email: 'g.fahmy@mozaic.ca', status: 'Active', lastActive: 'Now', phone: '587-555-0101', company: 'Mozaic Realty', persona: 'Agent' },
-    { id: '2', username: 'apex_admin', role: 'PartnerAdmin', partnerId: '1', name: 'David Miller', email: 'david@apexhomes.com', status: 'Active', lastActive: '12 mins ago', phone: '587-555-0102', company: 'Apex Homes', persona: 'Builder' },
-    { id: '3', username: 'apex_sarah', role: 'Agent', partnerId: '1', name: 'Sarah Jenkins', email: 'sarah@apexhomes.com', status: 'Active', lastActive: '4 hours ago', phone: '587-555-0103', company: 'Apex Homes', persona: 'Agent' },
+    { 
+        id: '1', username: 'admin', role: 'SuperAdmin', name: 'George Fahmy', email: 'g.fahmy@mozaic.ca', status: 'Active', lastActive: 'Now', phone: '587-555-0101', company: 'Mozaic Realty', professionalRole: 'Broker', brokerageName: 'Mozaic Realty Group' 
+    },
+    { 
+        id: '2', username: 'apex_admin', role: 'PartnerAdmin', partnerId: '1', name: 'David Miller', email: 'david@apexhomes.com', status: 'Active', lastActive: '12 mins ago', phone: '587-555-0102', company: 'Apex Homes', professionalRole: 'Builder / Developer' 
+    },
+    { 
+        id: '3', username: 'apex_sarah', role: 'Agent', partnerId: '1', name: 'Sarah Jenkins', email: 'sarah@apexhomes.com', status: 'Active', lastActive: '4 hours ago', phone: '587-555-0103', company: 'Apex Homes', professionalRole: 'Agent', licenseNumber: 'R123456' 
+    },
 ];
 
 const INITIAL_PARTNERS: Partner[] = [
@@ -131,52 +137,172 @@ const SidebarItem = ({ icon, label, tab, activeTab, onClick }: { icon: React.Rea
     </button>
 );
 
-const InputField = ({ label, value, onChange, placeholder = '' }: { label: string, value: string, onChange: (val: string) => void, placeholder?: string }) => (
+const InputField = ({ label, value, onChange, placeholder = '', type = 'text', error }: { label: string, value: string, onChange: (val: string) => void, placeholder?: string, type?: string, error?: string }) => (
     <div>
-        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">{label}</label>
+        <div className="flex justify-between">
+            <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${error ? 'text-red-500' : 'text-slate-500'}`}>{label}</label>
+            {error && <span className="text-[10px] text-red-500 font-bold">{error}</span>}
+        </div>
         <input 
-            type="text" 
+            type={type} 
             value={value} 
             onChange={(e) => onChange(e.target.value)} 
             placeholder={placeholder}
-            className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 placeholder-slate-400" 
+            className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 placeholder-slate-400 transition-all ${error ? 'border-red-300 focus:ring-red-200 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500 focus:border-emerald-500'}`} 
         />
     </div>
 );
 
 // --- Modals ---
 
-const UserModal = ({ user, onClose, onSave }: { user: User | null, onClose: () => void, onSave: (u: User) => void }) => {
+const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, partners: Partner[], onClose: () => void, onSave: (u: User) => void }) => {
     const [formData, setFormData] = useState<User>(user || {
         id: Math.random().toString(36).substr(2, 9),
         username: '',
         name: '',
         email: '',
         role: 'Agent',
+        professionalRole: 'Agent',
         status: 'Active',
         lastActive: 'Never',
         phone: '',
-        company: ''
+        company: 'Mozaic Realty', // Default
+        brokerageName: '',
+        licenseNumber: '',
+        licenseExpiry: '',
+        profilePhoto: '',
+        notes: ''
     });
+
+    const [errors, setErrors] = useState<Record<string, string>>({});
+
+    const validate = () => {
+        const newErrors: Record<string, string> = {};
+        
+        // Name Validation
+        if (!formData.name.trim()) newErrors.name = "Required";
+        else if (formData.name.length < 2) newErrors.name = "Min 2 chars";
+
+        // Email Validation
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!formData.email.trim()) newErrors.email = "Required";
+        else if (!emailRegex.test(formData.email)) newErrors.email = "Invalid format";
+
+        // Phone Validation (Optional but checked if present)
+        if (formData.phone && !/^\+?[\d\s-()]{10,}$/.test(formData.phone)) {
+            newErrors.phone = "Invalid format (min 10 digits)";
+        }
+
+        // Professional Role Specific Validations
+        if (formData.professionalRole === 'Agent' || formData.professionalRole === 'Broker') {
+            if (!formData.licenseNumber?.trim()) {
+                newErrors.licenseNumber = "Required for Agents/Brokers";
+            }
+            // Brokerage is usually required for agents
+            if (!formData.brokerageName?.trim()) {
+                newErrors.brokerageName = "Brokerage Name is required";
+            }
+        }
+
+        // Notes Length Check
+        if (formData.notes && formData.notes.length > 500) {
+            newErrors.notes = "Max 500 characters";
+        }
+
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
+
+    const handleSave = () => {
+        if (validate()) {
+            onSave(formData);
+        }
+    };
+
+    const handleCompanyChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+        const val = e.target.value;
+        const partner = partners.find(p => p.companyName === val);
+        setFormData({
+            ...formData,
+            company: val,
+            partnerId: partner ? partner.id : undefined
+        });
+    };
+
+    const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onloadend = () => setFormData({ ...formData, profilePhoto: reader.result as string });
+            reader.readAsDataURL(file);
+        }
+    };
 
     return (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in">
-                <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in max-h-[90vh] overflow-y-auto custom-scrollbar">
+                <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center sticky top-0 bg-white dark:bg-slate-900 z-10">
                     <h3 className="font-bold text-lg text-slate-900 dark:text-white">{user ? 'Edit User' : 'Add New User'}</h3>
                     <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
                 </div>
-                <div className="p-6 space-y-4">
-                    <InputField label="Full Name" value={formData.name} onChange={v => setFormData({...formData, name: v})} />
-                    <InputField label="Email Address" value={formData.email} onChange={v => setFormData({...formData, email: v})} />
-                    <InputField label="Phone Number" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} />
+                
+                <div className="p-6 space-y-6">
+                    {/* Basic Info & Photo */}
+                    <div className="flex gap-6">
+                        <div className="w-24 h-24 flex-shrink-0">
+                            <label className="block w-full h-full rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 relative cursor-pointer group hover:border-emerald-500 transition-colors">
+                                {formData.profilePhoto ? (
+                                    <img src={formData.profilePhoto} alt="Profile" className="w-full h-full object-cover" />
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center h-full text-slate-400">
+                                        <svg className="w-8 h-8 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                                        <span className="text-[9px] font-bold uppercase">Upload</span>
+                                    </div>
+                                )}
+                                <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <span className="text-white text-xs font-bold">Change</span>
+                                </div>
+                                <input type="file" className="hidden" accept="image/*" onChange={handlePhotoUpload} />
+                            </label>
+                        </div>
+                        <div className="flex-1 space-y-4">
+                            <InputField label="Full Name" value={formData.name} onChange={v => setFormData({...formData, name: v})} error={errors.name} />
+                            <InputField label="Email Address" value={formData.email} onChange={v => setFormData({...formData, email: v})} error={errors.email} />
+                        </div>
+                    </div>
+
                     <div className="grid grid-cols-2 gap-4">
+                        <InputField label="Phone Number" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} error={errors.phone} />
                         <div>
-                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Role</label>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Company</label>
+                            <select value={formData.company} onChange={handleCompanyChange} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="Mozaic Realty">Mozaic Realty</option>
+                                <option value="No Company (Independent)">No Company (Independent)</option>
+                                <optgroup label="Partner Agencies">
+                                    {partners.map(p => (
+                                        <option key={p.id} value={p.companyName}>{p.companyName}</option>
+                                    ))}
+                                </optgroup>
+                            </select>
+                        </div>
+                    </div>
+
+                    {/* Roles & Status */}
+                    <div className="grid grid-cols-3 gap-4">
+                        <div>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Access Role</label>
                             <select value={formData.role} onChange={e => setFormData({...formData, role: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
                                 <option value="Agent">Agent</option>
                                 <option value="PartnerAdmin">Partner Admin</option>
                                 <option value="SuperAdmin">Super Admin</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Professional Role</label>
+                            <select value={formData.professionalRole || 'Agent'} onChange={e => setFormData({...formData, professionalRole: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="Agent">Agent</option>
+                                <option value="Broker">Broker</option>
+                                <option value="Builder / Developer">Builder / Developer</option>
                             </select>
                         </div>
                         <div>
@@ -187,43 +313,124 @@ const UserModal = ({ user, onClose, onSave }: { user: User | null, onClose: () =
                             </select>
                         </div>
                     </div>
+
+                    {/* Professional Details */}
+                    <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl space-y-4 border border-slate-100 dark:border-slate-800">
+                        <div className="flex items-center gap-2 mb-2">
+                            <svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+                            <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Professional Details</h4>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <InputField label="Brokerage Name" value={formData.brokerageName || ''} onChange={v => setFormData({...formData, brokerageName: v})} error={errors.brokerageName} />
+                            <InputField label="License Number" value={formData.licenseNumber || ''} onChange={v => setFormData({...formData, licenseNumber: v})} error={errors.licenseNumber} placeholder={formData.professionalRole !== 'Builder / Developer' ? "Required" : "Optional"} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <InputField label="License Expiry" type="date" value={formData.licenseExpiry || ''} onChange={v => setFormData({...formData, licenseExpiry: v})} />
+                        </div>
+                    </div>
+
+                    {/* Notes */}
+                    <div>
+                        <div className="flex justify-between mb-1.5">
+                            <label className={`block text-[10px] font-bold uppercase tracking-widest ${errors.notes ? 'text-red-500' : 'text-slate-500'}`}>Internal Notes (Optional)</label>
+                            <span className={`text-[10px] ${formData.notes && formData.notes.length > 500 ? 'text-red-500 font-bold' : 'text-slate-400'}`}>{formData.notes?.length || 0}/500</span>
+                        </div>
+                        <textarea 
+                            rows={3}
+                            value={formData.notes || ''} 
+                            onChange={(e) => setFormData({...formData, notes: e.target.value})}
+                            className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 resize-none transition-all ${errors.notes ? 'border-red-300 focus:ring-red-200 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500'}`}
+                        />
+                    </div>
                 </div>
-                <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3">
+
+                <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 sticky bottom-0 bg-white dark:bg-slate-900 z-10">
                     <button onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
-                    <button onClick={() => onSave(formData)} className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20">Save User</button>
+                    <button onClick={handleSave} className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20">Save User</button>
                 </div>
             </div>
         </div>
     );
 };
 
-const PartnerModal = ({ partner, onClose, onSave }: { partner: Partner | null, onClose: () => void, onSave: (p: Partner) => void }) => {
+const PartnerModal = ({ partner, users, onClose, onSave }: { partner: Partner | null, users: User[], onClose: () => void, onSave: (p: Partner) => void }) => {
     const [formData, setFormData] = useState<Partner>(partner || {
         id: Math.random().toString(36).substr(2, 9),
         slug: '',
         companyName: '',
+        website: '',
+        phone: '',
+        domain: '',
         contactName: '',
         email: '',
-        domain: '',
         status: 'Draft',
-        phone: '',
+        notes: ''
     });
+
+    const [errors, setErrors] = useState<Record<string, string>>({});
+
+    const handleUserChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+        const selectedEmail = e.target.value;
+        const selectedUser = users.find(u => u.email === selectedEmail);
+        
+        if (selectedUser) {
+            setFormData({
+                ...formData,
+                contactName: selectedUser.name,
+                email: selectedUser.email
+            });
+        }
+    };
+
+    const validate = () => {
+        const newErrors: Record<string, string> = {};
+        if (!formData.companyName.trim()) newErrors.companyName = "Company Name is required";
+        if (!formData.email.trim()) newErrors.email = "Point of Contact is required";
+        
+        setErrors(newErrors);
+        return Object.keys(newErrors).length === 0;
+    };
+
+    const handleSave = () => {
+        if (validate()) {
+            onSave(formData);
+        }
+    };
 
     return (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in">
                 <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
                     <h3 className="font-bold text-lg text-slate-900 dark:text-white">{partner ? 'Edit Agency' : 'Add New Agency'}</h3>
                     <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
                 </div>
                 <div className="p-6 space-y-4">
-                    <InputField label="Company Name" value={formData.companyName} onChange={v => setFormData({...formData, companyName: v})} />
+                    <InputField label="Company Name" value={formData.companyName} onChange={v => setFormData({...formData, companyName: v})} error={errors.companyName} />
+                    
                     <div className="grid grid-cols-2 gap-4">
-                        <InputField label="Contact Name" value={formData.contactName} onChange={v => setFormData({...formData, contactName: v})} />
-                        <InputField label="Phone" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} />
+                        <InputField label="Website (Optional)" value={formData.website || ''} onChange={v => setFormData({...formData, website: v})} placeholder="https://" />
+                        <InputField label="Company Phone" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} />
                     </div>
-                    <InputField label="Email" value={formData.email} onChange={v => setFormData({...formData, email: v})} />
-                    <InputField label="Custom Domain" value={formData.domain} onChange={v => setFormData({...formData, domain: v})} />
+
+                    <InputField label="Custom Domain / Subdomain" value={formData.domain} onChange={v => setFormData({...formData, domain: v})} placeholder="e.g., apex.mozaic.ca" />
+
+                    {/* POC Dropdown */}
+                    <div>
+                        <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors.email ? 'text-red-500' : 'text-slate-500'}`}>Point of Contact (POC)</label>
+                        <select 
+                            value={formData.email} 
+                            onChange={handleUserChange} 
+                            className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 ${errors.email ? 'border-red-300 focus:border-red-500' : 'border-slate-200 dark:border-slate-700'}`}
+                        >
+                            <option value="">Select a user...</option>
+                            {users.map(u => (
+                                <option key={u.id} value={u.email}>{u.name} ({u.email})</option>
+                            ))}
+                        </select>
+                        {errors.email && <span className="text-[10px] text-red-500 font-bold mt-1 block">{errors.email}</span>}
+                        {formData.contactName && <div className="mt-2 text-xs text-slate-500">Selected: <span className="font-bold text-slate-700 dark:text-slate-300">{formData.contactName}</span></div>}
+                    </div>
+
                     <div>
                         <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Status</label>
                         <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
@@ -231,10 +438,21 @@ const PartnerModal = ({ partner, onClose, onSave }: { partner: Partner | null, o
                             <option value="Draft">Draft</option>
                         </select>
                     </div>
+
+                    {/* Notes */}
+                    <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Internal Notes (Optional)</label>
+                        <textarea 
+                            rows={3}
+                            value={formData.notes || ''} 
+                            onChange={(e) => setFormData({...formData, notes: e.target.value})}
+                            className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                        />
+                    </div>
                 </div>
                 <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3">
                     <button onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
-                    <button onClick={() => onSave(formData)} className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20">Save Agency</button>
+                    <button onClick={handleSave} className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20">Save Agency</button>
                 </div>
             </div>
         </div>
@@ -261,7 +479,8 @@ const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User)
                 <thead>
                     <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         <th className="p-4 font-bold">User</th>
-                        <th className="p-4 font-bold">Role</th>
+                        <th className="p-4 font-bold">Access Role</th>
+                        <th className="p-4 font-bold">Prof. Role</th>
                         <th className="p-4 font-bold">Status</th>
                         <th className="p-4 font-bold text-right">Last Active</th>
                         <th className="p-4 font-bold w-12"></th>
@@ -272,12 +491,16 @@ const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User)
                         <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group">
                             <td className="p-4">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">
-                                        {u.name.charAt(0)}
-                                    </div>
+                                    {u.profilePhoto ? (
+                                        <img src={u.profilePhoto} alt={u.name} className="w-9 h-9 rounded-full object-cover" />
+                                    ) : (
+                                        <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">
+                                            {u.name.charAt(0)}
+                                        </div>
+                                    )}
                                     <div>
                                         <div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div>
-                                        <div className="text-xs text-slate-500">{u.email}</div>
+                                        <div className="text-xs text-slate-500">{u.company || u.email}</div>
                                     </div>
                                 </div>
                             </td>
@@ -289,6 +512,9 @@ const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User)
                                 }`}>
                                     {u.role}
                                 </span>
+                            </td>
+                            <td className="p-4 text-sm text-slate-600 dark:text-slate-300">
+                                {u.professionalRole || 'N/A'}
                             </td>
                             <td className="p-4">
                                 <span className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
@@ -310,7 +536,7 @@ const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User)
     </div>
 );
 
-const PartnersView = ({ partners, onEdit, onAdd }: { partners: Partner[], onEdit: (p: Partner) => void, onAdd: () => void }) => (
+const PartnersView = ({ partners, users, onEdit, onAdd }: { partners: Partner[], users: User[], onEdit: (p: Partner) => void, onAdd: () => void }) => (
     <div className="space-y-6">
         <div className="flex justify-between items-center">
             <div>
@@ -709,8 +935,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
             <Toast message="Changes Saved Successfully" show={showToast} onClose={() => setShowToast(false)} />
 
             {/* Modals */}
-            {isUserModalOpen && <UserModal user={editingUser} onClose={() => setIsUserModalOpen(false)} onSave={handleSaveUser} />}
-            {isPartnerModalOpen && <PartnerModal partner={editingPartner} onClose={() => setIsPartnerModalOpen(false)} onSave={handleSavePartner} />}
+            {isUserModalOpen && <UserModal user={editingUser} partners={partners} onClose={() => setIsUserModalOpen(false)} onSave={handleSaveUser} />}
+            {isPartnerModalOpen && <PartnerModal partner={editingPartner} users={users} onClose={() => setIsPartnerModalOpen(false)} onSave={handleSavePartner} />}
 
             {/* Sidebar */}
             <aside className="w-72 bg-slate-900 flex flex-col border-r border-slate-800 flex-shrink-0 relative">
@@ -784,7 +1010,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
                     {activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
                     {activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
                     {activeTab === 'ACCESS' && <AccessView users={users} onEdit={(u) => { setEditingUser(u); setIsUserModalOpen(true); }} onAdd={() => { setEditingUser(null); setIsUserModalOpen(true); }} />}
-                    {activeTab === 'PARTNERS' && <PartnersView partners={partners} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} />}
+                    {activeTab === 'PARTNERS' && <PartnersView partners={partners} users={users} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} />}
                 </div>
             </main>
         </div>
