@@ -130,8 +130,7 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, user, currentUserRole, pa
             newErrors.phone = 'Invalid phone number format';
         }
 
-        // Company is optional now
-        // if (!formData.company) newErrors.company = 'Company is required';
+        // Company is OPTIONAL
         
         if (!formData.username) newErrors.username = 'Username is required';
         if (!formData.password) newErrors.password = 'Password is required';
@@ -1191,7 +1190,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
                         <SidebarItem 
                             tab="DASHBOARD" 
                             label="Overview" 
-                            icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} 
+                            icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} 
                         />
                         <SidebarItem 
                             tab="BRANDING" 
@@ -1216,4 +1215,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
                 
                 <div className="mt-auto p-6 border-t border-slate-800">
                     <div className="mb-4 px-2">
-                        <p className="
+                        <p className="text-xs text-slate-500 uppercase font-bold">Logged in as</p>
+                        <p className="text-sm font-semibold text-white">{currentUser.username}</p>
+                    </div>
+                    <button onClick={onExit} className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors w-full">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                        <span className="text-sm font-bold">Exit to Dashboard</span>
+                    </button>
+                </div>
+            </aside>
+
+            {/* Main Content */}
+            <main className="flex-1 overflow-hidden flex flex-col">
+                <header className="bg-white dark:bg-slate-900 h-16 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-8">
+                     <h1 className="text-sm font-bold text-slate-400 uppercase tracking-widest">{activeTab.replace('_', ' ')}</h1>
+                     <div className="flex items-center gap-4">
+                         <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 font-bold">
+                            {currentUser.name.charAt(0)}
+                         </div>
+                     </div>
+                </header>
+
+                <div className="flex-1 overflow-auto p-8 bg-slate-50 dark:bg-slate-950">
+                    {activeTab === 'DASHBOARD' && <DashboardView />}
+                    {activeTab === 'BRANDING' && <BrandingView />}
+                    {activeTab === 'TEAM' && <TeamView />}
+                    {activeTab === 'PARTNERS' && currentUser.role === 'SuperAdmin' && <PartnersView />}
+                </div>
+            </main>
+        </div>
+    );
+};
