@@ -1,14 +1,18 @@
 
 import React, { useState } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
+import { User } from '../types';
 
 interface HeaderProps {
   isDarkMode: boolean;
   toggleTheme: () => void;
   onNavigate?: (mode: string) => void;
+  user: User | null;
+  onAdminClick: () => void;
+  onLogout: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavigate }) => {
+export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavigate, user, onAdminClick, onLogout }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { config } = useConfig();
 
@@ -76,9 +80,17 @@ export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavig
                   )}
                 </button>
 
-                <button className="bg-brand-gradient hover:bg-brand-gradient-hover text-white px-6 py-2.5 rounded-full text-sm font-bold shadow-lg shadow-purple-500/20 transition-all hover:-translate-y-0.5 active:scale-95">
-                  Contact Us
-                </button>
+                {/* User Menu */}
+                {user && (
+                    <div className="flex items-center gap-2">
+                        <button onClick={onAdminClick} className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-colors">
+                            Admin
+                        </button>
+                        <button onClick={onLogout} className="text-slate-400 hover:text-red-500 dark:hover:text-red-400 p-2 rounded-full transition-colors" title="Logout">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                        </button>
+                    </div>
+                )}
             </div>
           </div>
 
@@ -112,7 +124,19 @@ export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavig
           <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
             <button onClick={() => { onNavigate && onNavigate('HOME'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800">Home</button>
             <button onClick={() => { onNavigate && onNavigate('SEARCH'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800">Search</button>
-            <button className="block w-full text-left px-4 py-3 rounded-lg text-base font-bold text-brand-primary bg-slate-50 dark:bg-slate-800/50 mt-2">Contact Us</button>
+            
+            {user ? (
+               <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
+                   <div className="px-4 flex items-center gap-3 mb-4">
+                       <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-xs">{user.name.charAt(0)}</div>
+                       <div className="text-sm font-bold text-slate-900 dark:text-white">{user.name}</div>
+                   </div>
+                   <button onClick={() => { onAdminClick(); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-sm font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 mb-2">Admin Dashboard</button>
+                   <button onClick={() => { onLogout(); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-sm font-medium text-red-500 hover:bg-slate-50 dark:hover:bg-slate-800">Sign Out</button>
+               </div>
+            ) : (
+               <button className="block w-full text-left px-4 py-3 rounded-lg text-base font-bold text-brand-primary bg-slate-50 dark:bg-slate-800/50 mt-2">Contact Us</button>
+            )}
           </div>
         </div>
       )}

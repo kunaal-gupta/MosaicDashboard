@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+
+import React, { useState, useMemo, useEffect } from 'react';
 import { ConfigProvider } from './contexts/ConfigContext';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
@@ -12,9 +13,27 @@ import { AdminLogin } from './components/AdminLogin';
 import { ViewMode, Community, User } from './types';
 import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA } from './constants';
 
+// Initial User Data moved here to be shared between Login and Admin Panel
+const INITIAL_USERS: User[] = [
+    { 
+        id: '1', username: 'admin', password: 'password', role: 'SuperAdmin', name: 'George Fahmy', email: 'g.fahmy@mozaic.ca', status: 'Active', lastActive: 'Now', phone: '587-555-0101', company: 'Mozaic Realty', professionalRole: 'Broker', brokerageName: 'Mozaic Realty Group' 
+    },
+    { 
+        id: '2', username: 'apex_admin', password: 'password', role: 'Agent', partnerId: '1', name: 'David Miller', email: 'david@apexhomes.com', status: 'Active', lastActive: '12 mins ago', phone: '587-555-0102', company: 'Apex Homes', professionalRole: 'Builder / Developer' 
+    },
+    { 
+        id: '3', username: 'apex_sarah', password: 'password', role: 'Agent', partnerId: '1', name: 'Sarah Jenkins', email: 'sarah@apexhomes.com', status: 'Active', lastActive: '4 hours ago', phone: '587-555-0103', company: 'Apex Homes', professionalRole: 'Agent', licenseNumber: 'R123456' 
+    },
+];
+
 const Dashboard: React.FC = () => {
+  // --- Global Auth State ---
+  const [users, setUsers] = useState<User[]>(INITIAL_USERS);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  
+  // --- Dashboard State ---
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(true); // Default to Dark Mode for sleek look
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
   
@@ -23,9 +42,27 @@ const Dashboard: React.FC = () => {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   
   // Admin Panel State
-  const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+
+  // --- Auth Effects ---
+  useEffect(() => {
+    // Check for existing session
+    const storedUser = localStorage.getItem('mozaic_user');
+    if (storedUser) {
+        setCurrentUser(JSON.parse(storedUser));
+    }
+  }, []);
+
+  const handleLoginSuccess = (user: User) => {
+      setCurrentUser(user);
+      localStorage.setItem('mozaic_user', JSON.stringify(user));
+  };
+
+  const handleLogout = () => {
+      setCurrentUser(null);
+      setIsAdminPanelOpen(false);
+      localStorage.removeItem('mozaic_user');
+  };
 
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
@@ -79,23 +116,33 @@ const Dashboard: React.FC = () => {
      }
   };
 
-  const handleLoginSuccess = (user: User) => {
-      setCurrentUser(user);
-      setIsLoginOpen(false);
-      setIsAdminPanelOpen(true);
-  };
-
-  const handleLogout = () => {
-      setCurrentUser(null);
-      setIsAdminPanelOpen(false);
-  };
-
-  // --- Render Full Page Admin Panel if Active ---
-  if (isAdminPanelOpen && currentUser) {
-      return <AdminPanel user={currentUser} onExit={handleLogout} />;
+  // --- 1. Global Gatekeeper: If not logged in, show Login Screen ---
+  if (!currentUser) {
+      return (
+          <div className={isDarkMode ? 'dark' : ''}>
+             <AdminLogin 
+                isOpen={true} 
+                users={users} 
+                onClose={() => {}} // Cannot close initial login
+                onLogin={handleLoginSuccess} 
+             />
+          </div>
+      );
   }
 
-  // --- Main Public Dashboard ---
+  // --- 2. Admin Panel Overlay ---
+  if (isAdminPanelOpen) {
+      return (
+        <AdminPanel 
+            user={currentUser} 
+            users={users}
+            setUsers={setUsers}
+            onExit={() => setIsAdminPanelOpen(false)} 
+        />
+      );
+  }
+
+  // --- 3. Main Dashboard ---
   const CommunityListItem: React.FC<{ community: Community; index: number }> = ({ community, index }) => {
     const realMinPrice = getDynamicMinPrice(community.id, community.minPrice || '$0');
     return (
@@ -131,9 +178,15 @@ const Dashboard: React.FC = () => {
   return (
     <div className={isDarkMode ? 'dark' : ''}>
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col transition-colors duration-300">
-        <Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} onNavigate={handleNavigation} />
+        <Header 
+            isDarkMode={isDarkMode} 
+            toggleTheme={toggleTheme} 
+            onNavigate={handleNavigation}
+            user={currentUser}
+            onAdminClick={() => setIsAdminPanelOpen(true)}
+            onLogout={handleLogout}
+        />
         <main className="flex-grow w-full relative">
-          <AdminLogin isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} onLogin={handleLoginSuccess} />
           
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} />
@@ -241,7 +294,7 @@ const Dashboard: React.FC = () => {
               <div className="flex gap-8 text-sm font-medium text-slate-500 dark:text-slate-400">
                 <a href="#" className="hover:text-brand-primary transition-colors">Privacy Policy</a>
                 <a href="#" className="hover:text-brand-primary transition-colors">Terms of Service</a>
-                <button onClick={() => setIsLoginOpen(true)} className="text-slate-300 dark:text-slate-600 hover:text-white transition-colors uppercase tracking-widest text-xs">Admin</button>
+                <button onClick={() => setIsAdminPanelOpen(true)} className="text-slate-300 dark:text-slate-600 hover:text-white transition-colors uppercase tracking-widest text-xs">Admin</button>
               </div>
             </div>
           </div>

@@ -4,7 +4,7 @@ import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig } from '../types';
 import { AGENT_DATA, TERMS_TEXT } from '../constants';
 
-// --- Constants & Mock Data ---
+// --- Constants ---
 
 const THEME_PRESETS = [
     { 
@@ -57,18 +57,6 @@ const FONT_OPTIONS = [
     { name: 'Roboto Slab', type: 'Serif' },
 ];
 
-const INITIAL_USERS: User[] = [
-    { 
-        id: '1', username: 'admin', role: 'SuperAdmin', name: 'George Fahmy', email: 'g.fahmy@mozaic.ca', status: 'Active', lastActive: 'Now', phone: '587-555-0101', company: 'Mozaic Realty', professionalRole: 'Broker', brokerageName: 'Mozaic Realty Group' 
-    },
-    { 
-        id: '2', username: 'apex_admin', role: 'PartnerAdmin', partnerId: '1', name: 'David Miller', email: 'david@apexhomes.com', status: 'Active', lastActive: '12 mins ago', phone: '587-555-0102', company: 'Apex Homes', professionalRole: 'Builder / Developer' 
-    },
-    { 
-        id: '3', username: 'apex_sarah', role: 'Agent', partnerId: '1', name: 'Sarah Jenkins', email: 'sarah@apexhomes.com', status: 'Active', lastActive: '4 hours ago', phone: '587-555-0103', company: 'Apex Homes', professionalRole: 'Agent', licenseNumber: 'R123456' 
-    },
-];
-
 const INITIAL_PARTNERS: Partner[] = [
     { 
         id: '1', slug: 'apex-homes', companyName: 'Apex Homes', contactName: 'David Miller', email: 'info@apexhomes.com', domain: 'apex.mozaic.ca', status: 'Live',
@@ -88,6 +76,8 @@ const INITIAL_PARTNERS: Partner[] = [
 
 interface AdminPanelProps {
     user: User;
+    users: User[];
+    setUsers: (users: User[]) => void;
     onExit: () => void;
 }
 
@@ -159,6 +149,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
     const [formData, setFormData] = useState<User>(user || {
         id: Math.random().toString(36).substr(2, 9),
         username: '',
+        password: '',
         name: '',
         email: '',
         role: 'Agent',
@@ -188,6 +179,11 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
         if (!formData.email.trim()) newErrors.email = "Required";
         else if (!emailRegex.test(formData.email)) newErrors.email = "Invalid format";
 
+        // Password Validation (Required for new users)
+        if (!user && !formData.password?.trim()) {
+            newErrors.password = "Required for new users";
+        }
+
         // Phone Validation (Optional but checked if present)
         if (formData.phone && !/^\+?[\d\s-()]{10,}$/.test(formData.phone)) {
             newErrors.phone = "Invalid format (min 10 digits)";
@@ -215,7 +211,9 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
 
     const handleSave = () => {
         if (validate()) {
-            onSave(formData);
+            // Set username to email for consistency with logic
+            const finalData = { ...formData, username: formData.email };
+            onSave(finalData);
         }
     };
 
@@ -267,8 +265,20 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         </div>
                         <div className="flex-1 space-y-4">
                             <InputField label="Full Name" value={formData.name} onChange={v => setFormData({...formData, name: v})} error={errors.name} />
-                            <InputField label="Email Address" value={formData.email} onChange={v => setFormData({...formData, email: v})} error={errors.email} />
+                            <InputField label="Email Address (Login Username)" value={formData.email} onChange={v => setFormData({...formData, email: v})} error={errors.email} />
                         </div>
+                    </div>
+
+                    {/* Password Field */}
+                    <div>
+                        <InputField 
+                            label="Password" 
+                            type="text" 
+                            value={formData.password || ''} 
+                            onChange={v => setFormData({...formData, password: v})} 
+                            error={errors.password}
+                            placeholder={user ? "Leave blank to keep unchanged" : "Set login password"} 
+                        />
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
@@ -292,9 +302,8 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         <div>
                             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Access Role</label>
                             <select value={formData.role} onChange={e => setFormData({...formData, role: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
-                                <option value="Agent">Agent</option>
-                                <option value="PartnerAdmin">Partner Admin</option>
-                                <option value="SuperAdmin">Super Admin</option>
+                                <option value="Agent">Agent (Restricted)</option>
+                                <option value="SuperAdmin">Super Admin (Full)</option>
                             </select>
                         </div>
                         <div>
@@ -507,7 +516,6 @@ const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User)
                             <td className="p-4">
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
                                     u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' :
-                                    u.role === 'PartnerAdmin' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800' :
                                     'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                                 }`}>
                                     {u.role}
@@ -862,14 +870,13 @@ const ContentView = ({ localConfig, handleUpdateLocal }: any) => (
 
 // --- Main Component ---
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) => {
+export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, onExit }) => {
     const { config, updateConfig } = useConfig();
     const [activeTab, setActiveTab] = useState<Tab>('BRANDING');
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
     const [showToast, setShowToast] = useState(false);
 
-    // Mock Data State
-    const [users, setUsers] = useState<User[]>(INITIAL_USERS);
+    // Initial Data
     const [partners, setPartners] = useState<Partner[]>(INITIAL_PARTNERS);
 
     // Modal States
@@ -910,11 +917,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
     // --- CRUD Handlers ---
 
     const handleSaveUser = (u: User) => {
+        let updatedUsers;
         if (editingUser) {
-            setUsers(users.map(user => user.id === u.id ? u : user));
+            updatedUsers = users.map(user => user.id === u.id ? u : user);
         } else {
-            setUsers([...users, u]);
+            updatedUsers = [...users, u];
         }
+        setUsers(updatedUsers);
         setIsUserModalOpen(false);
         setEditingUser(null);
     };
@@ -951,15 +960,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
                     
                     <nav className="space-y-1">
                         <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />
+                        
+                        {/* Design & Content (Available to Everyone) */}
                         <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Design & Content</div>
                         <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
                         <SidebarItem tab="PROFILE" label="Agent Profile" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
                         <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
                         
-                        <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
-                        <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
+                        {/* Settings (Restricted to SuperAdmin) */}
                         {currentUser.role === 'SuperAdmin' && (
-                            <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
+                            <>
+                                <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
+                                <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
+                                <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
+                            </>
                         )}
                     </nav>
                 </div>
@@ -1009,8 +1023,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
                     {activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
                     {activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
-                    {activeTab === 'ACCESS' && <AccessView users={users} onEdit={(u) => { setEditingUser(u); setIsUserModalOpen(true); }} onAdd={() => { setEditingUser(null); setIsUserModalOpen(true); }} />}
-                    {activeTab === 'PARTNERS' && <PartnersView partners={partners} users={users} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} />}
+                    
+                    {/* Restricted Tabs */}
+                    {activeTab === 'ACCESS' && currentUser.role === 'SuperAdmin' && <AccessView users={users} onEdit={(u) => { setEditingUser(u); setIsUserModalOpen(true); }} onAdd={() => { setEditingUser(null); setIsUserModalOpen(true); }} />}
+                    {activeTab === 'PARTNERS' && currentUser.role === 'SuperAdmin' && <PartnersView partners={partners} users={users} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} />}
                 </div>
             </main>
         </div>
