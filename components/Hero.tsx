@@ -5,6 +5,28 @@ import { useConfig } from '../contexts/ConfigContext';
 export const Hero: React.FC<{ onSearchClick: () => void }> = ({ onSearchClick }) => {
   const { config } = useConfig();
 
+  // Split title for styling if it contains "Modern Living", else show full title
+  const renderTitle = () => {
+    const fullTitle = config.heroTitle || "Discover Modern Living";
+    const highlightPhrase = "Modern Living";
+    
+    if (fullTitle.includes(highlightPhrase)) {
+        const parts = fullTitle.split(highlightPhrase);
+        return (
+            <>
+                {parts[0]} <span className="text-transparent bg-clip-text bg-brand-gradient">{highlightPhrase}</span> {parts[1]}<br />
+                with {config.companyName}
+            </>
+        );
+    }
+    return (
+        <>
+            {fullTitle}<br />
+            with {config.companyName}
+        </>
+    );
+  };
+
   return (
     <div className="relative overflow-hidden bg-slate-950 text-white rounded-b-[3rem] shadow-2xl mb-8">
       {/* Background Gradient Orbs */}
@@ -21,12 +43,11 @@ export const Hero: React.FC<{ onSearchClick: () => void }> = ({ onSearchClick })
         </div>
 
         <h1 className="text-5xl md:text-7xl font-bold font-serif tracking-tight leading-[1.1] mb-6 animate-slide-up">
-          Discover <span className="text-transparent bg-clip-text bg-brand-gradient">Modern Living</span><br />
-          with {config.companyName}
+          {renderTitle()}
         </h1>
         
         <p className="text-lg md:text-xl text-slate-400 max-w-2xl mb-10 leading-relaxed animate-slide-up delay-100">
-          Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today.
+          {config.heroSubtitle || "Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today."}
         </p>
 
         <div className="w-full max-w-xl bg-white/5 backdrop-blur-md border border-white/10 p-2 rounded-2xl flex items-center gap-2 animate-scale-in delay-200 shadow-2xl">

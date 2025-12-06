@@ -57,6 +57,10 @@ export interface BrandConfig {
   fontBody?: string;
   borderRadius?: string; // '0px', '8px', '16px', '24px'
   
+  // Content Customization
+  heroTitle?: string;
+  heroSubtitle?: string;
+  
   agent: AgentProfile;
   terms: string[];
 }

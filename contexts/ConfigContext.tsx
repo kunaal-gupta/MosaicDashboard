@@ -48,6 +48,10 @@ const defaultConfig: BrandConfig = {
   fontBody: "Plus Jakarta Sans",
   borderRadius: "1rem",
 
+  // Content
+  heroTitle: "Discover Modern Living",
+  heroSubtitle: "Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today.",
+
   agent: AGENT_DATA,
   terms: TERMS_TEXT
 };
