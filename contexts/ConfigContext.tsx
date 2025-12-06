@@ -39,9 +39,9 @@ interface ConfigContextType {
 const defaultConfig: BrandConfig = {
   companyName: "MOZAIC",
   logoUrl: null,
-  primaryColor: "#10b981", // Emerald 500
-  secondaryColor: "#334155", // Slate 700
-  accentColor: "#f59e0b", // Amber 500
+  primaryColor: "#06b6d4", // Cyan 500
+  secondaryColor: "#0f172a", // Slate 900
+  accentColor: "#ec4899", // Pink 500
   agent: AGENT_DATA,
   terms: TERMS_TEXT
 };
@@ -51,11 +51,11 @@ const ConfigContext = createContext<ConfigContextType | undefined>(undefined);
 export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [config, setConfig] = useState<BrandConfig>(defaultConfig);
 
-  // Apply colors to :root dynamically
+  // Apply colors to :root dynamically for full white-labeling support
   useEffect(() => {
     const root = document.documentElement;
 
-    // Primary Palette
+    // 1. Generate Full Primary Palette (for buttons, highlights, etc)
     const palette = generatePalette(config.primaryColor);
     if (palette) {
         Object.entries(palette).forEach(([shade, value]) => {
@@ -63,12 +63,26 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         });
     }
 
-    // Secondary & Accent (Simple mapping for now)
-    const secRgb = hexToRgb(config.secondaryColor);
-    if (secRgb) root.style.setProperty('--color-secondary', `${secRgb.r} ${secRgb.g} ${secRgb.b}`);
+    // 2. Set specific brand variables used in Tailwind config
+    root.style.setProperty('--brand-primary', config.primaryColor);
+    root.style.setProperty('--brand-secondary', config.secondaryColor);
+    root.style.setProperty('--brand-accent', config.accentColor);
 
-    const accRgb = hexToRgb(config.accentColor);
-    if (accRgb) root.style.setProperty('--color-accent', `${accRgb.r} ${accRgb.g} ${accRgb.b}`);
+    // 3. Generate Dynamic Gradients
+    // If it's the default Mozaic config, use the 3-color brand gradient
+    // Otherwise, create a 2-color gradient from Accent -> Primary
+    const isDefault = config.primaryColor === '#06b6d4' && config.accentColor === '#ec4899';
+    
+    const gradient = isDefault 
+        ? 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #06b6d4 100%)'
+        : `linear-gradient(135deg, ${config.accentColor} 0%, ${config.primaryColor} 100%)`;
+        
+    const gradientHover = isDefault
+        ? 'linear-gradient(135deg, #db2777 0%, #7c3aed 50%, #0891b2 100%)'
+        : `linear-gradient(135deg, ${config.accentColor} 0%, ${config.primaryColor} 80%)`;
+
+    root.style.setProperty('--brand-gradient', gradient);
+    root.style.setProperty('--brand-gradient-hover', gradientHover);
 
   }, [config.primaryColor, config.secondaryColor, config.accentColor]);
 

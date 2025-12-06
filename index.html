@@ -4,7 +4,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>New Home Inventory</title>
+    <title>New Home Inventory Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
       tailwind.config = {
@@ -32,7 +32,17 @@
                 850: '#151e2e', 
                 900: '#0f172a',
                 950: '#020617',
+              },
+              // Generic Brand Aliases mapped to CSS Vars
+              brand: {
+                primary: 'var(--brand-primary)',
+                secondary: 'var(--brand-secondary)',
+                accent: 'var(--brand-accent)',
               }
+            },
+            backgroundImage: {
+              'brand-gradient': 'var(--brand-gradient)',
+              'brand-gradient-hover': 'var(--brand-gradient-hover)',
             },
             animation: {
               'fade-in': 'fadeIn 0.6s ease-out forwards',
@@ -40,6 +50,7 @@
               'scale-in': 'scaleIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards',
               'draw': 'draw 1.5s ease-out forwards',
               'widthGrow': 'widthGrow 1s ease-out forwards',
+              'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
             },
             keyframes: {
               fadeIn: {
@@ -78,19 +89,14 @@
 
     <style>
       :root {
+        /* Defaults - Overridden by ConfigContext */
         --color-primary-50: 240 253 250;
-        --color-primary-100: 204 251 241;
-        --color-primary-200: 153 246 228;
-        --color-primary-300: 94 234 212;
-        --color-primary-400: 45 212 191;
         --color-primary-500: 20 184 166;
-        --color-primary-600: 13 148 136;
-        --color-primary-700: 15 118 110;
-        --color-primary-800: 17 94 89;
-        --color-primary-900: 19 78 74;
-
-        --color-secondary: 51 65 85; /* Slate 700 */
-        --color-accent: 245 158 11; /* Amber 500 */
+        --brand-primary: #06b6d4;
+        --brand-secondary: #0f172a;
+        --brand-accent: #ec4899;
+        --brand-gradient: linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #06b6d4 100%);
+        --brand-gradient-hover: linear-gradient(135deg, #db2777 0%, #7c3aed 50%, #0891b2 100%);
       }
 
       html, body, #root {
@@ -149,20 +155,27 @@
       
       .custom-map-marker { background: transparent; border: none; }
       .marker-pin {
-        background-color: rgb(var(--color-primary-500));
+        background: var(--brand-gradient);
         border: 2px solid white;
         border-radius: 50%;
         color: white;
         font-family: 'Outfit', sans-serif;
         font-weight: 700;
         display: flex; align-items: center; justify-content: center;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
         transition: transform 0.3s;
       }
-      .marker-pin:hover { transform: scale(1.25); background-color: rgb(var(--color-primary-600)); z-index: 1000; }
+      .marker-pin:hover { transform: scale(1.25); z-index: 1000; }
       
-      .leaflet-popup-content-wrapper { border-radius: 12px; padding: 0; overflow: hidden; }
+      .leaflet-popup-content-wrapper { border-radius: 16px; padding: 0; overflow: hidden; }
       .leaflet-popup-content { margin: 0; width: 280px !important; }
+      
+      /* Text Gradient Utility */
+      .text-gradient {
+        background: var(--brand-gradient);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
     </style>
   <script type="importmap">
 {

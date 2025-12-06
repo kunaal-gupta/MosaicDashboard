@@ -2,6 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { ConfigProvider } from './contexts/ConfigContext';
 import { Header } from './components/Header';
+import { Hero } from './components/Hero';
 import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
@@ -14,7 +15,7 @@ import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA } from './constants';
 
 const Dashboard: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(true); // Default to Dark Mode for sleek look
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
   
@@ -100,30 +101,27 @@ const Dashboard: React.FC = () => {
     const realMinPrice = getDynamicMinPrice(community.id, community.minPrice || '$0');
     return (
       <div 
-          className="relative group p-5 mb-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-lg hover:shadow-emerald-500/10 transition-all duration-300 cursor-pointer animate-slide-up" 
+          className="relative group p-5 mb-4 rounded-2xl bg-white dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 hover:border-mozaic-purple dark:hover:border-mozaic-cyan hover:shadow-lg hover:shadow-mozaic-purple/10 transition-all duration-300 cursor-pointer animate-slide-up backdrop-blur-sm" 
           style={{ animationDelay: `${index * 50}ms` }}
           onClick={() => handleSelectCommunity(community)}
       >
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-700/50 flex items-center justify-center text-slate-400 group-hover:bg-emerald-500 group-hover:text-white transition-colors duration-300">
+            <div className="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-700/50 flex items-center justify-center text-slate-400 group-hover:bg-gradient-to-br group-hover:from-mozaic-pink group-hover:to-mozaic-purple group-hover:text-white transition-all duration-300">
                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
             </div>
             <div>
-              <h4 className="font-bold font-serif text-lg text-slate-800 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{community.name}</h4>
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 group-hover:text-slate-500 dark:group-hover:text-slate-400">{community.type}</p>
+              <h4 className="font-bold font-serif text-lg text-slate-800 dark:text-slate-100 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-mozaic-pink group-hover:to-mozaic-purple transition-all">{community.name}</h4>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">{community.type}</p>
             </div>
           </div>
           <div className="flex items-center gap-6 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 border-slate-100 dark:border-slate-700 pt-3 sm:pt-0 mt-2 sm:mt-0">
              <div className="text-right">
                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-0.5">Starting From</p>
-                 <p className="font-bold text-lg text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">{realMinPrice}</p>
+                 <p className="font-bold text-lg text-slate-900 dark:text-white">{realMinPrice}</p>
              </div>
              <div className="flex items-center gap-3">
                  <div className="bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 font-bold px-3 py-1.5 rounded-lg text-sm border border-emerald-100 dark:border-emerald-900/50">{community.inventoryCount} Units</div>
-                 <div className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-400 group-hover:border-emerald-500 group-hover:text-emerald-500 transition-all">
-                    <svg className="w-4 h-4 transform group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
-                 </div>
              </div>
           </div>
         </div>
@@ -133,7 +131,7 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className={isDarkMode ? 'dark' : ''}>
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col transition-colors duration-300">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col transition-colors duration-300">
         <Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} onNavigate={handleNavigation} />
         <main className="flex-grow w-full relative">
           <AdminLogin isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} onLogin={handleLoginSuccess} />
@@ -143,83 +141,106 @@ const Dashboard: React.FC = () => {
           ) : selectedCommunity ? (
             <InventoryDetail community={selectedCommunity} initialExpandedPropertyId={selectedPropertyId} onBack={handleBackToDashboard} />
           ) : (
-            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-              <div className="mb-8 animate-fade-in">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                  <div>
-                      <span className="text-emerald-600 dark:text-emerald-400 font-medium text-sm tracking-wider uppercase animate-slide-up">New Construction</span>
-                      <h1 className="text-3xl sm:text-4xl font-medium font-serif text-slate-900 dark:text-white mt-1 animate-slide-up delay-100">Available Inventory</h1>
-                  </div>
-                  <div className="bg-white dark:bg-slate-800 p-1 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 inline-flex transition-colors duration-300 animate-scale-in delay-200">
-                    <button onClick={() => setViewMode(ViewMode.MAP)} className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-300 ${viewMode === ViewMode.MAP ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-md transform scale-105' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>Map View</button>
-                    <button onClick={() => setViewMode(ViewMode.LIST)} className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-300 ${viewMode === ViewMode.LIST ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-md transform scale-105' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>List View</button>
-                  </div>
-                </div>
-              </div>
+            <>
+              {/* Modern Hero Section */}
+              <Hero onSearchClick={() => setViewMode(ViewMode.SEARCH)} />
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                <div className="lg:col-span-4 space-y-6 order-last lg:order-first animate-slide-up delay-300 flex flex-col h-full">
-                  <AgentCard />
-                  <div className="flex-grow"><Terms /></div>
-                </div>
-                <div className="lg:col-span-8 space-y-6 animate-slide-up delay-200 flex flex-col h-full">
-                   {viewMode === ViewMode.MAP ? (
-                       <div className="flex flex-col h-full gap-6">
-                           <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 hover:shadow-md flex-[4] min-h-[500px] relative">
-                                <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={(c) => handleSelectCommunity(c)} />
-                           </div>
-                           <div className="flex-[1] min-h-[140px] relative group rounded-[2rem] px-8 py-0 text-white shadow-xl overflow-hidden cursor-pointer flex flex-row items-center justify-between">
-                                <div className="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-900 transition-all duration-500 group-hover:scale-105"></div>
-                                <div className="absolute inset-0 bg-white/5 backdrop-blur-[1px] group-hover:bg-white/10 transition-colors"></div>
-                                <div className="relative z-10 max-w-[60%] flex items-center gap-6">
-                                    <div className="hidden sm:flex items-center justify-center w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 shrink-0"><svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div>
-                                    <div>
-                                        <div className="flex items-center gap-2 mb-1"><span className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">Schedule Viewing</span></div>
-                                        <h3 className="font-bold font-serif text-xl sm:text-2xl leading-none mb-1">Book a private tour</h3>
-                                        <p className="text-slate-300 text-xs hidden sm:block">Find your dream home today.</p>
-                                    </div>
-                                </div>
-                                <div className="relative z-10">
-                                    <a href={`tel:${AGENT_DATA.phone}`} className="inline-flex items-center justify-center bg-white text-slate-900 font-bold py-3 px-6 rounded-xl hover:bg-emerald-50 transition-all shadow-lg shadow-black/20 transform group-hover:translate-x-2 whitespace-nowrap text-sm">Book Now</a>
-                                </div>
-                           </div>
-                       </div>
-                   ) : (
-                       <div className="h-full flex flex-col">
-                           <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex-grow flex flex-col min-h-[600px]">
-                               <div className="p-6 border-b border-slate-100 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 backdrop-blur sticky top-0 z-10 flex flex-col md:flex-row justify-between items-center gap-4">
-                                    <div className="flex items-center gap-3">
-                                        <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">All Communities</h2>
-                                        <span className="bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 text-xs font-bold px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/50">{filteredCommunities.length} Found</span>
-                                    </div>
-                                    <div className="flex items-center gap-3 w-full md:w-auto">
-                                        <div className="relative group">
-                                            <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="appearance-none pl-3 pr-8 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer hover:bg-white dark:hover:bg-slate-700 transition-colors"><option value="All">All Types</option><option value="Single Family">Single Family</option><option value="Townhouse">Townhouse</option><option value="Duplex">Duplex</option><option value="Estate">Estate</option></select>
-                                        </div>
-                                        <div className="relative group">
-                                            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="appearance-none pl-3 pr-8 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer hover:bg-white dark:hover:bg-slate-700 transition-colors"><option value="name">Name (A-Z)</option><option value="inventory">Inventory Count</option><option value="price">Starting Price</option></select>
-                                        </div>
-                                    </div>
-                               </div>
-                               <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50/50 dark:bg-slate-900/50 custom-scrollbar">
-                                    {filteredCommunities.length > 0 ? filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />) : <div className="flex flex-col items-center justify-center h-64 text-center"><p>No communities found</p><button onClick={() => {setFilterType('All'); setSortBy('name');}} className="mt-4 text-emerald-600 font-bold uppercase tracking-wide">Clear all filters</button></div>}
-                               </div>
-                           </div>
-                       </div>
-                   )}
+              <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 -mt-12 relative z-20">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                  
+                  {/* Sidebar (Agent & Info) */}
+                  <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24 h-fit animate-slide-up delay-200">
+                    <AgentCard />
+                    <Terms />
+                  </div>
+
+                  {/* Main Content Area */}
+                  <div className="lg:col-span-8 space-y-6 animate-slide-up delay-300">
+                     
+                     {/* View Toggles */}
+                     <div className="flex justify-between items-center bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700">
+                        <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white px-4">Active Communities</h2>
+                        <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
+                            <button onClick={() => setViewMode(ViewMode.MAP)} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all duration-300 ${viewMode === ViewMode.MAP ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}>Map</button>
+                            <button onClick={() => setViewMode(ViewMode.LIST)} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all duration-300 ${viewMode === ViewMode.LIST ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
+                        </div>
+                     </div>
+
+                     {viewMode === ViewMode.MAP ? (
+                         <div className="flex flex-col gap-6">
+                             <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 min-h-[600px] relative group">
+                                  <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={(c) => handleSelectCommunity(c)} />
+                             </div>
+                             
+                             {/* CTA Card with Gradient */}
+                             <div className="relative group rounded-[2rem] px-8 py-8 text-white shadow-2xl overflow-hidden cursor-pointer flex flex-col sm:flex-row items-center justify-between bg-slate-900">
+                                  <div className="absolute inset-0 bg-mozaic-gradient opacity-90 transition-all duration-500 group-hover:opacity-100"></div>
+                                  
+                                  {/* Pattern Overlay */}
+                                  <svg className="absolute right-0 top-0 h-full w-1/2 opacity-10" viewBox="0 0 100 100" preserveAspectRatio="none">
+                                      <path d="M0 100 L50 0 L100 100 Z" fill="white" />
+                                  </svg>
+
+                                  <div className="relative z-10 flex items-center gap-6 mb-4 sm:mb-0">
+                                      <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur border border-white/30 flex items-center justify-center text-white shrink-0">
+                                          <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                      </div>
+                                      <div>
+                                          <h3 className="font-bold font-serif text-2xl leading-none mb-2">Book a VIP Tour</h3>
+                                          <p className="text-white/80 text-sm max-w-md">Schedule a private viewing of our show homes with a verified agent.</p>
+                                      </div>
+                                  </div>
+                                  <div className="relative z-10">
+                                      <a href={`tel:${AGENT_DATA.phone}`} className="inline-flex items-center justify-center bg-white text-mozaic-purple font-bold py-4 px-8 rounded-xl hover:bg-slate-50 transition-all shadow-lg transform group-hover:scale-105 active:scale-95">
+                                          Call Now
+                                      </a>
+                                  </div>
+                             </div>
+                         </div>
+                     ) : (
+                         <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[600px]">
+                             <div className="p-6 border-b border-slate-100 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 backdrop-blur sticky top-0 z-10 flex flex-col md:flex-row justify-between items-center gap-4">
+                                  <div className="flex items-center gap-3">
+                                      <span className="bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400 text-xs font-bold px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-800/50">{filteredCommunities.length} Communities</span>
+                                  </div>
+                                  <div className="flex items-center gap-3 w-full md:w-auto">
+                                      <div className="relative group">
+                                          <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="appearance-none pl-4 pr-10 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-mozaic-purple cursor-pointer"><option value="All">All Types</option><option value="Single Family">Single Family</option><option value="Townhouse">Townhouse</option><option value="Duplex">Duplex</option><option value="Estate">Estate</option></select>
+                                          <svg className="w-4 h-4 text-slate-400 absolute right-3 top-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                                      </div>
+                                      <div className="relative group">
+                                          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="appearance-none pl-4 pr-10 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-mozaic-purple cursor-pointer"><option value="name">Name (A-Z)</option><option value="inventory">Inventory Count</option><option value="price">Starting Price</option></select>
+                                          <svg className="w-4 h-4 text-slate-400 absolute right-3 top-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                                      </div>
+                                  </div>
+                             </div>
+                             <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50/50 dark:bg-slate-900/50 custom-scrollbar">
+                                  {filteredCommunities.length > 0 ? filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />) : <div className="flex flex-col items-center justify-center h-64 text-center text-slate-400"><p>No communities found</p><button onClick={() => {setFilterType('All'); setSortBy('name');}} className="mt-4 text-mozaic-purple font-bold uppercase tracking-wide text-xs">Clear all filters</button></div>}
+                             </div>
+                         </div>
+                     )}
+                  </div>
                 </div>
               </div>
-            </div>
+            </>
           )}
         </main>
-        <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 mt-12 transition-colors duration-300">
-          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-              <p className="text-slate-500 dark:text-slate-400 text-sm">© 2025 {AGENT_DATA.brokerage}. All rights reserved.</p>
-              <div className="flex gap-6 text-sm text-slate-500 dark:text-slate-400 items-center">
-                <a href="#" className="hover:text-slate-900 dark:hover:text-white transition-colors">Privacy Policy</a>
-                <a href="#" className="hover:text-slate-900 dark:hover:text-white transition-colors">Terms of Service</a>
-                <button onClick={() => setIsLoginOpen(true)} className="ml-4 text-xs font-semibold text-slate-300 dark:text-slate-600 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors uppercase tracking-widest">Admin Access</button>
+        <footer className="bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 mt-0 py-12 transition-colors duration-300">
+          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col md:flex-row justify-between items-center gap-6">
+              <div className="flex items-center gap-2 opacity-50 grayscale hover:grayscale-0 transition-all duration-500">
+                  {/* Small Footer Logo */}
+                  <svg width="24" height="20" viewBox="0 0 48 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M14 2L22 6.6V15.8L14 20.4L6 15.8V6.6L14 2Z" fill="#ec4899" />
+                    <path d="M24 2L32 6.6V15.8L24 20.4L16 15.8V6.6L24 2Z" fill="#8b5cf6" style={{ mixBlendMode: 'multiply' }} />
+                    <path d="M34 2L42 6.6V15.8L34 20.4L26 15.8V6.6L34 2Z" fill="#06b6d4" style={{ mixBlendMode: 'multiply' }} />
+                  </svg>
+                  <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold">© 2025 Mozaic Realty Group</p>
+              </div>
+              <div className="flex gap-8 text-sm font-medium text-slate-500 dark:text-slate-400">
+                <a href="#" className="hover:text-mozaic-purple transition-colors">Privacy Policy</a>
+                <a href="#" className="hover:text-mozaic-purple transition-colors">Terms of Service</a>
+                <button onClick={() => setIsLoginOpen(true)} className="text-slate-300 dark:text-slate-600 hover:text-white transition-colors uppercase tracking-widest text-xs">Admin</button>
               </div>
             </div>
           </div>
