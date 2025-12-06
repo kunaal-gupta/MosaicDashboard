@@ -4,7 +4,7 @@ import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig } from '../types';
 import { AGENT_DATA, TERMS_TEXT } from '../constants';
 
-// --- Types & Data ---
+// --- Constants & Mock Data ---
 
 const THEME_PRESETS = [
     { 
@@ -78,6 +78,8 @@ const INITIAL_PARTNERS: Partner[] = [
     },
 ];
 
+// --- Types ---
+
 interface AdminPanelProps {
     user: User;
     onExit: () => void;
@@ -85,7 +87,7 @@ interface AdminPanelProps {
 
 type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS';
 
-// --- Sub-Components ---
+// --- Shared Components ---
 
 const Toast = ({ message, show, onClose }: { message: string, show: boolean, onClose: () => void }) => (
     <div className={`fixed bottom-8 right-8 z-[10000] bg-slate-900 text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-500 transform ${show ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0 pointer-events-none'}`}>
@@ -112,11 +114,527 @@ const ColorInput = ({ label, value, onChange }: { label: string, value: string, 
                 type="text" 
                 value={value} 
                 onChange={(e) => onChange(e.target.value)}
-                className="flex-1 bg-transparent text-sm font-mono text-slate-700 dark:text-slate-300 outline-none uppercase"
+                className="flex-1 bg-transparent text-sm font-mono text-slate-900 dark:text-white outline-none uppercase"
             />
         </div>
     </div>
 );
+
+const SidebarItem = ({ icon, label, tab, activeTab, onClick }: { icon: React.ReactNode, label: string, tab: Tab, activeTab: Tab, onClick: (t: Tab) => void }) => (
+    <button 
+        onClick={() => onClick(tab)} 
+        className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-200 group relative overflow-hidden ${activeTab === tab ? 'bg-white/10 text-white shadow-lg' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
+    >
+        <div className={`absolute left-0 top-0 bottom-0 w-1 bg-emerald-500 transition-all duration-300 ${activeTab === tab ? 'opacity-100' : 'opacity-0'}`}></div>
+        <span className={`relative z-10 ${activeTab === tab ? 'text-emerald-400' : 'text-slate-500 group-hover:text-white'}`}>{icon}</span>
+        <span className="relative z-10 font-bold text-sm tracking-wide">{label}</span>
+    </button>
+);
+
+const InputField = ({ label, value, onChange, placeholder = '' }: { label: string, value: string, onChange: (val: string) => void, placeholder?: string }) => (
+    <div>
+        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">{label}</label>
+        <input 
+            type="text" 
+            value={value} 
+            onChange={(e) => onChange(e.target.value)} 
+            placeholder={placeholder}
+            className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 placeholder-slate-400" 
+        />
+    </div>
+);
+
+// --- Modals ---
+
+const UserModal = ({ user, onClose, onSave }: { user: User | null, onClose: () => void, onSave: (u: User) => void }) => {
+    const [formData, setFormData] = useState<User>(user || {
+        id: Math.random().toString(36).substr(2, 9),
+        username: '',
+        name: '',
+        email: '',
+        role: 'Agent',
+        status: 'Active',
+        lastActive: 'Never',
+        phone: '',
+        company: ''
+    });
+
+    return (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in">
+                <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                    <h3 className="font-bold text-lg text-slate-900 dark:text-white">{user ? 'Edit User' : 'Add New User'}</h3>
+                    <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
+                </div>
+                <div className="p-6 space-y-4">
+                    <InputField label="Full Name" value={formData.name} onChange={v => setFormData({...formData, name: v})} />
+                    <InputField label="Email Address" value={formData.email} onChange={v => setFormData({...formData, email: v})} />
+                    <InputField label="Phone Number" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} />
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Role</label>
+                            <select value={formData.role} onChange={e => setFormData({...formData, role: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="Agent">Agent</option>
+                                <option value="PartnerAdmin">Partner Admin</option>
+                                <option value="SuperAdmin">Super Admin</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Status</label>
+                            <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="Active">Active</option>
+                                <option value="Inactive">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3">
+                    <button onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
+                    <button onClick={() => onSave(formData)} className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20">Save User</button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const PartnerModal = ({ partner, onClose, onSave }: { partner: Partner | null, onClose: () => void, onSave: (p: Partner) => void }) => {
+    const [formData, setFormData] = useState<Partner>(partner || {
+        id: Math.random().toString(36).substr(2, 9),
+        slug: '',
+        companyName: '',
+        contactName: '',
+        email: '',
+        domain: '',
+        status: 'Draft',
+        phone: '',
+    });
+
+    return (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in">
+                <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                    <h3 className="font-bold text-lg text-slate-900 dark:text-white">{partner ? 'Edit Agency' : 'Add New Agency'}</h3>
+                    <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
+                </div>
+                <div className="p-6 space-y-4">
+                    <InputField label="Company Name" value={formData.companyName} onChange={v => setFormData({...formData, companyName: v})} />
+                    <div className="grid grid-cols-2 gap-4">
+                        <InputField label="Contact Name" value={formData.contactName} onChange={v => setFormData({...formData, contactName: v})} />
+                        <InputField label="Phone" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} />
+                    </div>
+                    <InputField label="Email" value={formData.email} onChange={v => setFormData({...formData, email: v})} />
+                    <InputField label="Custom Domain" value={formData.domain} onChange={v => setFormData({...formData, domain: v})} />
+                    <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Status</label>
+                        <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="Live">Live</option>
+                            <option value="Draft">Draft</option>
+                        </select>
+                    </div>
+                </div>
+                <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3">
+                    <button onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
+                    <button onClick={() => onSave(formData)} className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20">Save Agency</button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+// --- Separate View Components (Defined Outside to Fix Focus Issues) ---
+
+const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User) => void, onAdd: () => void }) => (
+    <div className="space-y-6">
+        <div className="flex justify-between items-center">
+            <div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">User Management</h3>
+                <p className="text-sm text-slate-500">Manage agents and administrators.</p>
+            </div>
+            <button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
+                Add User
+            </button>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
+            <table className="w-full text-left border-collapse">
+                <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <th className="p-4 font-bold">User</th>
+                        <th className="p-4 font-bold">Role</th>
+                        <th className="p-4 font-bold">Status</th>
+                        <th className="p-4 font-bold text-right">Last Active</th>
+                        <th className="p-4 font-bold w-12"></th>
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {users.map((u) => (
+                        <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group">
+                            <td className="p-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">
+                                        {u.name.charAt(0)}
+                                    </div>
+                                    <div>
+                                        <div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div>
+                                        <div className="text-xs text-slate-500">{u.email}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td className="p-4">
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                                    u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' :
+                                    u.role === 'PartnerAdmin' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800' :
+                                    'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                                }`}>
+                                    {u.role}
+                                </span>
+                            </td>
+                            <td className="p-4">
+                                <span className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                                    <span className={`w-2 h-2 rounded-full ${u.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
+                                    {u.status}
+                                </span>
+                            </td>
+                            <td className="p-4 text-right text-sm text-slate-500">{u.lastActive}</td>
+                            <td className="p-4 text-right">
+                                <button onClick={() => onEdit(u)} className="text-slate-400 hover:text-emerald-600 transition-colors">
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                                </button>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    </div>
+);
+
+const PartnersView = ({ partners, onEdit, onAdd }: { partners: Partner[], onEdit: (p: Partner) => void, onAdd: () => void }) => (
+    <div className="space-y-6">
+        <div className="flex justify-between items-center">
+            <div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Partner Agencies</h3>
+                <p className="text-sm text-slate-500">Manage white-label partners and configurations.</p>
+            </div>
+            <button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
+                Add Partner
+            </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {partners.map((p) => (
+                <div key={p.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
+                    <div className="flex justify-between items-start mb-4">
+                        <div className="w-12 h-12 bg-slate-100 dark:bg-slate-800 rounded-xl flex items-center justify-center text-lg font-bold text-slate-400 border border-slate-200 dark:border-slate-700">
+                            {p.companyName.charAt(0)}
+                        </div>
+                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                            p.status === 'Live' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/50' : 
+                            'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/50'
+                        }`}>
+                            {p.status}
+                        </span>
+                    </div>
+                    
+                    <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">{p.companyName}</h4>
+                    <p className="text-xs text-slate-500 mb-4">{p.domain}</p>
+                    
+                    <div className="mt-auto space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                            {p.contactName}
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                            {p.email}
+                        </div>
+                    </div>
+
+                    <div className="flex gap-2 mt-6">
+                        <button onClick={() => onEdit(p)} className="flex-1 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700">Edit</button>
+                    </div>
+                </div>
+            ))}
+             {/* Add New Card */}
+             <button onClick={onAdd} className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 p-6 flex flex-col items-center justify-center text-slate-400 hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-all group h-[280px]">
+                <div className="w-12 h-12 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm mb-3 group-hover:scale-110 transition-transform">
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
+                </div>
+                <span className="font-bold text-sm">Add New Partner</span>
+            </button>
+        </div>
+    </div>
+);
+
+const BrandingView = ({ localConfig, handleUpdateLocal, handleApplyPreset }: any) => (
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 h-full">
+        {/* Editor */}
+        <div className="xl:col-span-5 space-y-8 overflow-y-auto custom-scrollbar pr-4 pb-32">
+            <div className="space-y-6">
+                <div>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Visual Identity</h3>
+                    <p className="text-sm text-slate-500">Customize your brand colors, typography and styles.</p>
+                </div>
+
+                {/* Presets */}
+                <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Quick Themes</label>
+                    <div className="grid grid-cols-5 gap-2">
+                        {THEME_PRESETS.map((t: any) => (
+                            <button 
+                                key={t.id} 
+                                onClick={() => handleApplyPreset(t)}
+                                className="group flex flex-col items-center gap-2"
+                                title={t.name}
+                            >
+                                <div className="w-full aspect-square rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden relative transition-transform group-hover:scale-105 group-active:scale-95">
+                                    <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${t.colors.primary}, ${t.colors.secondary})` }}></div>
+                                    <div className="absolute bottom-0 right-0 w-1/2 h-1/2 bg-white/20 backdrop-blur-sm"></div>
+                                </div>
+                                <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate w-full text-center">{t.name.split(' ')[0]}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Colors */}
+                <div className="grid grid-cols-3 gap-4">
+                    <ColorInput label="Primary" value={localConfig.primaryColor} onChange={(v) => handleUpdateLocal({ primaryColor: v })} />
+                    <ColorInput label="Secondary" value={localConfig.secondaryColor} onChange={(v) => handleUpdateLocal({ secondaryColor: v })} />
+                    <ColorInput label="Accent" value={localConfig.accentColor} onChange={(v) => handleUpdateLocal({ accentColor: v })} />
+                </div>
+
+                {/* Typography */}
+                <div className="grid grid-cols-2 gap-4">
+                    <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Headings</label>
+                        <select 
+                            value={localConfig.fontHeading} 
+                            onChange={(e) => handleUpdateLocal({ fontHeading: e.target.value })}
+                            className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                        >
+                            {FONT_OPTIONS.map(f => <option key={f.name} value={f.name} style={{ fontFamily: f.name }}>{f.name}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Body Text</label>
+                        <select 
+                            value={localConfig.fontBody} 
+                            onChange={(e) => handleUpdateLocal({ fontBody: e.target.value })}
+                            className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                        >
+                            {FONT_OPTIONS.map(f => <option key={f.name} value={f.name} style={{ fontFamily: f.name }}>{f.name}</option>)}
+                        </select>
+                    </div>
+                </div>
+
+                {/* Shape */}
+                <div>
+                        <div className="flex justify-between mb-2">
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">Border Radius</label>
+                        <span className="text-[10px] font-mono text-slate-400">{localConfig.borderRadius}</span>
+                        </div>
+                        <input 
+                        type="range" min="0" max="32" step="4" 
+                        value={parseInt(localConfig.borderRadius?.replace('px', '').replace('rem', '') || '16') * (localConfig.borderRadius?.includes('rem') ? 16 : 1)} 
+                        onChange={(e) => handleUpdateLocal({ borderRadius: `${e.target.value}px` })}
+                        className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+                        />
+                        <div className="flex justify-between mt-1 text-[10px] text-slate-400">
+                            <span>Sharp</span>
+                            <span>Round</span>
+                        </div>
+                </div>
+
+                {/* Logo */}
+                    <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-4">
+                    <div className="w-16 h-16 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-100 dark:border-slate-800 flex items-center justify-center relative overflow-hidden">
+                        {localConfig.logoUrl ? <img src={localConfig.logoUrl} className="max-w-full max-h-full object-contain" /> : <span className="text-[10px] text-slate-400">None</span>}
+                    </div>
+                    <div className="flex-1">
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">Brand Logo</h4>
+                        <p className="text-xs text-slate-500 mb-3">Recommended: 512x512 PNG transparent</p>
+                        <label className="inline-block px-4 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                            Upload New
+                            <input type="file" className="hidden" accept="image/*" onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                    const reader = new FileReader();
+                                    reader.onloadend = () => handleUpdateLocal({ logoUrl: reader.result as string });
+                                    reader.readAsDataURL(file);
+                                }
+                            }} />
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {/* Live Preview */}
+        <div className="xl:col-span-7 bg-slate-100 dark:bg-slate-950 rounded-3xl border-4 border-slate-200 dark:border-slate-800 overflow-hidden shadow-inner flex flex-col relative h-[600px] xl:h-auto">
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-lg z-20 pointer-events-none">Live Component Preview</div>
+            <div className="flex-1 overflow-y-auto p-8 relative flex flex-col items-center justify-center gap-8">
+                    <div className="absolute inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: `radial-gradient(${localConfig.primaryColor} 1px, transparent 1px)`, backgroundSize: '20px 20px' }}></div>
+                    
+                    {/* Mock Card */}
+                    <div className="w-full max-w-sm bg-white dark:bg-slate-900 shadow-2xl overflow-hidden transition-all duration-300" style={{ borderRadius: localConfig.borderRadius }}>
+                    <div className="h-32 relative" style={{ backgroundColor: localConfig.secondaryColor }}>
+                        <div className="absolute inset-0 opacity-20" style={{ background: `linear-gradient(135deg, ${localConfig.accentColor}, ${localConfig.primaryColor})` }}></div>
+                        <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 w-24 h-24 border-4 border-white dark:border-slate-900 bg-slate-200 overflow-hidden shadow-lg rounded-full">
+                            <img src={localConfig.agent.imageUrl} className="w-full h-full object-cover" />
+                        </div>
+                    </div>
+                    <div className="pt-12 px-6 pb-8 text-center">
+                        <h3 className="font-bold text-2xl mb-1 text-slate-900 dark:text-white" style={{ fontFamily: localConfig.fontHeading }}>{localConfig.agent.name}</h3>
+                        <p className="text-xs uppercase tracking-widest mb-6 font-bold" style={{ fontFamily: localConfig.fontBody, color: localConfig.primaryColor }}>{localConfig.agent.title}</p>
+                        <button className="w-full py-3 text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all" style={{ background: localConfig.primaryColor, borderRadius: localConfig.borderRadius, fontFamily: localConfig.fontBody }}>
+                            Contact Agent
+                        </button>
+                    </div>
+                    </div>
+
+                    {/* Mock Header Strip */}
+                    <div className="w-full max-w-sm bg-white dark:bg-slate-900 p-4 shadow-lg flex items-center justify-between" style={{ borderRadius: localConfig.borderRadius }}>
+                        <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded bg-slate-200" style={{ backgroundColor: localConfig.primaryColor }}></div>
+                            <span className="font-bold" style={{ fontFamily: localConfig.fontHeading }}>{localConfig.companyName}</span>
+                        </div>
+                        <div className="w-20 h-2 rounded-full bg-slate-100">
+                            <div className="h-full w-2/3 rounded-full" style={{ backgroundColor: localConfig.accentColor }}></div>
+                        </div>
+                    </div>
+            </div>
+        </div>
+    </div>
+);
+
+const ProfileView = ({ localConfig, handleUpdateLocal }: any) => (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 h-full">
+        <div className="space-y-6 overflow-y-auto custom-scrollbar pr-2 pb-20">
+            <div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Agent Profile</h3>
+                <p className="text-sm text-slate-500">Manage the public persona displayed on listing cards.</p>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-6">
+                <div className="flex items-center gap-6">
+                    <div className="relative group w-24 h-24 rounded-full overflow-hidden bg-slate-100">
+                            <img src={localConfig.agent.imageUrl} className="w-full h-full object-cover" />
+                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                                <span className="text-white text-xs font-bold">Edit</span>
+                                <input type="file" className="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                        const reader = new FileReader();
+                                        reader.onloadend = () => handleUpdateLocal({ agent: { ...localConfig.agent, imageUrl: reader.result as string } });
+                                        reader.readAsDataURL(file);
+                                    }
+                                }} />
+                            </div>
+                    </div>
+                    <div>
+                        <h4 className="font-bold text-slate-900 dark:text-white">{localConfig.agent.name}</h4>
+                        <p className="text-xs text-slate-500">Visible to all site visitors</p>
+                    </div>
+                </div>
+                
+                <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                            <InputField label="Name" value={localConfig.agent.name} onChange={(v) => handleUpdateLocal({ agent: { ...localConfig.agent, name: v } })} />
+                            <InputField label="Title" value={localConfig.agent.title} onChange={(v) => handleUpdateLocal({ agent: { ...localConfig.agent, title: v } })} />
+                    </div>
+                    <InputField label="Brokerage" value={localConfig.agent.brokerage} onChange={(v) => handleUpdateLocal({ agent: { ...localConfig.agent, brokerage: v } })} />
+                        <div className="grid grid-cols-2 gap-4">
+                            <InputField label="Phone" value={localConfig.agent.phone} onChange={(v) => handleUpdateLocal({ agent: { ...localConfig.agent, phone: v } })} />
+                            <InputField label="Email" value={localConfig.agent.email} onChange={(v) => handleUpdateLocal({ agent: { ...localConfig.agent, email: v } })} />
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        {/* Preview Card */}
+        <div className="flex items-center justify-center bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-200 dark:border-slate-800 p-8">
+            <div className="bg-white dark:bg-slate-900 shadow-xl rounded-2xl p-6 w-full max-w-sm text-center border border-slate-100 dark:border-slate-800">
+                <div className="w-24 h-24 rounded-full mx-auto mb-4 overflow-hidden border-4 border-slate-50 dark:border-slate-800 shadow-inner">
+                    <img src={localConfig.agent.imageUrl} className="w-full h-full object-cover" />
+                </div>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white">{localConfig.agent.name}</h3>
+                <p className="text-xs font-bold uppercase tracking-widest mt-1 mb-4" style={{ color: localConfig.primaryColor }}>{localConfig.agent.title}</p>
+                <div className="text-sm text-slate-500 space-y-1">
+                    <p>{localConfig.agent.brokerage}</p>
+                    <p>{localConfig.agent.location}</p>
+                </div>
+                <div className="flex gap-2 mt-6">
+                    <button className="flex-1 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold">Call</button>
+                    <button className="flex-1 py-2 border border-slate-200 text-slate-600 rounded-lg text-xs font-bold">Email</button>
+                </div>
+            </div>
+        </div>
+        </div>
+);
+
+const ContentView = ({ localConfig, handleUpdateLocal }: any) => (
+    <div className="max-w-4xl mx-auto space-y-8 overflow-y-auto custom-scrollbar h-full pb-32">
+            <div className="flex justify-between items-center">
+                <div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Site Content</h3>
+                <p className="text-sm text-slate-500">Edit text displayed on the dashboard.</p>
+                </div>
+            </div>
+
+            {/* Hero Config */}
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-6 border-b border-slate-100 dark:border-slate-700 pb-2">Welcome Hero</h4>
+                <div className="space-y-4">
+                    <InputField label="Hero Title" value={localConfig.heroTitle || ''} onChange={(v) => handleUpdateLocal({ heroTitle: v })} placeholder="Discover Modern Living" />
+                    <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Hero Subtitle</label>
+                        <textarea 
+                        rows={3}
+                        value={localConfig.heroSubtitle || ''} 
+                        onChange={(e) => handleUpdateLocal({ heroSubtitle: e.target.value })}
+                        placeholder="Exclusive access..."
+                        className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {/* Terms */}
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <div className="flex justify-between items-center mb-6 border-b border-slate-100 dark:border-slate-700 pb-2">
+                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Terms & Conditions</h4>
+                    <button onClick={() => handleUpdateLocal({ terms: [...localConfig.terms, "New condition..."] })} className="text-xs font-bold text-emerald-600 hover:underline">+ Add Row</button>
+                </div>
+                <div className="space-y-3">
+                    {localConfig.terms.map((term: string, idx: number) => (
+                        <div key={idx} className="flex gap-3">
+                            <div className="w-8 h-10 flex items-center justify-center bg-slate-50 dark:bg-slate-950 rounded-lg text-slate-400 font-mono text-xs font-bold">
+                                {idx + 1}
+                            </div>
+                            <input 
+                            type="text" 
+                            value={term} 
+                            onChange={(e) => {
+                                const newTerms = [...localConfig.terms];
+                                newTerms[idx] = e.target.value;
+                                handleUpdateLocal({ terms: newTerms });
+                            }}
+                            className="flex-1 px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                            />
+                            <button onClick={() => handleUpdateLocal({ terms: localConfig.terms.filter((_: string, i: number) => i !== idx) })} className="p-2 text-slate-300 hover:text-red-500 transition-colors">
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            </div>
+    </div>
+);
+
+// --- Main Component ---
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) => {
     const { config, updateConfig } = useConfig();
@@ -128,7 +646,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
     const [users, setUsers] = useState<User[]>(INITIAL_USERS);
     const [partners, setPartners] = useState<Partner[]>(INITIAL_PARTNERS);
 
-    // Sync when context updates (e.g. initial load) but allow local editing
+    // Modal States
+    const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+    const [editingUser, setEditingUser] = useState<User | null>(null);
+    const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false);
+    const [editingPartner, setEditingPartner] = useState<Partner | null>(null);
+
+    // Sync when context updates
     useEffect(() => {
         setLocalConfig(config);
     }, [config]);
@@ -136,6 +660,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
     const handleUpdateLocal = (changes: Partial<BrandConfig>) => {
         const updated = { ...localConfig, ...changes };
         setLocalConfig(updated);
+        // Instant update to context for live preview effect in main app if visible behind
         updateConfig(changes);
     };
 
@@ -156,439 +681,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
         });
     };
 
-    // --- Views ---
+    // --- CRUD Handlers ---
 
-    const AccessView = () => (
-        <div className="space-y-6">
-            <div className="flex justify-between items-center">
-                <div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">User Management</h3>
-                    <p className="text-sm text-slate-500">Manage agents and administrators.</p>
-                </div>
-                <button className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
-                    Add User
-                </button>
-            </div>
+    const handleSaveUser = (u: User) => {
+        if (editingUser) {
+            setUsers(users.map(user => user.id === u.id ? u : user));
+        } else {
+            setUsers([...users, u]);
+        }
+        setIsUserModalOpen(false);
+        setEditingUser(null);
+    };
 
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
-                <table className="w-full text-left border-collapse">
-                    <thead>
-                        <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                            <th className="p-4 font-bold">User</th>
-                            <th className="p-4 font-bold">Role</th>
-                            <th className="p-4 font-bold">Status</th>
-                            <th className="p-4 font-bold text-right">Last Active</th>
-                            <th className="p-4 font-bold w-12"></th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                        {users.map((u) => (
-                            <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group">
-                                <td className="p-4">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">
-                                            {u.name.charAt(0)}
-                                        </div>
-                                        <div>
-                                            <div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div>
-                                            <div className="text-xs text-slate-500">{u.email}</div>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td className="p-4">
-                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
-                                        u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' :
-                                        u.role === 'PartnerAdmin' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800' :
-                                        'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                                    }`}>
-                                        {u.role}
-                                    </span>
-                                </td>
-                                <td className="p-4">
-                                    <span className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                                        <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                        {u.status}
-                                    </span>
-                                </td>
-                                <td className="p-4 text-right text-sm text-slate-500">{u.lastActive}</td>
-                                <td className="p-4 text-right">
-                                    <button className="text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors">
-                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" /></svg>
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    );
-
-    const PartnersView = () => (
-        <div className="space-y-6">
-            <div className="flex justify-between items-center">
-                <div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Partner Agencies</h3>
-                    <p className="text-sm text-slate-500">Manage white-label partners and configurations.</p>
-                </div>
-                <button className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
-                    Add Partner
-                </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {partners.map((p) => (
-                    <div key={p.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
-                        <div className="flex justify-between items-start mb-4">
-                            <div className="w-12 h-12 bg-slate-100 dark:bg-slate-800 rounded-xl flex items-center justify-center text-lg font-bold text-slate-400 border border-slate-200 dark:border-slate-700">
-                                {p.companyName.charAt(0)}
-                            </div>
-                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                                p.status === 'Live' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/50' : 
-                                'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/50'
-                            }`}>
-                                {p.status}
-                            </span>
-                        </div>
-                        
-                        <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">{p.companyName}</h4>
-                        <p className="text-xs text-slate-500 mb-4">{p.domain}</p>
-                        
-                        <div className="mt-auto space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                            <div className="flex items-center gap-2 text-xs text-slate-500">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-                                {p.contactName}
-                            </div>
-                            <div className="flex items-center gap-2 text-xs text-slate-500">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-                                {p.email}
-                            </div>
-                        </div>
-
-                        <div className="flex gap-2 mt-6 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button className="flex-1 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700">Edit</button>
-                            <button className="flex-1 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700">Config</button>
-                        </div>
-                    </div>
-                ))}
-                 {/* Add New Card */}
-                 <button className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 p-6 flex flex-col items-center justify-center text-slate-400 hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-all group h-[280px]">
-                    <div className="w-12 h-12 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm mb-3 group-hover:scale-110 transition-transform">
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>
-                    </div>
-                    <span className="font-bold text-sm">Add New Partner</span>
-                </button>
-            </div>
-        </div>
-    );
-
-    const BrandingView = () => (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 h-full">
-            {/* Editor */}
-            <div className="xl:col-span-5 space-y-8 overflow-y-auto custom-scrollbar pr-4 pb-32">
-                <div className="space-y-6">
-                    <div>
-                        <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Visual Identity</h3>
-                        <p className="text-sm text-slate-500">Customize your brand colors, typography and styles.</p>
-                    </div>
-
-                    {/* Presets */}
-                    <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Quick Themes</label>
-                        <div className="grid grid-cols-5 gap-2">
-                            {THEME_PRESETS.map((t) => (
-                                <button 
-                                    key={t.id} 
-                                    onClick={() => handleApplyPreset(t)}
-                                    className="group flex flex-col items-center gap-2"
-                                    title={t.name}
-                                >
-                                    <div className="w-full aspect-square rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden relative transition-transform group-hover:scale-105 group-active:scale-95">
-                                        <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${t.colors.primary}, ${t.colors.secondary})` }}></div>
-                                        <div className="absolute bottom-0 right-0 w-1/2 h-1/2 bg-white/20 backdrop-blur-sm"></div>
-                                    </div>
-                                    <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400 truncate w-full text-center">{t.name.split(' ')[0]}</span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Colors */}
-                    <div className="grid grid-cols-3 gap-4">
-                        <ColorInput label="Primary" value={localConfig.primaryColor} onChange={(v) => handleUpdateLocal({ primaryColor: v })} />
-                        <ColorInput label="Secondary" value={localConfig.secondaryColor} onChange={(v) => handleUpdateLocal({ secondaryColor: v })} />
-                        <ColorInput label="Accent" value={localConfig.accentColor} onChange={(v) => handleUpdateLocal({ accentColor: v })} />
-                    </div>
-
-                    {/* Typography */}
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Headings</label>
-                            <select 
-                                value={localConfig.fontHeading} 
-                                onChange={(e) => handleUpdateLocal({ fontHeading: e.target.value })}
-                                className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500"
-                            >
-                                {FONT_OPTIONS.map(f => <option key={f.name} value={f.name} style={{ fontFamily: f.name }}>{f.name}</option>)}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Body Text</label>
-                            <select 
-                                value={localConfig.fontBody} 
-                                onChange={(e) => handleUpdateLocal({ fontBody: e.target.value })}
-                                className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500"
-                            >
-                                {FONT_OPTIONS.map(f => <option key={f.name} value={f.name} style={{ fontFamily: f.name }}>{f.name}</option>)}
-                            </select>
-                        </div>
-                    </div>
-
-                    {/* Shape */}
-                    <div>
-                         <div className="flex justify-between mb-2">
-                            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">Border Radius</label>
-                            <span className="text-[10px] font-mono text-slate-400">{localConfig.borderRadius}</span>
-                         </div>
-                         <input 
-                            type="range" min="0" max="32" step="4" 
-                            value={parseInt(localConfig.borderRadius?.replace('px', '').replace('rem', '') || '16') * (localConfig.borderRadius?.includes('rem') ? 16 : 1)} 
-                            onChange={(e) => handleUpdateLocal({ borderRadius: `${e.target.value}px` })}
-                            className="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-600"
-                         />
-                         <div className="flex justify-between mt-1 text-[10px] text-slate-400">
-                             <span>Sharp</span>
-                             <span>Round</span>
-                         </div>
-                    </div>
-
-                    {/* Logo */}
-                     <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-4">
-                        <div className="w-16 h-16 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-100 dark:border-slate-800 flex items-center justify-center relative overflow-hidden">
-                            {localConfig.logoUrl ? <img src={localConfig.logoUrl} className="max-w-full max-h-full object-contain" /> : <span className="text-[10px] text-slate-400">None</span>}
-                        </div>
-                        <div className="flex-1">
-                            <h4 className="text-sm font-bold text-slate-900 dark:text-white">Brand Logo</h4>
-                            <p className="text-xs text-slate-500 mb-3">Recommended: 512x512 PNG transparent</p>
-                            <label className="inline-block px-4 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 rounded-lg text-xs font-bold cursor-pointer transition-colors">
-                                Upload New
-                                <input type="file" className="hidden" accept="image/*" onChange={(e) => {
-                                    const file = e.target.files?.[0];
-                                    if (file) {
-                                        const reader = new FileReader();
-                                        reader.onloadend = () => handleUpdateLocal({ logoUrl: reader.result as string });
-                                        reader.readAsDataURL(file);
-                                    }
-                                }} />
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Live Preview */}
-            <div className="xl:col-span-7 bg-slate-100 dark:bg-slate-950 rounded-3xl border-4 border-slate-200 dark:border-slate-800 overflow-hidden shadow-inner flex flex-col relative h-[600px] xl:h-auto">
-                <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-lg z-20 pointer-events-none">Live Component Preview</div>
-                <div className="flex-1 overflow-y-auto p-8 relative flex flex-col items-center justify-center gap-8">
-                     <div className="absolute inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: `radial-gradient(${localConfig.primaryColor} 1px, transparent 1px)`, backgroundSize: '20px 20px' }}></div>
-                     
-                     {/* Mock Card */}
-                     <div className="w-full max-w-sm bg-white dark:bg-slate-900 shadow-2xl overflow-hidden transition-all duration-300" style={{ borderRadius: localConfig.borderRadius }}>
-                        <div className="h-32 relative" style={{ backgroundColor: localConfig.secondaryColor }}>
-                            <div className="absolute inset-0 opacity-20" style={{ background: `linear-gradient(135deg, ${localConfig.accentColor}, ${localConfig.primaryColor})` }}></div>
-                            <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 w-24 h-24 border-4 border-white dark:border-slate-900 bg-slate-200 overflow-hidden shadow-lg rounded-full">
-                                <img src={localConfig.agent.imageUrl} className="w-full h-full object-cover" />
-                            </div>
-                        </div>
-                        <div className="pt-12 px-6 pb-8 text-center">
-                            <h3 className="font-bold text-2xl mb-1 text-slate-900 dark:text-white" style={{ fontFamily: localConfig.fontHeading }}>{localConfig.agent.name}</h3>
-                            <p className="text-xs uppercase tracking-widest mb-6 font-bold" style={{ fontFamily: localConfig.fontBody, color: localConfig.primaryColor }}>{localConfig.agent.title}</p>
-                            <button className="w-full py-3 text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all" style={{ background: localConfig.primaryColor, borderRadius: localConfig.borderRadius, fontFamily: localConfig.fontBody }}>
-                                Contact Agent
-                            </button>
-                        </div>
-                     </div>
-
-                     {/* Mock Header Strip */}
-                     <div className="w-full max-w-sm bg-white dark:bg-slate-900 p-4 shadow-lg flex items-center justify-between" style={{ borderRadius: localConfig.borderRadius }}>
-                         <div className="flex items-center gap-3">
-                             <div className="w-8 h-8 rounded bg-slate-200" style={{ backgroundColor: localConfig.primaryColor }}></div>
-                             <span className="font-bold" style={{ fontFamily: localConfig.fontHeading }}>{localConfig.companyName}</span>
-                         </div>
-                         <div className="w-20 h-2 rounded-full bg-slate-100">
-                             <div className="h-full w-2/3 rounded-full" style={{ backgroundColor: localConfig.accentColor }}></div>
-                         </div>
-                     </div>
-                </div>
-            </div>
-        </div>
-    );
-
-    const ProfileView = () => (
-         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 h-full">
-            <div className="space-y-6 overflow-y-auto custom-scrollbar pr-2 pb-20">
-                <div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Agent Profile</h3>
-                    <p className="text-sm text-slate-500">Manage the public persona displayed on listing cards.</p>
-                </div>
-
-                <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-6">
-                    <div className="flex items-center gap-6">
-                        <div className="relative group w-24 h-24 rounded-full overflow-hidden bg-slate-100">
-                             <img src={localConfig.agent.imageUrl} className="w-full h-full object-cover" />
-                             <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                                 <span className="text-white text-xs font-bold">Edit</span>
-                                 <input type="file" className="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" onChange={(e) => {
-                                     const file = e.target.files?.[0];
-                                     if (file) {
-                                         const reader = new FileReader();
-                                         reader.onloadend = () => handleUpdateLocal({ agent: { ...localConfig.agent, imageUrl: reader.result as string } });
-                                         reader.readAsDataURL(file);
-                                     }
-                                 }} />
-                             </div>
-                        </div>
-                        <div>
-                            <h4 className="font-bold text-slate-900 dark:text-white">{localConfig.agent.name}</h4>
-                            <p className="text-xs text-slate-500">Visible to all site visitors</p>
-                        </div>
-                    </div>
-                    
-                    <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
-                             <div>
-                                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Name</label>
-                                 <input type="text" value={localConfig.agent.name} onChange={(e) => handleUpdateLocal({ agent: { ...localConfig.agent, name: e.target.value } })} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
-                             </div>
-                             <div>
-                                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Title</label>
-                                 <input type="text" value={localConfig.agent.title} onChange={(e) => handleUpdateLocal({ agent: { ...localConfig.agent, title: e.target.value } })} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
-                             </div>
-                        </div>
-                        <div>
-                             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Brokerage</label>
-                             <input type="text" value={localConfig.agent.brokerage} onChange={(e) => handleUpdateLocal({ agent: { ...localConfig.agent, brokerage: e.target.value } })} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
-                        </div>
-                         <div className="grid grid-cols-2 gap-4">
-                             <div>
-                                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Phone</label>
-                                 <input type="text" value={localConfig.agent.phone} onChange={(e) => handleUpdateLocal({ agent: { ...localConfig.agent, phone: e.target.value } })} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
-                             </div>
-                             <div>
-                                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Email</label>
-                                 <input type="text" value={localConfig.agent.email} onChange={(e) => handleUpdateLocal({ agent: { ...localConfig.agent, email: e.target.value } })} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
-                             </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            {/* Preview Card */}
-            <div className="flex items-center justify-center bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-200 dark:border-slate-800 p-8">
-                <div className="bg-white dark:bg-slate-900 shadow-xl rounded-2xl p-6 w-full max-w-sm text-center border border-slate-100 dark:border-slate-800">
-                    <div className="w-24 h-24 rounded-full mx-auto mb-4 overflow-hidden border-4 border-slate-50 dark:border-slate-800 shadow-inner">
-                        <img src={localConfig.agent.imageUrl} className="w-full h-full object-cover" />
-                    </div>
-                    <h3 className="text-xl font-bold text-slate-900 dark:text-white">{localConfig.agent.name}</h3>
-                    <p className="text-xs font-bold uppercase tracking-widest mt-1 mb-4" style={{ color: localConfig.primaryColor }}>{localConfig.agent.title}</p>
-                    <div className="text-sm text-slate-500 space-y-1">
-                        <p>{localConfig.agent.brokerage}</p>
-                        <p>{localConfig.agent.location}</p>
-                    </div>
-                    <div className="flex gap-2 mt-6">
-                        <button className="flex-1 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold">Call</button>
-                        <button className="flex-1 py-2 border border-slate-200 text-slate-600 rounded-lg text-xs font-bold">Email</button>
-                    </div>
-                </div>
-            </div>
-         </div>
-    );
-
-    const ContentView = () => (
-        <div className="max-w-4xl mx-auto space-y-8 overflow-y-auto custom-scrollbar h-full pb-32">
-             <div className="flex justify-between items-center">
-                 <div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Site Content</h3>
-                    <p className="text-sm text-slate-500">Edit text displayed on the dashboard.</p>
-                 </div>
-             </div>
-
-             {/* Hero Config */}
-             <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
-                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-6 border-b border-slate-100 dark:border-slate-700 pb-2">Welcome Hero</h4>
-                 <div className="space-y-4">
-                     <div>
-                         <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Hero Title</label>
-                         <input 
-                            type="text" 
-                            value={localConfig.heroTitle || ''} 
-                            onChange={(e) => handleUpdateLocal({ heroTitle: e.target.value })}
-                            placeholder="Discover Modern Living"
-                            className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500 font-serif"
-                         />
-                     </div>
-                     <div>
-                         <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Hero Subtitle</label>
-                         <textarea 
-                            rows={3}
-                            value={localConfig.heroSubtitle || ''} 
-                            onChange={(e) => handleUpdateLocal({ heroSubtitle: e.target.value })}
-                            placeholder="Exclusive access..."
-                            className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
-                         />
-                     </div>
-                 </div>
-             </div>
-
-             {/* Terms */}
-             <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
-                 <div className="flex justify-between items-center mb-6 border-b border-slate-100 dark:border-slate-700 pb-2">
-                     <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Terms & Conditions</h4>
-                     <button onClick={() => handleUpdateLocal({ terms: [...localConfig.terms, "New condition..."] })} className="text-xs font-bold text-emerald-600 hover:underline">+ Add Row</button>
-                 </div>
-                 <div className="space-y-3">
-                     {localConfig.terms.map((term, idx) => (
-                         <div key={idx} className="flex gap-3">
-                             <div className="w-8 h-10 flex items-center justify-center bg-slate-50 dark:bg-slate-950 rounded-lg text-slate-400 font-mono text-xs font-bold">
-                                 {idx + 1}
-                             </div>
-                             <input 
-                                type="text" 
-                                value={term} 
-                                onChange={(e) => {
-                                    const newTerms = [...localConfig.terms];
-                                    newTerms[idx] = e.target.value;
-                                    handleUpdateLocal({ terms: newTerms });
-                                }}
-                                className="flex-1 px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-500"
-                             />
-                             <button onClick={() => handleUpdateLocal({ terms: localConfig.terms.filter((_, i) => i !== idx) })} className="p-2 text-slate-300 hover:text-red-500 transition-colors">
-                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                             </button>
-                         </div>
-                     ))}
-                 </div>
-             </div>
-        </div>
-    );
-
-    const SidebarItem = ({ icon, label, tab }: { icon: React.ReactNode, label: string, tab: Tab }) => (
-        <button 
-            onClick={() => setActiveTab(tab)} 
-            className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-200 group relative overflow-hidden ${activeTab === tab ? 'bg-white/10 text-white shadow-lg' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
-        >
-            <div className={`absolute left-0 top-0 bottom-0 w-1 bg-emerald-500 transition-all duration-300 ${activeTab === tab ? 'opacity-100' : 'opacity-0'}`}></div>
-            <span className={`relative z-10 ${activeTab === tab ? 'text-emerald-400' : 'text-slate-500 group-hover:text-white'}`}>{icon}</span>
-            <span className="relative z-10 font-bold text-sm tracking-wide">{label}</span>
-        </button>
-    );
+    const handleSavePartner = (p: Partner) => {
+        if (editingPartner) {
+            setPartners(partners.map(partner => partner.id === p.id ? p : partner));
+        } else {
+            setPartners([...partners, p]);
+        }
+        setIsPartnerModalOpen(false);
+        setEditingPartner(null);
+    };
 
     return (
         <div className="fixed inset-0 z-[9999] bg-slate-950 flex font-sans text-slate-200">
             {/* Notifications */}
             <Toast message="Changes Saved Successfully" show={showToast} onClose={() => setShowToast(false)} />
+
+            {/* Modals */}
+            {isUserModalOpen && <UserModal user={editingUser} onClose={() => setIsUserModalOpen(false)} onSave={handleSaveUser} />}
+            {isPartnerModalOpen && <PartnerModal partner={editingPartner} onClose={() => setIsPartnerModalOpen(false)} onSave={handleSavePartner} />}
 
             {/* Sidebar */}
             <aside className="w-72 bg-slate-900 flex flex-col border-r border-slate-800 flex-shrink-0 relative">
@@ -602,16 +724,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
                     </div>
                     
                     <nav className="space-y-1">
-                        <SidebarItem tab="DASHBOARD" label="Overview" icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />
+                        <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />
                         <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Design & Content</div>
-                        <SidebarItem tab="BRANDING" label="Visual Style" icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
-                        <SidebarItem tab="PROFILE" label="Agent Profile" icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
-                        <SidebarItem tab="CONTENT" label="Site Content" icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
+                        <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
+                        <SidebarItem tab="PROFILE" label="Agent Profile" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
+                        <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
                         
                         <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
-                        <SidebarItem tab="ACCESS" label="Users & Roles" icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
+                        <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
                         {currentUser.role === 'SuperAdmin' && (
-                            <SidebarItem tab="PARTNERS" label="Agencies" icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
+                            <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                         )}
                     </nav>
                 </div>
@@ -658,11 +780,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExi
                              <button onClick={() => setActiveTab('BRANDING')} className="mt-4 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">Customize Visuals</button>
                         </div>
                     )}
-                    {activeTab === 'BRANDING' && <BrandingView />}
-                    {activeTab === 'PROFILE' && <ProfileView />}
-                    {activeTab === 'CONTENT' && <ContentView />}
-                    {activeTab === 'ACCESS' && <AccessView />}
-                    {activeTab === 'PARTNERS' && <PartnersView />}
+                    {activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
+                    {activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
+                    {activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
+                    {activeTab === 'ACCESS' && <AccessView users={users} onEdit={(u) => { setEditingUser(u); setIsUserModalOpen(true); }} onAdd={() => { setEditingUser(null); setIsUserModalOpen(true); }} />}
+                    {activeTab === 'PARTNERS' && <PartnersView partners={partners} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} />}
                 </div>
             </main>
         </div>
