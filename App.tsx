@@ -289,7 +289,7 @@ const Dashboard: React.FC = () => {
                     <path d="M24 2L32 6.6V15.8L24 20.4L16 15.8V6.6L24 2Z" fill="var(--brand-primary)" style={{ mixBlendMode: 'multiply' }} />
                     <path d="M34 2L42 6.6V15.8L34 20.4L26 15.8V6.6L34 2Z" fill="var(--brand-primary)" style={{ mixBlendMode: 'multiply' }} />
                   </svg>
-                  <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold">© 2025 Mozaic Realty Group</p>
+                  <p className="text-slate-500 dark:text-slate-400 text-sm font-semibold">© 2025 The Amazing Things Company </p>
               </div>
               <div className="flex gap-8 text-sm font-medium text-slate-500 dark:text-slate-400">
                 <a href="#" className="hover:text-brand-primary transition-colors">Privacy Policy</a>
