@@ -1,5 +1,5 @@
 import { AgentProfile, Community, InventoryItem } from './types';
-import image from './assets/George.png';
+
 export const AGENT_DATA: AgentProfile = {
   name: "George Fahmy",
   title: "Broker, Team Lead - New Homes Division",
@@ -9,8 +9,7 @@ export const AGENT_DATA: AgentProfile = {
   email: "newhomes@mozaicrealty.ca",
   // Using a placeholder that matches the description of the provided image (Man with green tie/professional look)
   // In a real production environment, you would upload the local file to your assets folder or CDN.
-  // imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80"
-    imageUrl: image
+  imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" 
 };
 
 // Real coordinates for Edmonton area communities
