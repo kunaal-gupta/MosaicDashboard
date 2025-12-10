@@ -11,6 +11,91 @@ interface InventoryDetailProps {
   initialExpandedPropertyId?: string;
 }
 
+// --- Custom Dual Range Slider Component ---
+const DualRangeSlider = ({ min, max, step = 1, value, onChange, formatLabel }: { 
+  min: number, 
+  max: number, 
+  step?: number,
+  value: [number, number], 
+  onChange: (val: [number, number]) => void, 
+  formatLabel: (v: number) => string 
+}) => {
+  const [minVal, maxVal] = value;
+  const range = useRef<HTMLDivElement>(null);
+
+  // Convert to percentage
+  const getPercent = (value: number) => Math.round(((value - min) / (max - min)) * 100);
+
+  // Update the visual range bar
+  useEffect(() => {
+    if (range.current) {
+      const minPercent = getPercent(minVal);
+      const maxPercent = getPercent(maxVal);
+      range.current.style.left = `${minPercent}%`;
+      range.current.style.width = `${maxPercent - minPercent}%`;
+    }
+  }, [minVal, maxVal, min, max]);
+
+  return (
+    <div className="relative w-full py-5 select-none">
+       {/* Track Background */}
+       <div className="relative h-1.5 rounded-full bg-slate-200 dark:bg-slate-700">
+          {/* Active Range */}
+          <div 
+             ref={range}
+             className="absolute h-1.5 rounded-full bg-emerald-500 z-10"
+          />
+       </div>
+
+       {/* Left Thumb Input */}
+       <input 
+         type="range" 
+         min={min} 
+         max={max}
+         step={step} 
+         value={minVal} 
+         onChange={(event) => {
+           const value = Math.min(+event.target.value, maxVal - step);
+           onChange([value, maxVal]);
+         }}
+         className="absolute top-0 pointer-events-none appearance-none z-20 h-full w-full opacity-0 cursor-pointer [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:appearance-none"
+         style={{ height: '0', top: '12px' }} 
+       />
+       {/* Visual Left Thumb */}
+       <div 
+         className="absolute top-2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5"
+         style={{ left: `${getPercent(minVal)}%` }}
+       />
+
+       {/* Right Thumb Input */}
+       <input 
+         type="range" 
+         min={min} 
+         max={max}
+         step={step} 
+         value={maxVal} 
+         onChange={(event) => {
+           const value = Math.max(+event.target.value, minVal + step);
+           onChange([minVal, value]);
+         }}
+         className="absolute top-0 pointer-events-none appearance-none z-20 h-full w-full opacity-0 cursor-pointer [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:appearance-none"
+         style={{ height: '0', top: '12px' }}
+       />
+       {/* Visual Right Thumb */}
+       <div 
+         className="absolute top-2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5"
+         style={{ left: `${getPercent(maxVal)}%` }}
+       />
+
+       {/* Labels */}
+       <div className="flex justify-between mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">
+          <span>{formatLabel(minVal)}</span>
+          <span>{formatLabel(maxVal)}</span>
+       </div>
+    </div>
+  );
+};
+
 // --- Icons ---
 const BedIcon = () => (
   <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -483,8 +568,6 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                     <div className="text-slate-500 dark:text-slate-400">Interior</div>
                     <div className="font-medium text-slate-900 dark:text-white">{item.interior}</div>
                     
-                    {/* Garage removed from here */}
-                    
                     <div className="text-slate-500 dark:text-slate-400">Side Entry</div>
                     <div className="font-medium text-slate-900 dark:text-white">{item.sideEntry}</div>
                     
@@ -586,6 +669,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
+  const [garageFilter, setGarageFilter] = useState('All'); // Added Garage Filter
+  const [sqftRange, setSqftRange] = useState<[number, number]>([450, 4000]); // Added Sqft Slider Range
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -618,7 +703,24 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         result = result.filter(item => item.type.includes(typeFilter));
     }
 
-    // 4. Price Range Filter
+    // 4. Garage Filter
+    if (garageFilter !== 'All') {
+        const gf = garageFilter.toLowerCase();
+        if (gf === 'no garage') {
+             result = result.filter(item => 
+                item.garageType.toLowerCase().includes('no garage') || 
+                item.garageType.toLowerCase().includes('surface') ||
+                item.garageType.toLowerCase().includes('pad')
+             );
+        } else {
+             result = result.filter(item => item.garageType.toLowerCase().includes(gf));
+        }
+    }
+
+    // 5. Sqft Range Filter
+    result = result.filter(item => item.sqft >= sqftRange[0] && item.sqft <= sqftRange[1]);
+
+    // 6. Price Range Filter
     if (minPrice) {
         const min = parseInt(minPrice.replace(/\D/g, '')) || 0;
         result = result.filter(item => parseInt(item.price.replace(/\D/g, '')) >= min);
@@ -628,7 +730,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         result = result.filter(item => parseInt(item.price.replace(/\D/g, '')) <= max);
     }
 
-    // 5. Sorting
+    // 7. Sorting
     if (sortConfig) {
         result = [...result].sort((a, b) => {
             let aValue: any = '';
@@ -677,7 +779,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     }
 
     return result;
-  }, [searchTerm, statusFilter, typeFilter, minPrice, maxPrice, sortConfig, community.id]);
+  }, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice, sortConfig, community.id]);
 
   // --- Sort Handler ---
   const handleSort = (key: SortKey) => {
@@ -696,15 +798,15 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     
     // Status Data for Chart
     const statusData = [
-        { label: 'Available', value: available, color: '#10b981' }, // emerald-500
-        { label: 'Pending', value: pending, color: '#f59e0b' },   // amber-500
-        { label: 'Sold', value: total - available - pending, color: '#64748b' } // slate-500
+        { label: 'Available', value: available, color: '#10b981' }, 
+        { label: 'Pending', value: pending, color: '#f59e0b' },   
+        { label: 'Sold', value: total - available - pending, color: '#64748b' } 
     ].filter(d => d.value > 0);
 
     // Type Data for Chart
     const typeCounts: Record<string, number> = {};
     filteredInventory.forEach(item => {
-        const t = item.type.split('/')[0].trim(); // Simplify type name
+        const t = item.type.split('/')[0].trim(); 
         typeCounts[t] = (typeCounts[t] || 0) + 1;
     });
     const typeData = Object.entries(typeCounts)
@@ -733,10 +835,10 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     });
 
     const garageData = [
-        { label: 'Double', value: garageCounts['Double'], color: '#3b82f6' }, // blue-500
-        { label: 'Single', value: garageCounts['Single'], color: '#8b5cf6' }, // violet-500
-        { label: 'No Garage', value: garageCounts['No Garage'], color: '#ef4444' }, // red-500
-        { label: 'Other', value: garageCounts['Other'], color: '#94a3b8' } // slate-400
+        { label: 'Double', value: garageCounts['Double'], color: '#3b82f6' }, 
+        { label: 'Single', value: garageCounts['Single'], color: '#8b5cf6' }, 
+        { label: 'No Garage', value: garageCounts['No Garage'], color: '#ef4444' }, 
+        { label: 'Other', value: garageCounts['Other'], color: '#94a3b8' } 
     ].filter(d => d.value > 0);
 
     // Scatter Plot Data & Raw Prices for Histogram
@@ -949,8 +1051,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         </div>
         
         {/* Collapsible Filter Panel */}
-        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-80 opacity-100' : 'max-h-0 opacity-0'}`}>
-            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`}>
+            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {/* Search */}
                 <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Search</label>
@@ -994,6 +1096,34 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                         <option value="Duplex">Duplex</option>
                         <option value="Townhouse">Townhouse</option>
                     </select>
+                </div>
+
+                {/* Garage Type Filter */}
+                <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Garage Type</label>
+                    <select 
+                        value={garageFilter}
+                        onChange={(e) => setGarageFilter(e.target.value)}
+                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
+                    >
+                        <option value="All">All Garage Types</option>
+                        <option value="Double">Double Garage</option>
+                        <option value="Single">Single Garage</option>
+                        <option value="No Garage">No Garage</option>
+                    </select>
+                </div>
+
+                {/* Sq Ft Range Slider */}
+                <div className="space-y-1 md:col-span-2 lg:col-span-1">
+                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Square Footage</label>
+                    <DualRangeSlider 
+                        min={450} 
+                        max={4000}
+                        step={100}
+                        value={sqftRange} 
+                        onChange={setSqftRange} 
+                        formatLabel={(v) => `${v} sqft`}
+                    />
                 </div>
 
                 {/* Price Range Filter */}
