@@ -11,9 +11,21 @@ interface HeaderProps {
   onAdminClick: () => void;
   onLogout: () => void;
   showNav?: boolean;
+  currentDashboard?: 'INVENTORY' | 'SALES';
+  onSwitchDashboard?: (type: 'INVENTORY' | 'SALES') => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavigate, user, onAdminClick, onLogout, showNav = true }) => {
+export const Header: React.FC<HeaderProps> = ({ 
+  isDarkMode, 
+  toggleTheme, 
+  onNavigate, 
+  user, 
+  onAdminClick, 
+  onLogout, 
+  showNav = true,
+  currentDashboard,
+  onSwitchDashboard
+}) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { config } = useConfig();
 
@@ -68,6 +80,25 @@ export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavig
             )}
 
             <div className={`flex items-center gap-4 ${showNav ? 'pl-6 border-l border-slate-200 dark:border-slate-800' : ''} h-8 my-auto`}>
+                
+                {/* Dashboard Toggle */}
+                {currentDashboard && onSwitchDashboard && (
+                    <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-1 mr-2">
+                        <button
+                            onClick={() => onSwitchDashboard('INVENTORY')}
+                            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${currentDashboard === 'INVENTORY' ? 'bg-white dark:bg-slate-600 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                        >
+                            Inventory
+                        </button>
+                        <button
+                            onClick={() => onSwitchDashboard('SALES')}
+                            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${currentDashboard === 'SALES' ? 'bg-white dark:bg-slate-600 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                        >
+                            Sales
+                        </button>
+                    </div>
+                )}
+
                 {/* Theme Toggle */}
                 <button 
                   onClick={toggleTheme}
@@ -136,6 +167,14 @@ export const Header: React.FC<HeaderProps> = ({ isDarkMode, toggleTheme, onNavig
                 </>
             )}
             
+            {/* Mobile Dashboard Toggle */}
+            {currentDashboard && onSwitchDashboard && (
+                <div className="px-4 py-2 flex gap-2">
+                    <button onClick={() => { onSwitchDashboard('INVENTORY'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'INVENTORY' ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-700 dark:border-slate-700' : 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'}`}>Inventory</button>
+                    <button onClick={() => { onSwitchDashboard('SALES'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'SALES' ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-700 dark:border-slate-700' : 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'}`}>Sales</button>
+                </div>
+            )}
+
             {user ? (
                <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
                    <div className="px-4 flex items-center gap-3 mb-4">

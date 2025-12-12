@@ -263,6 +263,8 @@ const Dashboard: React.FC = () => {
                     onAdminClick={() => setIsAdminPanelOpen(true)}
                     onLogout={handleLogout}
                     showNav={true}
+                    currentDashboard={dashboardType}
+                    onSwitchDashboard={setDashboardType}
                 />
                 <main className="flex-grow flex flex-col items-center justify-center text-center p-8">
                     <div className="bg-white dark:bg-slate-800 p-12 rounded-3xl shadow-xl border border-slate-100 dark:border-slate-700 max-w-lg w-full animate-scale-in">
@@ -330,6 +332,8 @@ const Dashboard: React.FC = () => {
             onAdminClick={() => setIsAdminPanelOpen(true)}
             onLogout={handleLogout}
             showNav={true}
+            currentDashboard={dashboardType}
+            onSwitchDashboard={setDashboardType}
         />
         <main className="flex-grow w-full relative">
           
