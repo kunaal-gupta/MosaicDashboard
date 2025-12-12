@@ -147,7 +147,6 @@ const InputField = ({ label, value, onChange, placeholder = '', type = 'text', e
 // --- Modals ---
 
 const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, partners: Partner[], onClose: () => void, onSave: (u: User) => void }) => {
-    // ... (UserModal implementation remains same as provided previously, just ensuring it has all fields)
     const [formData, setFormData] = useState<User>(user || {
         id: Math.random().toString(36).substr(2, 9),
         username: '',
@@ -171,49 +170,34 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
 
     const validate = () => {
         const newErrors: Record<string, string> = {};
-        
-        // Name Validation
         if (!formData.name.trim()) newErrors.name = "Required";
         else if (formData.name.length < 2) newErrors.name = "Min 2 chars";
-
-        // Email Validation
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!formData.email.trim()) newErrors.email = "Required";
         else if (!emailRegex.test(formData.email)) newErrors.email = "Invalid format";
-
-        // Password Validation (Required for new users)
         if (!user && !formData.password?.trim()) {
             newErrors.password = "Required for new users";
         }
-
-        // Phone Validation (Optional but checked if present)
         if (formData.phone && !/^\+?[\d\s-()]{10,}$/.test(formData.phone)) {
             newErrors.phone = "Invalid format (min 10 digits)";
         }
-
-        // Professional Role Specific Validations
         if (formData.professionalRole === 'Agent' || formData.professionalRole === 'Broker') {
             if (!formData.licenseNumber?.trim()) {
                 newErrors.licenseNumber = "Required for Agents/Brokers";
             }
-            // Brokerage is usually required for agents
             if (!formData.brokerageName?.trim()) {
                 newErrors.brokerageName = "Brokerage Name is required";
             }
         }
-
-        // Notes Length Check
         if (formData.notes && formData.notes.length > 500) {
             newErrors.notes = "Max 500 characters";
         }
-
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
     };
 
     const handleSave = () => {
         if (validate()) {
-            // Set username to email for consistency with logic
             const finalData = { ...formData, username: formData.email };
             onSave(finalData);
         }
@@ -247,7 +231,6 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                 </div>
                 
                 <div className="p-6 space-y-6">
-                    {/* Basic Info & Photo */}
                     <div className="flex gap-6">
                         <div className="w-24 h-24 flex-shrink-0">
                             <label className="block w-full h-full rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 relative cursor-pointer group hover:border-emerald-500 transition-colors">
@@ -271,7 +254,6 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         </div>
                     </div>
 
-                    {/* Password Field */}
                     <div>
                         <InputField 
                             label="Password" 
@@ -299,7 +281,6 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         </div>
                     </div>
 
-                    {/* Roles & Status */}
                     <div className="grid grid-cols-3 gap-4">
                         <div>
                             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Access Role</label>
@@ -326,7 +307,6 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         </div>
                     </div>
 
-                    {/* Professional Details */}
                     <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl space-y-4 border border-slate-100 dark:border-slate-800">
                         <div className="flex items-center gap-2 mb-2">
                             <svg className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
@@ -345,7 +325,6 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         </div>
                     </div>
 
-                    {/* Notes */}
                     <div>
                         <div className="flex justify-between mb-1.5">
                             <label className={`block text-[10px] font-bold uppercase tracking-widest ${errors.notes ? 'text-red-500' : 'text-slate-500'}`}>Internal Notes (Optional)</label>
@@ -369,8 +348,10 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
     );
 };
 
+// ... (PartnerModal, AccessView, PartnersView, BrandingView - No Logic Changes, just keeping existing structure)
+
 const PartnerModal = ({ partner, users, onClose, onSave }: { partner: Partner | null, users: User[], onClose: () => void, onSave: (p: Partner) => void }) => {
-    // ... (PartnerModal implementation)
+    // ... (PartnerModal implementation same as before)
     const [formData, setFormData] = useState<Partner>(partner || { id: Math.random().toString(36).substr(2, 9), slug: '', companyName: '', website: '', phone: '', domain: '', contactName: '', email: '', status: 'Draft', notes: '' });
     const [errors, setErrors] = useState<Record<string, string>>({});
     const handleUserChange = (e: React.ChangeEvent<HTMLSelectElement>) => { const selectedUser = users.find(u => u.email === e.target.value); if (selectedUser) setFormData({ ...formData, contactName: selectedUser.name, email: selectedUser.email }); };
@@ -397,8 +378,6 @@ const PartnerModal = ({ partner, users, onClose, onSave }: { partner: Partner | 
         </div>
     );
 };
-
-// --- View Components ---
 
 const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User) => void, onAdd: () => void }) => (
     <div className="space-y-6">
@@ -550,7 +529,6 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                                 const partner = partners.find((p: Partner) => p.companyName === val);
                                 const updatedUser = { ...profileUser, company: val, partnerId: partner ? partner.id : undefined };
                                 setProfileUser(updatedUser);
-                                // Sync Config if needed (brokerage usually maps to brokerageName, not company, but let's be safe)
                             }} 
                             className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                         >
@@ -661,11 +639,7 @@ const ContentView = ({ localConfig, handleUpdateLocal }: any) => (
 );
 
 const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: User, users: User[], setUsers: (u: User[]) => void, onUpdateUser: (u: User) => void }) => {
-    // This component is redundant if ProfileView is available to non-admins, but currently AdminPanel logic restricts Tabs.
-    // If the user is NOT superadmin, they see MY_SETTINGS. If they ARE superadmin, they see PROFILE.
-    // The requirement implies unifying the interface.
-    // However, I will keep this for safety but align fields if necessary. 
-    // The previous implementation was fine for basic users.
+    // Kept for SuperAdmin personal settings
     const [formData, setFormData] = useState<User>(user);
     const handleSave = () => { const updatedUsers = users.map(u => u.id === user.id ? formData : u); setUsers(updatedUsers); onUpdateUser(formData); };
     const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (file) { const reader = new FileReader(); reader.onloadend = () => setFormData({ ...formData, profilePhoto: reader.result as string }); reader.readAsDataURL(file); } };
@@ -687,8 +661,28 @@ const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: U
 export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, onUpdateUser, onExit }) => {
     const { config, updateConfig } = useConfig();
     
-    // Default tab depends on role
-    const defaultTab = currentUser.role === 'SuperAdmin' ? 'DASHBOARD' : 'DASHBOARD'; 
+    // Access Control
+    const isSuperAdmin = currentUser.role === 'SuperAdmin';
+    const isClient = currentUser.role === 'Builder/Client';
+    const isAgent = currentUser.role === 'Agent';
+
+    if (isAgent) {
+        return (
+            <div className="fixed inset-0 z-[9999] bg-slate-950 flex flex-col items-center justify-center font-sans text-slate-200">
+                <div className="bg-slate-900 p-8 rounded-2xl border border-slate-800 text-center shadow-2xl max-w-sm">
+                    <div className="w-16 h-16 bg-red-900/30 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                    </div>
+                    <h2 className="text-xl font-bold text-white mb-2">Access Denied</h2>
+                    <p className="text-slate-400 text-sm mb-6">You do not have permission to access the administration panel.</p>
+                    <button onClick={onExit} className="px-6 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-sm font-bold transition-all">Close</button>
+                </div>
+            </div>
+        );
+    }
+
+    // Default tab logic
+    const defaultTab = isClient ? 'PROFILE' : 'DASHBOARD';
     const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
     
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
@@ -816,8 +810,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
         setEditingPartner(null);
     };
 
-    const isSuperAdmin = currentUser.role === 'SuperAdmin';
-
     return (
         <div className="fixed inset-0 z-[9999] bg-slate-950 flex font-sans text-slate-200">
             {/* Notifications */}
@@ -839,9 +831,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                     </div>
                     
                     <nav className="space-y-1">
-                        <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />
+                        {isSuperAdmin && <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />}
                         
-                        {isSuperAdmin ? (
+                        {isSuperAdmin && (
                             <>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Design & Content</div>
                                 <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
@@ -852,10 +844,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                                 <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                             </>
-                        ) : (
+                        )}
+                        
+                        {(isClient || isSuperAdmin) && (
                             <>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Personal</div>
-                                <SidebarItem tab="MY_SETTINGS" label="My Profile" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>} />
+                                {/* Clients only see Profile Tab (which is the Site Agent Profile for them) */}
+                                {!isSuperAdmin && (
+                                    <SidebarItem tab="PROFILE" label="Agent Profile" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
+                                )}
+                                {isSuperAdmin && (
+                                    <SidebarItem tab="MY_SETTINGS" label="My Profile" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>} />
+                                )}
                             </>
                         )}
                     </nav>
@@ -885,7 +885,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                         <p className="text-xs text-slate-500">Welcome back, {currentUser.name}</p>
                      </div>
                      <div className="flex items-center gap-4">
-                         {isSuperAdmin && (activeTab === 'BRANDING' || activeTab === 'CONTENT' || activeTab === 'PROFILE') && (
+                         {(activeTab === 'BRANDING' || activeTab === 'CONTENT' || activeTab === 'PROFILE') && (
                              <button onClick={handleSave} className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all hover:scale-105 active:scale-95">
                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
                                  Save Site Config
@@ -916,8 +916,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                     
                     {/* Public Views (Only for SuperAdmin in this setup) */}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
-                    {isSuperAdmin && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
+                    
+                    {/* Profile View - Visible to SuperAdmin AND Client */}
+                    {(isSuperAdmin || isClient) && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}
                     
                     {/* Restricted Tabs */}
                     {activeTab === 'ACCESS' && isSuperAdmin && <AccessView users={users} onEdit={(u) => { setEditingUser(u); setIsUserModalOpen(true); }} onAdd={() => { setEditingUser(null); setIsUserModalOpen(true); }} />}
