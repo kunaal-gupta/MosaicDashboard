@@ -47,11 +47,18 @@ export const AgentCard: React.FC = () => {
                 <span className="h-px w-8 bg-slate-200 dark:bg-slate-700"></span>
             </div>
             
-            <div className="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 text-sm bg-slate-50 dark:bg-slate-800/50 py-2 px-4 rounded-full inline-flex mx-auto border border-slate-100 dark:border-slate-800">
-                <svg className="w-4 h-4 text-brand-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
-                <span className="font-medium">{agent.brokerage}</span>
-                <span className="text-slate-300 dark:text-slate-600">•</span>
-                <span>{agent.location}</span>
+            <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 text-sm bg-slate-50 dark:bg-slate-800/50 py-2 px-4 rounded-full inline-flex mx-auto border border-slate-100 dark:border-slate-800">
+                    <svg className="w-4 h-4 text-brand-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+                    <span className="font-medium">{agent.brokerage}</span>
+                    <span className="text-slate-300 dark:text-slate-600">•</span>
+                    <span>{agent.location}</span>
+                </div>
+                {agent.licenseNumber && (
+                    <div className="text-[10px] font-mono text-slate-400 uppercase tracking-widest mt-1">
+                        LIC # {agent.licenseNumber}
+                    </div>
+                )}
             </div>
         </div>
 

@@ -35,6 +35,7 @@ export interface AgentProfile {
   phone: string;
   email: string;
   imageUrl: string;
+  licenseNumber?: string;
 }
 
 export enum ViewMode {
@@ -81,6 +82,8 @@ export interface User {
   
   // New Fields
   professionalRole?: 'Agent' | 'Broker' | 'Builder / Developer';
+  title?: string;
+  location?: string;
   brokerageName?: string;
   licenseNumber?: string;
   licenseExpiry?: string;

@@ -1,3 +1,4 @@
+
 import { AgentProfile, Community, InventoryItem } from './types';
 
 export const AGENT_DATA: AgentProfile = {
@@ -7,6 +8,7 @@ export const AGENT_DATA: AgentProfile = {
   location: "Edmonton, AB",
   phone: "587-905-0600",
   email: "newhomes@mozaicrealty.ca",
+  licenseNumber: "R123456",
   // Using a placeholder that matches the description of the provided image (Man with green tie/professional look)
   // In a real production environment, you would upload the local file to your assets folder or CDN.
   imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" 
@@ -38,6 +40,7 @@ export const TERMS_TEXT = [
 
 // Complete Inventory Data
 export const INVENTORY_DATA: Record<string, InventoryItem[]> = {
+  // ... (Inventory data remains unchanged)
   cambrian: [
     { id: 'c1', status: 'Pending', blockLot: '14-73', address: '577 Corral Circle', model: 'Landon', interior: 'Neoclassical Revival', type: 'Duplex/SEMI', sqft: 1565, bed: 3, bath: 2.5, sideEntry: 'TBD', landscaped: 'Yes', garageType: 'Double Attached', price: '$483,700.00', possession: '4-6 Months' },
     { id: 'c2', status: 'Pending', blockLot: '09-55', address: '657 Cambrian Blvd', model: 'Talo', interior: 'Neoclassical Revival', type: 'Townhouse', sqft: 1457, bed: 3, bath: 2.5, sideEntry: 'TBD', landscaped: 'Yes', garageType: 'Double Detached', price: '$447,400.00', possession: '4-6 Months' },
