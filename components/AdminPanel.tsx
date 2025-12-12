@@ -303,10 +303,9 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         <div>
                             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Access Role</label>
                             <select value={formData.role} onChange={e => setFormData({...formData, role: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
-                                <option value="Agent">Agent (Restricted)</option>
-                                <option value="SuperAdmin">Super Admin (Full)</option>
-                                <option value="Builder">Builder (Partner)</option>
-                                <option value="Client">Client (View Only)</option>
+                                <option value="SuperAdmin">Super Admin</option>
+                                <option value="Agent">Agents</option>
+                                <option value="Builder/Client">Builder / Client</option>
                             </select>
                         </div>
                         <div>
@@ -519,8 +518,7 @@ const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User)
                             <td className="p-4">
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
                                     u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' :
-                                    u.role === 'Builder' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:border-amber-800' :
-                                    u.role === 'Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' :
+                                    u.role === 'Builder/Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' :
                                     'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                                 }`}>
                                     {u.role}

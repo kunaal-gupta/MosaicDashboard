@@ -1,7 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Community, InventoryItem } from '../types';
-import { INVENTORY_DATA } from '../constants';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -9,6 +8,7 @@ interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
   initialExpandedPropertyId?: string;
+  inventoryData: InventoryItem[]; // Changed: specific filtered data passed as prop
 }
 
 // --- Custom Dual Range Slider Component ---
@@ -664,7 +664,7 @@ interface SortConfig {
   direction: 'asc' | 'desc';
 }
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData }) => {
   // State for Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -681,8 +681,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
   // --- Filtering & Sorting Logic ---
   const filteredInventory = useMemo(() => {
-    // Dynamically fetch inventory based on the selected community ID
-    let result = INVENTORY_DATA[community.id] || []; 
+    // USE DATA FROM PROPS INSTEAD OF GLOBAL IMPORT
+    let result = inventoryData || []; 
 
     // 1. Text Search
     if (searchTerm) {
@@ -779,7 +779,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     }
 
     return result;
-  }, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice, sortConfig, community.id]);
+  }, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
 
   // --- Sort Handler ---
   const handleSort = (key: SortKey) => {

@@ -72,7 +72,7 @@ export interface User {
   partnerId?: string;
   name: string;
   email: string;
-  role: 'SuperAdmin' | 'Agent' | 'Builder' | 'Client'; // Access Role
+  role: 'SuperAdmin' | 'Agent' | 'Builder/Client'; // Access Role
   status: 'Active' | 'Inactive';
   lastActive: string;
   phone?: string;

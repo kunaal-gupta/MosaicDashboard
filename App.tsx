@@ -10,16 +10,17 @@ import { SearchFilterView } from './components/SearchFilterView';
 import { Terms } from './components/Terms';
 import { AdminPanel } from './components/AdminPanel';
 import { AdminLogin } from './components/AdminLogin';
-import { ViewMode, Community, User } from './types';
+import { LandingPage } from './components/LandingPage';
+import { ViewMode, Community, User, InventoryItem } from './types';
 import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA } from './constants';
 
-// Initial User Data moved here to be shared between Login and Admin Panel
+// Initial User Data
 const INITIAL_USERS: User[] = [
     { 
         id: '1', username: 'admin', password: 'password', role: 'SuperAdmin', name: 'George Fahmy', email: 'g.fahmy@mozaic.ca', status: 'Active', lastActive: 'Now', phone: '587-555-0101', company: 'Mozaic Realty', professionalRole: 'Broker', brokerageName: 'Mozaic Realty Group' 
     },
     { 
-        id: '2', username: 'apex_admin', password: 'password', role: 'Agent', partnerId: '1', name: 'David Miller', email: 'david@apexhomes.com', status: 'Active', lastActive: '12 mins ago', phone: '587-555-0102', company: 'Apex Homes', professionalRole: 'Builder / Developer' 
+        id: '2', username: 'apex_admin', password: 'password', role: 'Builder/Client', partnerId: '1', name: 'David Miller', email: 'david@apexhomes.com', status: 'Active', lastActive: '12 mins ago', phone: '587-555-0102', company: 'Apex Homes', professionalRole: 'Builder / Developer' 
     },
     { 
         id: '3', username: 'apex_sarah', password: 'password', role: 'Agent', partnerId: '1', name: 'Sarah Jenkins', email: 'sarah@apexhomes.com', status: 'Active', lastActive: '4 hours ago', phone: '587-555-0103', company: 'Apex Homes', professionalRole: 'Agent', licenseNumber: 'R123456' 
@@ -31,6 +32,10 @@ const Dashboard: React.FC = () => {
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   
+  // --- Navigation State ---
+  const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
+  const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'SALES'>('INVENTORY');
+
   // --- Dashboard State ---
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
@@ -50,17 +55,21 @@ const Dashboard: React.FC = () => {
     const storedUser = localStorage.getItem('mozaic_user');
     if (storedUser) {
         setCurrentUser(JSON.parse(storedUser));
+        // Reset to landing page on reload to allow user to choose dashboard
+        setCurrentView('LANDING');
     }
   }, []);
 
   const handleLoginSuccess = (user: User) => {
       setCurrentUser(user);
+      setCurrentView('LANDING');
       localStorage.setItem('mozaic_user', JSON.stringify(user));
   };
 
   const handleLogout = () => {
       setCurrentUser(null);
       setIsAdminPanelOpen(false);
+      setCurrentView('LANDING');
       localStorage.removeItem('mozaic_user');
   };
 
@@ -71,9 +80,43 @@ const Dashboard: React.FC = () => {
 
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
-  // Helper to calculate accurate minimum price from inventory data
+  // --- DATA FILTERING LOGIC (RBAC) ---
+  // Calculates the specific inventory allowed for the current user and dashboard mode
+  const allowedInventoryData = useMemo(() => {
+      if (!currentUser) return {};
+
+      const filteredData: Record<string, InventoryItem[]> = {};
+
+      Object.keys(INVENTORY_DATA).forEach(communityId => {
+          const communityItems = INVENTORY_DATA[communityId];
+          
+          // Filter based on Role
+          const filteredItems = communityItems.filter(item => {
+              // 1. Filter by Role Permission
+              if (currentUser.role === 'SuperAdmin') {
+                  // SuperAdmin sees all
+                  return true;
+              } else if (currentUser.role === 'Agent') {
+                  // Agents see Inventory (Available/Pending)
+                  return item.status !== 'Sold'; 
+              } else if (currentUser.role === 'Builder/Client') {
+                  // Builders see Sold Data
+                  return item.status === 'Sold';
+              }
+              return false;
+          });
+
+          if (filteredItems.length > 0) {
+              filteredData[communityId] = filteredItems;
+          }
+      });
+
+      return filteredData;
+  }, [currentUser]);
+
+  // Helper to calculate accurate minimum price from filtered inventory data
   const getDynamicMinPrice = (communityId: string, fallback: string) => {
-    const inventory = INVENTORY_DATA[communityId];
+    const inventory = allowedInventoryData[communityId];
     if (!inventory || inventory.length === 0) return fallback;
     const prices = inventory.map(item => parseInt(item.price.replace(/[^0-9]/g, ''))).filter(p => !isNaN(p));
     if (prices.length === 0) return fallback;
@@ -81,8 +124,16 @@ const Dashboard: React.FC = () => {
     return `$${min.toLocaleString()}`;
   };
 
+  // Re-calculate Communities with updated counts based on filtered data
   const filteredCommunities = useMemo(() => {
-    let result = [...COMMUNITIES];
+    let result = COMMUNITIES.map(c => {
+        const items = allowedInventoryData[c.id] || [];
+        return {
+            ...c,
+            inventoryCount: items.length
+        };
+    }).filter(c => c.inventoryCount > 0); // Only show communities with relevant data
+
     if (filterType !== 'All') {
       result = result.filter(c => c.type === filterType);
     }
@@ -98,7 +149,7 @@ const Dashboard: React.FC = () => {
       }
     });
     return result;
-  }, [filterType, sortBy]);
+  }, [filterType, sortBy, allowedInventoryData]);
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSelectedCommunity(community);
@@ -112,7 +163,10 @@ const Dashboard: React.FC = () => {
   };
   
   const handleNavigation = (mode: string) => {
-     if (mode === 'SEARCH') {
+     if (mode === 'HOME') {
+         setCurrentView('LANDING');
+         setSelectedCommunity(null);
+     } else if (mode === 'SEARCH') {
         setViewMode(ViewMode.SEARCH);
         setSelectedCommunity(null);
      } else {
@@ -148,7 +202,69 @@ const Dashboard: React.FC = () => {
       );
   }
 
-  // --- 3. Main Dashboard ---
+  // --- 3. Landing Page ---
+  if (currentView === 'LANDING') {
+      return (
+          <div className={isDarkMode ? 'dark' : ''}>
+              <Header 
+                isDarkMode={isDarkMode} 
+                toggleTheme={toggleTheme} 
+                onNavigate={handleNavigation}
+                user={currentUser}
+                onAdminClick={() => setIsAdminPanelOpen(true)}
+                onLogout={handleLogout}
+                showNav={false} // Hide navigation on Landing Page
+            />
+            <LandingPage 
+                user={currentUser} 
+                onSelectDashboard={(type) => {
+                    setDashboardType(type);
+                    setCurrentView('DASHBOARD');
+                }} 
+            />
+          </div>
+      );
+  }
+
+  // --- 4. Dashboard (Inventory or Sales) ---
+  
+  // -- A. Sales Dashboard (Construction View) --
+  if (dashboardType === 'SALES') {
+      return (
+        <div className={isDarkMode ? 'dark' : ''}>
+            <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col transition-colors duration-300">
+                <Header 
+                    isDarkMode={isDarkMode} 
+                    toggleTheme={toggleTheme} 
+                    onNavigate={handleNavigation}
+                    user={currentUser}
+                    onAdminClick={() => setIsAdminPanelOpen(true)}
+                    onLogout={handleLogout}
+                    showNav={true}
+                />
+                <main className="flex-grow flex flex-col items-center justify-center text-center p-8">
+                    <div className="bg-white dark:bg-slate-800 p-12 rounded-3xl shadow-xl border border-slate-100 dark:border-slate-700 max-w-lg w-full animate-scale-in">
+                        <div className="w-20 h-20 bg-brand-accent/10 text-brand-accent rounded-full flex items-center justify-center mx-auto mb-6">
+                            <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>
+                        </div>
+                        <h2 className="text-3xl font-bold font-serif text-slate-900 dark:text-white mb-4">Under Construction</h2>
+                        <p className="text-slate-500 dark:text-slate-400 mb-8">
+                            The Sales Dashboard is currently being developed to bring you advanced analytics and reporting features. Check back soon!
+                        </p>
+                        <button 
+                            onClick={() => setCurrentView('LANDING')}
+                            className="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-8 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl hover:scale-105 transition-all"
+                        >
+                            Return to Menu
+                        </button>
+                    </div>
+                </main>
+            </div>
+        </div>
+      );
+  }
+
+  // -- B. Inventory Dashboard (Main View) --
   const CommunityListItem: React.FC<{ community: Community; index: number }> = ({ community, index }) => {
     const realMinPrice = getDynamicMinPrice(community.id, community.minPrice || '$0');
     return (
@@ -191,13 +307,22 @@ const Dashboard: React.FC = () => {
             user={currentUser}
             onAdminClick={() => setIsAdminPanelOpen(true)}
             onLogout={handleLogout}
+            showNav={true}
         />
         <main className="flex-grow w-full relative">
           
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
-            <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} />
+            <SearchFilterView 
+                isDarkMode={isDarkMode} 
+                onSelectCommunity={handleSelectCommunity} 
+            />
           ) : selectedCommunity ? (
-            <InventoryDetail community={selectedCommunity} initialExpandedPropertyId={selectedPropertyId} onBack={handleBackToDashboard} />
+            <InventoryDetail 
+                community={selectedCommunity} 
+                initialExpandedPropertyId={selectedPropertyId} 
+                onBack={handleBackToDashboard} 
+                inventoryData={allowedInventoryData[selectedCommunity.id] || []}
+            />
           ) : (
             <>
               {/* Modern Hero Section */}
@@ -215,9 +340,12 @@ const Dashboard: React.FC = () => {
                   {/* Main Content Area */}
                   <div className="lg:col-span-8 space-y-6 animate-slide-up delay-300">
                      
-                     {/* View Toggles */}
+                     {/* Dashboard Title & View Toggles */}
                      <div className="flex justify-between items-center bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700">
-                        <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white px-4">Active Communities</h2>
+                        <div className="px-4">
+                            <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Active Inventory</h2>
+                            <p className="text-xs text-slate-500 hidden sm:block">Browsing Available Homes</p>
+                        </div>
                         <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
                             <button onClick={() => setViewMode(ViewMode.MAP)} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all duration-300 ${viewMode === ViewMode.MAP ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}>Map</button>
                             <button onClick={() => setViewMode(ViewMode.LIST)} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all duration-300 ${viewMode === ViewMode.LIST ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
@@ -228,12 +356,14 @@ const Dashboard: React.FC = () => {
                          <div className="flex flex-col gap-6">
                              {/* Map Container - Height Fixed to 600px to ensure Leaflet renders correctly */}
                              <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden transition-all duration-300 h-[600px] relative group">
-                                  <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={(c) => handleSelectCommunity(c)} />
+                                  <InventoryMap 
+                                    isDarkMode={isDarkMode} 
+                                    onSelectCommunity={(c) => handleSelectCommunity(c)} 
+                                  />
                              </div>
                              
                              {/* CTA Card with Gradient */}
                              <div className="relative group rounded-[2rem] px-8 py-8 text-white shadow-2xl overflow-hidden cursor-pointer flex flex-col sm:flex-row items-center justify-between bg-slate-900">
-                                  {/* Fixed: Use brand-gradient instead of missing mozaic-gradient */}
                                   <div className="absolute inset-0 bg-brand-gradient opacity-90 transition-all duration-500 group-hover:opacity-100"></div>
                                   
                                   {/* Pattern Overlay */}
@@ -275,7 +405,7 @@ const Dashboard: React.FC = () => {
                                   </div>
                              </div>
                              <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50/50 dark:bg-slate-900/50 custom-scrollbar">
-                                  {filteredCommunities.length > 0 ? filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />) : <div className="flex flex-col items-center justify-center h-64 text-center text-slate-400"><p>No communities found</p><button onClick={() => {setFilterType('All'); setSortBy('name');}} className="mt-4 text-brand-primary font-bold uppercase tracking-wide text-xs">Clear all filters</button></div>}
+                                  {filteredCommunities.length > 0 ? filteredCommunities.map((c, idx) => <CommunityListItem key={c.id} community={c} index={idx} />) : <div className="flex flex-col items-center justify-center h-64 text-center text-slate-400"><p>No data found for your access level.</p></div>}
                              </div>
                          </div>
                      )}
