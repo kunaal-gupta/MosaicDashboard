@@ -77,7 +77,6 @@ export interface User {
   lastActive: string;
   phone?: string;
   company?: string;
-  location?: string; // New field for profile location
   persona?: 'Buyer' | 'Seller' | 'Agent' | 'Investor' | 'Builder' | 'Other';
   
   // New Fields

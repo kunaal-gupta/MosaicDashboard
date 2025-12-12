@@ -143,7 +143,6 @@ const Dashboard: React.FC = () => {
             users={users}
             setUsers={setUsers}
             onUpdateUser={handleUpdateCurrentUser}
-            onLogout={handleLogout}
             onExit={() => setIsAdminPanelOpen(false)} 
         />
       );
@@ -209,7 +208,7 @@ const Dashboard: React.FC = () => {
                   
                   {/* Sidebar (Agent & Info) */}
                   <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24 h-fit animate-slide-up delay-200">
-                    <AgentCard user={currentUser} />
+                    <AgentCard />
                     <Terms />
                   </div>
 

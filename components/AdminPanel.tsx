@@ -79,11 +79,10 @@ interface AdminPanelProps {
     users: User[];
     setUsers: (users: User[]) => void;
     onUpdateUser: (user: User) => void;
-    onLogout: () => void;
     onExit: () => void;
 }
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS' | 'MY_SETTINGS';
 
 // --- Shared Components ---
 
@@ -750,6 +749,71 @@ const BrandingView = ({ localConfig, handleUpdateLocal, handleApplyPreset }: any
     </div>
 );
 
+const ProfileView = ({ localConfig, handleUpdateLocal }: any) => (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 h-full">
+        <div className="space-y-6 overflow-y-auto custom-scrollbar pr-2 pb-20">
+            <div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Agent Profile (Public)</h3>
+                <p className="text-sm text-slate-500">Manage the public persona displayed on listing cards (typically the main agent).</p>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-6">
+                <div className="flex items-center gap-6">
+                    <div className="relative group w-24 h-24 rounded-full overflow-hidden bg-slate-100">
+                            <img src={localConfig.agent.imageUrl} className="w-full h-full object-cover" />
+                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                                <span className="text-white text-xs font-bold">Edit</span>
+                                <input type="file" className="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                        const reader = new FileReader();
+                                        reader.onloadend = () => handleUpdateLocal({ agent: { ...localConfig.agent, imageUrl: reader.result as string } });
+                                        reader.readAsDataURL(file);
+                                    }
+                                }} />
+                            </div>
+                    </div>
+                    <div>
+                        <h4 className="font-bold text-slate-900 dark:text-white">{localConfig.agent.name}</h4>
+                        <p className="text-xs text-slate-500">Visible to all site visitors</p>
+                    </div>
+                </div>
+                
+                <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                            <InputField label="Name" value={localConfig.agent.name} onChange={(v) => handleUpdateLocal({ agent: { ...localConfig.agent, name: v } })} />
+                            <InputField label="Title" value={localConfig.agent.title} onChange={(v) => handleUpdateLocal({ agent: { ...localConfig.agent, title: v } })} />
+                    </div>
+                    <InputField label="Brokerage" value={localConfig.agent.brokerage} onChange={(v) => handleUpdateLocal({ agent: { ...localConfig.agent, brokerage: v } })} />
+                        <div className="grid grid-cols-2 gap-4">
+                            <InputField label="Phone" value={localConfig.agent.phone} onChange={(v) => handleUpdateLocal({ agent: { ...localConfig.agent, phone: v } })} />
+                            <InputField label="Email" value={localConfig.agent.email} onChange={(v) => handleUpdateLocal({ agent: { ...localConfig.agent, email: v } })} />
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        {/* Preview Card */}
+        <div className="flex items-center justify-center bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-200 dark:border-slate-800 p-8">
+            <div className="bg-white dark:bg-slate-900 shadow-xl rounded-2xl p-6 w-full max-w-sm text-center border border-slate-100 dark:border-slate-800">
+                <div className="w-24 h-24 rounded-full mx-auto mb-4 overflow-hidden border-4 border-slate-50 dark:border-slate-800 shadow-inner">
+                    <img src={localConfig.agent.imageUrl} className="w-full h-full object-cover" />
+                </div>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white">{localConfig.agent.name}</h3>
+                <p className="text-xs font-bold uppercase tracking-widest mt-1 mb-4" style={{ color: localConfig.primaryColor }}>{localConfig.agent.title}</p>
+                <div className="text-sm text-slate-500 space-y-1">
+                    <p>{localConfig.agent.brokerage}</p>
+                    <p>{localConfig.agent.location}</p>
+                </div>
+                <div className="flex gap-2 mt-6">
+                    <button className="flex-1 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold">Call</button>
+                    <button className="flex-1 py-2 border border-slate-200 text-slate-600 rounded-lg text-xs font-bold">Email</button>
+                </div>
+            </div>
+        </div>
+        </div>
+);
+
 const ContentView = ({ localConfig, handleUpdateLocal }: any) => (
     <div className="max-w-4xl mx-auto space-y-8 overflow-y-auto custom-scrollbar h-full pb-32">
             <div className="flex justify-between items-center">
@@ -810,30 +874,15 @@ const ContentView = ({ localConfig, handleUpdateLocal }: any) => (
 );
 
 const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: User, users: User[], setUsers: (u: User[]) => void, onUpdateUser: (u: User) => void }) => {
-    const { updateConfig } = useConfig();
     const [formData, setFormData] = useState<User>(user);
     const [confirmPassword, setConfirmPassword] = useState('');
     
+    // Simple handler, real world would need validation
     const handleSave = () => {
         // Update users array
         const updatedUsers = users.map(u => u.id === user.id ? formData : u);
         setUsers(updatedUsers);
         onUpdateUser(formData);
-
-        // If SuperAdmin, sync changes to Global Config Agent Profile
-        if (user.role === 'SuperAdmin') {
-            updateConfig({
-                agent: {
-                    name: formData.name,
-                    title: formData.professionalRole || 'Agent',
-                    brokerage: formData.brokerageName || formData.company || 'Mozaic Realty',
-                    phone: formData.phone || '',
-                    email: formData.email,
-                    location: formData.location || 'Edmonton, AB',
-                    imageUrl: formData.profilePhoto || ''
-                }
-            });
-        }
     };
 
     const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -848,8 +897,8 @@ const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: U
     return (
         <div className="max-w-3xl mx-auto h-full overflow-y-auto custom-scrollbar pb-32">
              <div className="mb-8">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">My Profile</h3>
-                <p className="text-sm text-slate-500">Manage your personal account details{user.role === 'SuperAdmin' ? ' (This info appears on the home page)' : ''}.</p>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">My Settings</h3>
+                <p className="text-sm text-slate-500">Manage your personal account details.</p>
             </div>
 
             <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-700 space-y-8 shadow-sm">
@@ -879,11 +928,11 @@ const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: U
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <InputField label="Full Name" value={formData.name} onChange={v => setFormData({...formData, name: v})} />
-                    <InputField label="Professional Title" value={formData.professionalRole || 'Agent'} onChange={v => setFormData({...formData, professionalRole: v as any})} />
                     <InputField label="Phone Number" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} />
-                    <InputField label="Email (Login)" value={formData.email} onChange={v => setFormData({...formData, email: v})} />
-                    <InputField label="Brokerage / Company" value={formData.company || ''} onChange={v => setFormData({...formData, company: v})} />
-                    <InputField label="Location (City, Prov)" value={formData.location || ''} onChange={v => setFormData({...formData, location: v})} placeholder="e.g. Edmonton, AB" />
+                    <InputField label="Company" value={formData.company || ''} onChange={v => setFormData({...formData, company: v})} />
+                    <div className="opacity-50 pointer-events-none">
+                         <InputField label="Email (Username) - Contact Admin to Change" value={formData.email} onChange={() => {}} />
+                    </div>
                 </div>
 
                 <div className="pt-6 border-t border-slate-100 dark:border-slate-800">
@@ -906,7 +955,7 @@ const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: U
 
 // --- Main Component ---
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, onUpdateUser, onLogout, onExit }) => {
+export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, onUpdateUser, onExit }) => {
     const { config, updateConfig } = useConfig();
     
     // Default tab depends on role
@@ -1003,30 +1052,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                         </div>
                     </div>
                     
-                    <button 
-                        onClick={onExit}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-4 bg-slate-800/50 hover:bg-slate-800 text-slate-400 hover:text-white transition-all text-sm font-bold"
-                    >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
-                        Back to Website
-                    </button>
-                    
                     <nav className="space-y-1">
-                        <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />
+                        <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />
                         
-                        {/* Profile is available for everyone */}
-                        <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Personal</div>
-                        <SidebarItem tab="PROFILE" label="My Profile" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>} />
-
-                        {isSuperAdmin && (
+                        {isSuperAdmin ? (
                             <>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Design & Content</div>
                                 <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
+                                <SidebarItem tab="PROFILE" label="Agent Profile (Site)" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
                                 <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
                                 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
                                 <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
+                            </>
+                        ) : (
+                            <>
+                                <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Personal</div>
+                                <SidebarItem tab="MY_SETTINGS" label="My Profile" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>} />
                             </>
                         )}
                     </nav>
@@ -1042,7 +1085,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                             <p className="text-xs text-slate-500 truncate">{currentUser.email}</p>
                         </div>
                     </div>
-                    <button onClick={onLogout} className="flex items-center justify-center gap-2 text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 py-3 rounded-xl transition-all w-full text-xs font-bold uppercase tracking-wide">
+                    <button onClick={onExit} className="flex items-center justify-center gap-2 text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 py-3 rounded-xl transition-all w-full text-xs font-bold uppercase tracking-wide">
                         Sign Out
                     </button>
                 </div>
@@ -1052,11 +1095,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
             <main className="flex-1 overflow-hidden flex flex-col bg-slate-50 dark:bg-slate-950 relative">
                 <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur border-b border-slate-200 dark:border-slate-800 h-20 flex items-center justify-between px-8 z-10 sticky top-0">
                      <div>
-                        <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{activeTab === 'PROFILE' ? 'My Profile' : activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
+                        <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
                         <p className="text-xs text-slate-500">Welcome back, {currentUser.name}</p>
                      </div>
                      <div className="flex items-center gap-4">
-                         {isSuperAdmin && (activeTab === 'BRANDING' || activeTab === 'CONTENT') && (
+                         {isSuperAdmin && (activeTab === 'BRANDING' || activeTab === 'CONTENT' || activeTab === 'PROFILE') && (
                              <button onClick={handleSave} className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all hover:scale-105 active:scale-95">
                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
                                  Save Site Config
@@ -1080,21 +1123,22 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                              {isSuperAdmin ? (
                                  <button onClick={() => setActiveTab('BRANDING')} className="mt-4 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">Customize Visuals</button>
                              ) : (
-                                 <button onClick={() => setActiveTab('PROFILE')} className="mt-4 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">My Profile</button>
+                                 <button onClick={() => setActiveTab('MY_SETTINGS')} className="mt-4 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">My Settings</button>
                              )}
                         </div>
                     )}
                     
                     {/* Public Views (Only for SuperAdmin in this setup) */}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
+                    {isSuperAdmin && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
                     
                     {/* Restricted Tabs */}
                     {activeTab === 'ACCESS' && isSuperAdmin && <AccessView users={users} onEdit={(u) => { setEditingUser(u); setIsUserModalOpen(true); }} onAdd={() => { setEditingUser(null); setIsUserModalOpen(true); }} />}
                     {activeTab === 'PARTNERS' && isSuperAdmin && <PartnersView partners={partners} users={users} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} />}
                     
-                    {/* Personal Settings (For everyone inside admin panel) */}
-                    {activeTab === 'PROFILE' && (
+                    {/* Personal Settings (For everyone inside admin panel, but mostly for non-superadmins who have limited tabs) */}
+                    {activeTab === 'MY_SETTINGS' && (
                         <PersonalSettingsView 
                             user={currentUser} 
                             users={users} 
