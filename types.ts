@@ -72,11 +72,12 @@ export interface User {
   partnerId?: string;
   name: string;
   email: string;
-  role: 'SuperAdmin' | 'Agent'; // Access Role
+  role: 'SuperAdmin' | 'Agent' | 'Builder' | 'Client'; // Access Role
   status: 'Active' | 'Inactive';
   lastActive: string;
   phone?: string;
   company?: string;
+  location?: string; // New field for profile location
   persona?: 'Buyer' | 'Seller' | 'Agent' | 'Investor' | 'Builder' | 'Other';
   
   // New Fields
