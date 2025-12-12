@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { ConfigProvider } from './contexts/ConfigContext';
+import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { AgentCard } from './components/AgentCard';
@@ -28,6 +28,8 @@ const INITIAL_USERS: User[] = [
 ];
 
 const Dashboard: React.FC = () => {
+  const { updateConfig } = useConfig();
+
   // --- Global Auth State ---
   const [users, setUsers] = useState<User[]>(INITIAL_USERS);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -59,6 +61,24 @@ const Dashboard: React.FC = () => {
         setCurrentView('LANDING');
     }
   }, []);
+
+  // Sync Current User to Agent Config for Home Page Display
+  useEffect(() => {
+    if (currentUser) {
+        updateConfig({
+            agent: {
+                name: currentUser.name,
+                title: currentUser.title || currentUser.professionalRole || 'Agent',
+                brokerage: currentUser.brokerageName || currentUser.company || '',
+                location: currentUser.location || 'Edmonton, AB',
+                phone: currentUser.phone || '',
+                email: currentUser.email,
+                imageUrl: currentUser.profilePhoto || AGENT_DATA.imageUrl,
+                licenseNumber: currentUser.licenseNumber
+            }
+        });
+    }
+  }, [currentUser]); // Depend on currentUser to trigger update
 
   const handleLoginSuccess = (user: User) => {
       setCurrentUser(user);
@@ -383,7 +403,7 @@ const Dashboard: React.FC = () => {
                                       </div>
                                   </div>
                                   <div className="relative z-10">
-                                      <a href={`tel:${AGENT_DATA.phone}`} className="inline-flex items-center justify-center bg-white text-brand-primary font-bold py-4 px-8 rounded-xl hover:bg-slate-50 transition-all shadow-lg transform group-hover:scale-105 active:scale-95">
+                                      <a href={`tel:${currentUser.phone || AGENT_DATA.phone}`} className="inline-flex items-center justify-center bg-white text-brand-primary font-bold py-4 px-8 rounded-xl hover:bg-slate-50 transition-all shadow-lg transform group-hover:scale-105 active:scale-95">
                                           Call Now
                                       </a>
                                   </div>
