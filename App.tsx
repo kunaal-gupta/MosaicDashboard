@@ -184,13 +184,44 @@ const Dashboard: React.FC = () => {
     setSelectedPropertyId(undefined);
   };
   
+  // --- Check Permission for Dashboard Type ---
+  const hasPermission = (type: 'INVENTORY' | 'SALES'): boolean => {
+      if (!currentUser) return false;
+      if (currentUser.role === 'SuperAdmin') return true; // Access Everything
+      if (type === 'INVENTORY' && currentUser.role === 'Agent') return true; // Agents access Inventory
+      if (type === 'SALES' && currentUser.role === 'Builder/Client') return true; // Builders access Sales
+      return false; // Otherwise denied
+  };
+
   const handleNavigation = (mode: string) => {
      if (mode === 'HOME') {
-         setCurrentView('LANDING');
+         // Redirect to appropriate Dashboard based on Role
+         let targetDashboard: 'INVENTORY' | 'SALES' = 'INVENTORY';
+         
+         if (currentUser?.role === 'Builder/Client') {
+             targetDashboard = 'SALES';
+         } else {
+             targetDashboard = 'INVENTORY';
+         }
+
+         setDashboardType(targetDashboard);
+         setCurrentView('DASHBOARD');
+         setViewMode(ViewMode.MAP);
          setSelectedCommunity(null);
+         setSelectedPropertyId(undefined);
+         window.scrollTo({ top: 0, behavior: 'smooth' });
      } else if (mode === 'SEARCH') {
-        setViewMode(ViewMode.SEARCH);
-        setSelectedCommunity(null);
+        // Only allow search if they have inventory access, else show dashboard which will show error
+        if (hasPermission('INVENTORY')) {
+            setDashboardType('INVENTORY');
+            setCurrentView('DASHBOARD');
+            setViewMode(ViewMode.SEARCH);
+            setSelectedCommunity(null);
+        } else {
+            // Redirect to dashboard where error will be shown if they are on restricted view
+            setDashboardType('INVENTORY'); 
+            setCurrentView('DASHBOARD');
+        }
      } else {
         setViewMode(ViewMode.MAP);
         setSelectedCommunity(null);
@@ -250,7 +281,46 @@ const Dashboard: React.FC = () => {
 
   // --- 4. Dashboard (Inventory or Sales) ---
   
-  // -- A. Sales Dashboard (Construction View) --
+  // -- A. Check Access Permission --
+  if (!hasPermission(dashboardType)) {
+      return (
+        <div className={isDarkMode ? 'dark' : ''}>
+            <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col transition-colors duration-300">
+                <Header 
+                    isDarkMode={isDarkMode} 
+                    toggleTheme={toggleTheme} 
+                    onNavigate={handleNavigation}
+                    user={currentUser}
+                    onAdminClick={() => setIsAdminPanelOpen(true)}
+                    onLogout={handleLogout}
+                    showNav={true}
+                    currentDashboard={dashboardType}
+                    onSwitchDashboard={setDashboardType}
+                />
+                <main className="flex-grow flex flex-col items-center justify-center text-center p-8">
+                    <div className="bg-white dark:bg-slate-800 p-12 rounded-3xl shadow-xl border border-slate-100 dark:border-slate-700 max-w-lg w-full animate-scale-in">
+                        <div className="w-20 h-20 bg-red-50 dark:bg-red-900/20 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6 border border-red-100 dark:border-red-900/30">
+                            <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                        </div>
+                        <h2 className="text-3xl font-bold font-serif text-slate-900 dark:text-white mb-4">Access Restricted</h2>
+                        <p className="text-slate-500 dark:text-slate-400 mb-8">
+                            You do not have permission to view the <strong>{dashboardType === 'INVENTORY' ? 'Inventory' : 'Sales'} Dashboard</strong>.<br/>
+                            <span className="text-xs mt-2 block opacity-70">Please check with your administrator.</span>
+                        </p>
+                        <button 
+                            onClick={() => setCurrentView('LANDING')}
+                            className="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-8 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl hover:scale-105 transition-all"
+                        >
+                            Return to Menu
+                        </button>
+                    </div>
+                </main>
+            </div>
+        </div>
+      );
+  }
+
+  // -- B. Sales Dashboard (Construction View) --
   if (dashboardType === 'SALES') {
       return (
         <div className={isDarkMode ? 'dark' : ''}>
@@ -288,7 +358,7 @@ const Dashboard: React.FC = () => {
       );
   }
 
-  // -- B. Inventory Dashboard (Main View) --
+  // -- C. Inventory Dashboard (Main View) --
   const CommunityListItem: React.FC<{ community: Community; index: number }> = ({ community, index }) => {
     const realMinPrice = getDynamicMinPrice(community.id, community.minPrice || '$0');
     return (
