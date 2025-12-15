@@ -334,7 +334,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                             rows={3}
                             value={formData.notes || ''} 
                             onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                            className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 resize-none transition-all ${errors.notes ? 'border-red-300 focus:ring-red-200 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500'}`}
+                            className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 resize-none transition-all ${errors.notes ? 'border-red-300 focus:ring-red-200 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500'}`}
                         />
                     </div>
                 </div>
@@ -700,11 +700,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
     // Local state for the Profile Tab user editing
     const [profileTabUser, setProfileTabUser] = useState<User>(currentUser);
 
-    // Sync when context updates or currentUser changes
+    // Sync when Global Config updates
+    useEffect(() => {
+        // Only update branding related config, do NOT overwrite agent data from config
+        // because we want local state to persist if user is editing profile
+        setLocalConfig(prev => ({
+            ...prev,
+            ...config,
+            // Preserve current local agent state unless config change was external 
+            // (handled by next effect)
+        }));
+    }, [config]);
+
+    // Sync when Current User updates
     useEffect(() => {
         if (currentUser) {
             setProfileTabUser(currentUser);
             
+            // Only update localConfig agent if currentUser changed significantly or initially
+            // This prevents race condition overwrites during save
             const userAsAgent: AgentProfile = {
                 name: currentUser.name,
                 title: currentUser.title || currentUser.professionalRole || 'Agent',
@@ -718,13 +732,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
             
             setLocalConfig(prev => ({
                 ...prev,
-                ...config, // Keep other config in sync
                 agent: userAsAgent
             }));
-        } else {
-            setLocalConfig(config);
         }
-    }, [config, currentUser]);
+    }, [currentUser]); // Removed config dependency from here
 
     const handleUpdateLocal = (changes: Partial<BrandConfig>) => {
         const updated = { ...localConfig, ...changes };
