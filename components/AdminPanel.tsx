@@ -472,6 +472,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
         if (field === 'licenseNumber') agentUpdate.licenseNumber = value;
         if (field === 'profilePhoto') agentUpdate.imageUrl = value;
 
+        // Update localConfig only (for preview), do NOT push to global context to avoid re-renders
         if (Object.keys(agentUpdate).length > 0) {
              handleUpdateLocal({ agent: { ...localConfig.agent, ...agentUpdate } });
         }
@@ -740,8 +741,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
     const handleUpdateLocal = (changes: Partial<BrandConfig>) => {
         const updated = { ...localConfig, ...changes };
         setLocalConfig(updated);
-        // Instant update to context for live preview effect in main app if visible behind
-        updateConfig(changes);
+        // Instant update REMOVED to prevent full app re-renders on keystroke.
+        // Sync happens on Save via handleSave.
     };
 
     const handleSave = () => {
