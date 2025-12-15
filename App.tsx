@@ -31,7 +31,12 @@ const Dashboard: React.FC = () => {
   const { updateConfig } = useConfig();
 
   // --- Global Auth State ---
-  const [users, setUsers] = useState<User[]>(INITIAL_USERS);
+  // Initialize users from localStorage if available to persist changes (like profile photos)
+  const [users, setUsers] = useState<User[]>(() => {
+      const savedUsers = localStorage.getItem('mozaic_users');
+      return savedUsers ? JSON.parse(savedUsers) : INITIAL_USERS;
+  });
+  
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   
   // --- Navigation State ---
@@ -51,16 +56,32 @@ const Dashboard: React.FC = () => {
   // Admin Panel State
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
 
-  // --- Auth Effects ---
+  // --- Persistence Effects ---
+  
+  // 1. Save users list to localStorage whenever it changes
   useEffect(() => {
-    // Check for existing session
-    const storedUser = localStorage.getItem('mozaic_user');
-    if (storedUser) {
-        setCurrentUser(JSON.parse(storedUser));
+      localStorage.setItem('mozaic_users', JSON.stringify(users));
+  }, [users]);
+
+  // 2. Check for existing session on mount
+  useEffect(() => {
+    const storedUserJSON = localStorage.getItem('mozaic_user');
+    if (storedUserJSON) {
+        const storedUser = JSON.parse(storedUserJSON);
+        // Find the most up-to-date version of this user from the users array
+        // This ensures if their photo was updated in the array, the session user reflects it
+        const freshUser = users.find(u => u.id === storedUser.id) || storedUser;
+        
+        setCurrentUser(freshUser);
         // Reset to landing page on reload to allow user to choose dashboard
         setCurrentView('LANDING');
+        
+        // Sync session storage if array data was newer
+        if (JSON.stringify(freshUser) !== JSON.stringify(storedUser)) {
+            localStorage.setItem('mozaic_user', JSON.stringify(freshUser));
+        }
     }
-  }, []);
+  }, []); // Empty dependency array ensures this runs once on mount using the initial 'users' state
 
   // Sync Current User to Agent Config for Home Page Display
   useEffect(() => {
@@ -81,9 +102,11 @@ const Dashboard: React.FC = () => {
   }, [currentUser]); // Depend on currentUser to trigger update
 
   const handleLoginSuccess = (user: User) => {
-      setCurrentUser(user);
+      // Get the latest version of the user from the state in case it was just updated
+      const freshUser = users.find(u => u.id === user.id) || user;
+      setCurrentUser(freshUser);
       setCurrentView('LANDING');
-      localStorage.setItem('mozaic_user', JSON.stringify(user));
+      localStorage.setItem('mozaic_user', JSON.stringify(freshUser));
   };
 
   const handleLogout = () => {
