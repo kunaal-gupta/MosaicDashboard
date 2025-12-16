@@ -161,6 +161,21 @@ const IllustrationBungalow = ({ className, accentClass }: { className?: string, 
   </svg>
 );
 
+const IllustrationCondo = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
+  <svg className={className} viewBox="0 0 64 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22 36V4H42V36" />
+    <path d="M18 36H46" />
+    <path d="M28 36V28H36V36" />
+    <rect x="28" y="28" width="8" height="8" className={accentClass} stroke="none" fill="currentColor" fillOpacity="0.2"/>
+    <rect x="26" y="8" width="4" height="4" />
+    <rect x="34" y="8" width="4" height="4" />
+    <rect x="26" y="16" width="4" height="4" />
+    <rect x="34" y="16" width="4" height="4" />
+    <rect x="26" y="24" width="4" height="4" />
+    <rect x="34" y="24" width="4" height="4" />
+  </svg>
+);
+
 const IconBedLarge = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
   <svg className={className} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
     <path d="M4 24H28" />
@@ -596,6 +611,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                                         {renderPropertyTypeCard('Duplex', IllustrationDuplex)}
                                         {renderPropertyTypeCard('Townhouse', IllustrationTownhouse)}
                                         {renderPropertyTypeCard('Bungalow', IllustrationBungalow)}
+                                        {renderPropertyTypeCard('Condo', IllustrationCondo)}
                                     </div>
                                 </div>
 

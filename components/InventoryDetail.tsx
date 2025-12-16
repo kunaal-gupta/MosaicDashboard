@@ -914,7 +914,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
             "Status", 
             "Address Details", 
             "Model Info", 
-            "Specs", 
+            "Features", 
             "Interior", 
             "Garage", 
             "Site Specs", 
@@ -1095,6 +1095,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                         <option value="Single Family">Single Family</option>
                         <option value="Duplex">Duplex</option>
                         <option value="Townhouse">Townhouse</option>
+                        <option value="Condo">Condo</option>
                     </select>
                 </div>
 
@@ -1236,7 +1237,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                             {renderSortableHeader('Type', 'type')}
                             {renderSortableHeader('Garage', 'garageType')}
                             {renderSortableHeader('Price', 'price')}
-                            {renderSortableHeader('Specs (SqFt)', 'sqft')}
+                            {renderSortableHeader('Features', 'sqft')}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
