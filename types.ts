@@ -1,4 +1,13 @@
 
+export interface Landmark {
+  id: string;
+  name: string;
+  type: 'School' | 'Hospital' | 'Shopping' | 'Park' | 'Food';
+  lat: number;
+  lng: number;
+  distance?: string;
+}
+
 export interface Community {
   id: string;
   name: string;
@@ -7,6 +16,7 @@ export interface Community {
   lng: number;
   minPrice?: string;
   type: 'Single Family' | 'Townhouse' | 'Duplex' | 'Estate';
+  landmarks?: Landmark[];
 }
 
 export interface InventoryItem {
@@ -15,6 +25,7 @@ export interface InventoryItem {
   blockLot: string;
   address: string;
   model: string;
+  builder?: string;
   interior: string;
   type: string;
   sqft: number;
