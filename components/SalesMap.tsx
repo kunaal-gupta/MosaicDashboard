@@ -1,7 +1,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { COMMUNITIES } from '../constants';
-import { Community, Landmark } from '../types';
+import { Community } from '../types';
 
 declare const L: any;
 
@@ -26,17 +26,28 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity }) => {
   const mapInstanceRef = useRef<any>(null);
   const landmarkLayerRef = useRef<any>(null);
   const boundaryLayerRef = useRef<any>(null);
+  const markersRef = useRef<any[]>([]); 
   const [activeCommunity, setActiveCommunity] = useState<Community | null>(null);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
-    const map = L.map(mapContainerRef.current, { center: [53.50, -113.55], zoom: 10, zoomControl: false, attributionControl: false, zoomAnimation: false });
+
+    const map = L.map(mapContainerRef.current, {
+      center: [53.50, -113.55],
+      zoom: 10,
+      zoomControl: false,
+      attributionControl: false,
+      zoomAnimation: false
+    });
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
     L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png').addTo(map);
     
     boundaryLayerRef.current = L.featureGroup().addTo(map);
     landmarkLayerRef.current = L.featureGroup().addTo(map);
     mapInstanceRef.current = map;
 
+    // Add Initial Markers
     COMMUNITIES.forEach(c => {
         if (c.soldCount === 0) return;
         const iconHtml = `
@@ -49,10 +60,17 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity }) => {
         const icon = L.divIcon({ className: 'custom-sales-marker', html: iconHtml, iconSize: [48, 48], iconAnchor: [24, 48] });
         const marker = L.marker([c.lat, c.lng], { icon }).addTo(map);
         marker.on('click', (e: any) => { L.DomEvent.stopPropagation(e); setActiveCommunity(c); });
+        markersRef.current.push(marker);
     });
 
     map.on('click', () => setActiveCommunity(null));
-    return () => map.remove();
+
+    return () => {
+        if (mapInstanceRef.current) {
+            mapInstanceRef.current.remove();
+            mapInstanceRef.current = null;
+        }
+    };
   }, []);
 
   useEffect(() => {
@@ -68,8 +86,15 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity }) => {
       
       const labelIcon = L.divIcon({
           className: 'area-label-marker',
-          html: `<div class="flex flex-col items-center floating-label-sales"><div class="px-4 py-2 bg-slate-900/90 text-white font-serif font-bold rounded-full shadow-2xl border border-white/20 text-sm whitespace-nowrap mb-1">${activeCommunity.name} (Sold)</div><div class="w-px h-8 bg-pink-500 opacity-50"></div></div>`,
-          iconSize: [200, 80], iconAnchor: [100, 80]
+          html: `
+            <div class="flex flex-col items-center floating-label-sales">
+                <div class="px-4 py-2 bg-slate-900/90 text-white font-serif font-bold rounded-full shadow-2xl border border-white/20 text-sm whitespace-nowrap mb-1">
+                    ${activeCommunity.name} (Sold)
+                </div>
+                <div class="w-px h-8 bg-pink-500 opacity-50"></div>
+            </div>`,
+          iconSize: [200, 80], 
+          iconAnchor: [100, 80]
       });
       L.marker([activeCommunity.lat, activeCommunity.lng], { icon: labelIcon, zIndexOffset: 1000 }).addTo(landmarkLayerRef.current);
     } else {
@@ -80,7 +105,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity }) => {
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden rounded-[2rem]">
       <style>{MAP_STYLES}</style>
-      <div ref={mapContainerRef} className="absolute inset-0" />
+      <div ref={mapContainerRef} className="absolute inset-0 z-0" />
       {activeCommunity && (
            <div className="absolute top-6 left-6 z-[1000]">
                <div className="bg-white/80 backdrop-blur-xl p-6 rounded-2xl shadow-2xl border border-white/50 min-w-[260px]">

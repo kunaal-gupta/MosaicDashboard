@@ -22,8 +22,7 @@ const generateLandmarks = (lat: number, lng: number, idPrefix: string): Landmark
   ];
 };
 
-// Fix: Updated type to omit 'soldCount' as it is calculated dynamically in the map below.
-const RAW_COMMUNITIES: Omit<Community, 'landmarks' | 'soldCount'>[] = [
+const RAW_COMMUNITIES: Omit<Community, 'landmarks' | 'soldCount' | 'avgSoldPrice'>[] = [
   { id: 'cherot', name: 'Cherot', inventoryCount: 3, lat: 53.6200, lng: -113.6200, type: 'Estate', minPrice: '$650k' },
   { id: 'copperhaven', name: 'Copperhaven', inventoryCount: 9, lat: 53.5350, lng: -113.9180, type: 'Single Family', minPrice: '$450k' },
   { id: 'kinglet', name: 'Kinglet Gardens', inventoryCount: 13, lat: 53.5930, lng: -113.6600, type: 'Duplex', minPrice: '$400k' },
@@ -52,7 +51,6 @@ export const SALES_DATA: Record<string, SalesItem[]> = {
 };
 
 export const INVENTORY_DATA: Record<string, InventoryItem[]> = {
-  // ... (keeping existing inventory data exactly as is)
   cambrian: [
     { id: 'c1', status: 'Pending', blockLot: '14-73', address: '577 Corral Circle', builder: 'Rohit Communities', model: 'Landon', interior: 'Neoclassical Revival', type: 'Duplex/SEMI', sqft: 1565, bed: 3, bath: 2.5, sideEntry: 'TBD', landscaped: 'Yes', garageType: 'Double Attached', price: '$483,700.00', possession: '4-6 Months' },
     { id: 'c2', status: 'Pending', blockLot: '09-55', address: '657 Cambrian Blvd', builder: 'Rohit Communities', model: 'Talo', interior: 'Neoclassical Revival', type: 'Townhouse', sqft: 1457, bed: 3, bath: 2.5, sideEntry: 'TBD', landscaped: 'Yes', garageType: 'Double Detached', price: '$447,400.00', possession: '4-6 Months' },
@@ -131,12 +129,21 @@ export const INVENTORY_DATA: Record<string, InventoryItem[]> = {
   ]
 };
 
-export const COMMUNITIES: Community[] = RAW_COMMUNITIES.map(c => ({
-  ...c,
-  inventoryCount: (INVENTORY_DATA[c.id] || []).length,
-  soldCount: (SALES_DATA[c.id] || []).length,
-  landmarks: generateLandmarks(c.lat, c.lng, c.id)
-}));
+export const COMMUNITIES: Community[] = RAW_COMMUNITIES.map(c => {
+  const inventory = INVENTORY_DATA[c.id] || [];
+  const sales = SALES_DATA[c.id] || [];
+  const avgPriceValue = sales.length 
+    ? Math.round(sales.reduce((sum, item) => sum + (parseInt(item.soldPrice.replace(/[^0-9]/g, '')) || 0), 0) / sales.length)
+    : 0;
+
+  return {
+    ...c,
+    inventoryCount: inventory.length,
+    soldCount: sales.length,
+    avgSoldPrice: avgPriceValue ? `$${(avgPriceValue / 1000).toFixed(0)}k` : 'N/A',
+    landmarks: generateLandmarks(c.lat, c.lng, c.id)
+  };
+});
 
 export const TERMS_TEXT = [
   "All deposits must be made electronically (Due on condition day).",

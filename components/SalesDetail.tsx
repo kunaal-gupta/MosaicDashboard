@@ -10,7 +10,39 @@ interface SalesDetailProps {
   salesData: SalesItem[];
 }
 
-// Reuse charts from logic, making them specialized for Sales
+// --- Custom Dual Range Slider Component (Duplicate for local robustness) ---
+const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: { 
+  min: number, 
+  max: number, 
+  value: [number, number], 
+  onChange: (val: [number, number]) => void, 
+  formatLabel: (v: number) => string 
+}) => {
+  const [minVal, maxVal] = value;
+  const range = useRef<HTMLDivElement>(null);
+  const getPercent = (value: number) => Math.round(((value - min) / (max - min)) * 100);
+  useEffect(() => {
+    if (range.current) {
+      const minPercent = getPercent(minVal);
+      const maxPercent = getPercent(maxVal);
+      range.current.style.left = `${minPercent}%`;
+      range.current.style.width = `${maxPercent - minPercent}%`;
+    }
+  }, [minVal, maxVal, min, max]);
+  return (
+    <div className="relative w-full py-5 select-none">
+       <div className="relative h-1.5 rounded-full bg-slate-200 dark:bg-slate-700">
+          <div ref={range} className="absolute h-1.5 rounded-full bg-pink-500 z-10" />
+       </div>
+       <input type="range" min={min} max={max} value={minVal} onChange={(e) => onChange([Math.min(+e.target.value, maxVal - 1), maxVal])} className="absolute top-0 pointer-events-none appearance-none z-20 h-full w-full opacity-0 cursor-pointer [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:appearance-none" style={{ height: '0', top: '12px' }} />
+       <div className="absolute top-2 w-5 h-5 bg-white border-2 border-pink-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5" style={{ left: `${getPercent(minVal)}%` }} />
+       <input type="range" min={min} max={max} value={maxVal} onChange={(e) => onChange([minVal, Math.max(+e.target.value, minVal + 1)])} className="absolute top-0 pointer-events-none appearance-none z-20 h-full w-full opacity-0 cursor-pointer [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:appearance-none" style={{ height: '0', top: '12px' }} />
+       <div className="absolute top-2 w-5 h-5 bg-white border-2 border-pink-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5" style={{ left: `${getPercent(maxVal)}%` }} />
+       <div className="flex justify-between mt-3 text-xs font-bold text-slate-500 dark:text-slate-400"><span>{formatLabel(minVal)}</span><span>{formatLabel(maxVal)}</span></div>
+    </div>
+  );
+};
+
 const StatusPieChart = ({ data }: any) => {
   const total = data.reduce((acc: number, item: any) => acc + item.value, 0);
   const radius = 40;
@@ -47,16 +79,25 @@ const StatusPieChart = ({ data }: any) => {
 
 export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const [priceRange, setPriceRange] = useState<[number, number]>([300000, 1000000]);
+  const [sqftRange, setSqftRange] = useState<[number, number]>([500, 4000]);
+  const [minBeds, setMinBeds] = useState(0);
+  const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   const filteredSales = useMemo(() => {
-    if (!searchTerm) return salesData;
-    const lower = searchTerm.toLowerCase();
-    return salesData.filter(s => 
-      s.address.toLowerCase().includes(lower) || 
-      s.community.toLowerCase().includes(lower)
-    );
-  }, [searchTerm, salesData]);
+    return salesData.filter(s => {
+      if (searchTerm) {
+          const lower = searchTerm.toLowerCase();
+          if (!s.address.toLowerCase().includes(lower) && !s.community.toLowerCase().includes(lower)) return false;
+      }
+      const price = parseInt(s.soldPrice.replace(/[^0-9]/g, '')) || 0;
+      if (price < priceRange[0] || price > priceRange[1]) return false;
+      if (s.sqft < sqftRange[0] || s.sqft > sqftRange[1]) return false;
+      if (s.beds < minBeds) return false;
+      return true;
+    });
+  }, [searchTerm, salesData, priceRange, sqftRange, minBeds]);
 
   const stats = useMemo(() => {
     const total = filteredSales.length;
@@ -75,7 +116,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const handleDownloadPDF = () => {
     setIsGeneratingPdf(true);
     const doc = new jsPDF({ orientation: 'landscape' });
-    doc.setFillColor(236, 72, 153); // Pink 500 for Sales
+    doc.setFillColor(236, 72, 153); 
     doc.rect(0, 0, 297, 20, "F"); 
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(18);
@@ -96,7 +137,6 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
   return (
     <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
-      {/* Navbar mimic */}
       <div className="bg-white/95 backdrop-blur dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
@@ -107,24 +147,48 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
                 </div>
             </div>
             <div className="flex gap-3 w-full md:w-auto">
-                <div className="relative flex-1 md:w-64">
-                    <input type="text" placeholder="Search records..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm outline-none" />
-                    <svg className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                </div>
-                <button onClick={handleDownloadPDF} disabled={isGeneratingPdf} className="bg-pink-600 text-white px-6 py-2 rounded-lg text-sm font-bold shadow-lg shadow-pink-500/20 hover:bg-pink-700 transition-all">
+                <button onClick={() => setShowFilters(!showFilters)} className={`px-4 py-2 border rounded-lg text-sm font-bold transition-all ${showFilters ? 'bg-pink-50 border-pink-500 text-pink-600' : 'bg-white border-slate-200 text-slate-600'}`}>
+                    Filters
+                </button>
+                <button onClick={handleDownloadPDF} disabled={isGeneratingPdf} className="bg-pink-600 text-white px-6 py-2 rounded-lg text-sm font-bold shadow-lg hover:bg-pink-700 transition-all disabled:opacity-50">
                     {isGeneratingPdf ? 'Working...' : 'Export Data'}
                 </button>
             </div>
         </div>
+        {showFilters && (
+            <div className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-6 animate-fade-in">
+                <div className="max-w-[1400px] mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
+                    <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-2">Sold Price Range</label>
+                        <DualRangeSlider min={300000} max={1200000} value={priceRange} onChange={setPriceRange} formatLabel={v => `$${(v/1000).toFixed(0)}k`} />
+                    </div>
+                    <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-2">Square Footage</label>
+                        <DualRangeSlider min={500} max={4000} value={sqftRange} onChange={setSqftRange} formatLabel={v => `${v} sf`} />
+                    </div>
+                    <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-3">Min Bedrooms</label>
+                        <div className="flex bg-white dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
+                            {[0, 1, 2, 3, 4, 5].map(v => (
+                                <button key={v} onClick={() => setMinBeds(v)} className={`flex-1 py-1 rounded text-xs font-bold transition-all ${minBeds === v ? 'bg-pink-600 text-white' : 'text-slate-500 hover:bg-slate-50'}`}>{v === 0 ? 'Any' : `${v}+`}</button>
+                            ))}
+                        </div>
+                    </div>
+                    <div>
+                        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-2">Keyword Search</label>
+                        <input type="text" placeholder="Address..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none" />
+                    </div>
+                </div>
+            </div>
+        )}
       </div>
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Charts Section mimic */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-center">
                 <h3 className="text-slate-500 text-[10px] font-bold uppercase tracking-widest mb-4">Pricing Analytics</h3>
                 <div className="flex items-baseline gap-2 mb-1"><span className="text-4xl font-bold text-slate-900 dark:text-white">${stats.avgSold.toLocaleString()}</span><span className="text-xs text-pink-600 font-bold">Avg Sale</span></div>
-                <p className="text-xs text-slate-400">across {stats.total} recent records</p>
+                <p className="text-xs text-slate-400">across {stats.total} matching records</p>
             </div>
             <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
                 <h3 className="text-slate-500 text-[10px] font-bold uppercase tracking-widest mb-4">Volume by Type</h3>
@@ -137,7 +201,6 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
             </div>
         </div>
 
-        {/* Table Section mimic with exact columns from user image */}
         <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[1600px]">
