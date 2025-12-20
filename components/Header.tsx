@@ -29,14 +29,10 @@ export const Header: React.FC<HeaderProps> = ({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { config } = useConfig();
 
-  // Custom Logo that adapts to brand colors if no image is uploaded
   const PlaceholderLogo = () => (
     <svg width="48" height="40" viewBox="0 0 48 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="drop-shadow-md">
-      {/* Left Hexagon - Accent Color */}
       <path d="M14 2L22 6.6V15.8L14 20.4L6 15.8V6.6L14 2Z" fill="var(--brand-accent)" fillOpacity="0.9" />
-      {/* Middle Hexagon - Mix/Overlay (Simulated with opacity/blend) */}
       <path d="M24 2L32 6.6V15.8L24 20.4L16 15.8V6.6L24 2Z" fill="var(--brand-primary)" fillOpacity="0.5" style={{ mixBlendMode: 'multiply' }} />
-      {/* Right Hexagon - Primary Color */}
       <path d="M34 2L42 6.6V15.8L34 20.4L26 15.8V6.6L34 2Z" fill="var(--brand-primary)" fillOpacity="0.9" style={{ mixBlendMode: 'multiply' }} />
     </svg>
   );
@@ -73,14 +69,12 @@ export const Header: React.FC<HeaderProps> = ({
                 <button onClick={() => onNavigate && onNavigate('HOME')} className="px-4 py-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-brand-primary dark:hover:text-white transition-all">Home</button>
                 <button onClick={() => onNavigate && onNavigate('SEARCH')} className="px-4 py-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-brand-primary dark:hover:text-white transition-all flex items-center gap-2">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                    Inventory Search
+                    {currentDashboard === 'SALES' ? 'Market Search' : 'Inventory Search'}
                 </button>
                 </nav>
             )}
 
             <div className={`flex items-center gap-4 ${showNav ? 'pl-6 border-l border-slate-200 dark:border-slate-800' : ''} h-8 my-auto`}>
-                
-                {/* Dashboard Toggle */}
                 {currentDashboard && onSwitchDashboard && (
                     <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-1 mr-2">
                         <button
@@ -98,7 +92,6 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                 )}
 
-                {/* Theme Toggle */}
                 <button 
                   onClick={toggleTheme}
                   className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none"
@@ -115,7 +108,6 @@ export const Header: React.FC<HeaderProps> = ({
                   )}
                 </button>
 
-                {/* User Menu */}
                 {user && (
                     <div className="flex items-center gap-2">
                         {canAccessAdmin && (
@@ -162,11 +154,12 @@ export const Header: React.FC<HeaderProps> = ({
             {showNav && (
                 <>
                     <button onClick={() => { onNavigate && onNavigate('HOME'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800">Home</button>
-                    <button onClick={() => { onNavigate && onNavigate('SEARCH'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800">Search</button>
+                    <button onClick={() => { onNavigate && onNavigate('SEARCH'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800">
+                        {currentDashboard === 'SALES' ? 'Market Search' : 'Search'}
+                    </button>
                 </>
             )}
             
-            {/* Mobile Dashboard Toggle */}
             {currentDashboard && onSwitchDashboard && (
                 <div className="px-4 py-2 flex gap-2">
                     <button onClick={() => { onSwitchDashboard('INVENTORY'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'INVENTORY' ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-700 dark:border-slate-700' : 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'}`}>Inventory</button>
