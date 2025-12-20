@@ -1,5 +1,5 @@
 
-import { AgentProfile, Community, InventoryItem, Landmark } from './types';
+import { AgentProfile, Community, InventoryItem, Landmark, SalesItem } from './types';
 
 export const AGENT_DATA: AgentProfile = {
   name: "George Fahmy",
@@ -12,55 +12,18 @@ export const AGENT_DATA: AgentProfile = {
   imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" 
 };
 
-// Helper to generate realistic-looking landmarks around a central point
 const generateLandmarks = (lat: number, lng: number, idPrefix: string): Landmark[] => {
-  // Random offsets to simulate real locations around the community
-  const landmarks: Landmark[] = [
-    { 
-      id: `${idPrefix}-s1`, 
-      name: 'Local High School', 
-      type: 'School', 
-      lat: lat + 0.004, 
-      lng: lng + 0.005, 
-      distance: '2 min drive' 
-    },
-    { 
-      id: `${idPrefix}-h1`, 
-      name: 'Community Hospital', 
-      type: 'Hospital', 
-      lat: lat - 0.006, 
-      lng: lng - 0.004, 
-      distance: '5 min drive' 
-    },
-    { 
-      id: `${idPrefix}-m1`, 
-      name: 'City Market Centre', 
-      type: 'Shopping', 
-      lat: lat + 0.003, 
-      lng: lng - 0.008, 
-      distance: '3 min drive' 
-    },
-    { 
-      id: `${idPrefix}-p1`, 
-      name: 'Riverside Park', 
-      type: 'Park', 
-      lat: lat - 0.003, 
-      lng: lng + 0.007, 
-      distance: '4 min walk' 
-    },
-    { 
-        id: `${idPrefix}-f1`, 
-        name: 'The Bistro', 
-        type: 'Food', 
-        lat: lat + 0.001, 
-        lng: lng + 0.009, 
-        distance: '6 min walk' 
-      }
+  return [
+    { id: `${idPrefix}-s1`, name: 'Local High School', type: 'School', lat: lat + 0.004, lng: lng + 0.005, distance: '2 min drive' },
+    { id: `${idPrefix}-h1`, name: 'Community Hospital', type: 'Hospital', lat: lat - 0.006, lng: lng - 0.004, distance: '5 min drive' },
+    { id: `${idPrefix}-m1`, name: 'City Market Centre', type: 'Shopping', lat: lat + 0.003, lng: lng - 0.008, distance: '3 min drive' },
+    { id: `${idPrefix}-p1`, name: 'Riverside Park', type: 'Park', lat: lat - 0.003, lng: lng + 0.007, distance: '4 min walk' },
+    { id: `${idPrefix}-f1`, name: 'The Bistro', type: 'Food', lat: lat + 0.001, lng: lng + 0.009, distance: '6 min walk' }
   ];
-  return landmarks;
 };
 
-const RAW_COMMUNITIES: Omit<Community, 'landmarks'>[] = [
+// Fix: Updated type to omit 'soldCount' as it is calculated dynamically in the map below.
+const RAW_COMMUNITIES: Omit<Community, 'landmarks' | 'soldCount'>[] = [
   { id: 'cherot', name: 'Cherot', inventoryCount: 3, lat: 53.6200, lng: -113.6200, type: 'Estate', minPrice: '$650k' },
   { id: 'copperhaven', name: 'Copperhaven', inventoryCount: 9, lat: 53.5350, lng: -113.9180, type: 'Single Family', minPrice: '$450k' },
   { id: 'kinglet', name: 'Kinglet Gardens', inventoryCount: 13, lat: 53.5930, lng: -113.6600, type: 'Duplex', minPrice: '$400k' },
@@ -74,22 +37,20 @@ const RAW_COMMUNITIES: Omit<Community, 'landmarks'>[] = [
   { id: 'hearthstone', name: 'Hearthstone', inventoryCount: 12, lat: 53.5500, lng: -113.3000, type: 'Townhouse', minPrice: '$375k' },
 ];
 
-// Enrich communities with landmarks automatically
-export const COMMUNITIES: Community[] = RAW_COMMUNITIES.map(c => ({
-  ...c,
-  landmarks: generateLandmarks(c.lat, c.lng, c.id)
-}));
+export const SALES_DATA: Record<string, SalesItem[]> = {
+  cherot: [
+    { id: 's1', community: 'Cherot', address: '3617 5A Avenue', listPrice: '$649,900', soldPrice: '$620,000', dom: 267, beds: 4, baths: '3', sqft: 2087, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: 'Yes', denLevel: '' },
+    { id: 's2', community: 'Cherot', address: '460 29 Street', listPrice: '$499,900', soldPrice: '$490,000', dom: 49, beds: 3, baths: '2.1', sqft: 1642, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: 'Yes', denLevel: 'Main' },
+  ],
+  cambrian: [
+    { id: 's3', community: 'Cambrian', address: '112 29 Street', listPrice: '$769,000', soldPrice: '$745,000', dom: 54, beds: 4, baths: '4', sqft: 2241, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Fully Finished', separateEntrance: 'Yes', denLevel: '' },
+    { id: 's4', community: 'Cambrian', address: '131 61 Street', listPrice: '$449,900', soldPrice: '$445,000', dom: 36, beds: 3, baths: '2.1', sqft: 1431, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: '', denLevel: '' },
+  ],
+  keswick: [
+     { id: 's5', community: 'Keswick', address: '5155 1A Avenue', listPrice: '$484,900', soldPrice: '$470,000', dom: 67, beds: 3, baths: '2.1', sqft: 1622, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Partly Finished', separateEntrance: 'No', denLevel: 'Main' },
+  ]
+};
 
-export const TERMS_TEXT = [
-  "All deposits must be made electronically (Due on condition day).",
-  "Buyers: 5% | Investors: 10%",
-  "Possessions to be confirmed.",
-  "GST Rebate may not apply.",
-  "Prices may change without notice.",
-  "Subject to availability."
-];
-
-// Complete Inventory Data with Builders
 export const INVENTORY_DATA: Record<string, InventoryItem[]> = {
   // ... (keeping existing inventory data exactly as is)
   cambrian: [
@@ -169,3 +130,19 @@ export const INVENTORY_DATA: Record<string, InventoryItem[]> = {
     { id: 'he10', status: 'Available', blockLot: '4-35', address: '1033 Hearthstone Blvd', builder: 'Excel Homes', model: 'Ripley End', interior: 'Standard', type: 'Single Family', sqft: 1458, bed: 3, bath: 2, sideEntry: 'Yes', landscaped: 'Front Yard', garageType: 'Rear Double Attached', price: '$419,990', possession: 'Feb 15, 2026' }
   ]
 };
+
+export const COMMUNITIES: Community[] = RAW_COMMUNITIES.map(c => ({
+  ...c,
+  inventoryCount: (INVENTORY_DATA[c.id] || []).length,
+  soldCount: (SALES_DATA[c.id] || []).length,
+  landmarks: generateLandmarks(c.lat, c.lng, c.id)
+}));
+
+export const TERMS_TEXT = [
+  "All deposits must be made electronically (Due on condition day).",
+  "Buyers: 5% | Investors: 10%",
+  "Possessions to be confirmed.",
+  "GST Rebate may not apply.",
+  "Prices may change without notice.",
+  "Subject to availability."
+];

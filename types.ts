@@ -12,9 +12,11 @@ export interface Community {
   id: string;
   name: string;
   inventoryCount: number;
+  soldCount: number; // Added for Sales mode
   lat: number;
   lng: number;
   minPrice?: string;
+  avgSoldPrice?: string; // Added for Sales mode
   type: 'Single Family' | 'Townhouse' | 'Duplex' | 'Estate';
   landmarks?: Landmark[];
 }
@@ -38,6 +40,23 @@ export interface InventoryItem {
   possession: string;
 }
 
+export interface SalesItem {
+  id: string;
+  community: string;
+  address: string;
+  listPrice: string;
+  soldPrice: string;
+  dom: number; // Days On Market
+  beds: number;
+  baths: string; // 2.1 etc
+  sqft: number;
+  buildingType: string;
+  style: string;
+  basement: string;
+  separateEntrance: string;
+  denLevel: string;
+}
+
 export interface AgentProfile {
   name: string;
   title: string;
@@ -58,21 +77,14 @@ export enum ViewMode {
 export interface BrandConfig {
   companyName: string;
   logoUrl: string | null;
-  
-  // Advanced Theming
   primaryColor: string; 
   secondaryColor: string;
   accentColor: string;
-  
-  // Comprehensive Styling
   fontHeading?: string;
   fontBody?: string;
-  borderRadius?: string; // '0px', '8px', '16px', '24px'
-  
-  // Content Customization
+  borderRadius?: string;
   heroTitle?: string;
   heroSubtitle?: string;
-  
   agent: AgentProfile;
   terms: string[];
 }
@@ -84,14 +96,12 @@ export interface User {
   partnerId?: string;
   name: string;
   email: string;
-  role: 'SuperAdmin' | 'Agent' | 'Builder/Client'; // Access Role
+  role: 'SuperAdmin' | 'Agent' | 'Builder/Client';
   status: 'Active' | 'Inactive';
   lastActive: string;
   phone?: string;
   company?: string;
   persona?: 'Buyer' | 'Seller' | 'Agent' | 'Investor' | 'Builder' | 'Other';
-  
-  // New Fields
   professionalRole?: 'Agent' | 'Broker' | 'Builder / Developer';
   title?: string;
   location?: string;
