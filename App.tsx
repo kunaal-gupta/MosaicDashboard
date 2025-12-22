@@ -1,8 +1,6 @@
-
 import React, { useState, useMemo, useEffect } from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { Header } from './components/Header';
-import { Hero } from './components/Hero';
 import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
@@ -15,20 +13,12 @@ import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
-import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA, SALES_DATA } from './constants';
-
-const INITIAL_USERS: User[] = [
-    { id: '1', username: 'admin', password: 'password', role: 'SuperAdmin', name: 'George Fahmy', email: 'g.fahmy@mozaic.ca', status: 'Active', lastActive: 'Now', phone: '587-555-0101', company: 'Mozaic Realty', professionalRole: 'Broker', brokerageName: 'Mozaic Realty Group', title: 'Broker, Team Lead', location: 'Edmonton, AB' },
-    { id: '2', username: 'apex_admin', password: 'password', role: 'Builder/Client', partnerId: '1', name: 'David Miller', email: 'david@apexhomes.com', status: 'Active', lastActive: '12 mins ago', phone: '587-555-0102', company: 'Apex Homes', professionalRole: 'Builder / Developer', title: 'Sales Manager', location: 'Calgary, AB' },
-    { id: '3', username: 'apex_sarah', password: 'password', role: 'Agent', partnerId: '1', name: 'Sarah Jenkins', email: 'sarah@apexhomes.com', status: 'Active', lastActive: '4 hours ago', phone: '587-555-0103', company: 'Apex Homes', professionalRole: 'Agent', licenseNumber: 'R123456', title: 'Sales Associate', location: 'Edmonton, AB' },
-];
+import { COMMUNITIES, AGENT_DATA } from './constants';
+import { MozaicAPI } from './services/apiClient';
 
 const Dashboard: React.FC = () => {
   const { config, updateConfig } = useConfig();
-  const [users, setUsers] = useState<User[]>(() => {
-      const savedUsers = localStorage.getItem('mozaic_users');
-      return savedUsers ? JSON.parse(savedUsers) : INITIAL_USERS;
-  });
+  const [users, setUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'SALES'>('INVENTORY');
@@ -37,17 +27,33 @@ const Dashboard: React.FC = () => {
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
   
+  const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
+  const [salesData, setSalesData] = useState<Record<string, SalesItem[]>>({});
+  
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
 
-  useEffect(() => { localStorage.setItem('mozaic_users', JSON.stringify(users)); }, [users]);
+  // Load Data from SQL
+  useEffect(() => {
+    const loadData = async () => {
+        const [u, inv, sale] = await Promise.all([
+            MozaicAPI.fetchUsers(),
+            MozaicAPI.getInventory(),
+            MozaicAPI.getSales()
+        ]);
+        setUsers(u);
+        setInventoryData(inv);
+        setSalesData(sale);
+    };
+    loadData();
+  }, []);
+
   useEffect(() => {
     const storedUserJSON = localStorage.getItem('mozaic_user');
     if (storedUserJSON) {
         const storedUser = JSON.parse(storedUserJSON);
-        const freshUser = users.find(u => u.id === storedUser.id) || storedUser;
-        setCurrentUser(freshUser);
+        setCurrentUser(storedUser);
         setCurrentView('LANDING');
     }
   }, []);
@@ -75,13 +81,13 @@ const Dashboard: React.FC = () => {
   const filteredCommunities = useMemo(() => {
     let result = COMMUNITIES.map(c => ({
         ...c,
-        count: dashboardType === 'INVENTORY' ? c.inventoryCount : c.soldCount
+        count: dashboardType === 'INVENTORY' ? (inventoryData[c.id]?.length || 0) : (salesData[c.id]?.length || 0)
     })).filter(c => c.count > 0);
 
     if (filterType !== 'All') result = result.filter(c => c.type === filterType);
     result.sort((a, b) => sortBy === 'name' ? a.name.localeCompare(b.name) : b.count - a.count);
     return result;
-  }, [filterType, sortBy, dashboardType]);
+  }, [filterType, sortBy, dashboardType, inventoryData, salesData]);
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSelectedCommunity(community);
@@ -89,24 +95,23 @@ const Dashboard: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Stats logic for main dashboard matching user request
   const mainStats = useMemo(() => {
       if (dashboardType === 'INVENTORY') {
           return [
-              { label: 'Homes Available', val: '142' },
-              { label: 'Communities', val: '11' },
+              { label: 'Homes Available', val: Object.values(inventoryData).flat().length.toString() },
+              { label: 'Communities', val: filteredCommunities.length.toString() },
               { label: 'Live Updates', val: '24/7' },
               { label: 'Agent Rating', val: '5.0' }
           ];
       } else {
           return [
-              { label: 'Properties Sold', val: '842' },
+              { label: 'Properties Sold', val: Object.values(salesData).flat().length.toString() },
               { label: 'Avg Sold Price', val: '$542k' },
               { label: 'Avg Days On Mkt', val: '42' },
               { label: 'List/Sold Ratio', val: '99.2%' }
           ];
       }
-  }, [dashboardType]);
+  }, [dashboardType, inventoryData, salesData, filteredCommunities]);
 
   if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}><AdminLogin isOpen={true} users={users} onClose={() => {}} onLogin={u => { setCurrentUser(u); setCurrentView('LANDING'); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} /></div>;
   if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} />;
@@ -125,10 +130,10 @@ const Dashboard: React.FC = () => {
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
           ) : selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={INVENTORY_DATA[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={SALES_DATA[selectedCommunity.id] || []} />
+            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={inventoryData[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={salesData[selectedCommunity.id] || []} />
           ) : (
             <>
-              {/* Specialized Hero Content Updated to match photo */}
+              {/* Specialized Hero Content */}
               <div className="relative overflow-hidden bg-slate-950 text-white rounded-b-[3rem] shadow-2xl mb-8">
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div className={`absolute top-[-20%] left-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-primary' : 'bg-[#ccff00]'} opacity-10 rounded-full blur-[100px] animate-pulse-slow`}></div>
@@ -205,7 +210,7 @@ const Dashboard: React.FC = () => {
                                           <div><h4 className="font-bold text-lg">{c.name}</h4><p className="text-xs text-slate-500">{c.type}</p></div>
                                           <div className="text-right">
                                               <p className="text-[10px] font-bold uppercase text-slate-400">{dashboardType === 'INVENTORY' ? 'Available Units' : 'Total Sold'}</p>
-                                              <p className="font-black text-xl text-slate-900 dark:text-white">{dashboardType === 'INVENTORY' ? c.inventoryCount : c.soldCount}</p>
+                                              <p className="font-black text-xl text-slate-900 dark:text-white">{c.count}</p>
                                           </div>
                                       </div>
                                   ))}
