@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from 'react';
-import { COMMUNITIES } from '../constants';
 import { Community } from '../types';
 
 declare const L: any;
@@ -7,6 +6,7 @@ declare const L: any;
 interface InventoryMapProps {
   isDarkMode: boolean;
   onSelectCommunity: (community: Community) => void;
+  communities: Community[];
 }
 
 const MAP_STYLES = `
@@ -15,7 +15,7 @@ const MAP_STYLES = `
   .custom-map-marker { background: transparent; border: none; }
 `;
 
-export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity }) => {
+export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, communities }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
@@ -35,8 +35,6 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity })
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     mapInstanceRef.current = map;
 
-    initializeMarkers(map);
-
     return () => {
         if (mapInstanceRef.current) {
             mapInstanceRef.current.remove();
@@ -45,11 +43,18 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity })
     };
   }, []);
 
+  useEffect(() => {
+    if (!mapInstanceRef.current) return;
+    initializeMarkers(mapInstanceRef.current);
+  }, [communities]);
+
   const initializeMarkers = (map: any) => {
       markersRef.current.forEach(m => m.remove());
       markersRef.current = [];
 
-      COMMUNITIES.forEach((c: Community) => {
+      communities.forEach((c: Community) => {
+        if (c.inventoryCount === 0) return;
+        
         const markerHtml = `
           <div class="relative group cursor-pointer">
             <div class="w-12 h-12 rounded-full bg-[#3b82f6] text-white flex items-center justify-center shadow-[0_10px_20px_rgba(37,99,235,0.4)] border-[3px] border-white font-bold text-sm z-20 relative transition-transform duration-200 group-hover:scale-110 group-hover:bg-[#2563eb] group-hover:-translate-y-2">
@@ -74,7 +79,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity })
                 <h3 class="font-bold text-slate-900 text-sm mb-1 font-serif tracking-tight">${c.name}</h3>
                 <div class="flex items-center justify-between gap-3 text-xs border-t border-slate-100 pt-2 mt-1">
                     <span class="font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">${c.inventoryCount} Homes</span>
-                    <span class="text-slate-500 font-medium">from ${c.minPrice}</span>
+                    <span class="text-slate-500 font-medium">from ${c.minPrice || 'TBD'}</span>
                 </div>
             </div>
         `;

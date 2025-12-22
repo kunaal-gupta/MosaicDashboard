@@ -1,4 +1,3 @@
-
 import React, { useState, useMemo, useEffect } from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { Header } from './components/Header';
@@ -25,10 +24,15 @@ const INITIAL_USERS: User[] = [
 
 const Dashboard: React.FC = () => {
   const { config, updateConfig } = useConfig();
+  
+  // --- Data State ---
   const [users, setUsers] = useState<User[]>(() => {
       const savedUsers = localStorage.getItem('mozaic_users');
       return savedUsers ? JSON.parse(savedUsers) : INITIAL_USERS;
   });
+  const [inventoryRecords, setInventoryRecords] = useState<Record<string, InventoryItem[]>>(INVENTORY_DATA);
+  const [salesRecords, setSalesRecords] = useState<Record<string, SalesItem[]>>(SALES_DATA);
+
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'SALES'>('INVENTORY');
@@ -40,6 +44,24 @@ const Dashboard: React.FC = () => {
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
+
+  // --- Dynamic Communities Calculation ---
+  const communities = useMemo(() => {
+    return COMMUNITIES.map(c => {
+        const inventory = inventoryRecords[c.id] || [];
+        const sales = salesRecords[c.id] || [];
+        const avgPriceValue = sales.length 
+          ? Math.round(sales.reduce((sum, item) => sum + (parseInt(item.soldPrice.replace(/[^0-9]/g, '')) || 0), 0) / sales.length)
+          : 0;
+
+        return {
+          ...c,
+          inventoryCount: inventory.length,
+          soldCount: sales.length,
+          avgSoldPrice: avgPriceValue ? `$${(avgPriceValue / 1000).toFixed(0)}k` : 'N/A'
+        };
+    });
+  }, [inventoryRecords, salesRecords]);
 
   useEffect(() => { localStorage.setItem('mozaic_users', JSON.stringify(users)); }, [users]);
   useEffect(() => {
@@ -73,7 +95,7 @@ const Dashboard: React.FC = () => {
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
   const filteredCommunities = useMemo(() => {
-    let result = COMMUNITIES.map(c => ({
+    let result = communities.map(c => ({
         ...c,
         count: dashboardType === 'INVENTORY' ? c.inventoryCount : c.soldCount
     })).filter(c => c.count > 0);
@@ -81,7 +103,7 @@ const Dashboard: React.FC = () => {
     if (filterType !== 'All') result = result.filter(c => c.type === filterType);
     result.sort((a, b) => sortBy === 'name' ? a.name.localeCompare(b.name) : b.count - a.count);
     return result;
-  }, [filterType, sortBy, dashboardType]);
+  }, [filterType, sortBy, dashboardType, communities]);
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSelectedCommunity(community);
@@ -89,27 +111,90 @@ const Dashboard: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Stats logic for main dashboard matching user request
+  // --- Bulk Data Upload Handlers ---
+  const handleBulkUpload = (type: 'INVENTORY' | 'SALES', flatData: any[]) => {
+      const grouped: any = {};
+      
+      flatData.forEach((item, idx) => {
+          // Find matching community ID from names or use a fallback
+          const commName = item.Community || item.community || '';
+          const matchedComm = COMMUNITIES.find(c => c.name.toLowerCase() === commName.toLowerCase());
+          const targetId = matchedComm ? matchedComm.id : 'cherot'; // Default to first if unknown
+
+          if (!grouped[targetId]) grouped[targetId] = [];
+          
+          if (type === 'INVENTORY') {
+              grouped[targetId].push({
+                  id: `up-${type}-${idx}`,
+                  status: item.Status || item.status || 'Available',
+                  address: item.Address || item.address || 'Unknown Address',
+                  model: item.Model || item.model || 'Unknown',
+                  price: item.Price || item.price || '$0',
+                  sqft: parseInt(item.SqFt || item.sqft) || 0,
+                  bed: parseInt(item.Bed || item.bed) || 0,
+                  bath: parseInt(item.Bath || item.bath) || 0,
+                  type: item.Type || item.type || 'Single Family',
+                  garageType: item.Garage || item.garageType || 'Double Attached',
+                  possession: item.Possession || item.possession || 'TBD',
+                  landscaped: item.Landscaped || 'Yes',
+                  sideEntry: item.SideEntry || 'No',
+                  interior: item.Interior || 'Standard',
+                  blockLot: item.BlockLot || item.blockLot || '0-0'
+              });
+          } else {
+              grouped[targetId].push({
+                  id: `up-${type}-${idx}`,
+                  address: item.Address || item.address || 'Unknown Address',
+                  community: commName,
+                  soldPrice: item.SoldPrice || item.soldPrice || '$0',
+                  listPrice: item.ListPrice || item.listPrice || '$0',
+                  dom: parseInt(item.DOM || item.dom) || 0,
+                  beds: parseInt(item.Beds || item.beds) || 0,
+                  baths: item.Baths || item.baths || '2',
+                  sqft: parseInt(item.SqFt || item.sqft) || 0,
+                  buildingType: item.Type || item.buildingType || 'Detached',
+                  style: item.Style || '2 Storey',
+                  basement: item.Basement || 'Unfinished'
+              });
+          }
+      });
+
+      if (type === 'INVENTORY') setInventoryRecords(grouped);
+      else setSalesRecords(grouped);
+  };
+
   const mainStats = useMemo(() => {
+      const totalInventory = Object.values(inventoryRecords).flat().length;
+      const totalSold = Object.values(salesRecords).flat().length;
+
       if (dashboardType === 'INVENTORY') {
           return [
-              { label: 'Homes Available', val: '142' },
-              { label: 'Communities', val: '11' },
+              { label: 'Homes Available', val: totalInventory.toString() },
+              { label: 'Communities', val: communities.filter(c => c.inventoryCount > 0).length.toString() },
               { label: 'Live Updates', val: '24/7' },
               { label: 'Agent Rating', val: '5.0' }
           ];
       } else {
           return [
-              { label: 'Properties Sold', val: '842' },
-              { label: 'Avg Sold Price', val: '$542k' },
+              { label: 'Properties Sold', val: totalSold.toString() },
+              { label: 'Avg Sold Price', val: `$${(Object.values(salesRecords).flat().reduce((acc, s) => acc + (parseInt(s.soldPrice.replace(/\D/g, '')) || 0), 0) / (totalSold || 1) / 1000).toFixed(0)}k` },
               { label: 'Avg Days On Mkt', val: '42' },
               { label: 'List/Sold Ratio', val: '99.2%' }
           ];
       }
-  }, [dashboardType]);
+  }, [dashboardType, inventoryRecords, salesRecords, communities]);
 
   if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}><AdminLogin isOpen={true} users={users} onClose={() => {}} onLogin={u => { setCurrentUser(u); setCurrentView('LANDING'); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} /></div>;
-  if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} />;
+  
+  if (isAdminPanelOpen) return (
+    <AdminPanel 
+        user={currentUser} users={users} setUsers={setUsers} 
+        onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} 
+        onExit={() => setIsAdminPanelOpen(false)} 
+        onUploadData={handleBulkUpload}
+    />
+  );
+
   if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} /><LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} /></div>;
 
   return (
@@ -123,12 +208,11 @@ const Dashboard: React.FC = () => {
         />
         <main className="flex-grow w-full relative">
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
+            dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} communities={communities} inventoryRecords={inventoryRecords} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} communities={communities} salesRecords={salesRecords} />
           ) : selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={INVENTORY_DATA[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={SALES_DATA[selectedCommunity.id] || []} />
+            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={inventoryRecords[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={salesRecords[selectedCommunity.id] || []} />
           ) : (
             <>
-              {/* Specialized Hero Content Updated to match photo */}
               <div className="relative overflow-hidden bg-slate-950 text-white rounded-b-[3rem] shadow-2xl mb-8">
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div className={`absolute top-[-20%] left-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-primary' : 'bg-[#ccff00]'} opacity-10 rounded-full blur-[100px] animate-pulse-slow`}></div>
@@ -188,7 +272,7 @@ const Dashboard: React.FC = () => {
                      </div>
                      {viewMode === ViewMode.MAP ? (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-[600px] relative">
-                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesMap onSelectCommunity={handleSelectCommunity} />}
+                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} communities={communities} /> : <SalesMap onSelectCommunity={handleSelectCommunity} communities={communities} />}
                          </div>
                      ) : (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[600px]">

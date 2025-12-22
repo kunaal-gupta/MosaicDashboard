@@ -80,6 +80,7 @@ interface AdminPanelProps {
     setUsers: (users: User[]) => void;
     onUpdateUser: (user: User) => void;
     onExit: () => void;
+    onUploadData?: (type: 'INVENTORY' | 'SALES', data: any[]) => void;
 }
 
 type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS' | 'MY_SETTINGS' | 'DATA_UPLOAD';
@@ -183,7 +184,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
     return (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
             <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in max-h-[90vh] overflow-y-auto custom-scrollbar">
-                <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center sticky top-0 bg-white dark:bg-slate-900 z-10"><h3 className="font-bold text-lg text-slate-900 dark:text-white">{user ? 'Edit User' : 'Add New User'}</h3><button onClick={onClose} className="text-slate-400 hover:text-slate-600"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
+                <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center sticky top-0 bg-white dark:bg-slate-900 z-10"><h3 className="font-bold text-lg text-slate-900 dark:text-white">{user ? 'Edit User' : 'Add New User'}</h3><button onClick={onClose} className="text-slate-400 hover:text-slate-600"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button></div>
                 <div className="p-6 space-y-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <InputField label="Full Name" value={formData.name} onChange={v => setFormData({...formData, name: v})} error={errors.name} />
@@ -217,10 +218,11 @@ const PartnerModal = ({ partner, users, onClose, onSave }: { partner: Partner | 
 
 // --- View Components ---
 
-const DataUploadView = () => {
+const DataUploadView = ({ onCommit }: { onCommit: (type: 'INVENTORY' | 'SALES', data: any[]) => void }) => {
     const [dataType, setDataType] = useState<'INVENTORY' | 'SALES'>('INVENTORY');
     const [file, setFile] = useState<File | null>(null);
     const [previewData, setPreviewData] = useState<any[]>([]);
+    const [fullData, setFullData] = useState<any[]>([]);
     const [isProcessing, setIsProcessing] = useState(false);
     const [uploadStatus, setUploadStatus] = useState<'IDLE' | 'PARSED' | 'SUCCESS'>('IDLE');
     const [dragActive, setDragActive] = useState(false);
@@ -237,6 +239,7 @@ const DataUploadView = () => {
                 const sheetName = workbook.SheetNames[0];
                 const sheet = workbook.Sheets[sheetName];
                 const json = XLSX.utils.sheet_to_json(sheet);
+                setFullData(json);
                 setPreviewData(json.slice(0, 10)); // Just preview first 10
                 setUploadStatus('PARSED');
             } catch (err) {
@@ -257,11 +260,12 @@ const DataUploadView = () => {
         }
     };
 
-    const handleCommit = () => {
+    const handleCommitAction = () => {
         setIsProcessing(true);
         // Simulate background processing for 2 seconds
         setTimeout(() => {
             setIsProcessing(false);
+            onCommit(dataType, fullData);
             setUploadStatus('SUCCESS');
             setFile(null);
             setPreviewData([]);
@@ -336,7 +340,7 @@ const DataUploadView = () => {
                     </div>
                     <div className="flex justify-end">
                         <button 
-                            onClick={handleCommit}
+                            onClick={handleCommitAction}
                             disabled={isProcessing}
                             className="bg-emerald-600 hover:bg-emerald-700 text-white px-10 py-4 rounded-2xl font-bold shadow-xl shadow-emerald-500/20 flex items-center gap-3 transition-all disabled:opacity-50"
                         >
@@ -716,7 +720,7 @@ const PartnersView = ({ partners, users, onEdit, onAdd }: { partners: Partner[],
                         <h4 className="text-lg font-bold text-slate-900 dark:text-white">{p.companyName}</h4>
                         <p className="text-xs text-slate-500 font-mono mt-1">{p.domain}</p>
                         <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
                             {p.contactName} ({users.filter(u => u.partnerId === p.id).length} Users)
                         </div>
                     </div>
@@ -731,7 +735,7 @@ const PartnersView = ({ partners, users, onEdit, onAdd }: { partners: Partner[],
 
 // --- Main Component ---
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, onUpdateUser, onExit }) => {
+export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, onUpdateUser, onExit, onUploadData }) => {
     const { config, updateConfig } = useConfig();
     
     // Access Control
@@ -1006,7 +1010,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                     {/* Public Views (Only for SuperAdmin in this setup) */}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
-                    {isSuperAdmin && activeTab === 'DATA_UPLOAD' && <DataUploadView />}
+                    {isSuperAdmin && activeTab === 'DATA_UPLOAD' && <DataUploadView onCommit={onUploadData!} />}
                     
                     {/* Profile View - Visible to SuperAdmin AND Client */}
                     {(isSuperAdmin || isClient) && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}
