@@ -1,4 +1,3 @@
-
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { SALES_DATA, COMMUNITIES } from '../constants';
 import { Community, SalesItem } from '../types';
@@ -59,7 +58,7 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
   );
 };
 
-// --- Illustrative Icons (Identical to Inventory for consistency) ---
+// --- Illustrative Icons ---
 const IllustrationSingleFamily = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
   <svg className={className} viewBox="0 0 64 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
     <path d="M32 4L6 20H10V36H54V20H58L32 4Z" />
@@ -96,7 +95,6 @@ const IllustrationTownhouse = ({ className, accentClass }: { className?: string,
   </svg>
 );
 
-// Fix: Added missing IllustrationBungalow component definition.
 const IllustrationBungalow = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
   <svg className={className} viewBox="0 0 64 40" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
     <path d="M4 22L32 6L60 22" />
@@ -138,7 +136,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const markersRef = useRef<any[]>([]);
     const drawnItemsRef = useRef<any>(null);
 
-    // --- Filter States (Mirroring Inventory) ---
+    // --- Filter States ---
     const [priceRange, setPriceRange] = useState<[number, number]>([300000, 1000000]);
     const [sqftRange, setSqftRange] = useState<[number, number]>([500, 4000]);
     const [minBeds, setMinBeds] = useState(0);
@@ -177,7 +175,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
             if (item.sqft < sqftRange[0] || item.sqft > sqftRange[1]) return false;
             if (item.beds < minBeds) return false;
             
-            // Bathroom filtering (using leading digit from string like "2.1")
             const bathsNum = parseInt(item.baths.split('.')[0]) || 0;
             if (bathsNum < minBaths) return false;
 
@@ -208,7 +205,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         drawnItemsRef.current?.clearLayers();
     };
 
-    // --- Render Helpers (Twin of Inventory Search) ---
     const toggleType = (type: string) => {
         if (selectedTypes.includes(type)) { setSelectedTypes(selectedTypes.filter(t => t !== type)); } 
         else { setSelectedTypes([...selectedTypes, type]); }
@@ -255,7 +251,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         </div>
     );
 
-    // Map Initialization
     useEffect(() => {
         if (!mapContainerRef.current) return;
         const map = L.map(mapContainerRef.current, { center: [53.50, -113.55], zoom: 10, zoomControl: false });
@@ -299,7 +294,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         return () => { resizeObserver.disconnect(); map.remove(); };
     }, []);
 
-    // Update Map Markers
     useEffect(() => {
         if (!mapInstance) return;
         markersRef.current.forEach(m => m.remove());
@@ -329,36 +323,67 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     return (
         <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in relative">
             <div className="w-full lg:w-[420px] flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10">
-                <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20">
-                    <div className="flex justify-between items-center mb-4">
-                        <h2 className="text-xl font-black font-serif text-slate-900 dark:text-white">Search Sold Records</h2>
-                        <span className="text-[10px] font-bold bg-pink-100 text-pink-700 px-2 py-0.5 rounded-full">{filtered.length} found</span>
-                    </div>
-                    <div className="relative">
-                        <input 
-                            type="text" 
-                            placeholder="Search by address or community..." 
-                            value={searchTerm}
-                            onChange={e => setSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-pink-500 outline-none"
-                        />
-                        <svg className="w-5 h-5 text-slate-400 absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                    </div>
+                <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900 sticky top-0 z-20">
+                     <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Sold Records</h2>
+                     <span className="text-xs font-medium bg-pink-100 dark:bg-pink-900 text-pink-700 dark:text-pink-300 px-2 py-0.5 rounded-full">{filtered.length} results</span>
                 </div>
-                <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar bg-slate-50 dark:bg-slate-900/50">
-                    {filtered.map(item => (
-                        <div key={item.id} onClick={() => {
-                            const c = COMMUNITIES.find(comm => comm.id === item.communityId);
-                            if (c) onSelectCommunity(c, item.id);
-                        }} className="p-4 bg-white dark:bg-slate-800 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm cursor-pointer hover:border-pink-500 transition-all group">
-                            <div className="flex justify-between mb-2"><span className="text-[10px] font-black uppercase text-pink-600">{item.community}</span><span className="text-[10px] font-black uppercase bg-slate-900 text-white px-2 py-0.5 rounded">SOLD</span></div>
-                            <h4 className="font-bold text-slate-900 dark:text-white group-hover:text-pink-600 transition-colors">{item.address}</h4>
-                            <div className="flex justify-between items-end mt-4"><span className="text-xs text-slate-400 font-bold line-through">{item.listPrice}</span><span className="text-lg font-black text-slate-950 dark:text-white">{item.soldPrice}</span></div>
-                        </div>
-                    ))}
-                    {filtered.length === 0 && (
-                        <div className="text-center py-12 text-slate-400 italic">No sold records found matching your search.</div>
-                    )}
+
+                <div className="flex-1 overflow-y-auto custom-scrollbar p-4 bg-slate-50 dark:bg-slate-900/50">
+                    <div className="space-y-4">
+                        {filtered.map(item => (
+                            <div 
+                                key={item.id} 
+                                onClick={() => {
+                                    (window as any).selectSalesProperty(item.communityId, item.id);
+                                }}
+                                className="group relative bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-pink-900/5 hover:border-pink-500/50 transition-all duration-300 cursor-pointer"
+                            >
+                                <div className="flex justify-between items-start mb-1">
+                                    <span className="text-[10px] font-bold uppercase tracking-widest text-pink-600 dark:text-pink-400 mb-2 block">
+                                        {item.community}
+                                    </span>
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border bg-slate-900 text-white border-slate-800">
+                                        SOLD
+                                    </span>
+                                </div>
+                                
+                                <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-pink-600 transition-colors">
+                                    {item.address}
+                                </h4>
+                                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
+                                    {item.style} • {item.buildingType}
+                                </p>
+
+                                <div className="flex items-end justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
+                                            <IconBedLarge className="w-3.5 h-3.5 text-slate-400" />
+                                            <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.beds}</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
+                                            <IconBathLarge className="w-3.5 h-3.5 text-slate-400" />
+                                            <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.baths}</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
+                                            <span className="text-[10px] font-bold text-slate-400 uppercase">SqFt</span>
+                                            <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.sqft}</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="text-right">
+                                        <span className="block text-xs text-slate-400 font-bold line-through mb-1 opacity-60 decoration-pink-500/50">{item.listPrice}</span>
+                                        <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{item.soldPrice}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                        {filtered.length === 0 && (
+                            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
+                                <svg className="w-12 h-12 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                                <p className="text-sm">No sold records found matching your criteria.</p>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -370,7 +395,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                         <span className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-widest">Market History</span>
                     </div>
                 </div>
-                {/* Area Search Instruction */}
                 {!searchArea && (
                     <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[400] bg-slate-900/80 backdrop-blur text-white px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
                         <svg className="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
@@ -379,7 +403,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 )}
             </div>
 
-            {/* Filter FAB */}
             <button 
                 onClick={() => setIsFilterModalOpen(true)}
                 className="absolute bottom-10 right-10 z-[500] w-16 h-16 bg-pink-600 text-white rounded-full shadow-2xl hover:scale-110 hover:shadow-pink-500/20 active:scale-95 transition-all flex items-center justify-center group"
@@ -387,20 +410,17 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 <svg className="w-7 h-7 group-hover:rotate-180 transition-transform duration-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
             </button>
 
-            {/* Filter Modal (Exact twin of Inventory Filter) */}
             {isFilterModalOpen && (
                 <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
                     <div className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setIsFilterModalOpen(false)}></div>
                     <div className="relative bg-white dark:bg-slate-900 rounded-3xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl animate-scale-in border border-slate-200 dark:border-slate-800">
                         <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
                             <h2 className="text-2xl font-bold font-serif text-slate-900 dark:text-white">Market History Filters</h2>
-                            <button onClick={resetFilters} className="text-xs font-bold text-pink-600 hover:text-pink-700 uppercase tracking-widest bg-pink-50 px-3 py-1.5 rounded-full transition-colors">Reset</button>
+                            <button onClick={resetFilters} className="text-xs font-bold text-pink-600 hover:text-pink-700 uppercase tracking-widest bg-pink-50 dark:bg-pink-900/30 px-3 py-1.5 rounded-full transition-colors">Reset</button>
                         </div>
                         <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                {/* Left Column */}
                                 <div className="space-y-8">
-                                    {/* Search */}
                                     <div>
                                         <label className={SECTION_LABEL_CLASS}>Keywords</label>
                                         <div className="relative">
@@ -408,8 +428,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                                             <svg className="w-5 h-5 text-slate-400 absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                                         </div>
                                     </div>
-
-                                    {/* Types */}
                                     <div>
                                         <label className={SECTION_LABEL_CLASS}>Property Type</label>
                                         <div className="grid grid-cols-2 gap-3">
@@ -419,8 +437,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                                             {renderPropertyTypeCard('Bungalow', IllustrationBungalow)}
                                         </div>
                                     </div>
-
-                                    {/* Features */}
                                     <div>
                                         <label className={SECTION_LABEL_CLASS}>Features</label>
                                         <div className="grid grid-cols-1 gap-4">
@@ -428,16 +444,11 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                                         </div>
                                     </div>
                                 </div>
-
-                                {/* Right Column */}
                                 <div className="space-y-8">
-                                    {/* Price & Size */}
                                     <div className="space-y-6">
                                         <div><label className={SECTION_LABEL_CLASS}>Sold Price Range</label><DualRangeSlider min={300000} max={1200000} value={priceRange} onChange={setPriceRange} formatLabel={(v) => `$${(v/1000).toFixed(0)}k`} /></div>
                                         <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeSlider min={500} max={4000} value={sqftRange} onChange={setSqftRange} formatLabel={(v) => `${v} sf`} /></div>
                                     </div>
-
-                                    {/* Rooms */}
                                     <div className="space-y-4">
                                         {renderCounter("Bedrooms", minBeds, setMinBeds, IconBedLarge)}
                                         {renderCounter("Bathrooms", minBaths, setMinBaths, IconBathLarge)}
@@ -445,7 +456,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                                 </div>
                             </div>
                         </div>
-                        <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end bg-slate-50/50 rounded-b-3xl">
+                        <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end bg-slate-50/50 dark:bg-slate-900/50 rounded-b-3xl">
                             <button onClick={() => setIsFilterModalOpen(false)} className="bg-pink-600 text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:shadow-pink-500/20 active:scale-95 transition-all">Show {filtered.length} Results</button>
                         </div>
                     </div>
