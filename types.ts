@@ -1,14 +1,24 @@
 
+export interface Landmark {
+  id: string;
+  name: string;
+  type: 'School' | 'Hospital' | 'Shopping' | 'Park' | 'Food';
+  lat: number;
+  lng: number;
+  distance?: string;
+}
+
 export interface Community {
   id: string;
   name: string;
   inventoryCount: number;
-  soldCount: number; 
+  soldCount: number; // Added for Sales mode
   lat: number;
   lng: number;
   minPrice?: string;
-  avgSoldPrice?: string; 
+  avgSoldPrice?: string; // Added for Sales mode
   type: 'Single Family' | 'Townhouse' | 'Duplex' | 'Estate';
+  landmarks?: Landmark[];
 }
 
 export interface InventoryItem {
@@ -36,9 +46,9 @@ export interface SalesItem {
   address: string;
   listPrice: string;
   soldPrice: string;
-  dom: number; 
+  dom: number; // Days On Market
   beds: number;
-  baths: string; 
+  baths: string; // 2.1 etc
   sqft: number;
   buildingType: string;
   style: string;
