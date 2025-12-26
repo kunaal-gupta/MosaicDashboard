@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { Header } from './components/Header';
 import { AgentCard } from './components/AgentCard';
@@ -19,6 +19,8 @@ const Dashboard: React.FC = () => {
   const { config, updateConfig } = useConfig();
   const [users, setUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isLoadingUsers, setIsLoadingUsers] = useState<boolean>(true);
+  const [userLoadError, setUserLoadError] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'SALES'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
@@ -32,6 +34,7 @@ const Dashboard: React.FC = () => {
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
 
   useEffect(() => {
     const storedUserJSON = localStorage.getItem('mozaic_user');
@@ -41,6 +44,57 @@ const Dashboard: React.FC = () => {
         setCurrentView('LANDING');
     }
   }, []);
+
+  const loadUsers = useCallback(async () => {
+    try {
+      setIsLoadingUsers(true);
+      setUserLoadError(null);
+      const response = await fetch(`${apiBaseUrl}/users`);
+      if (!response.ok) {
+        throw new Error('Failed to load users');
+      }
+      const data: User[] = await response.json();
+      setUsers(data);
+    } catch (error) {
+      setUserLoadError('Unable to load users from the server.');
+    } finally {
+      setIsLoadingUsers(false);
+    }
+  }, [apiBaseUrl]);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
+
+  const saveUser = async (user: User, isNew: boolean) => {
+    const { id: _id, ...rest } = user;
+    const payload = {
+      ...rest,
+      password: user.password || null,
+    };
+    const response = await fetch(`${apiBaseUrl}/users${isNew ? '' : `/${user.id}`}`, {
+      method: isNew ? 'POST' : 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      throw new Error('Failed to save user');
+    }
+    const savedUser: User = await response.json();
+    await loadUsers();
+    return savedUser;
+  };
+
+  const deleteUser = async (userId: string) => {
+    const response = await fetch(`${apiBaseUrl}/users/${userId}`, { method: 'DELETE' });
+    if (!response.ok && response.status !== 204) {
+      throw new Error('Failed to delete user');
+    }
+    await loadUsers();
+    if (currentUser?.id === userId) {
+      handleLogout();
+    }
+  };
 
   useEffect(() => {
     if (currentUser) {
@@ -97,8 +151,34 @@ const Dashboard: React.FC = () => {
       }
   }, [dashboardType, inventoryData, salesData, filteredCommunities]);
 
-  if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}><AdminLogin isOpen={true} users={users} onClose={() => {}} onLogin={u => { setCurrentUser(u); setCurrentView('LANDING'); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} /></div>;
-  if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} />;
+  if (!currentUser) return (
+    <div className={isDarkMode ? 'dark' : ''}>
+      <AdminLogin
+        isOpen={true}
+        users={users}
+        isLoading={isLoadingUsers}
+        onClose={() => {}}
+        onLogin={u => { setCurrentUser(u); setCurrentView('LANDING'); localStorage.setItem('mozaic_user', JSON.stringify(u)); }}
+      />
+      {userLoadError && <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-red-600 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg">{userLoadError}</div>}
+    </div>
+  );
+  if (isAdminPanelOpen) return (
+    <AdminPanel
+      user={currentUser}
+      users={users}
+      setUsers={setUsers}
+      onSaveUser={saveUser}
+      onDeleteUser={deleteUser}
+      onUpdateUser={async u => {
+        const saved = await saveUser(u, false);
+        setCurrentUser(saved);
+        localStorage.setItem('mozaic_user', JSON.stringify(saved));
+        return saved;
+      }}
+      onExit={() => setIsAdminPanelOpen(false)}
+    />
+  );
   if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} /><LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} /></div>;
 
   return (
