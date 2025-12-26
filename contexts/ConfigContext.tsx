@@ -1,7 +1,6 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { BrandConfig } from '../types';
-import { AGENT_DATA, TERMS_TEXT } from '../constants';
 
 const hexToRgb = (hex: string) => {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -37,23 +36,27 @@ interface ConfigContextType {
 }
 
 const defaultConfig: BrandConfig = {
-  companyName: "MOZAIC",
+  companyName: 'MOZAIC',
   logoUrl: null,
-  primaryColor: "#06b6d4", // Cyan 500
-  secondaryColor: "#0f172a", // Slate 900
-  accentColor: "#ec4899", // Pink 500
-  
-  // Default Typography and Styling
-  fontHeading: "Outfit",
-  fontBody: "Plus Jakarta Sans",
-  borderRadius: "1rem",
-
-  // Content
-  heroTitle: "Discover Modern Living",
-  heroSubtitle: "Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today.",
-
-  agent: AGENT_DATA,
-  terms: TERMS_TEXT
+  primaryColor: '#06b6d4',
+  secondaryColor: '#0f172a',
+  accentColor: '#ec4899',
+  fontHeading: 'Outfit',
+  fontBody: 'Plus Jakarta Sans',
+  borderRadius: '1rem',
+  heroTitle: 'Discover Modern Living',
+  heroSubtitle: 'Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today.',
+  agent: {
+    name: '',
+    title: '',
+    brokerage: '',
+    location: '',
+    phone: '',
+    email: '',
+    imageUrl: '',
+    licenseNumber: ''
+  },
+  terms: []
 };
 
 const ConfigContext = createContext<ConfigContextType | undefined>(undefined);

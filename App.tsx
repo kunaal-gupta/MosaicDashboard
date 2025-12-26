@@ -13,7 +13,7 @@ import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
-import { COMMUNITIES, AGENT_DATA } from './constants';
+import { fetchDashboardData, createUser, updateUser } from './api';
 
 const Dashboard: React.FC = () => {
   const { config, updateConfig } = useConfig();
@@ -28,6 +28,7 @@ const Dashboard: React.FC = () => {
   
   const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
   const [salesData, setSalesData] = useState<Record<string, SalesItem[]>>({});
+  const [communities, setCommunities] = useState<Community[]>([]);
   
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
@@ -43,6 +44,25 @@ const Dashboard: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    const loadDashboard = async () => {
+      try {
+        const data = await fetchDashboardData();
+        setUsers(data.users);
+        setInventoryData(data.inventory);
+        setSalesData(data.sales);
+        setCommunities(data.communities);
+        if (data.config?.terms) {
+          updateConfig({ terms: data.config.terms });
+        }
+      } catch (error) {
+        console.error('Failed to load dashboard data', error);
+      }
+    };
+
+    loadDashboard();
+  }, [updateConfig]);
+
+  useEffect(() => {
     if (currentUser) {
         updateConfig({
             agent: {
@@ -52,18 +72,18 @@ const Dashboard: React.FC = () => {
                 location: currentUser.location || 'Edmonton, AB',
                 phone: currentUser.phone || '',
                 email: currentUser.email,
-                imageUrl: currentUser.profilePhoto || AGENT_DATA.imageUrl,
+                imageUrl: currentUser.profilePhoto || config.agent.imageUrl || '',
                 licenseNumber: currentUser.licenseNumber
             }
         });
     }
-  }, [currentUser]);
+  }, [currentUser, config.agent.imageUrl, updateConfig]);
 
   const handleLogout = () => { setCurrentUser(null); setIsAdminPanelOpen(false); setCurrentView('LANDING'); localStorage.removeItem('mozaic_user'); };
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
   const filteredCommunities = useMemo(() => {
-    let result = COMMUNITIES.map(c => ({
+    let result = communities.map(c => ({
         ...c,
         count: dashboardType === 'INVENTORY' ? (inventoryData[c.id]?.length || 0) : (salesData[c.id]?.length || 0)
     })).filter(c => c.count > 0);
@@ -71,7 +91,7 @@ const Dashboard: React.FC = () => {
     if (filterType !== 'All') result = result.filter(c => c.type === filterType);
     result.sort((a, b) => sortBy === 'name' ? a.name.localeCompare(b.name) : b.count - a.count);
     return result;
-  }, [filterType, sortBy, dashboardType, inventoryData, salesData]);
+  }, [filterType, sortBy, dashboardType, inventoryData, salesData, communities]);
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSelectedCommunity(community);
@@ -80,25 +100,55 @@ const Dashboard: React.FC = () => {
   };
 
   const mainStats = useMemo(() => {
+      const allInventory = Object.values(inventoryData).flat();
+      const allSales = Object.values(salesData).flat();
+      const soldTotal = allSales.reduce((sum, item) => sum + (parseInt(item.soldPrice.replace(/[^0-9]/g, '')) || 0), 0);
+      const listTotal = allSales.reduce((sum, item) => sum + (parseInt(item.listPrice.replace(/[^0-9]/g, '')) || 0), 0);
+      const avgSoldPrice = allSales.length ? Math.round(soldTotal / allSales.length) : 0;
+      const avgDom = allSales.length
+        ? Math.round(allSales.reduce((sum, item) => sum + (item.dom || 0), 0) / allSales.length)
+        : 0;
+      const listToSold = listTotal ? Math.round((soldTotal / listTotal) * 100) : 0;
+
       if (dashboardType === 'INVENTORY') {
           return [
-              { label: 'Homes Available', val: Object.values(inventoryData).flat().length.toString() },
+              { label: 'Homes Available', val: allInventory.length.toString() },
               { label: 'Communities', val: filteredCommunities.length.toString() },
-              { label: 'Live Updates', val: '24/7' },
-              { label: 'Agent Rating', val: '5.0' }
+              { label: 'Listings Loaded', val: allInventory.length.toString() },
+              { label: 'Active Agents', val: users.length.toString() }
           ];
       } else {
           return [
-              { label: 'Properties Sold', val: Object.values(salesData).flat().length.toString() },
-              { label: 'Avg Sold Price', val: '$542k' },
-              { label: 'Avg Days On Mkt', val: '42' },
-              { label: 'List/Sold Ratio', val: '99.2%' }
+              { label: 'Properties Sold', val: allSales.length.toString() },
+              { label: 'Avg Sold Price', val: avgSoldPrice ? `$${Math.round(avgSoldPrice / 1000)}k` : 'N/A' },
+              { label: 'Avg Days On Mkt', val: avgDom ? avgDom.toString() : 'N/A' },
+              { label: 'List/Sold Ratio', val: listToSold ? `${listToSold}%` : 'N/A' }
           ];
       }
-  }, [dashboardType, inventoryData, salesData, filteredCommunities]);
+  }, [dashboardType, inventoryData, salesData, filteredCommunities, users.length]);
 
   if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}><AdminLogin isOpen={true} users={users} onClose={() => {}} onLogin={u => { setCurrentUser(u); setCurrentView('LANDING'); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} /></div>;
-  if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} />;
+  if (isAdminPanelOpen) return (
+    <AdminPanel
+      user={currentUser}
+      users={users}
+      setUsers={setUsers}
+      onSaveUser={async (user, isNew) => {
+        const savedUser = isNew ? await createUser(user) : await updateUser(user);
+        setUsers((prev) => {
+          if (isNew) return [...prev, savedUser];
+          return prev.map((u) => (u.id === savedUser.id ? savedUser : u));
+        });
+        if (currentUser.id === savedUser.id) {
+          setCurrentUser(savedUser);
+          localStorage.setItem('mozaic_user', JSON.stringify(savedUser));
+        }
+        return savedUser;
+      }}
+      onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }}
+      onExit={() => setIsAdminPanelOpen(false)}
+    />
+  );
   if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} /><LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} /></div>;
 
   return (
@@ -112,7 +162,9 @@ const Dashboard: React.FC = () => {
         />
         <main className="flex-grow w-full relative">
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
+            dashboardType === 'INVENTORY'
+              ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} communities={communities} inventoryData={inventoryData} />
+              : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} communities={communities} salesData={salesData} />
           ) : selectedCommunity ? (
             dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={inventoryData[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={salesData[selectedCommunity.id] || []} />
           ) : (
@@ -177,7 +229,9 @@ const Dashboard: React.FC = () => {
                      </div>
                      {viewMode === ViewMode.MAP ? (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-[600px] relative">
-                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesMap onSelectCommunity={handleSelectCommunity} />}
+                              {dashboardType === 'INVENTORY'
+                                ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} communities={communities} />
+                                : <SalesMap onSelectCommunity={handleSelectCommunity} communities={communities} />}
                          </div>
                      ) : (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[600px]">
