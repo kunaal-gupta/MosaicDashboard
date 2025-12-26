@@ -1,12 +1,11 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { SALES_DATA, COMMUNITIES } from '../constants';
 import { Community, SalesItem } from '../types';
 
 declare const L: any;
 
 interface ExtendedSalesItem extends SalesItem {
-    lat: number;
-    lng: number;
+    lat: number | null;
+    lng: number | null;
     communityId: string;
 }
 
@@ -127,7 +126,7 @@ const IconDoor = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void }> = ({ onSelectCommunity }) => {
+export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void; communities: Community[]; salesData: Record<string, SalesItem[]> }> = ({ onSelectCommunity, communities, salesData }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -147,22 +146,22 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
     const allSales: ExtendedSalesItem[] = useMemo(() => {
         let items: ExtendedSalesItem[] = [];
-        Object.entries(SALES_DATA).forEach(([commId, commSales]) => {
-            const community = COMMUNITIES.find(c => c.id === commId);
+        Object.entries(salesData).forEach(([commId, commSales]) => {
+            const community = communities.find(c => c.id === commId);
             if (!community) return;
             commSales.forEach((item) => {
-                const latOffset = (Math.random() - 0.5) * 0.015;
-                const lngOffset = (Math.random() - 0.5) * 0.015;
+                const latOffset = community.lat === null ? 0 : (Math.random() - 0.5) * 0.015;
+                const lngOffset = community.lng === null ? 0 : (Math.random() - 0.5) * 0.015;
                 items.push({
                     ...item,
                     communityId: commId,
-                    lat: community.lat + latOffset,
-                    lng: community.lng + lngOffset
+                    lat: community.lat === null ? null : community.lat + latOffset,
+                    lng: community.lng === null ? null : community.lng + lngOffset
                 });
             });
         });
         return items;
-    }, []);
+    }, [communities, salesData]);
 
     const filtered = useMemo(() => {
         return allSales.filter(item => {
@@ -188,7 +187,10 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 if (separateEntranceFilter === 'No' && item.separateEntrance === 'Yes') return false;
             }
 
-            if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
+            if (searchArea) {
+                if (item.lat === null || item.lng === null) return false;
+                if (!isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
+            }
             return true;
         });
     }, [searchTerm, allSales, priceRange, sqftRange, minBeds, minBaths, selectedTypes, separateEntranceFilter, searchArea]);
@@ -263,11 +265,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
         L.tileLayer(tileUrl, { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(map);
 
-        (window as any).selectSalesProperty = (communityId: string, propertyId?: string) => {
-            const community = COMMUNITIES.find(c => c.id === communityId);
-            if (community) onSelectCommunity(community, propertyId);
-        };
-
         const drawStyles = { color: '#ec4899', weight: 6, opacity: 1, fillColor: '#ec4899', fillOpacity: 0.5 };
         const drawControl = new L.Control.Draw({
             edit: { featureGroup: drawnItems, remove: true },
@@ -295,11 +292,19 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     }, []);
 
     useEffect(() => {
+        (window as any).selectSalesProperty = (communityId: string, propertyId?: string) => {
+            const community = communities.find(c => c.id === communityId);
+            if (community) onSelectCommunity(community, propertyId);
+        };
+    }, [communities, onSelectCommunity]);
+
+    useEffect(() => {
         if (!mapInstance) return;
         markersRef.current.forEach(m => m.remove());
         markersRef.current = [];
 
         filtered.forEach(item => {
+            if (item.lat === null || item.lng === null) return;
             const markerHtml = `<div style="background-color: #ec4899; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
             const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
             const popupContent = `

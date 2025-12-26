@@ -1,6 +1,5 @@
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { COMMUNITIES, INVENTORY_DATA } from '../constants';
 import { InventoryItem, Community } from '../types';
 
 declare const L: any;
@@ -8,12 +7,14 @@ declare const L: any;
 interface SearchFilterViewProps {
   isDarkMode: boolean;
   onSelectCommunity?: (community: Community, propertyId?: string) => void;
+  communities: Community[];
+  inventoryData: Record<string, InventoryItem[]>;
 }
 
 // Extension to InventoryItem to include location for map placement
 interface ExtendedInventoryItem extends InventoryItem {
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   communityId: string;
 }
 
@@ -222,7 +223,7 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity }) => {
+export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, communities, inventoryData }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
   const drawnItemsRef = useRef<any>(null);
@@ -267,21 +268,21 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   // --- Data Preparation ---
   const allInventory: ExtendedInventoryItem[] = useMemo(() => {
     let items: ExtendedInventoryItem[] = [];
-    COMMUNITIES.forEach(comm => {
-      const commInventory = INVENTORY_DATA[comm.id] || [];
-      commInventory.forEach((item, index) => {
-        const latOffset = (Math.random() - 0.5) * 0.02; 
-        const lngOffset = (Math.random() - 0.5) * 0.02;
+    communities.forEach(comm => {
+      const commInventory = inventoryData[comm.id] || [];
+      commInventory.forEach((item) => {
+        const latOffset = comm.lat === null ? 0 : (Math.random() - 0.5) * 0.02; 
+        const lngOffset = comm.lng === null ? 0 : (Math.random() - 0.5) * 0.02;
         items.push({
           ...item,
           communityId: comm.id,
-          lat: comm.lat + latOffset,
-          lng: comm.lng + lngOffset
+          lat: comm.lat === null ? null : comm.lat + latOffset,
+          lng: comm.lng === null ? null : comm.lng + lngOffset
         });
       });
     });
     return items;
-  }, []);
+  }, [communities, inventoryData]);
 
   const uniqueModels = useMemo(() => {
     const models = new Set(allInventory.map(item => item.model).filter(Boolean));
@@ -355,7 +356,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
           if (possessionFilter === 'LongTerm' && months <= 12) return false;
       }
       // Area
-      if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
+      if (searchArea) {
+        if (item.lat === null || item.lng === null) return false;
+        if (!isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
+      }
 
       return true;
     });
@@ -370,11 +374,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     const drawnItems = new L.FeatureGroup();
     map.addLayer(drawnItems);
     drawnItemsRef.current = drawnItems;
-
-    (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
-      const community = COMMUNITIES.find(c => c.id === communityId);
-      if (community && onSelectCommunity) { onSelectCommunity(community, propertyId); }
-    };
 
     const drawStyles = { color: '#059669', weight: 6, opacity: 1, fillColor: '#10b981', fillOpacity: 0.5, dashArray: '' };
     const drawControl = new L.Control.Draw({
@@ -404,6 +403,13 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   }, []);
 
   useEffect(() => {
+    (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
+      const community = communities.find(c => c.id === communityId);
+      if (community && onSelectCommunity) { onSelectCommunity(community, propertyId); }
+    };
+  }, [communities, onSelectCommunity]);
+
+  useEffect(() => {
     if (!mapInstance) return;
     // Forced Light Mode Tile URL
     const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
@@ -417,6 +423,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     markersRef.current.forEach(m => m.remove());
     markersRef.current = [];
     filteredInventory.forEach(item => {
+        if (item.lat === null || item.lng === null) return;
         const color = item.status === 'Available' ? '#10b981' : (item.status === 'Pending' ? '#f59e0b' : '#64748b');
         const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
         const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
@@ -499,7 +506,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                         >
                             <div className="flex justify-between items-start mb-1">
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
-                                    {COMMUNITIES.find(c => c.id === item.communityId)?.name}
+                                    {communities.find(c => c.id === item.communityId)?.name}
                                 </span>
                                 <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${item.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/30' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/30'}`}>
                                     {item.status}
