@@ -56,7 +56,8 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
       markersRef.current.forEach(m => m.remove());
       markersRef.current = [];
 
-      activeCommunities.forEach((c: Community) => {
+      communities.forEach((c: Community) => {
+        if (c.lat === null || c.lng === null) return;
         const markerHtml = `
           <div class="relative group cursor-pointer">
             <div class="w-12 h-12 rounded-full bg-[#3b82f6] text-white flex items-center justify-center shadow-[0_10px_20px_rgba(37,99,235,0.4)] border-[3px] border-white font-bold text-sm z-20 relative transition-transform duration-200 group-hover:scale-110 group-hover:bg-[#2563eb] group-hover:-translate-y-2">
@@ -100,6 +101,11 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
         markersRef.current.push(marker);
       });
   };
+
+  useEffect(() => {
+    if (!mapInstanceRef.current) return;
+    initializeMarkers(mapInstanceRef.current);
+  }, [communities]);
 
   useEffect(() => {
     if (!mapInstanceRef.current) return;

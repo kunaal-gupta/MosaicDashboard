@@ -13,8 +13,8 @@ export interface Community {
   name: string;
   inventoryCount: number;
   soldCount: number; // Added for Sales mode
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   minPrice?: string;
   avgSoldPrice?: string; // Added for Sales mode
   type: 'Single Family' | 'Townhouse' | 'Duplex' | 'Estate';

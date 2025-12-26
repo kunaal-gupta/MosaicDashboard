@@ -2,7 +2,6 @@
 import React, { useState, useEffect } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
-import { createUser, updateUser } from '../services/api';
 
 // --- Constants ---
 
@@ -65,6 +64,7 @@ interface AdminPanelProps {
     user: User;
     users: User[];
     setUsers: (users: User[]) => void;
+    onSaveUser: (user: User, isNew: boolean) => Promise<User>;
     onUpdateUser: (user: User) => void;
     onExit: () => void;
 }
@@ -620,27 +620,20 @@ const ContentView = ({ localConfig, handleUpdateLocal }: any) => (
                 <div className="space-y-4"><InputField label="Hero Title" value={localConfig.heroTitle || ''} onChange={(v) => handleUpdateLocal({ heroTitle: v })} placeholder="Discover Modern Living" /><div><label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Hero Subtitle</label><textarea rows={3} value={localConfig.heroSubtitle || ''} onChange={(e) => handleUpdateLocal({ heroSubtitle: e.target.value })} placeholder="Exclusive access..." className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 resize-none" /></div></div>
             </div>
             <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
-                <div className="flex justify-between items-center mb-6 border-b border-slate-100 dark:border-slate-700 pb-2"><h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Terms & Conditions</h4><button onClick={() => handleUpdateLocal({ terms: [...localConfig.terms, "New condition..."] })} className="text-xs font-bold text-emerald-600 hover:underline">+ Add Row</button></div>
+                <div className="flex justify-between items-center mb-6 border-b border-slate-100 dark:border-slate-700 pb-2"><h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Terms & Conditions</h4><button onClick={() => handleUpdateLocal({ terms: [...localConfig.terms, ''] })} className="text-xs font-bold text-emerald-600 hover:underline">+ Add Row</button></div>
                 <div className="space-y-3">{localConfig.terms.map((term: string, idx: number) => (<div key={idx} className="flex gap-3"><div className="w-8 h-10 flex items-center justify-center bg-slate-50 dark:bg-slate-950 rounded-lg text-slate-400 font-mono text-xs font-bold">{idx + 1}</div><input type="text" value={term} onChange={(e) => { const newTerms = [...localConfig.terms]; newTerms[idx] = e.target.value; handleUpdateLocal({ terms: newTerms }); }} className="flex-1 px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500" /><button onClick={() => handleUpdateLocal({ terms: localConfig.terms.filter((_: string, i: number) => i !== idx) })} className="p-2 text-slate-300 hover:text-red-500 transition-colors"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button></div>))}</div>
             </div>
     </div>
 );
 
-const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: User, users: User[], setUsers: (u: User[]) => void, onUpdateUser: (u: User) => void }) => {
+const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser, onSaveUser }: { user: User, users: User[], setUsers: (u: User[]) => void, onUpdateUser: (u: User) => void, onSaveUser: (u: User, isNew: boolean) => Promise<User> }) => {
     // Kept for SuperAdmin personal settings
     const [formData, setFormData] = useState<User>(user);
-    const [saveError, setSaveError] = useState<string | null>(null);
     const handleSave = async () => {
-        try {
-            const savedUser = await updateUser(formData);
-            const updatedUsers = users.map(u => u.id === user.id ? savedUser : u);
-            setUsers(updatedUsers);
-            onUpdateUser(savedUser);
-            setSaveError(null);
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to update profile.';
-            setSaveError(message);
-        }
+        const saved = await onSaveUser(formData, false);
+        const updatedUsers = users.map(u => u.id === user.id ? saved : u);
+        setUsers(updatedUsers);
+        onUpdateUser(saved);
     };
     const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (file) { const reader = new FileReader(); reader.onloadend = () => setFormData({ ...formData, profilePhoto: reader.result as string }); reader.readAsDataURL(file); } };
     return (
@@ -663,7 +656,7 @@ const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: U
 
 // --- Main Component ---
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, onUpdateUser, onExit }) => {
+export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, onSaveUser, onUpdateUser, onExit }) => {
     const { config, updateConfig } = useConfig();
     
     // Access Control
@@ -755,28 +748,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
         updateConfig(localConfig);
         let didSave = true;
 
-        // 2. If the active tab was Profile, we need to save the changes back to the User object
+        // 2. Save profile updates back to PostgreSQL
         if (activeTab === 'PROFILE') {
-            // Use the full profileTabUser object which contains all fields (password, roles, notes etc)
-            // Ensure username syncs with email
             const updatedUser: User = {
                 ...profileTabUser,
                 username: profileTabUser.email
             };
-            
-            try {
-                const savedUser = await updateUser(updatedUser);
-                onUpdateUser(savedUser);
 
-                // Also update the local list of users for the AccessView
-                const newUsers = users.map(u => u.id === savedUser.id ? savedUser : u);
-                setUsers(newUsers);
-                setSaveError(null);
-            } catch (error) {
-                const message = error instanceof Error ? error.message : 'Failed to save profile changes.';
-                setSaveError(message);
-                didSave = false;
-            }
+            const saved = await onSaveUser(updatedUser, false);
+            onUpdateUser(saved);
+            setUsers(users.map(u => u.id === saved.id ? saved : u));
+        }
+
+        if (activeTab === 'CONTENT') {
+            const saved = await onSaveUser({
+                ...currentUser,
+                notes: JSON.stringify(localConfig.terms || [])
+            }, false);
+            onUpdateUser(saved);
+            setUsers(users.map(u => u.id === saved.id ? saved : u));
         }
 
         if (didSave) {
@@ -799,35 +789,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
     // --- CRUD Handlers ---
 
     const handleSaveUser = async (u: User) => {
-        try {
-            const savedUser = editingUser ? await updateUser(u) : await createUser(u);
-            const updatedUsers = editingUser
-                ? users.map(user => user.id === savedUser.id ? savedUser : user)
-                : [...users, savedUser];
-            setUsers(updatedUsers);
-
-            // If the user being edited is the current user (or matches the currently displayed agent), update the global config too
-            if (savedUser.id === currentUser.id) {
-                setProfileTabUser(savedUser); // Sync profile tab state
-                const userAsAgent: AgentProfile = {
-                    name: savedUser.name,
-                    title: savedUser.title || savedUser.professionalRole || 'Agent',
-                    brokerage: savedUser.brokerageName || savedUser.company || '',
-                    location: savedUser.location || '',
-                    phone: savedUser.phone || '',
-                    email: savedUser.email,
-                    imageUrl: savedUser.profilePhoto || config.agent.imageUrl,
-                    licenseNumber: savedUser.licenseNumber || ''
-                };
-                updateConfig({ agent: userAsAgent });
-                onUpdateUser(savedUser);
-            }
-            setSaveError(null);
-            setIsUserModalOpen(false);
-            setEditingUser(null);
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to save user.';
-            setSaveError(message);
+        const isNew = !editingUser;
+        const saved = await onSaveUser(u, isNew);
+        const updatedUsers = isNew ? [...users, saved] : users.map(user => user.id === saved.id ? saved : user);
+        setUsers(updatedUsers);
+        
+        // If the user being edited is the current user (or matches the currently displayed agent), update the global config too
+        if (saved.id === currentUser.id) {
+             setProfileTabUser(saved); // Sync profile tab state
+             const userAsAgent: AgentProfile = {
+                name: saved.name,
+                title: saved.title || saved.professionalRole || 'Agent',
+                brokerage: saved.brokerageName || saved.company || '',
+                location: saved.location || 'Edmonton, AB',
+                phone: saved.phone || '',
+                email: saved.email,
+                imageUrl: saved.profilePhoto || config.agent.imageUrl,
+                licenseNumber: saved.licenseNumber || ''
+            };
+            updateConfig({ agent: userAsAgent });
+            onUpdateUser(saved);
         }
     };
 
@@ -967,6 +948,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                             user={currentUser} 
                             users={users} 
                             setUsers={setUsers} 
+                            onSaveUser={onSaveUser}
                             onUpdateUser={(updated) => {
                                 onUpdateUser(updated);
                                 setShowToast(true);

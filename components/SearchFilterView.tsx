@@ -9,13 +9,12 @@ interface SearchFilterViewProps {
   onSelectCommunity?: (community: Community, propertyId?: string) => void;
   communities: Community[];
   inventoryData: Record<string, InventoryItem[]>;
-  isLoading: boolean;
 }
 
 // Extension to InventoryItem to include location for map placement
 interface ExtendedInventoryItem extends InventoryItem {
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   communityId: string;
 }
 
@@ -224,13 +223,7 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SearchFilterView: React.FC<SearchFilterViewProps> = ({
-  isDarkMode,
-  onSelectCommunity,
-  communities,
-  inventoryData,
-  isLoading,
-}) => {
+export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, communities, inventoryData }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
   const drawnItemsRef = useRef<any>(null);
@@ -278,13 +271,13 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({
     communities.forEach(comm => {
       const commInventory = inventoryData[comm.id] || [];
       commInventory.forEach((item) => {
-        const latOffset = (Math.random() - 0.5) * 0.02; 
-        const lngOffset = (Math.random() - 0.5) * 0.02;
+        const latOffset = comm.lat === null ? 0 : (Math.random() - 0.5) * 0.02; 
+        const lngOffset = comm.lng === null ? 0 : (Math.random() - 0.5) * 0.02;
         items.push({
           ...item,
           communityId: comm.id,
-          lat: comm.lat + latOffset,
-          lng: comm.lng + lngOffset
+          lat: comm.lat === null ? null : comm.lat + latOffset,
+          lng: comm.lng === null ? null : comm.lng + lngOffset
         });
       });
     });
@@ -363,7 +356,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({
           if (possessionFilter === 'LongTerm' && months <= 12) return false;
       }
       // Area
-      if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
+      if (searchArea) {
+        if (item.lat === null || item.lng === null) return false;
+        if (!isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
+      }
 
       return true;
     });
@@ -379,11 +375,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({
     const drawnItems = new L.FeatureGroup();
     map.addLayer(drawnItems);
     drawnItemsRef.current = drawnItems;
-
-    (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
-      const community = communities.find(c => c.id === communityId);
-      if (community && onSelectCommunity) { onSelectCommunity(community, propertyId); }
-    };
 
     const drawStyles = { color: '#059669', weight: 6, opacity: 1, fillColor: '#10b981', fillOpacity: 0.5, dashArray: '' };
     const drawControl = new L.Control.Draw({
@@ -413,6 +404,13 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({
   }, [communities, onSelectCommunity]);
 
   useEffect(() => {
+    (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
+      const community = communities.find(c => c.id === communityId);
+      if (community && onSelectCommunity) { onSelectCommunity(community, propertyId); }
+    };
+  }, [communities, onSelectCommunity]);
+
+  useEffect(() => {
     if (!mapInstance) return;
     // Forced Light Mode Tile URL
     const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
@@ -426,6 +424,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({
     markersRef.current.forEach(m => m.remove());
     markersRef.current = [];
     filteredInventory.forEach(item => {
+        if (item.lat === null || item.lng === null) return;
         const color = item.status === 'Available' ? '#10b981' : (item.status === 'Pending' ? '#f59e0b' : '#64748b');
         const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
         const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });

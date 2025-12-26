@@ -33,24 +33,9 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity, communiti
     
     mapInstanceRef.current = map;
 
-    return () => {
-        if (mapInstanceRef.current) {
-            mapInstanceRef.current.remove();
-            mapInstanceRef.current = null;
-        }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!mapInstanceRef.current) return;
-    if (communities.length) {
-      mapInstanceRef.current.setView([communities[0].lat, communities[0].lng], mapInstanceRef.current.getZoom());
-    }
-
-    markersRef.current.forEach(marker => marker.remove());
-    markersRef.current = [];
-
+    // Add Initial Markers
     communities.forEach(c => {
+        if (c.lat === null || c.lng === null) return;
         if (c.soldCount === 0) return;
         const iconHtml = `
             <div class="relative group cursor-pointer">
@@ -90,6 +75,56 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity, communiti
             onSelectCommunity(c);
         });
         
+        markersRef.current.push(marker);
+    });
+  }, [communities, onSelectCommunity]);
+
+  useEffect(() => {
+    if (!mapInstanceRef.current) return;
+    markersRef.current.forEach((marker) => marker.remove());
+    markersRef.current = [];
+
+    communities.forEach((c) => {
+        if (c.lat === null || c.lng === null) return;
+        if (c.soldCount === 0) return;
+        const iconHtml = `
+            <div class="relative group cursor-pointer">
+                <div class="w-12 h-12 rounded-full bg-pink-600 text-white flex items-center justify-center shadow-xl border-[3px] border-white font-bold text-sm z-20 relative transition-transform duration-200 group-hover:scale-110 group-hover:-translate-y-2">
+                    ${c.soldCount}
+                </div>
+                <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 w-8 h-2 bg-black/30 blur-md rounded-full transition-all duration-200 group-hover:w-6"></div>
+            </div>`;
+        const icon = L.divIcon({ className: 'custom-sales-marker', html: iconHtml, iconSize: [48, 48], iconAnchor: [24, 48] });
+        const marker = L.marker([c.lat, c.lng], { icon }).addTo(mapInstanceRef.current);
+
+        const tooltipContent = `
+            <div class="p-3 bg-white/95 backdrop-blur-md rounded-xl shadow-2xl border border-slate-100 min-w-[260px]">
+                <h3 class="font-bold font-serif text-3xl text-slate-900 leading-tight mb-1">${c.name}</h3>
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">Historical Sold Data</p>
+                <div class="space-y-1">
+                    <div class="flex items-baseline gap-1 text-slate-900">
+                        <span class="text-sm font-medium text-slate-400">avg sold</span>
+                        <span class="font-bold text-xl">${c.avgSoldPrice}</span>
+                    </div>
+                    <div class="flex items-center gap-2 text-pink-600 font-bold bg-pink-50 w-fit px-2 py-1 rounded-md">
+                        <span class="w-2 h-2 rounded-full bg-pink-500"></span>
+                        <span class="text-xs">${c.soldCount} Units Recorded</span>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        marker.bindTooltip(tooltipContent, {
+            direction: 'top',
+            offset: [0, -50],
+            className: 'bg-transparent border-0 shadow-none p-0',
+            opacity: 1
+        });
+
+        marker.on('click', () => {
+            onSelectCommunity(c);
+        });
+
         markersRef.current.push(marker);
     });
   }, [communities, onSelectCommunity]);

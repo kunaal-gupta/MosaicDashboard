@@ -36,21 +36,16 @@ interface ConfigContextType {
 }
 
 const defaultConfig: BrandConfig = {
-  companyName: "MOZAIC",
+  companyName: 'MOZAIC',
   logoUrl: null,
-  primaryColor: "#06b6d4", // Cyan 500
-  secondaryColor: "#0f172a", // Slate 900
-  accentColor: "#ec4899", // Pink 500
-  
-  // Default Typography and Styling
-  fontHeading: "Outfit",
-  fontBody: "Plus Jakarta Sans",
-  borderRadius: "1rem",
-
-  // Content
-  heroTitle: "Discover Modern Living",
-  heroSubtitle: "Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today.",
-
+  primaryColor: '#06b6d4',
+  secondaryColor: '#0f172a',
+  accentColor: '#ec4899',
+  fontHeading: 'Outfit',
+  fontBody: 'Plus Jakarta Sans',
+  borderRadius: '1rem',
+  heroTitle: 'Discover Modern Living',
+  heroSubtitle: 'Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today.',
   agent: {
     name: '',
     title: '',
