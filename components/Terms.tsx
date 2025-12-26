@@ -4,7 +4,7 @@ import { useConfig } from '../contexts/ConfigContext';
 
 export const Terms: React.FC = () => {
   const { config } = useConfig();
-  const terms = config.terms;
+  const terms = config.terms ?? [];
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-[2rem] p-8 shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-slate-800 flex flex-col h-full">

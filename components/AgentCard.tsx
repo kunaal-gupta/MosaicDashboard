@@ -21,11 +21,17 @@ export const AgentCard: React.FC = () => {
         {/* Profile Image with Unique Shape */}
         <div className="relative mt-8 mb-6">
           <div className="w-32 h-32 rounded-3xl rotate-3 overflow-hidden border-4 border-white dark:border-slate-800 shadow-2xl transition-transform duration-500 group-hover:rotate-0 bg-slate-200">
-            <img 
-              src={agent.imageUrl} 
-              alt={agent.name} 
-              className="w-full h-full object-cover scale-110 transition-transform duration-700 group-hover:scale-100"
-            />
+            {agent.imageUrl ? (
+              <img 
+                src={agent.imageUrl} 
+                alt={agent.name} 
+                className="w-full h-full object-cover scale-110 transition-transform duration-700 group-hover:scale-100"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-3xl font-bold text-slate-500 bg-slate-100">
+                {agent.name ? agent.name.charAt(0).toUpperCase() : 'A'}
+              </div>
+            )}
           </div>
           {/* Verification / Top Agent Badge */}
           <div className="absolute -bottom-4 -right-4 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-700">

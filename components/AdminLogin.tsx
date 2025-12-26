@@ -1,34 +1,37 @@
 
 import React, { useState } from 'react';
 import { User } from '../types';
+import { loginUser } from '../services/api';
 
 interface AdminLoginProps {
   isOpen: boolean;
-  users: User[];
   onClose: () => void;
   onLogin: (user: User) => void;
 }
 
-export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, users, onClose, onLogin }) => {
+export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Find user by username (email) and password
-    const user = users.find(u => u.email === username && u.password === password);
-
-    if (user) { 
+    try {
+      setIsSubmitting(true);
+      const user = await loginUser(username, password);
       onLogin(user);
       setError('');
       setUsername('');
       setPassword('');
-    } else {
-      setError('Invalid Email or Password');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Invalid Email or Password';
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -76,8 +79,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, users, onClose, 
             </div>
             {error && <p className="text-red-500 text-xs mt-2 font-bold text-center bg-red-50 dark:bg-red-900/20 py-3 rounded-xl border border-red-100 dark:border-red-900/50">{error}</p>}
             
-            <button type="submit" className="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-3.5 rounded-xl hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all">
-                Sign In
+            <button
+                type="submit"
+                className="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-3.5 rounded-xl hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-70"
+                disabled={isSubmitting}
+            >
+                {isSubmitting ? 'Signing In...' : 'Sign In'}
             </button>
         </form>
         

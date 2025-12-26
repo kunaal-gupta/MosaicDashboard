@@ -26,6 +26,7 @@ const Dashboard: React.FC = () => {
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
   
+  const [communities, setCommunities] = useState<Community[]>([]);
   const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
   const [salesData, setSalesData] = useState<Record<string, SalesItem[]>>({});
   const [communities, setCommunities] = useState<Community[]>([]);
@@ -37,9 +38,14 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     const storedUserJSON = localStorage.getItem('mozaic_user');
     if (storedUserJSON) {
-        const storedUser = JSON.parse(storedUserJSON);
-        setCurrentUser(storedUser);
-        setCurrentView('LANDING');
+        try {
+          const storedUser = JSON.parse(storedUserJSON);
+          setCurrentUser(storedUser);
+          setCurrentView('LANDING');
+        } catch (error) {
+          console.error('Failed to parse stored user. Clearing saved session.', error);
+          localStorage.removeItem('mozaic_user');
+        }
     }
   }, []);
 
@@ -111,6 +117,13 @@ const Dashboard: React.FC = () => {
       const listToSold = listTotal ? Math.round((soldTotal / listTotal) * 100) : 0;
 
       if (dashboardType === 'INVENTORY') {
+          const inventoryItems = Object.values(inventoryData).flat();
+          const avgListPrice = inventoryItems.length
+              ? Math.round(inventoryItems.reduce((sum, item) => sum + parseCurrency(item.price), 0) / inventoryItems.length)
+              : 0;
+          const avgSqft = inventoryItems.length
+              ? Math.round(inventoryItems.reduce((sum, item) => sum + item.sqft, 0) / inventoryItems.length)
+              : 0;
           return [
               { label: 'Homes Available', val: allInventory.length.toString() },
               { label: 'Communities', val: filteredCommunities.length.toString() },
@@ -118,6 +131,17 @@ const Dashboard: React.FC = () => {
               { label: 'Active Agents', val: users.length.toString() }
           ];
       } else {
+          const salesItems = Object.values(salesData).flat();
+          const avgSoldPrice = salesItems.length
+              ? Math.round(salesItems.reduce((sum, item) => sum + parseCurrency(item.soldPrice), 0) / salesItems.length)
+              : 0;
+          const avgDom = salesItems.length
+              ? Math.round(salesItems.reduce((sum, item) => sum + item.dom, 0) / salesItems.length)
+              : 0;
+          const ratio = salesItems.length
+              ? (salesItems.reduce((sum, item) => sum + parseCurrency(item.soldPrice), 0) /
+                    Math.max(1, salesItems.reduce((sum, item) => sum + parseCurrency(item.listPrice), 0))) * 100
+              : 0;
           return [
               { label: 'Properties Sold', val: allSales.length.toString() },
               { label: 'Avg Sold Price', val: avgSoldPrice ? `$${Math.round(avgSoldPrice / 1000)}k` : 'N/A' },
@@ -161,6 +185,13 @@ const Dashboard: React.FC = () => {
             onNavigate={m => { if(m === 'HOME'){ setCurrentView('DASHBOARD'); setViewMode(ViewMode.MAP); setSelectedCommunity(null); } else if(m === 'SEARCH'){ setViewMode(ViewMode.SEARCH); setSelectedCommunity(null); } }}
         />
         <main className="flex-grow w-full relative">
+          {loadError && (
+            <div className="max-w-[1400px] mx-auto px-6 pt-8">
+              <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl px-6 py-4 text-sm font-semibold">
+                {loadError}
+              </div>
+            </div>
+          )}
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             dashboardType === 'INVENTORY'
               ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} communities={communities} inventoryData={inventoryData} />

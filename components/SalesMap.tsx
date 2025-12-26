@@ -20,8 +20,9 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity, communiti
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
+    const defaultCenter = communities.length ? [communities[0].lat, communities[0].lng] : [0, 0];
     const map = L.map(mapContainerRef.current, {
-      center: [53.50, -113.55],
+      center: defaultCenter,
       zoom: 10,
       zoomControl: false,
       attributionControl: false
@@ -44,7 +45,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity, communiti
                 <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 w-8 h-2 bg-black/30 blur-md rounded-full transition-all duration-200 group-hover:w-6"></div>
             </div>`;
         const icon = L.divIcon({ className: 'custom-sales-marker', html: iconHtml, iconSize: [48, 48], iconAnchor: [24, 48] });
-        const marker = L.marker([c.lat, c.lng], { icon }).addTo(map);
+        const marker = L.marker([c.lat, c.lng], { icon }).addTo(mapInstanceRef.current);
         
         const tooltipContent = `
             <div class="p-3 bg-white/95 backdrop-blur-md rounded-xl shadow-2xl border border-slate-100 min-w-[260px]">
@@ -76,14 +77,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity, communiti
         
         markersRef.current.push(marker);
     });
-
-    return () => {
-        if (mapInstanceRef.current) {
-            mapInstanceRef.current.remove();
-            mapInstanceRef.current = null;
-        }
-    };
-  }, []);
+  }, [communities, onSelectCommunity]);
 
   useEffect(() => {
     if (!mapInstanceRef.current) return;

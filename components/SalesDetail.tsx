@@ -234,7 +234,7 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string }[]
 // --- Row Component ---
 const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index }) => {
     const [isOpen, setIsOpen] = useState(false);
-    const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}, AB`)}`;
+    const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.communityName}, AB`)}`;
 
     return (
         <React.Fragment>
@@ -253,7 +253,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                 </td>
                 <td className="p-4">
                     <div className="font-bold text-slate-900 dark:text-white group-hover:text-pink-600 transition-colors">{item.address}</div>
-                    <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{item.community}</div>
+                    <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{item.communityName}</div>
                 </td>
                 <td className="p-4">
                     <div className="font-black text-slate-950 dark:text-white text-base">{item.soldPrice}</div>
@@ -316,7 +316,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                 <div className="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                                     <div className="bg-pink-500 h-full rounded-full" style={{ width: `${Math.min(100, (parseInt(item.soldPrice.replace(/[^0-9]/g, '')) / parseInt(item.listPrice.replace(/[^0-9]/g, ''))) * 100)}%` }}></div>
                                 </div>
-                                <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.dom} days within the {item.community} community cluster.</p>
+                                <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.dom} days within the {item.communityName} community cluster.</p>
                             </div>
                             <div className="space-y-3">
                                 <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Tools</h4>
@@ -385,7 +385,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     let result = salesData.filter(s => {
       if (searchTerm) {
           const lower = searchTerm.toLowerCase();
-          if (!s.address.toLowerCase().includes(lower) && !s.community.toLowerCase().includes(lower)) return false;
+          if (!s.address.toLowerCase().includes(lower) && !s.communityName.toLowerCase().includes(lower)) return false;
       }
       const price = parseInt(s.soldPrice.replace(/[^0-9]/g, '')) || 0;
       if (price < priceRange[0] || price > priceRange[1]) return false;
@@ -443,7 +443,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     autoTable(doc, {
         startY: 50,
         head: [['Community', 'Address', 'Sold Price', 'DOM', 'Beds', 'Baths', 'SqFt', 'Type', 'Style']],
-        body: filteredSales.map(s => [s.community, s.address, s.soldPrice, s.dom, s.beds, s.baths, s.sqft, s.buildingType, s.style]),
+        body: filteredSales.map(s => [s.communityName, s.address, s.soldPrice, s.dom, s.beds, s.baths, s.sqft, s.buildingType, s.style]),
         headStyles: { fillColor: [236, 72, 153] }
     });
     doc.save(`${community.name}_Sold_Data.pdf`);

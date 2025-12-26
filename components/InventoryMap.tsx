@@ -24,8 +24,9 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
+    const defaultCenter = communities.length ? [communities[0].lat, communities[0].lng] : [0, 0];
     const map = L.map(mapContainerRef.current, {
-      center: [53.50, -113.55],
+      center: defaultCenter,
       zoom: 10,
       zoomControl: false,
       scrollWheelZoom: true,
@@ -35,8 +36,6 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     mapInstanceRef.current = map;
 
-    initializeMarkers(map);
-
     return () => {
         if (mapInstanceRef.current) {
             mapInstanceRef.current.remove();
@@ -45,7 +44,15 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
     };
   }, []);
 
-  const initializeMarkers = (map: any) => {
+  useEffect(() => {
+    if (!mapInstanceRef.current) return;
+    if (communities.length) {
+      mapInstanceRef.current.setView([communities[0].lat, communities[0].lng], mapInstanceRef.current.getZoom());
+    }
+    initializeMarkers(mapInstanceRef.current, communities);
+  }, [communities, onSelectCommunity]);
+
+  const initializeMarkers = (map: any, activeCommunities: Community[]) => {
       markersRef.current.forEach(m => m.remove());
       markersRef.current = [];
 

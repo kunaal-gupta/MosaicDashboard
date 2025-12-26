@@ -167,7 +167,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         return allSales.filter(item => {
             if (searchTerm) {
                 const lower = searchTerm.toLowerCase();
-                if (!item.address.toLowerCase().includes(lower) && !item.community.toLowerCase().includes(lower)) return false;
+                if (!item.address.toLowerCase().includes(lower) && !item.communityName.toLowerCase().includes(lower)) return false;
             }
             const price = parseInt(item.soldPrice.replace(/[^0-9]/g, '')) || 0;
             if (price < priceRange[0] || price > priceRange[1]) return false;
@@ -255,7 +255,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
     useEffect(() => {
         if (!mapContainerRef.current) return;
-        const map = L.map(mapContainerRef.current, { center: [53.50, -113.55], zoom: 10, zoomControl: false });
+        const defaultCenter = communities.length ? [communities[0].lat, communities[0].lng] : [0, 0];
+        const map = L.map(mapContainerRef.current, { center: defaultCenter, zoom: 10, zoomControl: false });
         L.control.zoom({ position: 'topright' }).addTo(map);
         
         const drawnItems = new L.FeatureGroup();
@@ -289,7 +290,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         const resizeObserver = new ResizeObserver(() => map.invalidateSize());
         resizeObserver.observe(mapContainerRef.current);
         return () => { resizeObserver.disconnect(); map.remove(); };
-    }, []);
+    }, [communities, onSelectCommunity]);
 
     useEffect(() => {
         (window as any).selectSalesProperty = (communityId: string, propertyId?: string) => {
@@ -312,7 +313,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                     <div class="bg-slate-900 text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-[10px] text-pink-400 font-bold uppercase tracking-wider">SOLD RECORD</p></div>
                     <div class="p-3 bg-white dark:bg-slate-800">
                         <div class="flex justify-between items-center mb-2">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${item.community}</span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${item.communityName}</span>
                             <span class="font-bold text-slate-900 dark:text-white">${item.soldPrice}</span>
                         </div>
                         <button onclick="window.selectSalesProperty('${item.communityId}', '${item.id}')" class="w-full bg-pink-600 hover:bg-pink-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Intelligence</button>
@@ -335,7 +336,11 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
                 <div className="flex-1 overflow-y-auto custom-scrollbar p-4 bg-slate-50 dark:bg-slate-900/50">
                     <div className="space-y-4">
-                        {filtered.map(item => (
+                        {isLoading ? (
+                            <div className="text-sm font-semibold text-slate-500 dark:text-slate-400 text-center py-6">
+                                Loading sales records...
+                            </div>
+                        ) : filtered.map(item => (
                             <div 
                                 key={item.id} 
                                 onClick={() => {
@@ -345,7 +350,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                             >
                                 <div className="flex justify-between items-start mb-1">
                                     <span className="text-[10px] font-bold uppercase tracking-widest text-pink-600 dark:text-pink-400 mb-2 block">
-                                        {item.community}
+                                        {item.communityName}
                                     </span>
                                     <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border bg-slate-900 text-white border-slate-800">
                                         SOLD
