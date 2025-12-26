@@ -5,11 +5,12 @@ import { User } from '../types';
 interface AdminLoginProps {
   isOpen: boolean;
   users: User[];
+  isLoading?: boolean;
   onClose: () => void;
   onLogin: (user: User) => void;
 }
 
-export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, users, onClose, onLogin }) => {
+export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, users, isLoading = false, onClose, onLogin }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -18,6 +19,9 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, users, onClose, 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) {
+      return;
+    }
     
     // Find user by username (email) and password
     const user = users.find(u => u.email === username && u.password === password);
@@ -76,8 +80,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, users, onClose, 
             </div>
             {error && <p className="text-red-500 text-xs mt-2 font-bold text-center bg-red-50 dark:bg-red-900/20 py-3 rounded-xl border border-red-100 dark:border-red-900/50">{error}</p>}
             
-            <button type="submit" className="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-3.5 rounded-xl hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all">
-                Sign In
+            <button type="submit" disabled={isLoading} className="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-3.5 rounded-xl hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed">
+                {isLoading ? 'Loading Users...' : 'Sign In'}
             </button>
         </form>
         

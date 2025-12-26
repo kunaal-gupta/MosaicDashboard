@@ -53,13 +53,20 @@ const schemaStatements = [
     status TEXT NOT NULL DEFAULT 'Active',
     job_title TEXT,
     location TEXT,
-    license_number TEXT NOT NULL,
+    license_number TEXT,
     license_expiry DATE,
+    profile_photo TEXT,
+    partner_id TEXT,
+    persona TEXT,
     internal_notes TEXT CHECK (char_length(internal_notes) <= 500),
     last_active TIMESTAMP,
     created_at TIMESTAMP DEFAULT now(),
     updated_at TIMESTAMP DEFAULT now()
   );`,
+  `ALTER TABLE public.users ALTER COLUMN license_number DROP NOT NULL;`,
+  `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS profile_photo TEXT;`,
+  `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS partner_id TEXT;`,
+  `ALTER TABLE public.users ADD COLUMN IF NOT EXISTS persona TEXT;`,
 ];
 
 const run = async () => {
