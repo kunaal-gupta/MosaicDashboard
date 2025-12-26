@@ -14,7 +14,6 @@ import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { COMMUNITIES, AGENT_DATA } from './constants';
-import { MozaicAPI } from './services/apiClient';
 
 const Dashboard: React.FC = () => {
   const { config, updateConfig } = useConfig();
@@ -33,21 +32,6 @@ const Dashboard: React.FC = () => {
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
-
-  // Load Data from SQL
-  useEffect(() => {
-    const loadData = async () => {
-        const [u, inv, sale] = await Promise.all([
-            MozaicAPI.fetchUsers(),
-            MozaicAPI.getInventory(),
-            MozaicAPI.getSales()
-        ]);
-        setUsers(u);
-        setInventoryData(inv);
-        setSalesData(sale);
-    };
-    loadData();
-  }, []);
 
   useEffect(() => {
     const storedUserJSON = localStorage.getItem('mozaic_user');
