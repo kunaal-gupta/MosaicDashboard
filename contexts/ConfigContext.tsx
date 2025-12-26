@@ -1,7 +1,6 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { BrandConfig } from '../types';
-import { AGENT_DATA, TERMS_TEXT } from '../constants';
 
 const hexToRgb = (hex: string) => {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -52,8 +51,17 @@ const defaultConfig: BrandConfig = {
   heroTitle: "Discover Modern Living",
   heroSubtitle: "Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today.",
 
-  agent: AGENT_DATA,
-  terms: TERMS_TEXT
+  agent: {
+    name: '',
+    title: '',
+    brokerage: '',
+    location: '',
+    phone: '',
+    email: '',
+    imageUrl: '',
+    licenseNumber: ''
+  },
+  terms: []
 };
 
 const ConfigContext = createContext<ConfigContextType | undefined>(undefined);

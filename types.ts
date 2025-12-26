@@ -23,7 +23,9 @@ export interface Community {
 
 export interface InventoryItem {
   id: string;
-  status: 'Available' | 'Pending' | 'Sold';
+  communityId: string;
+  communityName: string;
+  status: 'Available' | 'Pending' | 'Sold' | string;
   blockLot: string;
   address: string;
   model: string;
@@ -34,7 +36,9 @@ export interface InventoryItem {
   bed: number;
   bath: number;
   sideEntry: string;
-  landscaped: string;
+  landscaped?: string;
+  basement?: string;
+  separateEntrance?: string;
   garageType: string;
   price: string;
   possession: string;
@@ -42,7 +46,8 @@ export interface InventoryItem {
 
 export interface SalesItem {
   id: string;
-  community: string;
+  communityId: string;
+  communityName: string;
   address: string;
   listPrice: string;
   soldPrice: string;

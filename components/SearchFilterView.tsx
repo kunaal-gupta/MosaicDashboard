@@ -1,6 +1,5 @@
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { COMMUNITIES, INVENTORY_DATA } from '../constants';
 import { InventoryItem, Community } from '../types';
 
 declare const L: any;
@@ -8,6 +7,9 @@ declare const L: any;
 interface SearchFilterViewProps {
   isDarkMode: boolean;
   onSelectCommunity?: (community: Community, propertyId?: string) => void;
+  communities: Community[];
+  inventoryData: Record<string, InventoryItem[]>;
+  isLoading: boolean;
 }
 
 // Extension to InventoryItem to include location for map placement
@@ -222,7 +224,13 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity }) => {
+export const SearchFilterView: React.FC<SearchFilterViewProps> = ({
+  isDarkMode,
+  onSelectCommunity,
+  communities,
+  inventoryData,
+  isLoading,
+}) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
   const drawnItemsRef = useRef<any>(null);
@@ -242,7 +250,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [possessionFilter, setPossessionFilter] = useState('Any');
   const [searchTerm, setSearchTerm] = useState('');
   const [sideEntryFilter, setSideEntryFilter] = useState<string>('Any');
-  const [landscapedFilter, setLandscapedFilter] = useState<string>('Any');
+  const [basementFilter, setBasementFilter] = useState<string>('Any');
   const [garageFilter, setGarageFilter] = useState<string>('Any');
   const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 
@@ -258,7 +266,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     setModelFilter('');
     setPossessionFilter('Any');
     setSideEntryFilter('Any');
-    setLandscapedFilter('Any');
+    setBasementFilter('Any');
     setGarageFilter('Any');
     setSearchArea(null);
     drawnItemsRef.current?.clearLayers();
@@ -267,9 +275,9 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   // --- Data Preparation ---
   const allInventory: ExtendedInventoryItem[] = useMemo(() => {
     let items: ExtendedInventoryItem[] = [];
-    COMMUNITIES.forEach(comm => {
-      const commInventory = INVENTORY_DATA[comm.id] || [];
-      commInventory.forEach((item, index) => {
+    communities.forEach(comm => {
+      const commInventory = inventoryData[comm.id] || [];
+      commInventory.forEach((item) => {
         const latOffset = (Math.random() - 0.5) * 0.02; 
         const lngOffset = (Math.random() - 0.5) * 0.02;
         items.push({
@@ -281,7 +289,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       });
     });
     return items;
-  }, []);
+  }, [communities, inventoryData]);
 
   const uniqueModels = useMemo(() => {
     const models = new Set(allInventory.map(item => item.model).filter(Boolean));
@@ -337,11 +345,11 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         if (sideEntryFilter === 'Yes' && item.sideEntry !== 'Yes') return false;
         if (sideEntryFilter === 'No' && item.sideEntry !== 'No') return false;
       }
-      // Landscaped
-      if (landscapedFilter !== 'Any') {
-        const isLandscaped = item.landscaped.toLowerCase() === 'yes' || item.landscaped.toLowerCase() === 'front yard';
-        if (landscapedFilter === 'Yes' && !isLandscaped) return false;
-        if (landscapedFilter === 'No' && isLandscaped) return false;
+      // Basement
+      if (basementFilter !== 'Any') {
+        const hasBasement = Boolean(item.basement && item.basement.trim());
+        if (basementFilter === 'Yes' && !hasBasement) return false;
+        if (basementFilter === 'No' && hasBasement) return false;
       }
       // Garage
       if (garageFilter !== 'Any' && !item.garageType.toLowerCase().includes(garageFilter.toLowerCase())) return false;
@@ -359,12 +367,13 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
       return true;
     });
-  }, [allInventory, priceRange, statusFilter, selectedTypes, modelFilter, sqftRange, minBeds, minBaths, sideEntryFilter, landscapedFilter, garageFilter, possessionFilter, searchArea, searchTerm]);
+  }, [allInventory, priceRange, statusFilter, selectedTypes, modelFilter, sqftRange, minBeds, minBaths, sideEntryFilter, basementFilter, garageFilter, possessionFilter, searchArea, searchTerm]);
 
   // --- Map Logic ---
   useEffect(() => {
     if (!mapContainerRef.current) return;
-    const map = L.map(mapContainerRef.current, { center: [53.50, -113.55], zoom: 10, zoomControl: false });
+    const defaultCenter = communities.length ? [communities[0].lat, communities[0].lng] : [0, 0];
+    const map = L.map(mapContainerRef.current, { center: defaultCenter, zoom: 10, zoomControl: false });
     L.control.zoom({ position: 'topright' }).addTo(map);
     
     const drawnItems = new L.FeatureGroup();
@@ -372,7 +381,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     drawnItemsRef.current = drawnItems;
 
     (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
-      const community = COMMUNITIES.find(c => c.id === communityId);
+      const community = communities.find(c => c.id === communityId);
       if (community && onSelectCommunity) { onSelectCommunity(community, propertyId); }
     };
 
@@ -401,7 +410,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     resizeObserver.observe(mapContainerRef.current);
     
     return () => { resizeObserver.disconnect(); map.remove(); };
-  }, []);
+  }, [communities, onSelectCommunity]);
 
   useEffect(() => {
     if (!mapInstance) return;
@@ -489,7 +498,11 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
             {/* List */}
             <div className="flex-1 overflow-y-auto custom-scrollbar p-4 bg-slate-50 dark:bg-slate-900/50">
                  <div className="space-y-4">
-                    {filteredInventory.map(item => (
+                    {isLoading ? (
+                        <div className="text-sm font-semibold text-slate-500 dark:text-slate-400 text-center py-6">
+                            Loading inventory...
+                        </div>
+                    ) : filteredInventory.map(item => (
                         <div 
                             key={item.id} 
                             onClick={() => {
@@ -499,7 +512,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                         >
                             <div className="flex justify-between items-start mb-1">
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
-                                    {COMMUNITIES.find(c => c.id === item.communityId)?.name}
+                                    {communities.find(c => c.id === item.communityId)?.name}
                                 </span>
                                 <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${item.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/30' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/30'}`}>
                                     {item.status}
@@ -620,7 +633,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                                     <label className={SECTION_LABEL_CLASS}>Features</label>
                                     <div className="grid grid-cols-2 gap-4">
                                         {renderIconToggle("Side Entry", sideEntryFilter, setSideEntryFilter, IconDoor)}
-                                        {renderIconToggle("Landscaped", landscapedFilter, setLandscapedFilter, IconTree)}
+                                        {renderIconToggle("Basement", basementFilter, setBasementFilter, IconTree)}
                                     </div>
                                 </div>
                             </div>

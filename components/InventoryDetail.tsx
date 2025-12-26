@@ -571,8 +571,11 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                     <div className="text-slate-500 dark:text-slate-400">Side Entry</div>
                     <div className="font-medium text-slate-900 dark:text-white">{item.sideEntry}</div>
                     
-                    <div className="text-slate-500 dark:text-slate-400">Landscaped</div>
-                    <div className="font-medium text-slate-900 dark:text-white">{item.landscaped}</div>
+                    <div className="text-slate-500 dark:text-slate-400">Basement</div>
+                    <div className="font-medium text-slate-900 dark:text-white">{item.basement || 'Not provided'}</div>
+
+                    <div className="text-slate-500 dark:text-slate-400">Separate Entrance</div>
+                    <div className="font-medium text-slate-900 dark:text-white">{item.separateEntrance || 'Not provided'}</div>
                   </div>
                 </div>
 
@@ -924,12 +927,12 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
         const tableRows = filteredInventory.map(item => [
           item.status,
-          `${item.address}\nLot: ${item.blockLot}`,
+          `${item.address}\nProperty ID: ${item.blockLot}`,
           `${item.model}\n${item.type}`,
           `${item.bed} Bed | ${item.bath} Bath\n${item.sqft} SqFt`,
           item.interior,
           item.garageType,
-          `Side Entry: ${item.sideEntry}\nLandscaped: ${item.landscaped}`,
+          `Side Entry: ${item.sideEntry}\nBasement: ${item.basement || 'Not provided'}\nSeparate Entrance: ${item.separateEntrance || 'Not provided'}`,
           item.price,
           item.possession
         ]);

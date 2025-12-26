@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
-import { AGENT_DATA, TERMS_TEXT } from '../constants';
+import { createUser, updateUser } from '../services/api';
 
 // --- Constants ---
 
@@ -57,20 +57,7 @@ const FONT_OPTIONS = [
     { name: 'Roboto Slab', type: 'Serif' },
 ];
 
-const INITIAL_PARTNERS: Partner[] = [
-    { 
-        id: '1', slug: 'apex-homes', companyName: 'Apex Homes', contactName: 'David Miller', email: 'info@apexhomes.com', domain: 'apex.mozaic.ca', status: 'Live',
-        website: 'https://apexhomes.com', address: '123 Builder Way', city: 'Edmonton', province: 'AB', phone: '780-555-1234', description: 'Premier home builder in Edmonton specializing in modern single-family homes.',
-        brandConfig: { 
-            companyName: 'Apex Homes', logoUrl: null, primaryColor: '#2563eb', secondaryColor: '#1e293b', accentColor: '#f97316', 
-            agent: { ...AGENT_DATA, name: 'David Miller', email: 'david@apexhomes.com' }, terms: TERMS_TEXT 
-        }
-    },
-    { 
-        id: '2', slug: 'landmark-legacy', companyName: 'Landmark Legacy', contactName: 'Sarah Smith', email: 'hello@landmark.ca', domain: 'landmark.mozaic.ca', status: 'Draft',
-        website: 'https://landmarklegacy.ca', address: '456 Legacy Drive', city: 'Calgary', province: 'AB', phone: '403-555-9988', description: 'Building legacy homes for future generations.',
-    },
-];
+const INITIAL_PARTNERS: Partner[] = [];
 
 // --- Types ---
 
@@ -158,7 +145,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
         status: 'Active',
         lastActive: 'Never',
         phone: '',
-        company: 'Mozaic Realty',
+        company: '',
         brokerageName: '',
         licenseNumber: '',
         licenseExpiry: '',
@@ -642,12 +629,29 @@ const ContentView = ({ localConfig, handleUpdateLocal }: any) => (
 const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: User, users: User[], setUsers: (u: User[]) => void, onUpdateUser: (u: User) => void }) => {
     // Kept for SuperAdmin personal settings
     const [formData, setFormData] = useState<User>(user);
-    const handleSave = () => { const updatedUsers = users.map(u => u.id === user.id ? formData : u); setUsers(updatedUsers); onUpdateUser(formData); };
+    const [saveError, setSaveError] = useState<string | null>(null);
+    const handleSave = async () => {
+        try {
+            const savedUser = await updateUser(formData);
+            const updatedUsers = users.map(u => u.id === user.id ? savedUser : u);
+            setUsers(updatedUsers);
+            onUpdateUser(savedUser);
+            setSaveError(null);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Failed to update profile.';
+            setSaveError(message);
+        }
+    };
     const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (file) { const reader = new FileReader(); reader.onloadend = () => setFormData({ ...formData, profilePhoto: reader.result as string }); reader.readAsDataURL(file); } };
     return (
         <div className="max-w-3xl mx-auto h-full overflow-y-auto custom-scrollbar pb-32">
              <div className="mb-8"><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">My Settings</h3><p className="text-sm text-slate-500">Manage your personal account details.</p></div>
             <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-700 space-y-8 shadow-sm">
+                {saveError && (
+                    <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                        {saveError}
+                    </div>
+                )}
                 <div className="flex items-center gap-6 pb-8 border-b border-slate-100 dark:border-slate-800"><div className="relative group w-24 h-24 flex-shrink-0"><label className="block w-full h-full rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 relative cursor-pointer group hover:border-emerald-500 transition-colors">{formData.profilePhoto ? <img src={formData.profilePhoto} alt="Profile" className="w-full h-full object-cover" /> : <div className="flex flex-col items-center justify-center h-full text-slate-400"><span className="text-[9px] font-bold uppercase">Upload</span></div>}<div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><span className="text-white text-xs font-bold">Change</span></div><input type="file" className="hidden" accept="image/*" onChange={handlePhotoUpload} /></label></div><div><h4 className="font-bold text-slate-900 dark:text-white text-lg">{formData.name}</h4><p className="text-sm text-slate-500">{formData.email}</p><p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-1 uppercase tracking-wide">{formData.role}</p></div></div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6"><InputField label="Full Name" value={formData.name} onChange={v => setFormData({...formData, name: v})} /><InputField label="Phone Number" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} /><InputField label="Company" value={formData.company || ''} onChange={v => setFormData({...formData, company: v})} /><div className="opacity-50 pointer-events-none"><InputField label="Email (Username) - Contact Admin to Change" value={formData.email} onChange={() => {}} /></div></div>
                 <div className="pt-6 border-t border-slate-100 dark:border-slate-800"><h4 className="text-sm font-bold text-slate-900 dark:text-white mb-4">Security</h4><div className="grid grid-cols-1 md:grid-cols-2 gap-6"><InputField label="New Password" type="password" value={formData.password || ''} onChange={v => setFormData({...formData, password: v})} placeholder="Leave blank to keep current" /></div></div>
@@ -688,6 +692,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
     
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
     const [showToast, setShowToast] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
 
     // Initial Data
     const [partners, setPartners] = useState<Partner[]>(INITIAL_PARTNERS);
@@ -724,7 +729,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                 name: currentUser.name,
                 title: currentUser.title || currentUser.professionalRole || 'Agent',
                 brokerage: currentUser.brokerageName || currentUser.company || '',
-                location: currentUser.location || 'Edmonton, AB',
+                location: currentUser.location || '',
                 phone: currentUser.phone || '',
                 email: currentUser.email,
                 imageUrl: currentUser.profilePhoto || config.agent.imageUrl,
@@ -745,9 +750,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
         // Sync happens on Save via handleSave.
     };
 
-    const handleSave = () => {
+    const handleSave = async () => {
         // 1. Update Global Config (for Home Page)
         updateConfig(localConfig);
+        let didSave = true;
 
         // 2. If the active tab was Profile, we need to save the changes back to the User object
         if (activeTab === 'PROFILE') {
@@ -758,15 +764,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                 username: profileTabUser.email
             };
             
-            onUpdateUser(updatedUser);
-            
-            // Also update the local list of users for the AccessView
-            const newUsers = users.map(u => u.id === updatedUser.id ? updatedUser : u);
-            setUsers(newUsers);
+            try {
+                const savedUser = await updateUser(updatedUser);
+                onUpdateUser(savedUser);
+
+                // Also update the local list of users for the AccessView
+                const newUsers = users.map(u => u.id === savedUser.id ? savedUser : u);
+                setUsers(newUsers);
+                setSaveError(null);
+            } catch (error) {
+                const message = error instanceof Error ? error.message : 'Failed to save profile changes.';
+                setSaveError(message);
+                didSave = false;
+            }
         }
 
-        setShowToast(true);
-        setTimeout(() => setShowToast(false), 3000);
+        if (didSave) {
+            setShowToast(true);
+            setTimeout(() => setShowToast(false), 3000);
+        }
     };
 
     const handleApplyPreset = (preset: typeof THEME_PRESETS[0]) => {
@@ -782,34 +798,37 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
 
     // --- CRUD Handlers ---
 
-    const handleSaveUser = (u: User) => {
-        let updatedUsers;
-        if (editingUser) {
-            updatedUsers = users.map(user => user.id === u.id ? u : user);
-        } else {
-            updatedUsers = [...users, u];
-        }
-        setUsers(updatedUsers);
-        
-        // If the user being edited is the current user (or matches the currently displayed agent), update the global config too
-        if (u.id === currentUser.id) {
-             setProfileTabUser(u); // Sync profile tab state
-             const userAsAgent: AgentProfile = {
-                name: u.name,
-                title: u.title || u.professionalRole || 'Agent',
-                brokerage: u.brokerageName || u.company || '',
-                location: u.location || 'Edmonton, AB',
-                phone: u.phone || '',
-                email: u.email,
-                imageUrl: u.profilePhoto || config.agent.imageUrl,
-                licenseNumber: u.licenseNumber || ''
-            };
-            updateConfig({ agent: userAsAgent });
-            onUpdateUser(u);
-        }
+    const handleSaveUser = async (u: User) => {
+        try {
+            const savedUser = editingUser ? await updateUser(u) : await createUser(u);
+            const updatedUsers = editingUser
+                ? users.map(user => user.id === savedUser.id ? savedUser : user)
+                : [...users, savedUser];
+            setUsers(updatedUsers);
 
-        setIsUserModalOpen(false);
-        setEditingUser(null);
+            // If the user being edited is the current user (or matches the currently displayed agent), update the global config too
+            if (savedUser.id === currentUser.id) {
+                setProfileTabUser(savedUser); // Sync profile tab state
+                const userAsAgent: AgentProfile = {
+                    name: savedUser.name,
+                    title: savedUser.title || savedUser.professionalRole || 'Agent',
+                    brokerage: savedUser.brokerageName || savedUser.company || '',
+                    location: savedUser.location || '',
+                    phone: savedUser.phone || '',
+                    email: savedUser.email,
+                    imageUrl: savedUser.profilePhoto || config.agent.imageUrl,
+                    licenseNumber: savedUser.licenseNumber || ''
+                };
+                updateConfig({ agent: userAsAgent });
+                onUpdateUser(savedUser);
+            }
+            setSaveError(null);
+            setIsUserModalOpen(false);
+            setEditingUser(null);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Failed to save user.';
+            setSaveError(message);
+        }
     };
 
     const handleSavePartner = (p: Partner) => {
@@ -907,6 +926,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                 </header>
 
                 <div className="flex-1 overflow-hidden p-8">
+                    {saveError && (
+                        <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                            {saveError}
+                        </div>
+                    )}
                     {activeTab === 'DASHBOARD' && (
                         <div className="flex flex-col items-center justify-center h-full text-center space-y-4 animate-fade-in">
                              <div className="w-24 h-24 bg-white dark:bg-slate-900 rounded-3xl shadow-xl flex items-center justify-center text-emerald-500 mb-4 animate-scale-in border border-slate-100 dark:border-slate-800">
