@@ -1,4 +1,5 @@
 import * as userRepo from '../repos/userRepo';
+import bcrypt from 'bcrypt';
 
 /**
  * Get all users
@@ -24,24 +25,36 @@ export const deleteUser = async (userId: string) => {
   return { success: true };
 };
 
+/**
+ * Create user
+ */
 export const createUser = async (data: any) => {
-  // 1️⃣ Business validation
-  if (!data.email || !data.password_hash) {
-    throw { status: 400, message: 'Missing required fields' };
+  // 1️⃣ Required field validation
+  if (!data.email || !data.password) {
+    throw { status: 400, message: 'Email and password are required' };
+  }
+
+  if (!data.license_number) {
+    throw { status: 400, message: 'License number is required' };
   }
 
   // 2️⃣ Business defaults
-  const payload = {
-    ...data,
-    access_role: data.access_role ?? 'Agent',
-    status: 'Active'
-  };
+  const access_role = data.access_role ?? 'Agent';
+  const status = 'Active';
 
-  // 3️⃣ Business decision
-  if (payload.access_role === 'Admin' && !data.license_number) {
+  // 3️⃣ Business rules
+  if (access_role === 'Admin' && !data.license_number) {
     throw { status: 400, message: 'Admin must have license number' };
   }
 
-  // 4️⃣ Delegate DB work
-  return await userRepo.createUser(payload);
+  // 4️⃣ Hash password
+  const password_hash = await bcrypt.hash(data.password, 12);
+
+  // 5️⃣ Persist
+  return await userRepo.createUser({
+    ...data,
+    access_role,
+    status,
+    password_hash
+  });
 };

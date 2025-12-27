@@ -13,8 +13,8 @@ export const deleteUserById = async (userId: string) => {
 export const getAllUsers = async () => {
   const res = await pool.query(`SELECT * FROM public.users`);
   return res.rows;
-};
 
+};
 export const createUser = async (data: any) => {
   const res = await pool.query(
     `
