@@ -1,4 +1,4 @@
-import * as userRepo from '../repos/userRepo';
+import * as userRepo from '../repos/userRepo.js';
 import bcrypt from 'bcrypt';
 
 /**

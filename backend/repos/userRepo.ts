@@ -1,4 +1,16 @@
-import { pool } from '../db';
+import { pool } from '../db.js';
+
+export const getUserByEmail = async (email: string) => {
+  const res = await pool.query(
+    `SELECT userid, email, password_hash, access_role, status
+     FROM public.users
+     WHERE email = $1`,
+    [email]
+  );
+
+  return res.rows[0];
+};
+
 
 
 export const deleteUserById = async (userId: string) => {

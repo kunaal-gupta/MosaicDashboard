@@ -1,16 +1,24 @@
-import express from 'express';
 import cors from 'cors';
-import { initDb } from './initDB.ts';
-import userRoutes from './routes/users.ts';
+
+console.log('🔥 SERVER STARTING');
+
+import express from 'express';
+import authRoutes from "@/backend/routes/authRoutes.ts";
 
 const app = express();
-app.use(cors());
-app.use(express.json());
 
-app.use('/users', userRoutes);
+// 🔴 MUST be before routes
+app.use(cors({
+  origin: 'http://localhost:3000',
+  methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  allowedHeaders: ['Content-Type'],
+}));
 
-const PORT = 3001;
-app.listen(PORT, async () => {
-  console.log(`Mozaic backend running on ${PORT}`);
-  await initDb();
+app.use(express.json());   // 🔴 MUST be before routes
+
+app.use('/api/auth', authRoutes);
+
+
+app.listen(3001, () => {
+  console.log('🔥 SERVER LISTENING ON 3001');
 });
