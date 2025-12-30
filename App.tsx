@@ -17,8 +17,9 @@ import { COMMUNITIES, AGENT_DATA } from './constants';
 
 const Dashboard: React.FC = () => {
   const { config, updateConfig } = useConfig();
-  const [users, setUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
   const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'SALES'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
@@ -33,14 +34,37 @@ const Dashboard: React.FC = () => {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
 
+  // 2️⃣ ADD JWT-based session restore
   useEffect(() => {
-    const storedUserJSON = localStorage.getItem('mozaic_user');
-    if (storedUserJSON) {
-        const storedUser = JSON.parse(storedUserJSON);
-        setCurrentUser(storedUser);
+  const token = localStorage.getItem('mozaic_token');
+  if (!token) {
+    setAuthChecked(true);
+    return;
+  }
+
+  fetch('http://localhost:3001/api/auth/me', {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+    .then(res => (res.ok ? res.json() : null))
+    .then(user => {
+      if (user) {
+        setCurrentUser(user);
         setCurrentView('LANDING');
-    }
-  }, []);
+      } else {
+        localStorage.removeItem('mozaic_token');
+        setCurrentUser(null);
+      }
+      setAuthChecked(true);
+    })
+    .catch(() => {
+      localStorage.removeItem('mozaic_token');
+      setCurrentUser(null);
+      setAuthChecked(true);
+    });
+}, []);
+
 
   useEffect(() => {
     if (currentUser) {
@@ -59,7 +83,12 @@ const Dashboard: React.FC = () => {
     }
   }, [currentUser]);
 
-  const handleLogout = () => { setCurrentUser(null); setIsAdminPanelOpen(false); setCurrentView('LANDING'); localStorage.removeItem('mozaic_user'); };
+  const handleLogout = () => {
+      setCurrentUser(null);
+      setIsAdminPanelOpen(false);
+      setCurrentView('LANDING');
+      localStorage.removeItem('mozaic_token'); // ✅ only token
+    };
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
   const filteredCommunities = useMemo(() => {
@@ -96,9 +125,25 @@ const Dashboard: React.FC = () => {
           ];
       }
   }, [dashboardType, inventoryData, salesData, filteredCommunities]);
+    if (!authChecked) {
+      return (
+        <div className="h-screen flex items-center justify-center">
+          Loading…
+        </div>
+      );
+    }
 
-  if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}><AdminLogin isOpen={true} users={users} onClose={() => {}} onLogin={u => { setCurrentUser(u); setCurrentView('LANDING'); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} /></div>;
-  if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} />;
+  if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}>
+      <AdminLogin
+          isOpen={true}
+          onClose={() => {}}
+          onLogin={u => {
+            setCurrentUser(u);
+            setCurrentView('LANDING');
+          }}
+        />
+    </div>;
+  if (isAdminPanelOpen) return <AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} />;
   if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} /><LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} /></div>;
 
   return (

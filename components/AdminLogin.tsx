@@ -1,10 +1,8 @@
-
 import React, { useState } from 'react';
 import { User } from '../types';
 
 interface AdminLoginProps {
   isOpen: boolean;
-  users: User[];
   onClose: () => void;
   onLogin: (user: User) => void;
 }
@@ -16,21 +14,39 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, users, onClose, 
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // Find user by username (email) and password
-    const user = users.find(u => u.email === username && u.password === password);
-
-    if (user) { 
-      onLogin(user);
+    const handleSubmit = async (e: React.FormEvent) => {
+      e.preventDefault();
       setError('');
-      setUsername('');
-      setPassword('');
-    } else {
-      setError('Invalid Email or Password');
-    }
-  };
+
+      try {
+        const res = await fetch('http://localhost:3001/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: username,
+            password,
+          }),
+        });
+
+        if (!res.ok) {
+          setError('Invalid Email or Password');
+          return;
+        }
+
+        const data = await res.json();
+
+        // 🔑 store JWT (proof of identity)
+        localStorage.setItem('mozaic_token', data.token);
+
+        // UI convenience only
+        onLogin(data.user);
+
+        setUsername('');
+        setPassword('');
+      } catch (err) {
+        setError('Unable to connect to server');
+      }
+    };
 
   return (
     <div className="fixed inset-0 z-[3000] flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-950">
