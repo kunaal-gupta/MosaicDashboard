@@ -11,8 +11,8 @@ interface HeaderProps {
   onAdminClick: () => void;
   onLogout: () => void;
   showNav?: boolean;
-  currentDashboard?: 'INVENTORY' | 'SALES';
-  onSwitchDashboard?: (type: 'INVENTORY' | 'SALES') => void;
+  currentDashboard?: 'INVENTORY' | 'ANALYTICS' ;
+  onSwitchDashboard?: (type: 'INVENTORY' | 'ANALYTICS') => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
@@ -87,7 +87,7 @@ export const Header: React.FC<HeaderProps> = ({
                             onClick={() => onSwitchDashboard('SALES')}
                             className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${currentDashboard === 'SALES' ? 'bg-white dark:bg-slate-600 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
                         >
-                            Sales
+                            Analytics
                         </button>
                     </div>
                 )}

@@ -21,7 +21,7 @@ const Dashboard: React.FC = () => {
   const [authChecked, setAuthChecked] = useState(false);
 
   const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
-  const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'SALES'>('INVENTORY');
+  const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
   const [filterType, setFilterType] = useState<string>('All');
@@ -125,6 +125,7 @@ const Dashboard: React.FC = () => {
           ];
       }
   }, [dashboardType, inventoryData, salesData, filteredCommunities]);
+
     if (!authChecked) {
       return (
         <div className="h-screen flex items-center justify-center">
@@ -167,46 +168,96 @@ const Dashboard: React.FC = () => {
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div className={`absolute top-[-20%] left-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-primary' : 'bg-[#ccff00]'} opacity-10 rounded-full blur-[100px] animate-pulse-slow`}></div>
                   <div className={`absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-accent' : 'bg-emerald-500'} opacity-10 rounded-full blur-[100px] animate-pulse-slow delay-100`}></div>
-                </div>
-                <div className="relative max-w-[1400px] mx-auto px-6 py-20 lg:py-28 flex flex-col items-center text-center z-10">
-                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm mb-8">
-                      <span className={`w-2 h-2 rounded-full ${dashboardType === 'INVENTORY' ? 'bg-emerald-500' : 'bg-[#ccff00]'} animate-pulse`}></span>
-                      <span className="text-xs font-bold uppercase tracking-widest text-slate-300">
-                          {dashboardType === 'INVENTORY' ? 'New Communities Live' : 'Market Intelligence Dashboard'}
-                      </span>
-                  </div>
-                  
-                  <h1 className="text-5xl md:text-7xl font-bold font-serif tracking-tight leading-[1.1] mb-6">
-                    {dashboardType === 'INVENTORY' ? (
-                        <>Discover <span className="text-transparent bg-clip-text bg-brand-gradient">Modern Living</span><br />with {config.companyName}</>
-                    ) : (
-                        <>Mozaic <span className="text-[#ccff00]">Market Insights</span><br />Sales Performance Snapshot</>
-                    )}
-                  </h1>
 
-                  <p className="text-lg md:text-xl text-slate-400 max-w-2xl mb-10 leading-relaxed">
-                    {dashboardType === 'INVENTORY' 
-                        ? config.heroSubtitle || "Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today."
-                        : "Professional visibility into historical and real-time sold property data. Analyze trends, regional performance, and market velocity."}
-                  </p>
-                  
-                  <div className="w-full max-w-xl bg-white/5 backdrop-blur-md border border-white/10 p-2 rounded-2xl flex items-center gap-2 shadow-2xl">
-                      <div className="flex-1 px-4 flex items-center gap-3">
-                          <svg className="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                          <input type="text" placeholder={dashboardType === 'INVENTORY' ? "Search communities, models..." : "Search historical sold records..."} className="w-full bg-transparent border-none outline-none text-white placeholder-slate-500 h-10" onClick={() => setViewMode(ViewMode.SEARCH)} />
-                      </div>
-                      <button onClick={() => setViewMode(ViewMode.SEARCH)} className={`${dashboardType === 'INVENTORY' ? 'bg-white text-slate-950' : 'bg-[#ccff00] text-slate-950'} px-8 py-3 rounded-xl font-bold hover:opacity-90 transition-all`}>Search</button>
-                  </div>
-
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-16 border-t border-white/10 pt-12 w-full max-w-4xl">
-                      {mainStats.map((s, i) => (
-                          <div key={i}>
-                              <p className="text-3xl font-bold font-serif text-white">{s.val}</p>
-                              <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mt-1">{s.label}</p>
-                          </div>
-                      ))}
-                  </div>
                 </div>
+
+
+  <div className="relative max-w-[1400px] mx-auto px-6 py-20 lg:py-28 flex flex-col items-center text-center z-10">
+
+  <h1 className="text-5xl md:text-7xl font-bold font-serif tracking-tight leading-[1.1] mb-6">
+    {dashboardType === 'INVENTORY' ? (
+      <>
+        Discover{" "}
+        <span className="text-transparent bg-clip-text bg-brand-gradient">
+          Real Estate Intelligence
+        </span>
+        <br />
+        Right at Your Fingertips
+      </>
+    ) : (
+      <>
+        Real{" "}
+        <span className="text-[#ccff00]">
+          Estate Simplified,
+        </span>
+        <br />
+        That Turns Data Into Clarity.
+      </>
+    )}
+  </h1>
+
+  <p className="text-lg md:text-xl text-slate-400 max-w-2xl mb-10 leading-relaxed">
+    {dashboardType === 'INVENTORY'
+      ? config.heroSubtitle ||
+        "Explore curated new construction inventory. Compare floor plans, analyze availability, and book private tours with confidence."
+      : "Professional visibility into historical and real-time sold property data. Analyze trends, regional performance, and market velocity."}
+  </p>
+
+  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 border-t border-white/10 pt-12 w-full max-w-4xl">
+    {mainStats.map((s, i) => (
+      <div key={i}>
+        <p className="text-3xl font-bold font-serif text-white">
+          {s.val}
+        </p>
+        <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mt-1">
+          {s.label}
+        </p>
+      </div>
+    ))}
+  </div>
+
+  <div className="w-full max-w-xl bg-white/5 backdrop-blur-md border border-white/10 p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14">
+    <div className="flex-1 px-4 flex items-center gap-3">
+      <svg
+        className="w-6 h-6 text-slate-400"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="2"
+          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+        />
+      </svg>
+
+      <input
+        type="text"
+        placeholder={
+          dashboardType === 'INVENTORY'
+            ? "Search communities, models, or builders..."
+            : "Search historical sold records..."
+        }
+        className="w-full bg-transparent border-none outline-none text-white placeholder-slate-500 h-10"
+        onClick={() => setViewMode(ViewMode.SEARCH)}
+      />
+    </div>
+
+    <button
+      onClick={() => setViewMode(ViewMode.SEARCH)}
+      className={`${
+        dashboardType === 'INVENTORY'
+          ? 'bg-white text-slate-950'
+          : 'bg-[#ccff00] text-slate-950'
+      } px-8 py-3 rounded-xl font-bold hover:opacity-90 transition-all`}
+    >
+      Explore
+    </button>
+  </div>
+
+</div>
+
               </div>
 
               <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 -mt-12 relative z-20">
