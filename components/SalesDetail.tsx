@@ -522,7 +522,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-slide-up delay-200">
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
                 <div className="flex justify-between items-center mb-6">
-                    <div><h3 className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">Sale Price vs Area</h3><p className="text-xs text-slate-400 mt-1">Correlation between square footage and historical sold price.</p></div>
+                    <div><h3 className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">Sale Price vs Size</h3><p className="text-xs text-slate-400 mt-1">Correlation between square footage and historical sold price.</p></div>
                 </div>
                 <ScatterPlot data={stats.scatterData} />
             </div>
