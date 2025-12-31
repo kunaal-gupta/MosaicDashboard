@@ -155,7 +155,7 @@ const Dashboard: React.FC = () => {
           return [
               { label: 'Properties Sold', val: Object.values(salesData).flat().length },
               { label: 'Avg Sold Price', val: 542, prefix: '$', suffix: 'k' },
-              { label: 'Avg Days On Mkt', val: 42 },
+              { label: 'Avg DOM', val: 42 },
               { label: 'List/Sold Ratio', val: 99.2, suffix: '%', decimals: 1 }
           ];
       }
