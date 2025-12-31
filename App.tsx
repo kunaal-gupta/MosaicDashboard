@@ -34,6 +34,41 @@ const Dashboard: React.FC = () => {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
 
+
+    type CountUpProps = {
+      value: number;
+      duration?: number; // ms
+      formatter?: (v: number) => string;
+    };
+
+    const CountUp = ({
+      value,
+      duration = 900,
+      formatter = (v) => Math.round(v).toString(),
+    }: CountUpProps) => {
+      const [display, setDisplay] = useState(0);
+
+      useEffect(() => {
+        let start = 0;
+        const startTime = performance.now();
+
+        const animate = (now: number) => {
+          const progress = Math.min((now - startTime) / duration, 1);
+          const current = start + (value - start) * progress;
+          setDisplay(current);
+
+          if (progress < 1) {
+            requestAnimationFrame(animate);
+          }
+        };
+
+        requestAnimationFrame(animate);
+      }, [value, duration]);
+
+      return <>{formatter(display)}</>;
+    };
+
+
   // 2️⃣ ADD JWT-based session restore
   useEffect(() => {
   const token = localStorage.getItem('mozaic_token');
@@ -111,17 +146,17 @@ const Dashboard: React.FC = () => {
   const mainStats = useMemo(() => {
       if (dashboardType === 'INVENTORY') {
           return [
-              { label: 'Homes Available', val: Object.values(inventoryData).flat().length.toString() },
-              { label: 'Communities', val: filteredCommunities.length.toString() },
-              { label: 'Last Updated', val: '2 days ago' },
-              { label: 'Agent Rating', val: '5.0' }
+              { label: 'Homes Available', val: Object.values(inventoryData).flat().length },
+              { label: 'Communities', val: filteredCommunities.length },
+              { label: 'Last Updated', val: 2, suffix: ' days ago', static: true, },
+              { label: 'Agent Rating', val: 5.0, decimals: 1}
           ];
       } else {
           return [
-              { label: 'Properties Sold', val: Object.values(salesData).flat().length.toString() },
-              { label: 'Avg Sold Price', val: '$542k' },
-              { label: 'Avg Days On Mkt', val: '42' },
-              { label: 'List/Sold Ratio', val: '99.2%' }
+              { label: 'Properties Sold', val: Object.values(salesData).flat().length },
+              { label: 'Avg Sold Price', val: 542, prefix: '$', suffix: 'k' },
+              { label: 'Avg Days On Mkt', val: 42 },
+              { label: 'List/Sold Ratio', val: 99.2, suffix: '%', decimals: 1 }
           ];
       }
   }, [dashboardType, inventoryData, salesData, filteredCommunities]);
@@ -203,18 +238,35 @@ const Dashboard: React.FC = () => {
       : "Professional visibility into historical and real-time sold property data. Analyze trends, regional performance, and market velocity."}
   </p>
 
-  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 border-t border-white/10 pt-12 w-full max-w-4xl">
-    {mainStats.map((s, i) => (
-      <div key={i}>
-        <p className="text-3xl font-bold font-serif text-white">
-          {s.val}
-        </p>
-        <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mt-1">
-          {s.label}
-        </p>
-      </div>
-    ))}
-  </div>
+<div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 border-t border-white/10 pt-12 w-full max-w-4xl">
+  {mainStats.map((s, i) => (
+    <div key={i}>
+      <p className="text-3xl font-bold font-serif text-white">
+        {s.static ? (
+          <>
+            {s.val}
+            {s.suffix}
+          </>
+        ) : (
+          <>
+            {s.prefix}
+            <CountUp
+              value={s.val}
+              formatter={(v) =>
+                s.decimals ? v.toFixed(s.decimals) : Math.round(v).toString()
+              }
+            />
+            {s.suffix}
+          </>
+        )}
+      </p>
+
+      <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mt-1">
+        {s.label}
+      </p>
+    </div>
+  ))}
+</div>
 
   <div className="w-full max-w-xl bg-white/5 backdrop-blur-md border border-white/10 p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14">
     <div className="flex-1 px-4 flex items-center gap-3">
