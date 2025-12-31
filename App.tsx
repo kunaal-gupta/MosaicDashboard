@@ -113,7 +113,7 @@ const Dashboard: React.FC = () => {
           return [
               { label: 'Homes Available', val: Object.values(inventoryData).flat().length.toString() },
               { label: 'Communities', val: filteredCommunities.length.toString() },
-              { label: 'Live Updates', val: '24/7' },
+              { label: 'Last Updated', val: '2 days ago' },
               { label: 'Agent Rating', val: '5.0' }
           ];
       } else {

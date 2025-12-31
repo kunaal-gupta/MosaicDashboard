@@ -20,7 +20,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboar
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-[0.03]"></div>
             </div>
 
-            <div className="relative z-10 max-w-4xl w-full text-center space-y-12">
+            <div className="relative z-10 max-w-10xl w-full text-center space-y-12">
                 {/* Header */}
                 <div className="space-y-4 animate-fade-in">
                     <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 backdrop-blur-sm shadow-sm">
@@ -38,16 +38,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboar
                 {/* Cards */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-3xl mx-auto">
                     {/* Inventory Dashboard Button */}
-                    <button 
+                    <button
                         onClick={() => onSelectDashboard('INVENTORY')}
                         className="group relative bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-800 shadow-2xl hover:shadow-brand-primary/20 hover:border-brand-primary/50 dark:hover:border-brand-primary/50 transition-all duration-500 text-left hover:-translate-y-2"
                     >
                         <div className="absolute inset-0 bg-gradient-to-br from-brand-primary/5 to-transparent rounded-[2.5rem] opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
                         <div className="relative z-10 flex flex-col h-full">
                             <div className="w-16 h-16 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500">
-                                <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                                <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5"
+                                    d="M3 10.5l9-7 9 7M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9M8 21h8" />
+                                </svg>
                             </div>
-                            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2 font-serif">Mozaic Inv Dashboard</h3>
+                            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2 font-serif">INVENTORY</h3>
                             <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">
                                 Browse available listings, view floorplans, and manage active communities.
                             </p>
@@ -58,7 +61,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboar
                     </button>
 
                     {/* Sales Dashboard Button */}
-                    <button 
+                    <button
                         onClick={() => onSelectDashboard('SALES')}
                         className="group relative bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-800 shadow-2xl hover:shadow-brand-accent/20 hover:border-brand-accent/50 dark:hover:border-brand-accent/50 transition-all duration-500 text-left hover:-translate-y-2"
                     >
@@ -67,7 +70,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboar
                             <div className="w-16 h-16 rounded-2xl bg-brand-accent/10 text-brand-accent flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500">
                                 <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
                             </div>
-                            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2 font-serif">Mozaic Sales Dashboard</h3>
+                            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2 font-serif">ANALYTICS</h3>
                             <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">
                                 Analyze sold data, track market trends, and review historical performance.
                             </p>
