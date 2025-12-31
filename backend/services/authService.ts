@@ -16,10 +16,13 @@ export const login = async (email: string, password: string) => {
     throw new Error('Invalid email or password');
   }
 
-  return {
-    userid: user.userid,
-    email: user.email,
-    role: user.access_role,
-    status: user.status
-  };
+return {
+  id: user.userid,
+  name: user.full_name,          // 🔑 you need this
+  email: user.email,
+  role: user.access_role,
+  status: user.status,
+  location: user.location,
+};
+
 };

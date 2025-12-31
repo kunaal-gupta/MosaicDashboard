@@ -124,6 +124,7 @@ const Dashboard: React.FC = () => {
       setCurrentView('LANDING');
       localStorage.removeItem('mozaic_token'); // ✅ only token
     };
+
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
   const filteredCommunities = useMemo(() => {
@@ -180,7 +181,9 @@ const Dashboard: React.FC = () => {
         />
     </div>;
   if (isAdminPanelOpen) return <AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} />;
-  if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} /><LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} /></div>;
+  if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
+      <LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} />
+  </div>;
 
   return (
     <div className={isDarkMode ? 'dark' : ''}>

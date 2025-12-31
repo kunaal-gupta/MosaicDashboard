@@ -2,7 +2,7 @@ import { pool } from '../db.js';
 
 export const getUserByEmail = async (email: string) => {
   const res = await pool.query(
-    `SELECT userid, email, password_hash, access_role, status
+    `SELECT users.full_name, userid, email, password_hash, access_role, status
      FROM public.users
      WHERE email = $1`,
     [email]

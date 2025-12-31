@@ -28,7 +28,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboar
                         <span className="text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">System Online</span>
                     </div>
                     <h1 className="text-5xl md:text-7xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-                        Welcome, {user.name}
+                        Welcome, {user.name.split(' ')[0]}
                     </h1>
                     <p className="text-lg text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
                         Select a dashboard to access real-time data and insights.

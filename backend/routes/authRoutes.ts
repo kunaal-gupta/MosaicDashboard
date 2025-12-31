@@ -10,7 +10,7 @@ router.post('/login', async (req, res) => {
   try {
     const user = await login(email, password);
     const token = signToken({
-      userid: user.userid,
+      userid: user.id,
       role: user.role,
     });
 
