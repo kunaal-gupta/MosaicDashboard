@@ -1,7 +1,7 @@
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { BrandConfig } from '../types';
 import { AGENT_DATA, TERMS_TEXT } from '../constants';
+import logo from '../assets/Radar.jpeg';
 
 const hexToRgb = (hex: string) => {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -16,7 +16,7 @@ const generatePalette = (hex: string) => {
     const rgb = hexToRgb(hex);
     if (!rgb) return null;
     const { r, g, b } = rgb;
-    const mix = (c1: number, c2: number, w: number) => Math.round(c1 * (1 - w) + c2 * w);
+    const mix = (color1: number, color2: number, weight: number) => Math.round(color1 * (1 - weight) + color2 * weight);
     return {
         50: `${mix(r, 255, 0.95)} ${mix(g, 255, 0.95)} ${mix(b, 255, 0.95)}`,
         100: `${mix(r, 255, 0.9)} ${mix(g, 255, 0.9)} ${mix(b, 255, 0.9)}`,
@@ -38,7 +38,7 @@ interface ConfigContextType {
 
 const defaultConfig: BrandConfig = {
   companyName: "MOZAIC",
-  logoUrl: null,
+  logoUrl: logo,
   primaryColor: "#06b6d4", // Cyan 500
   secondaryColor: "#0f172a", // Slate 900
   accentColor: "#ec4899", // Pink 500
@@ -100,7 +100,7 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     root.style.setProperty('--font-heading', `"${headingFont}", sans-serif`);
     root.style.setProperty('--font-body', `"${bodyFont}", sans-serif`);
 
-    const fontsToLoad = [headingFont, bodyFont].filter((v, i, a) => a.indexOf(v) === i);
+    const fontsToLoad = [headingFont, bodyFont].filter((font, index, fontsArray) => fontsArray.indexOf(font) === index);
     const fontQuery = fontsToLoad.map(f => `family=${f.replace(/ /g, '+')}:wght@300;400;500;600;700;800`).join('&');
     
     const linkId = 'dynamic-fonts';

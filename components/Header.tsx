@@ -46,7 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center cursor-pointer group" onClick={() => onNavigate && onNavigate('HOME')}>
             <div className="flex-shrink-0 flex items-center gap-3">
               {config.logoUrl ? (
-                 <img src={config.logoUrl} alt={config.companyName} className="h-10 w-auto object-contain" />
+                 <img src={config.logoUrl} alt={config.companyName} className="h-16 w-auto object-contain" />
               ) : (
                 <div className="relative w-12 h-10 transition-transform group-hover:scale-105 duration-300">
                     <PlaceholderLogo />
