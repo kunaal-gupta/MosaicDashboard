@@ -153,7 +153,7 @@ const Dashboard: React.FC = () => {
           ];
       } else {
           return [
-              { label: 'Properties Sold', val: Object.values(salesData).flat().length },
+              { label: 'Sold Properties', val: Object.values(salesData).flat().length },
               { label: 'Avg Sold Price', val: 542, prefix: '$', suffix: 'k' },
               { label: 'Avg DOM', val: 42 },
               { label: 'List/Sold Ratio', val: 99.2, suffix: '%', decimals: 1 }
