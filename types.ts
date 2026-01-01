@@ -23,7 +23,7 @@ export interface Community {
 
 export interface InventoryItem {
   id: string;
-  status: 'Available' | 'Pending' | 'Sold';
+  status: 'Active' | 'Pending' | 'Sold' | 'Unlisted' | 'Expired';
   blockLot: string;
   address: string;
   model: string;

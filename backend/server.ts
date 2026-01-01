@@ -1,24 +1,33 @@
-import cors from 'cors';
-
-console.log('🔥 SERVER STARTING');
-
 import express from 'express';
-import authRoutes from "@/backend/routes/authRoutes.ts";
+import cors from 'cors';
+import { initDb } from '@/backend/initDB.ts';
+import authRoutes from '@/backend/routes/authRoutes.ts';
 
-const app = express();
+const startServer = async () => {
+  try {
+    await initDb();
+    console.log('✅ DB initialized');
 
-// 🔴 MUST be before routes
-app.use(cors({
-  origin: 'http://localhost:3000',
-  methods: ['GET', 'POST', 'PUT', 'DELETE'],
-  allowedHeaders: ['Content-Type'],
-}));
+    const app = express();
 
-app.use(express.json());   // 🔴 MUST be before routes
+    app.use(cors({
+      origin: 'http://localhost:3000',
+      methods: ['GET', 'POST', 'PUT', 'DELETE'],
+      allowedHeaders: ['Content-Type'],
+    }));
 
-app.use('/api/auth', authRoutes);
+    app.use(express.json());
 
+    app.use('/api/auth', authRoutes);
 
-app.listen(3001, () => {
-  console.log('🔥 SERVER LISTENING ON 3001');
-});
+    app.listen(3001, () => {
+      console.log('🔥 SERVER LISTENING ON 3001');
+    });
+
+  } catch (err) {
+    console.error('❌ Server startup failed:', err);
+    process.exit(1); // hard fail is correct
+  }
+};
+
+startServer();
