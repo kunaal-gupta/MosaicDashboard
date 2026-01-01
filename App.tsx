@@ -14,6 +14,7 @@ import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA, SALES_DATA } from './constants';
+
 const inventoryData = INVENTORY_DATA
 const salesData = SALES_DATA
 
@@ -71,32 +72,13 @@ const Dashboard: React.FC = () => {
       return <>{formatter(display)}</>;
     };
 
-const dummyInventory: Record<string, InventoryItem[]> = {
-  edgemont: [
-    {
-      id: 'inv-1',
-
-      address: '123 Edgemont Blvd',
-      blockLot: 'Block 12 / Lot 4',
-      model: 'Landon',
-      interior: 'Modern',
-      type: 'Single Family',
-
-      price: "549000",
-      bed: 4,
-      bath: 3,
-      sqft: 2150,
-
-      status: 'Available',
-
-      builder: 'Pacesetter',
-      garage: 'Double',
-      possession: 'Immediate',
-      floorPlanUrl: ''
-    }
-  ]
-};
-
+//
+//     useEffect(() => {
+//   fetch('http://localhost:3001/api/inventory')
+//     .then(res => res.json())
+//     .then(setInventoryData)
+//     .catch(console.error);
+// }, []);
 
   // 2️⃣ ADD JWT-based session restore
   useEffect(() => {

@@ -68,7 +68,8 @@ await client.query(`
 
       community         TEXT NOT NULL,
       address           TEXT NOT NULL,
-
+      unique(community, address),
+      
       beds              INT,
       baths             NUMERIC(3, 1),
       size              NUMERIC(10, 2),
