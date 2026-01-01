@@ -217,7 +217,7 @@ const Dashboard: React.FC = () => {
       <>
         Discover{" "}
         <span className="text-transparent bg-clip-text bg-brand-gradient">
-          Real Estate Intelligence
+          Real Estate Simplified
         </span>
         <br />
         Right at Your Fingertips
@@ -226,7 +226,7 @@ const Dashboard: React.FC = () => {
       <>
         Real{" "}
         <span className="text-[#ccff00]">
-          Estate Simplified,
+          Estate Intelligence,
         </span>
         <br />
         That Turns Data Into Clarity.
