@@ -13,7 +13,9 @@ import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
-import { COMMUNITIES, AGENT_DATA } from './constants';
+import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA, SALES_DATA } from './constants';
+const inventoryData = INVENTORY_DATA
+const salesData = SALES_DATA
 
 const Dashboard: React.FC = () => {
   const { config, updateConfig } = useConfig();
@@ -26,9 +28,10 @@ const Dashboard: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
-  
-  const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
-  const [salesData, setSalesData] = useState<Record<string, SalesItem[]>>({});
+
+
+  // const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
+  // const [salesData, setSalesData] = useState<Record<string, SalesItem[]>>({});
   
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
@@ -67,6 +70,32 @@ const Dashboard: React.FC = () => {
 
       return <>{formatter(display)}</>;
     };
+
+const dummyInventory: Record<string, InventoryItem[]> = {
+  edgemont: [
+    {
+      id: 'inv-1',
+
+      address: '123 Edgemont Blvd',
+      blockLot: 'Block 12 / Lot 4',
+      model: 'Landon',
+      interior: 'Modern',
+      type: 'Single Family',
+
+      price: "549000",
+      bed: 4,
+      bath: 3,
+      sqft: 2150,
+
+      status: 'Available',
+
+      builder: 'Pacesetter',
+      garage: 'Double',
+      possession: 'Immediate',
+      floorPlanUrl: ''
+    }
+  ]
+};
 
 
   // 2️⃣ ADD JWT-based session restore
@@ -198,7 +227,15 @@ const Dashboard: React.FC = () => {
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
           ) : selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={inventoryData[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={salesData[selectedCommunity.id] || []} />
+            dashboardType === 'INVENTORY' ?
+                <InventoryDetail
+                    community={selectedCommunity}
+                    onBack={() => setSelectedCommunity(null)}
+                    inventoryData={INVENTORY_DATA[selectedCommunity.id] || []}
+                    initialExpandedPropertyId={selectedPropertyId} /> :
+                <SalesDetail community={selectedCommunity}
+                     onBack={() => setSelectedCommunity(null)}
+                     salesData={SALES_DATA[selectedCommunity.id] || []} />
           ) : (
             <>
               {/* Specialized Hero Content */}

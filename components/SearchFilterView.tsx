@@ -31,12 +31,12 @@ const isPointInPolygon = (point: { lat: number, lng: number }, vs: { lat: number
 };
 
 // --- Custom Dual Range Slider Component ---
-const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: { 
-  min: number, 
-  max: number, 
-  value: [number, number], 
-  onChange: (val: [number, number]) => void, 
-  formatLabel: (v: number) => string 
+const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
+  min: number,
+  max: number,
+  value: [number, number],
+  onChange: (val: [number, number]) => void,
+  formatLabel: (v: number) => string
 }) => {
   const [minVal, maxVal] = value;
   const range = useRef<HTMLDivElement>(null);
@@ -59,18 +59,18 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
        {/* Track Background */}
        <div className="relative h-1.5 rounded-full bg-slate-200 dark:bg-slate-700">
           {/* Active Range */}
-          <div 
+          <div
              ref={range}
              className="absolute h-1.5 rounded-full bg-emerald-500 z-10"
           />
        </div>
 
        {/* Left Thumb Input */}
-       <input 
-         type="range" 
-         min={min} 
-         max={max} 
-         value={minVal} 
+       <input
+         type="range"
+         min={min}
+         max={max}
+         value={minVal}
          onChange={(event) => {
            const value = Math.min(+event.target.value, maxVal - 1);
            onChange([value, maxVal]);
@@ -79,17 +79,17 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
          style={{ height: '0', top: '12px' }} // Positioning hack to align thumb with track
        />
        {/* Visual Left Thumb */}
-       <div 
+       <div
          className="absolute top-2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5"
          style={{ left: `${getPercent(minVal)}%` }}
        />
 
        {/* Right Thumb Input */}
-       <input 
-         type="range" 
-         min={min} 
-         max={max} 
-         value={maxVal} 
+       <input
+         type="range"
+         min={min}
+         max={max}
+         value={maxVal}
          onChange={(event) => {
            const value = Math.max(+event.target.value, minVal + 1);
            onChange([minVal, value]);
@@ -98,7 +98,7 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
          style={{ height: '0', top: '12px' }}
        />
        {/* Visual Right Thumb */}
-       <div 
+       <div
          className="absolute top-2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5"
          style={{ left: `${getPercent(maxVal)}%` }}
        />
@@ -119,7 +119,7 @@ const IllustrationSingleFamily = ({ className, accentClass }: { className?: stri
     <path d="M26 36V24H38V36" />
     <path d="M36 14H42V18" />
     <rect x="28" y="26" width="8" height="10" className={accentClass} stroke="none" fill="currentColor" fillOpacity="0.2"/>
-    <path d="M16 24H20V28H16V24Z" /> 
+    <path d="M16 24H20V28H16V24Z" />
     <path d="M44 24H48V28H44V24Z" />
   </svg>
 );
@@ -270,7 +270,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     COMMUNITIES.forEach(comm => {
       const commInventory = INVENTORY_DATA[comm.id] || [];
       commInventory.forEach((item, index) => {
-        const latOffset = (Math.random() - 0.5) * 0.02; 
+        const latOffset = (Math.random() - 0.5) * 0.02;
         const lngOffset = (Math.random() - 0.5) * 0.02;
         items.push({
           ...item,
@@ -366,7 +366,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     if (!mapContainerRef.current) return;
     const map = L.map(mapContainerRef.current, { center: [53.50, -113.55], zoom: 10, zoomControl: false });
     L.control.zoom({ position: 'topright' }).addTo(map);
-    
+
     const drawnItems = new L.FeatureGroup();
     map.addLayer(drawnItems);
     drawnItemsRef.current = drawnItems;
@@ -390,7 +390,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     map.on(L.Draw.Event.CREATED, (e: any) => {
       const layer = e.layer;
       layer.setStyle(drawStyles);
-      drawnItems.clearLayers(); 
+      drawnItems.clearLayers();
       drawnItems.addLayer(layer);
       setSearchArea(layer.getLatLngs()[0]);
     });
@@ -399,7 +399,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
     const resizeObserver = new ResizeObserver(() => { map.invalidateSize(); });
     resizeObserver.observe(mapContainerRef.current);
-    
+
     return () => { resizeObserver.disconnect(); map.remove(); };
   }, []);
 
@@ -434,7 +434,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
   // --- Render Helpers ---
   const toggleType = (type: string) => {
-    if (selectedTypes.includes(type)) { setSelectedTypes(selectedTypes.filter(t => t !== type)); } 
+    if (selectedTypes.includes(type)) { setSelectedTypes(selectedTypes.filter(t => t !== type)); }
     else { setSelectedTypes([...selectedTypes, type]); }
   };
   const renderPropertyTypeCard = (type: string, Icon: React.ElementType) => {
@@ -490,8 +490,8 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
             <div className="flex-1 overflow-y-auto custom-scrollbar p-4 bg-slate-50 dark:bg-slate-900/50">
                  <div className="space-y-4">
                     {filteredInventory.map(item => (
-                        <div 
-                            key={item.id} 
+                        <div
+                            key={item.id}
                             onClick={() => {
                                 (window as any).selectPropertyCommunity(item.communityId, item.id);
                             }}
@@ -505,7 +505,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                                     {item.status}
                                 </span>
                             </div>
-                            
+
                             <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
                                 {item.address}
                             </h4>
@@ -528,7 +528,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                                         <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.sqft}</span>
                                     </div>
                                 </div>
-                                
+
                                 <div className="text-right">
                                     <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{item.price}</span>
                                 </div>
@@ -548,7 +548,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         {/* RIGHT PANEL: Map */}
         <div className="hidden lg:block flex-1 relative bg-slate-100 dark:bg-slate-900">
             <div ref={mapContainerRef} className="absolute inset-0 z-0" />
-            
+
              {/* Legend Overlay */}
              <div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">
                  <div className="flex items-center gap-3 mb-1">
@@ -561,9 +561,9 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                 </div>
             </div>
         </div>
-        
+
         {/* Floating Action Button (FAB) */}
-        <button 
+        <button
             onClick={() => setIsFilterModalOpen(true)}
             className="absolute bottom-10 right-10 z-[500] w-16 h-16 bg-slate-900 dark:bg-emerald-600 text-white rounded-full shadow-2xl hover:scale-110 hover:shadow-emerald-500/20 active:scale-95 transition-all flex items-center justify-center group"
             title="Open Filters"
@@ -576,10 +576,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
             <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
                 {/* Backdrop */}
                 <div className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setIsFilterModalOpen(false)}></div>
-                
+
                 {/* Modal Content */}
                 <div className="relative bg-white dark:bg-slate-900 rounded-3xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl animate-scale-in border border-slate-200 dark:border-slate-800">
-                    
+
                     {/* Header */}
                     <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
                         <h2 className="text-2xl font-bold font-serif text-slate-900 dark:text-white">Filter Inventory</h2>
@@ -591,7 +591,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                     {/* Scrollable Body */}
                     <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            
+
                             {/* Left Column */}
                             <div className="space-y-8">
                                 {/* Search */}
@@ -656,7 +656,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
                     {/* Footer */}
                     <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end bg-slate-50/50 dark:bg-slate-900/50 rounded-b-3xl">
-                        <button 
+                        <button
                             onClick={() => setIsFilterModalOpen(false)}
                             className="bg-slate-900 dark:bg-emerald-600 text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all"
                         >
