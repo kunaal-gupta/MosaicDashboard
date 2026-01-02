@@ -188,7 +188,10 @@ const BarChart = ({ data }: { data: { label: string; value: number }[] }) => {
     <div className="space-y-3 w-full">
       {data.map((item, index) => (
         <div key={index} className="flex items-center text-xs group animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
-          <span className="w-24 text-slate-500 dark:text-slate-400 font-medium truncate pr-2 group-hover:text-emerald-600 transition-colors">{item.label}</span>
+            <span
+              className=" min-w-[140px] max-w-[180px] text-slate-500 dark:text-slate-400 font-medium pr-3 whitespace-normal leading-tight group-hover:text-emerald-600 transition-colors">
+              {item.label}
+            </span>
           <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
             <div 
               className="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-1000 ease-out group-hover:bg-emerald-600 relative overflow-hidden"
@@ -538,9 +541,9 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
         {/* Garage Type moved to main row */}
         <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType}</td>
-<td className="p-4 font-semibold text-slate-900 dark:text-white">
-  ${item.listPrice.toLocaleString()}
-</td>
+        <td className="p-4 font-semibold text-slate-900 dark:text-white">
+          ${item.listPrice.toLocaleString()}
+        </td>
         <td className="p-4">
           <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
             <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
@@ -1188,7 +1191,7 @@ if (maxPrice !== '') {
             {/* Card 1: Key Metrics */}
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
                 <div>
-                    <h3 className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-4">Market Snapshot</h3>
+                    <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Market Snapshot</h3>
                     <div className="flex items-baseline gap-2 mb-1">
                         <span className="text-4xl font-semibold font-serif text-slate-900 dark:text-white">{stats.available}</span>
                         <span className="text-sm text-emerald-600 font-medium">Available</span>
@@ -1203,19 +1206,24 @@ if (maxPrice !== '') {
 
             {/* Card 2: Status Distribution */}
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-100">
-                <h3 className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-4">Inventory Status</h3>
+                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Inventory Status
+                  <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
+                </h3>
                 <StatusPieChart data={stats.statusData} />
             </div>
 
              {/* Card 3: Type Distribution */}
              <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-200">
-                <h3 className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-4">Home Types</h3>
+                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">
+                  Home Types
+                  <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
+                </h3>
                 <BarChart data={stats.typeData} />
             </div>
 
             {/* Card 4: Garage Distribution */}
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-300">
-                <h3 className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider mb-4">Garage Types</h3>
+                                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Garage Types</h3>
                 <StatusPieChart data={stats.garageData} />
             </div>
         </div>
@@ -1226,7 +1234,7 @@ if (maxPrice !== '') {
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
                     <div>
-                        <h3 className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider">Price vs Square Footage</h3>
+                                        <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Price vs Square Footage</h3>
                         <p className="text-xs text-slate-400 mt-1">Identify value outliers and sizing trends across inventory.</p>
                     </div>
                     {/* Legend */}
@@ -1246,7 +1254,7 @@ if (maxPrice !== '') {
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
                 <div className="flex justify-between items-center mb-6">
                     <div>
-                        <h3 className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase tracking-wider">Price Distribution</h3>
+                                        <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Price Distribution</h3>
                         <p className="text-xs text-slate-400 mt-1">Frequency of homes within price ranges.</p>
                     </div>
                 </div>
