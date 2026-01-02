@@ -23,21 +23,26 @@ export interface Community {
 
 export interface InventoryItem {
   id: string;
-  status: 'Active' | 'Pending' | 'Sold' | 'Unlisted' | 'Expired';
-  blockLot: string;
+  propertyBuilder?: string;
+  community: string;
   address: string;
-  model: string;
-  builder?: string;
-  interior: string;
-  type: string;
-  sqft: number;
-  bed: number;
-  bath: number;
-  sideEntry: string;
-  landscaped: string;
-  garageType: string;
-  price: string;
-  possession: string;
+  beds: number;
+  baths: number;
+  size: number;
+  model: string | null;
+  garageType: string | null;
+  buildingType: string | null;
+  floors: number | null;
+  basement: string | null;
+
+  separateEntrance: boolean | null;
+  landscaped: string | null;
+  possession: string | null;
+  denLevel: string | null;
+  status: 'Active' | 'Pending' | 'Sold' | 'Unlisted' | 'Expired';
+  listPrice: number;
+  soldPrice: number | null;
+
 }
 
 export interface SalesItem {

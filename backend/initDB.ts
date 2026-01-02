@@ -79,7 +79,7 @@ await client.query(`
       basement          TEXT,
       separate_entrance BOOLEAN,
       possession        TEXT,
-      landscaped        BOOLEAN,
+      landscaped        TEXT,
       den_level         TEXT,
       created_at        TIMESTAMP        DEFAULT now()
   );

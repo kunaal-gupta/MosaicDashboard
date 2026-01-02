@@ -3,19 +3,23 @@ import { pool } from '../db.js';
 export const fetchActiveInventory = async () => {
   const { rows } = await pool.query(`
     SELECT
-      p.property_id,
+      p.property_id as id,
+      p.property_builder as propertyBuilder,
       p.community,
       p.address,
-      p.property_builder AS builder,
       p.beds,
       p.baths,
-      p.size AS sqft,
-      p.building_type AS type,
-      p.separate_entrance,
+      p.size,
+      p.building_type as buildingType,
+      p.floors,
+      p.basement,
+      p.separate_entrance as separateEntrance,
       p.landscaped,
       p.possession,
+      p.den_level as denLevel,
       t.status,
-      t.list_price
+      t.list_price as listPrice,
+      t.sold_price as soldPrice
     FROM properties p
     JOIN LATERAL (
       SELECT *

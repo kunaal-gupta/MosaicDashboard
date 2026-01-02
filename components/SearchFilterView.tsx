@@ -316,26 +316,26 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
           if (!item.address.toLowerCase().includes(lower) && !item.model.toLowerCase().includes(lower)) return false;
       }
       // Price
-      const price = parseInt(item.price.replace(/[^0-9]/g, '')) || 0;
+      const price = item.listPrice || 0;
       if (price < priceRange[0] || price > priceRange[1]) return false;
       // Status
       if (statusFilter !== 'All' && item.status !== statusFilter) return false;
       // Type
       if (selectedTypes.length > 0) {
-        const matchesType = selectedTypes.some(t => item.type.toLowerCase().includes(t.toLowerCase()));
+        const matchesType = selectedTypes.some(t => item.buildingType.toLowerCase().includes(t.toLowerCase()));
         if (!matchesType) return false;
       }
       // Model
       if (modelFilter && item.model !== modelFilter) return false;
       // SqFt
-      if (item.sqft < sqftRange[0] || item.sqft > sqftRange[1]) return false;
+      if (item.size < sqftRange[0] || item.size > sqftRange[1]) return false;
       // Bed/Bath
-      if (item.bed < minBeds) return false;
-      if (item.bath < minBaths) return false;
+      if (item.beds < minBeds) return false;
+      if (item.baths < minBaths) return false;
       // Side Entry
       if (sideEntryFilter !== 'Any') {
-        if (sideEntryFilter === 'Yes' && item.sideEntry !== 'Yes') return false;
-        if (sideEntryFilter === 'No' && item.sideEntry !== 'No') return false;
+        if (sideEntryFilter === 'Yes' && item.separateEntrance) return false;
+        if (sideEntryFilter === 'No' && !item.separateEntrance) return false;
       }
       // Landscaped
       if (landscapedFilter !== 'Any') {

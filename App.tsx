@@ -13,10 +13,8 @@ import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
-import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA, SALES_DATA } from './constants';
+import { COMMUNITIES, AGENT_DATA } from './constants';
 
-const inventoryData = INVENTORY_DATA
-const salesData = SALES_DATA
 
 const Dashboard: React.FC = () => {
   const { config, updateConfig } = useConfig();
@@ -31,8 +29,8 @@ const Dashboard: React.FC = () => {
   const [sortBy, setSortBy] = useState<string>('name');
 
 
-  // const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
-  // const [salesData, setSalesData] = useState<Record<string, SalesItem[]>>({});
+  const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
+  const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
   
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
@@ -72,13 +70,63 @@ const Dashboard: React.FC = () => {
       return <>{formatter(display)}</>;
     };
 
-//
-//     useEffect(() => {
-//   fetch('http://localhost:3001/api/inventory')
-//     .then(res => res.json())
-//     .then(setInventoryData)
-//     .catch(console.error);
-// }, []);
+const normalizeInventory = (
+  raw: Record<string, any[]>
+): Record<string, InventoryItem[]> => {
+  const result: Record<string, InventoryItem[]> = {};
+
+  Object.entries(raw).forEach(([community, items]) => {
+    result[community] = items.map(r => ({
+      id: r.id,
+      propertyBuilder: r.propertybuilder ?? null,
+      community: r.community,
+      address: r.address,
+
+      beds: Number(r.beds),
+      baths: Number(r.baths),
+      size: Number(r.size),
+
+      model: r.propertybuilder ?? null,
+      buildingType: r.buildingtype ?? null,
+      floors: r.floors ? Number(r.floors) : null,
+      basement: r.basement ?? null,
+
+      separateEntrance: r.separateentrance ?? null,
+      landscaped:
+        r.landscaped === null
+          ? null
+          : r.landscaped
+          ? 'Yes'
+          : 'No',
+
+      garageType: r.separateentrance ? 'Attached' : 'None',
+      possession: r.possession ?? null,
+      denLevel: r.denlevel ?? null,
+
+      status: r.status,
+      listPrice: Number(r.listprice),
+      soldPrice: r.soldprice ? Number(r.soldprice) : null
+    }));
+  });
+
+  return result;
+};
+
+
+useEffect(() => {
+  fetch('http://localhost:3001/api/inventory')
+    .then(res => res.json())
+    .then(data => {
+        console.log(data)
+      const normalized = normalizeInventory(data);
+      console.log('🟢 NORMALIZED INVENTORY:', normalized);
+      setInventoryData(normalized);
+    })
+    .catch(err => console.error(err));
+}, []);
+
+
+
 
   // 2️⃣ ADD JWT-based session restore
   useEffect(() => {
@@ -213,11 +261,11 @@ const Dashboard: React.FC = () => {
                 <InventoryDetail
                     community={selectedCommunity}
                     onBack={() => setSelectedCommunity(null)}
-                    inventoryData={INVENTORY_DATA[selectedCommunity.id] || []}
+                    inventoryData={inventoryData[selectedCommunity.id] || []}
                     initialExpandedPropertyId={selectedPropertyId} /> :
                 <SalesDetail community={selectedCommunity}
                      onBack={() => setSelectedCommunity(null)}
-                     salesData={SALES_DATA[selectedCommunity.id] || []} />
+                     salesData={salesData[selectedCommunity.id] || []} />
           ) : (
             <>
               {/* Specialized Hero Content */}

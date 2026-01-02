@@ -455,7 +455,7 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
                 cy={scaleY(item.y)}
                 r="4"
                 className={`transition-all duration-300 cursor-pointer hover:r-6 ${
-                    item.status === 'Available' ? 'fill-emerald-500 stroke-white dark:stroke-slate-900 stroke-2' : 
+                    item.status === 'Active' ? 'fill-emerald-500 stroke-white dark:stroke-slate-900 stroke-2' : 
                     item.status === 'Pending' ? 'fill-amber-500 stroke-white dark:stroke-slate-900 stroke-2' : 
                     'fill-slate-400 stroke-white dark:stroke-slate-900 stroke-2'
                 }`}
@@ -533,23 +533,23 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         </td>
         <td className="p-4">
           <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{item.blockLot}</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">{item.address}</div>
         </td>
         <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.model}</td>
-        <td className="p-4 text-slate-600 dark:text-slate-300">{item.type}</td>
+        <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
         {/* Garage Type moved to main row */}
         <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType}</td>
-        <td className="p-4 font-semibold text-slate-900 dark:text-white">{item.price}</td>
+        <td className="p-4 font-semibold text-slate-900 dark:text-white">{item.listPrice}</td>
         <td className="p-4">
           <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
             <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                <BedIcon /> {item.bed}
+                <BedIcon /> {item.beds}
             </span>
             <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                <BathIcon /> {item.bath}
+                <BathIcon /> {item.baths}
             </span>
             <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                <AreaIcon /> {item.sqft}
+                <AreaIcon /> {item.size}
             </span>
           </div>
         </td>
@@ -566,10 +566,10 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Property Details</h4>
                   <div className="grid grid-cols-2 gap-y-3 text-sm">
                     <div className="text-slate-500 dark:text-slate-400">Interior</div>
-                    <div className="font-medium text-slate-900 dark:text-white">{item.interior}</div>
+                    <div className="font-medium text-slate-900 dark:text-white">null</div>
                     
                     <div className="text-slate-500 dark:text-slate-400">Side Entry</div>
-                    <div className="font-medium text-slate-900 dark:text-white">{item.sideEntry}</div>
+                    <div className="font-medium text-slate-900 dark:text-white">{item.separateEntrance}</div>
                     
                     <div className="text-slate-500 dark:text-slate-400">Landscaped</div>
                     <div className="font-medium text-slate-900 dark:text-white">{item.landscaped}</div>
@@ -666,6 +666,7 @@ interface SortConfig {
 
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData }) => {
   // State for Filters
+    console.log("this is the data", inventoryData);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
@@ -700,7 +701,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     
     // 3. Type Filter
     if (typeFilter !== 'All') {
-        result = result.filter(item => item.type.includes(typeFilter));
+        result = result.filter(item => item.buildingType.includes(typeFilter));
     }
 
     // 4. Garage Filter
@@ -718,17 +719,20 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     }
 
     // 5. Sqft Range Filter
-    result = result.filter(item => item.sqft >= sqftRange[0] && item.sqft <= sqftRange[1]);
+    result = result.filter(item => item.size >= sqftRange[0] && item.size <= sqftRange[1]);
+
 
     // 6. Price Range Filter
-    if (minPrice) {
-        const min = parseInt(minPrice.replace(/\D/g, '')) || 0;
-        result = result.filter(item => parseInt(item.price.replace(/\D/g, '')) >= min);
-    }
-    if (maxPrice) {
-        const max = parseInt(maxPrice.replace(/\D/g, '')) || 0;
-        result = result.filter(item => parseInt(item.price.replace(/\D/g, '')) <= max);
-    }
+if (minPrice !== '') {
+  const min = Number(minPrice);
+  result = result.filter(item => item.listPrice >= min);
+}
+
+if (maxPrice !== '') {
+  const max = Number(maxPrice);
+  result = result.filter(item => item.listPrice <= max);
+}
+
 
     // 7. Sorting
     if (sortConfig) {
@@ -739,8 +743,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
             // Extract values based on sort key
             switch (sortConfig.key) {
                 case 'price':
-                    aValue = parseInt(a.price.replace(/[^0-9]/g, '')) || 0;
-                    bValue = parseInt(b.price.replace(/[^0-9]/g, '')) || 0;
+                    aValue = parseInt(a.price) || 0;
+                    bValue = parseInt(b.price) || 0;
                     break;
                 case 'sqft':
                     aValue = a.sqft;
@@ -781,6 +785,25 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     return result;
   }, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
 
+  console.log("Generating table rows for PDF:", filteredInventory);
+    filteredInventory.forEach((item, i) => {
+      console.log(`PDF Row ${i + 1}`, {
+        status: item.status,
+        address: item.address,
+        model: item.model,
+        buildingType: item.buildingType,
+        beds: item.beds,
+        baths: item.baths,
+        size: item.size,
+        garageType: item.garageType,
+        separateEntrance: item.separateEntrance,
+        landscaped: item.landscaped,
+        listPrice: item.listPrice,
+        possession: item.possession,
+      });});
+
+
+
   // --- Sort Handler ---
   const handleSort = (key: SortKey) => {
     let direction: 'asc' | 'desc' = 'asc';
@@ -793,12 +816,12 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   // --- Summary Statistics Calculation ---
   const stats = useMemo(() => {
     const total = filteredInventory.length;
-    const available = filteredInventory.filter(i => i.status === 'Available').length;
+    const available = filteredInventory.filter(i => i.status === 'Active').length;
     const pending = filteredInventory.filter(i => i.status === 'Pending').length;
     
     // Status Data for Chart
     const statusData = [
-        { label: 'Available', value: available, color: '#10b981' }, 
+        { label: 'Active', value: available, color: '#10b981' },
         { label: 'Pending', value: pending, color: '#f59e0b' },   
         { label: 'Sold', value: total - available - pending, color: '#64748b' } 
     ].filter(d => d.value > 0);
@@ -806,7 +829,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     // Type Data for Chart
     const typeCounts: Record<string, number> = {};
     filteredInventory.forEach(item => {
-        const t = item.type.split('/')[0].trim(); 
+        const t = item.buildingType;
         typeCounts[t] = (typeCounts[t] || 0) + 1;
     });
     const typeData = Object.entries(typeCounts)
@@ -844,10 +867,10 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     // Scatter Plot Data & Raw Prices for Histogram
     const prices: number[] = [];
     const scatterData = filteredInventory.map(item => {
-        const p = parseInt(item.price.replace(/[^0-9]/g, ''));
+        const p = parseInt(item.listPrice);
         if (!isNaN(p)) prices.push(p);
         return {
-            x: item.sqft,
+            x: item.size,
             y: p,
             label: item.model,
             status: item.status
@@ -924,13 +947,12 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
         const tableRows = filteredInventory.map(item => [
           item.status,
-          `${item.address}\nLot: ${item.blockLot}`,
-          `${item.model}\n${item.type}`,
-          `${item.bed} Bed | ${item.bath} Bath\n${item.sqft} SqFt`,
-          item.interior,
+          `${item.address}\nLot: ${item.address}`,
+          `${item.model}\n${item.buildingType}`,
+          `${item.beds} Bed | ${item.baths} Bath\n${item.size} SqFt`,
           item.garageType,
-          `Side Entry: ${item.sideEntry}\nLandscaped: ${item.landscaped}`,
-          item.price,
+          `Side Entry: ${item.separateEntrance}\nLandscaped: ${item.landscaped}`,
+          item.listPrice,
           item.possession
         ]);
 
@@ -1275,4 +1297,4 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
       </div>
     </div>
   );
-};
+}
