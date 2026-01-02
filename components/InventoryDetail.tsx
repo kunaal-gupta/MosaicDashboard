@@ -538,7 +538,9 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
         {/* Garage Type moved to main row */}
         <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType}</td>
-        <td className="p-4 font-semibold text-slate-900 dark:text-white">{item.listPrice}</td>
+<td className="p-4 font-semibold text-slate-900 dark:text-white">
+  ${item.listPrice.toLocaleString()}
+</td>
         <td className="p-4">
           <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
             <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
@@ -568,7 +570,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                     <div className="font-medium text-slate-900 dark:text-white">null</div>
                     
                     <div className="text-slate-500 dark:text-slate-400">Side Entry</div>
-                    <div className="font-medium text-slate-900 dark:text-white">{item.separateEntrance}</div>
+                    <div className="font-medium text-slate-900 dark:text-white">   {item.separateEntrance ? 'Yes' : 'No'}</div>
                     
                     <div className="text-slate-500 dark:text-slate-400">Landscaped</div>
                     <div className="font-medium text-slate-900 dark:text-white">{item.landscaped}</div>
