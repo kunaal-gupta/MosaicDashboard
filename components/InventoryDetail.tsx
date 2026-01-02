@@ -97,23 +97,20 @@ interface InventoryDetailProps {
 };
 
 // --- Icons ---
+import { BedDouble, Bath, Ruler } from 'lucide-react';
+
 const BedIcon = () => (
-  <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
-  </svg>
+  <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
 );
 
 const BathIcon = () => (
-  <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-  </svg>
+  <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
 );
 
 const AreaIcon = () => (
-  <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-  </svg>
+  <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
 );
+
 
 const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) => (
   <svg className={`w-3 h-3 ml-1 transition-all transform ${active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100'} ${active && direction === 'desc' ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -498,14 +495,16 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
   }, [defaultOpen]);
 
   // Status Badge Colors
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'Available': return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
-      case 'Pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
-      case 'Sold': return 'bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-600';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
+    const getStatusColor = (status: string) => {
+  switch (status) {
+    case 'Active':  return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
+    case 'Pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
+    case 'Sold':    return 'bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-600';
+    case 'Unlisted': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 border-blue-200 dark:border-blue-800';
+    case 'Expired': return 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-400 border-rose-200 dark:border-rose-800';
+   }
+};
+
 
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${context}`)}`;
 
@@ -816,14 +815,21 @@ if (maxPrice !== '') {
   // --- Summary Statistics Calculation ---
   const stats = useMemo(() => {
     const total = filteredInventory.length;
-    const available = filteredInventory.filter(i => i.status === 'Active').length;
+    const active = filteredInventory.filter(i => i.status === 'Active').length;
     const pending = filteredInventory.filter(i => i.status === 'Pending').length;
+    const sold = filteredInventory.filter(i => i.status === 'Sold').length;
+    const unlisted = filteredInventory.filter(i => i.status === 'Unlisted').length;
+    const expired = filteredInventory.filter(i => i.status === 'Expired').length;
+
     
     // Status Data for Chart
     const statusData = [
-        { label: 'Active', value: available, color: '#10b981' },
+        { label: 'Active', value: active, color: '#10b981' },
         { label: 'Pending', value: pending, color: '#f59e0b' },   
-        { label: 'Sold', value: total - available - pending, color: '#64748b' } 
+        { label: 'Unlisted', value: unlisted, color: '#64748b' },
+        { label: 'Expired', value: expired, color: '#64748b' },
+        { label: 'Sold', value: sold, color: '#64748b' }
+
     ].filter(d => d.value > 0);
 
     // Type Data for Chart
@@ -879,7 +885,7 @@ if (maxPrice !== '') {
 
     const avgPrice = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
 
-    return { total, available, pending, avgPrice, statusData, typeData, garageData, scatterData, prices };
+    return { total, active, pending, avgPrice, statusData, typeData, garageData, scatterData, prices };
   }, [filteredInventory]);
 
   // --- PDF Download Handler ---
@@ -921,10 +927,10 @@ if (maxPrice !== '') {
         doc.text(stats.total.toString(), 60, 63);
         
         doc.setFont("helvetica", "normal");
-        doc.text("AVAILABLE", 90, 63);
+        doc.text("ACTIVE", 90, 63);
         doc.setTextColor(16, 185, 129);
         doc.setFont("helvetica", "bold");
-        doc.text(stats.available.toString(), 115, 63);
+        doc.text(stats.active.toString(), 115, 63);
         
         doc.setTextColor(33, 33, 33);
         doc.setFont("helvetica", "normal");
