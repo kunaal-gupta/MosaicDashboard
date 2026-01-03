@@ -560,103 +560,138 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
       </tr>
       
       {/* Expanded Detail Row */}
-      {isOpen && (
-        <tr className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-700">
-          <td colSpan={8} className="p-0">
-            <div className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8 animate-slide-up">
-                {/* Column 1: Property Details */}
-                <div className="space-y-4">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Property Details</h4>
-                  <div className="grid grid-cols-2 gap-y-3 text-sm">
-                    <div className="text-slate-500 dark:text-slate-400">Interior</div>
-                    <div className="font-medium text-slate-900 dark:text-white">null</div>
-                    
-                    <div className="text-slate-500 dark:text-slate-400">Side Entry</div>
-                    <div className="font-medium text-slate-900 dark:text-white">   {item.separateEntrance ? 'Yes' : 'No'}</div>
-                    
-                    <div className="text-slate-500 dark:text-slate-400">Landscaped</div>
-                    <div className="font-medium text-slate-900 dark:text-white">{item.landscaped}</div>
-                  </div>
-                </div>
+{isOpen && (
+  <tr>
+    <td colSpan={8} className="bg-slate-950">
+      <div
+        className="
+          relative
+          mx-4 my-4
+          p-6
+          rounded-xl
+          bg-gradient-to-br from-slate-800/80 to-slate-900/80
+          border border-slate-700/60
+          shadow-[0_10px_28px_rgba(0,0,0,0.35)]
+          animate-expand
+        "
+      >
+        {/* STATUS ACCENT RAIL */}
+        <span
+          className={`
+            absolute left-0 top-4 bottom-4 w-1 rounded-full
+            ${
+              item.status === 'Active'
+                ? 'bg-emerald-400'
+                : item.status === 'Pending'
+                ? 'bg-amber-400'
+                : item.status === 'Sold'
+                ? 'bg-slate-400'
+                : 'bg-slate-500'
+            }
+          `}
+        />
 
-                {/* Column 2: Status & Possession */}
-                <div className="space-y-4">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Possession & Status</h4>
-                  <div className="p-4 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-shadow">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">Approx. Possession</div>
-                    <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400 mb-3">{item.possession}</div>
-                    <div className="w-full bg-slate-100 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
-                        <div className="bg-emerald-500 h-full w-2/3 animate-[widthGrow_1.5s_ease-out_forwards]"></div>
-                    </div>
-                    <div className="mt-3 text-xs text-slate-400">Construction in progress</div>
-                  </div>
-                </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
 
-                {/* Column 3: Actions */}
-                <div className="space-y-4 flex flex-col justify-between">
-                  <div>
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Quick Actions</h4>
-                      <div className="flex flex-col gap-2">
-                          <a 
-                              href={googleMapsUrl} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="flex items-center text-sm text-emerald-600 dark:text-emerald-400 hover:underline hover:translate-x-1 transition-transform"
-                          >
-                              <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                              View on Google Maps
-                          </a>
-                          <a href="#" className="flex items-center text-sm text-emerald-600 dark:text-emerald-400 hover:underline hover:translate-x-1 transition-transform">
-                              <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                              Community Info & Documents
-                          </a>
-                          <button 
-                            onClick={(e) => {
-                                e.stopPropagation(); // Prevent row toggle
-                                setViewFloorPlan(!viewFloorPlan);
-                            }}
-                            className="flex items-center text-sm text-emerald-600 dark:text-emerald-400 hover:underline hover:translate-x-1 transition-transform w-full text-left"
-                          >
-                              <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                              {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan & Photos'}
-                          </button>
-                      </div>
-                  </div>
-                  <button className="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-2 rounded-lg text-sm hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all">
-                      Inquire About This Home
-                  </button>
-                </div>
+          {/* PROPERTY DETAILS */}
+          <div className="space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Property Details
+            </h4>
+
+            <div className="grid grid-cols-2 gap-y-3 text-sm">
+              <span className="text-slate-400">Interior</span>
+              <span className="font-medium text-slate-100">—</span>
+
+              <span className="text-slate-400">Side Entry</span>
+              <span className="font-medium text-slate-100">
+                {item.separateEntrance ? 'Yes' : 'No'}
+              </span>
+
+              <span className="text-slate-400">Landscaped</span>
+              <span className="font-medium text-slate-100">
+                {item.landscaped ?? '—'}
+              </span>
+            </div>
+          </div>
+
+          {/* POSSESSION */}
+          <div className="space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Possession & Status
+            </h4>
+
+            <div className="p-4 rounded-lg bg-slate-900/70 border border-slate-700/60">
+              <div className="text-xs text-slate-400 mb-1">
+                Approx. Possession
               </div>
 
-              {/* Floor Plan Viewer */}
-              {viewFloorPlan && (
-                  <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700 animate-fade-in">
-                      <div className="flex justify-between items-center mb-4">
-                         <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Floor Plan Preview</h4>
-                         <button 
-                            onClick={() => setViewFloorPlan(false)}
-                            className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white"
-                         >
-                            Close Preview
-                         </button>
-                      </div>
-                      <div className="relative w-full aspect-video md:aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-inner">
-                            <iframe 
-                                src="https://drive.google.com/file/d/1cuIttY2NY56NOUiFkQ7O1wbSRnIAqG8x/preview" 
-                                className="absolute inset-0 w-full h-full"
-                                width="640" 
-                                height="480" 
-                                allow="autoplay"
-                                title="Floor Plan"
-                            ></iframe>
-                      </div>
-                  </div>
-              )}
+              <div className="text-lg font-bold text-emerald-400 mb-3">
+                {item.possession}
+              </div>
+
+              <div className="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                <div className="h-full bg-emerald-500 w-2/3 animate-widthGrow" />
+              </div>
+
+              <div className="mt-3 text-xs text-slate-500">
+                Construction in progress
+              </div>
             </div>
-          </td>
-        </tr>
-      )}
+          </div>
+
+          {/* ACTIONS */}
+          <div className="space-y-4 flex flex-col justify-between">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Quick Actions
+            </h4>
+
+            <div className="flex flex-col gap-2 text-sm">
+              <a
+                href={googleMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform"
+              >
+                View on Google Maps
+              </a>
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setViewFloorPlan(!viewFloorPlan);
+                }}
+                className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform text-left"
+              >
+                {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan & Photos'}
+              </button>
+            </div>
+
+            <button className="mt-4 bg-white/95 text-slate-900 font-bold py-2 rounded-lg hover:scale-[1.02] transition-transform">
+              Inquire About This Home
+            </button>
+          </div>
+        </div>
+
+        {/* FLOOR PLAN */}
+        {viewFloorPlan && (
+          <div className="mt-8 pt-6 border-t border-slate-700 animate-fade-in">
+            <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-800 border border-slate-700">
+              <iframe
+                src="https://drive.google.com/file/d/1cuIttY2NY56NOUiFkQ7O1wbSRnIAqG8x/preview"
+                className="absolute inset-0 w-full h-full"
+                allow="autoplay"
+                title="Floor Plan"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </td>
+  </tr>
+)}
+
+
     </React.Fragment>
   );
 };
