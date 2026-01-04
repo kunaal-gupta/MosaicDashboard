@@ -3,7 +3,6 @@ import { COMMUNITIES } from '../constants';
 import { Community } from '../types';
 
 declare const L: any;
-
 interface InventoryMapProps {
   isDarkMode: boolean;
   onSelectCommunity: (community: Community) => void;
@@ -25,11 +24,11 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity })
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
-      center: [53.50, -113.55],
+      center: [53.52737772688452, -113.4967814485938],
       zoom: 10,
       zoomControl: false,
       scrollWheelZoom: true,
-      attributionControl: false
+      attributionControl: true
     });
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -52,13 +51,15 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity })
       COMMUNITIES.forEach((c: Community) => {
         const markerHtml = `
           <div class="relative group cursor-pointer">
-            <div class="w-12 h-12 rounded-full bg-[#3b82f6] text-white flex items-center justify-center shadow-[0_10px_20px_rgba(37,99,235,0.4)] border-[3px] border-white font-bold text-sm z-20 relative transition-transform duration-200 group-hover:scale-110 group-hover:bg-[#2563eb] group-hover:-translate-y-2">
+            <div class="w-10 h-10 rounded-full bg-[#3b82f6] text-white flex items-center justify-center shadow-[0_10px_20px_rgba(37,99,235,0.4)] border-[3px] border-white font-bold text-sm z-20 relative transition-transform duration-200 group-hover:scale-110 group-hover:bg-[#2563eb] group-hover:-translate-y-2">
               ${c.inventoryCount}
             </div>
             <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 w-8 h-2 bg-black/30 blur-md rounded-full transition-all duration-200 group-hover:w-6 group-hover:opacity-70"></div>
             <div class="absolute -top-2 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] border-t-white opacity-0 group-hover:opacity-100 transition-opacity duration-200 transform -translate-y-1"></div>
           </div>
         `;
+
+
   
         const icon = L.divIcon({
           className: 'custom-map-marker',

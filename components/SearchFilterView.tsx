@@ -2,7 +2,6 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, INVENTORY_DATA } from '../constants';
 import { InventoryItem, Community } from '../types';
-
 declare const L: any;
 
 interface SearchFilterViewProps {
@@ -269,6 +268,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     let items: ExtendedInventoryItem[] = [];
     COMMUNITIES.forEach(comm => {
       const commInventory = INVENTORY_DATA[comm.id] || [];
+
       commInventory.forEach((item, index) => {
         const latOffset = (Math.random() - 0.5) * 0.02;
         const lngOffset = (Math.random() - 0.5) * 0.02;
@@ -279,6 +279,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
           lng: comm.lng + lngOffset
         });
       });
+      console.log(comm, commInventory);
     });
     return items;
   }, []);
@@ -334,8 +335,8 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       if (item.baths < minBaths) return false;
       // Side Entry
       if (sideEntryFilter !== 'Any') {
-        if (sideEntryFilter === 'Yes' && item.separateEntrance) return false;
-        if (sideEntryFilter === 'No' && !item.separateEntrance) return false;
+        if (sideEntryFilter === 'Yes' && !item.separateEntrance) return false;
+        if (sideEntryFilter === 'No' && item.separateEntrance) return false;
       }
       // Landscaped
       if (landscapedFilter !== 'Any') {
@@ -423,7 +424,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         const popupContent = `
             <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden min-w-[200px]">
                 <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-xs text-slate-300 font-medium">${item.model} • ${item.type}</p></div>
-                <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2"><span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Available' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span><span class="font-bold text-slate-900 dark:text-white">${item.price}</span></div><button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button></div>
+                <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2"><span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Available' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span><span class="font-bold text-slate-900 dark:text-white">${item.listPrice}</span></div><button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button></div>
             </div>`;
         const marker = L.marker([item.lat, item.lng], { icon })
             .bindPopup(popupContent, { closeButton: false, offset: L.point(0, -5), className: isDarkMode ? 'dark-popup' : 'light-popup' })
@@ -501,7 +502,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
                                     {COMMUNITIES.find(c => c.id === item.communityId)?.name}
                                 </span>
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${item.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/30' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/30'}`}>
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${item.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/30' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/30'}`}>
                                     {item.status}
                                 </span>
                             </div>
@@ -510,27 +511,27 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                                 {item.address}
                             </h4>
                             <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
-                                {item.model} • {item.type}
+                                {item.model} • {item.buildingType}
                             </p>
 
                             <div className="flex items-end justify-between">
                                 <div className="flex items-center gap-3">
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
                                         <IconBedLarge className="w-3.5 h-3.5 text-slate-400" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.bed}</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.beds}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
                                         <IconBathLarge className="w-3.5 h-3.5 text-slate-400" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.bath}</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.baths}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
                                         <span className="text-[10px] font-bold text-slate-400 uppercase">SqFt</span>
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.sqft}</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.size}</span>
                                     </div>
                                 </div>
 
                                 <div className="text-right">
-                                    <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{item.price}</span>
+                                    <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{item.listPrice}</span>
                                 </div>
                             </div>
                         </div>

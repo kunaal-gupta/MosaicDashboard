@@ -45,22 +45,37 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity }) => {
         const icon = L.divIcon({ className: 'custom-sales-marker', html: iconHtml, iconSize: [48, 48], iconAnchor: [24, 48] });
         const marker = L.marker([c.lat, c.lng], { icon }).addTo(map);
         
-        const tooltipContent = `
-            <div class="p-3 bg-white/95 backdrop-blur-md rounded-xl shadow-2xl border border-slate-100 min-w-[260px]">
-                <h3 class="font-bold font-serif text-3xl text-slate-900 leading-tight mb-1">${c.name}</h3>
-                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">Historical Sold Data</p>
-                <div class="space-y-1">
-                    <div class="flex items-baseline gap-1 text-slate-900">
-                        <span class="text-sm font-medium text-slate-400">avg sold</span>
-                        <span class="font-bold text-xl">${c.avgSoldPrice}</span>
-                    </div>
-                    <div class="flex items-center gap-2 text-pink-600 font-bold bg-pink-50 w-fit px-2 py-1 rounded-md">
-                        <span class="w-2 h-2 rounded-full bg-pink-500"></span>
-                        <span class="text-xs">${c.soldCount} Units Recorded</span>
-                    </div>
-                </div>
-            </div>
-        `;
+  const tooltipContent = `
+  <div class="p-4 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200 min-w-[280px]">
+    
+    <div class="mb-3">
+      <h3 class="font-serif font-semibold text-2xl text-slate-900 leading-tight">
+        ${c.name}
+      </h3>
+      <p class="text-[11px] font-semibold tracking-widest text-slate-400 uppercase mt-0.5">
+        Historical Sold Performance
+      </p>
+    </div>
+
+    <div class="space-y-3">
+      <div class="flex items-end gap-2">
+        <span class="text-xs font-medium text-slate-400">
+          Avg Sold Price
+        </span>
+        <span class="text-2xl font-bold text-slate-900">
+          ${c.avgSoldPrice}
+        </span>
+      </div>
+
+      <div class="inline-flex items-center gap-2 text-xs font-semibold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full">
+        <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+        ${c.soldCount} verified sales
+      </div>
+    </div>
+
+  </div>
+`;
+
 
         marker.bindTooltip(tooltipContent, {
             direction: 'top',
