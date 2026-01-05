@@ -698,7 +698,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
 };
 
 // --- Sorting Types ---
-type SortKey = 'status' | 'address' | 'model' | 'type' | 'garageType' | 'price' | 'sqft';
+type SortKey = 'status' | 'address' | 'model' | 'type' | 'garageType' | 'price' | 'size';
 interface SortConfig {
   key: SortKey;
   direction: 'asc' | 'desc';
@@ -781,16 +781,16 @@ if (maxPrice !== '') {
             // Extract values based on sort key
             switch (sortConfig.key) {
                 case 'price':
-                    aValue = parseInt(a.price) || 0;
-                    bValue = parseInt(b.price) || 0;
+                    aValue = a.listPrice || 0;
+                    bValue = b.listPrice || 0;
                     break;
-                case 'sqft':
-                    aValue = a.sqft;
-                    bValue = b.sqft;
+                case 'size':
+                    aValue = a.size;
+                    bValue = b.size;
                     break;
                 case 'status':
                     // Custom order: Available < Pending < Sold
-                    const statusOrder = { 'Available': 1, 'Pending': 2, 'Sold': 3 };
+                    const statusOrder = { 'Active': 1, 'Pending': 2, 'Sold': 3, 'Expired': 4, 'Unlisted': 5 };
                     aValue = statusOrder[a.status as keyof typeof statusOrder] || 99;
                     bValue = statusOrder[b.status as keyof typeof statusOrder] || 99;
                     break;
@@ -799,12 +799,12 @@ if (maxPrice !== '') {
                     bValue = b.address.toLowerCase();
                     break;
                 case 'model':
-                    aValue = a.model.toLowerCase();
-                    bValue = b.model.toLowerCase();
+                    aValue = (a.model ?? '').toLowerCase();
+                    bValue = (b.model ?? '').toLowerCase();
                     break;
                 case 'type':
-                    aValue = a.type.toLowerCase();
-                    bValue = b.type.toLowerCase();
+                    aValue = a.buildingType.toLowerCase();
+                    bValue = b.buildingType.toLowerCase();
                     break;
                 case 'garageType':
                     aValue = a.garageType.toLowerCase();
@@ -1126,11 +1126,11 @@ if (maxPrice !== '') {
                         className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
                     >
                         <option value="All">All Statuses</option>
-                        <option value="Available">Active</option>
+                        <option value="Active">Active</option>
                         <option value="Pending">Pending</option>
                         <option value="Sold">Sold</option>
-                        <option value="Available">Unlisted</option>
-                        <option value="Available">Expired</option>
+                        <option value="Unlisted">Unlisted</option>
+                        <option value="Expired">Expired</option>
 
                     </select>
                 </div>
@@ -1294,7 +1294,7 @@ if (maxPrice !== '') {
                             {renderSortableHeader('Type', 'type')}
                             {renderSortableHeader('Garage', 'garageType')}
                             {renderSortableHeader('Price', 'price')}
-                            {renderSortableHeader('Features', 'sqft')}
+                            {renderSortableHeader('Features', 'size')}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
