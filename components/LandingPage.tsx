@@ -23,10 +23,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboar
             <div className="relative z-10 max-w-10xl w-full text-center space-y-12">
                 {/* Header */}
                 <div className="space-y-4 animate-fade-in">
-                    <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 backdrop-blur-sm shadow-sm">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span className="text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">System Online</span>
-                    </div>
                     <h1 className="text-5xl md:text-7xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
                         Welcome, {user.name.split(' ')[0]}
                     </h1>
