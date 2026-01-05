@@ -510,7 +510,10 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
 };
 
 
-  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${context}`)}`;
+const googleMapsUrl =
+  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+    `${item.address}, ${context}`
+  )}`;
 
   return (
     <React.Fragment>
@@ -648,6 +651,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             </h4>
 
             <div className="flex flex-col gap-2 text-sm">
+
               <a
                 href={googleMapsUrl}
                 target="_blank"

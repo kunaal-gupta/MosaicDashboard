@@ -214,7 +214,7 @@ const { communitiesWithInventory } = useInventoryData();
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={setDashboardType}
-            onNavigate={m => { if(m === 'HOME'){ setCurrentView('DASHBOARD'); setViewMode(ViewMode.MAP); setSelectedCommunity(null); } else if(m === 'SEARCH'){ setViewMode(ViewMode.SEARCH); setSelectedCommunity(null); } }}
+            onNavigate={m => { if(m === 'HOME'){ setCurrentView('LANDING'); setViewMode(ViewMode.MAP); setSelectedCommunity(null); } else if(m === 'SEARCH'){ setViewMode(ViewMode.SEARCH); setSelectedCommunity(null); } }}
         />
         <main className="flex-grow w-full relative">
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
@@ -381,31 +381,17 @@ const { communitiesWithInventory } = useInventoryData();
     </span>
 
     <div className="flex items-center gap-3">
-      <select
-        value={filterType}
-        onChange={e => setFilterType(e.target.value)}
-        className="px-4 py-2.5 rounded-xl text-sm font-semibold
-                   bg-slate-100/70 dark:bg-slate-800/70
-                   border border-slate-200 dark:border-slate-700
-                   focus:ring-2 focus:ring-emerald-400/40 outline-none transition"
-      >
-        <option value="All">All Types</option>
-        <option value="Single Family">Single Family</option>
-        <option value="Townhouse">Townhouse</option>
-        <option value="Duplex">Duplex</option>
-        <option value="Estate">Estate</option>
-      </select>
 
       <select
         value={sortBy}
         onChange={e => setSortBy(e.target.value)}
         className="px-4 py-2.5 rounded-xl text-sm font-semibold
-                   bg-slate-100/70 dark:bg-slate-800/70
+                   bg-slate-100/70 white:bg-slate-800/70
                    border border-slate-200 dark:border-slate-700
                    focus:ring-2 focus:ring-emerald-400/40 outline-none transition"
       >
         <option value="name">Name</option>
-        <option value="count">Volume</option>
+        <option value="count">Units</option>
       </select>
     </div>
   </div>
