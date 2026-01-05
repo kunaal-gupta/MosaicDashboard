@@ -1126,9 +1126,12 @@ if (maxPrice !== '') {
                         className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
                     >
                         <option value="All">All Statuses</option>
-                        <option value="Available">Available</option>
+                        <option value="Available">Active</option>
                         <option value="Pending">Pending</option>
                         <option value="Sold">Sold</option>
+                        <option value="Available">Unlisted</option>
+                        <option value="Available">Expired</option>
+
                     </select>
                 </div>
 
@@ -1209,8 +1212,8 @@ if (maxPrice !== '') {
                 <div>
                     <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Market Snapshot</h3>
                     <div className="flex items-baseline gap-2 mb-1">
-                        <span className="text-4xl font-semibold font-serif text-slate-900 dark:text-white">{stats.available}</span>
-                        <span className="text-sm text-emerald-600 font-medium">Available</span>
+                        <span className="text-4xl font-semibold font-serif text-slate-900 dark:text-white">{stats.active}</span>
+                        <span className="text-sm text-emerald-600 font-medium">Active</span>
                     </div>
                     <p className="text-xs text-slate-400 mb-6">out of {stats.total} total listings</p>
                 </div>
