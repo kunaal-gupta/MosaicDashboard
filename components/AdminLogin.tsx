@@ -60,7 +60,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
 
           <div className="relative z-10 animate-scale-in">
             <img
-              src="/assets/Radar.jpeg"
+              src="/assets/Radar.png"
               alt="Mozaic Logo"
               className="
                 w-[580px]

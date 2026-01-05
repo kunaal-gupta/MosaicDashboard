@@ -1,5 +1,6 @@
 
 import { AgentProfile, Community, InventoryItem, SalesItem } from './types';
+import logo from "@/assets/George.jpg";
 
 
 export const AGENT_DATA: AgentProfile = {
@@ -10,7 +11,7 @@ export const AGENT_DATA: AgentProfile = {
   phone: "587-905-0600",
   email: "newhomes@mozaicrealty.ca",
   licenseNumber: "R123456",
-  imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" 
+  imageUrl: logo
 };
 
 export const COMMUNITIES = [

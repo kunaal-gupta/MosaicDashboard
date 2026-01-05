@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { BrandConfig } from '../types';
 import { AGENT_DATA, TERMS_TEXT } from '../constants';
 // @ts-ignore
-import logo from '../assets/Radar.jpeg';
+import logo from '../assets/Radar.png';
 
 const hexToRgb = (hex: string) => {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);

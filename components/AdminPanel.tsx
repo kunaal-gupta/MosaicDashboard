@@ -158,7 +158,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
         status: 'Active',
         lastActive: 'Never',
         phone: '',
-        company: 'Mozaic Realty',
+        company: 'The Amazing Things Company',
         brokerageName: '',
         licenseNumber: '',
         licenseExpiry: '',
@@ -270,7 +270,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         <div>
                             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Company</label>
                             <select value={formData.company} onChange={handleCompanyChange} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
-                                <option value="Mozaic Realty">Mozaic Realty</option>
+                                <option value="The Amazing Things Company">The Amazing Things Company</option>
                                 <option value="No Company (Independent)">No Company (Independent)</option>
                                 <optgroup label="Partner Agencies">
                                     {partners.map(p => (
@@ -533,7 +533,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                             }} 
                             className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                         >
-                            <option value="Mozaic Realty">Mozaic Realty</option>
+                            <option value="The Amazing Things Company">The Amazing Things Company</option>
                             <option value="No Company (Independent)">No Company (Independent)</option>
                             <optgroup label="Partner Agencies">
                                 {partners.map((p: Partner) => (
@@ -835,9 +835,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
             <aside className="w-72 bg-slate-900 flex flex-col border-r border-slate-800 flex-shrink-0 relative">
                 <div className="p-8">
                     <div className="flex items-center gap-3 text-white mb-10">
-                        <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-emerald-700 rounded-xl flex items-center justify-center font-bold text-xl shadow-lg shadow-emerald-500/20">M</div>
+                        <div className="w-10 h-10 bg-gradient-to-br from-emerald-500 to-emerald-700 rounded-xl flex items-center justify-center font-bold text-xl shadow-lg shadow-emerald-500/20">R</div>
                         <div>
-                            <span className="font-serif font-bold text-lg tracking-tight block leading-none">MOZAIC</span>
+                            <span className="font-serif font-bold text-lg tracking-tight block leading-none">Radar Real Estate</span>
                             <span className="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold">Admin Suite</span>
                         </div>
                     </div>
