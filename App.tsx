@@ -169,10 +169,10 @@ const { communitiesWithInventory } = useInventoryData();
   const mainStats = useMemo(() => {
       if (dashboardType === 'INVENTORY') {
           return [
-              { label: 'Homes Available', val: Object.values(inventoryData).flat().length },
+              { label: 'Homes Available', val: Object.values(inventoryData).flat().filter(item => item.status === 'Active').length },
               { label: 'Communities', val: filteredCommunities.length },
               { label: 'Last Updated', val: 2, suffix: ' days ago', static: true, },
-              { label: 'Total Agent', val: 25, suffix: "+"  }
+              { label: 'Total Agents', val: 25, suffix: "+"  }
           ];
       } else {
           return [
