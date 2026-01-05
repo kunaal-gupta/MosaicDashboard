@@ -13,12 +13,12 @@ interface InventoryDetailProps {
 
 // --- Custom Dual Range Slider Component ---
   const DualRangeSlider = ({ min, max, step = 1, value, onChange, formatLabel }: {
-  min: number, 
-  max: number, 
+  min: number,
+  max: number,
   step?: number,
-  value: [number, number], 
-  onChange: (val: [number, number]) => void, 
-  formatLabel: (v: number) => string 
+  value: [number, number],
+  onChange: (val: [number, number]) => void,
+  formatLabel: (v: number) => string
 }) => {
   const [minVal, maxVal] = value;
   const range = useRef<HTMLDivElement>(null);
@@ -41,39 +41,39 @@ interface InventoryDetailProps {
        {/* Track Background */}
        <div className="relative h-1.5 rounded-full bg-slate-200 dark:bg-slate-700">
           {/* Active Range */}
-          <div 
+          <div
              ref={range}
              className="absolute h-1.5 rounded-full bg-emerald-500 z-10"
           />
        </div>
 
        {/* Left Thumb Input */}
-       <input 
-         type="range" 
-         min={min} 
+       <input
+         type="range"
+         min={min}
          max={max}
-         step={step} 
-         value={minVal} 
+         step={step}
+         value={minVal}
          onChange={(event) => {
            const value = Math.min(+event.target.value, maxVal - step);
            onChange([value, maxVal]);
          }}
          className="absolute top-0 pointer-events-none appearance-none z-20 h-full w-full opacity-0 cursor-pointer [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:appearance-none"
-         style={{ height: '0', top: '12px' }} 
+         style={{ height: '0', top: '12px' }}
        />
        {/* Visual Left Thumb */}
-       <div 
+       <div
          className="absolute top-2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5"
          style={{ left: `${getPercent(minVal)}%` }}
        />
 
        {/* Right Thumb Input */}
-       <input 
-         type="range" 
-         min={min} 
+       <input
+         type="range"
+         min={min}
          max={max}
-         step={step} 
-         value={maxVal} 
+         step={step}
+         value={maxVal}
          onChange={(event) => {
            const value = Math.max(+event.target.value, minVal + step);
            onChange([minVal, value]);
@@ -82,7 +82,7 @@ interface InventoryDetailProps {
          style={{ height: '0', top: '12px' }}
        />
        {/* Visual Right Thumb */}
-       <div 
+       <div
          className="absolute top-2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5"
          style={{ left: `${getPercent(maxVal)}%` }}
        />
@@ -124,7 +124,7 @@ const StatusPieChart = ({ data }: { data: { label: string; value: number; color:
   const total = data.reduce((acc, item) => acc + item.value, 0);
   const radius = 40;
   const circumference = 2 * Math.PI * radius;
-  
+
   let currentOffset = 0;
 
   if (total === 0) return <div className="text-gray-400 text-xs text-center p-4">No Data</div>;
@@ -137,7 +137,7 @@ const StatusPieChart = ({ data }: { data: { label: string; value: number; color:
             const strokeDasharray = `${(item.value / total) * circumference} ${circumference}`;
             const strokeDashoffset = -currentOffset;
             currentOffset += (item.value / total) * circumference;
-            
+
             return (
               <circle
                 key={index}
@@ -150,7 +150,7 @@ const StatusPieChart = ({ data }: { data: { label: string; value: number; color:
                 strokeDasharray={strokeDasharray}
                 strokeDashoffset={strokeDashoffset}
                 className="transition-all duration-700 ease-out hover:stroke-[14] cursor-pointer"
-                style={{ 
+                style={{
                     transformOrigin: '50% 50%',
                     opacity: 0,
                     animation: `fadeIn 0.5s ease-out forwards ${index * 0.2}s`
@@ -165,7 +165,7 @@ const StatusPieChart = ({ data }: { data: { label: string; value: number; color:
           <span className="text-[10px] text-slate-500 uppercase tracking-wide mt-1 animate-fade-in delay-200">Total</span>
         </div>
       </div>
-      
+
       {/* Legend */}
       <div className="space-y-3 flex-1 min-w-0">
         {data.map((item, index) => (
@@ -194,7 +194,7 @@ const BarChart = ({ data }: { data: { label: string; value: number }[] }) => {
               {item.label}
             </span>
           <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-            <div 
+            <div
               className="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-1000 ease-out group-hover:bg-emerald-600 relative overflow-hidden"
               style={{ width: `${(item.value / max) * 100}%`, animation: 'widthGrow 1s ease-out forwards' }}
             >
@@ -230,10 +230,10 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
       const min = Math.min(...data);
       const max = Math.max(...data);
       // Square root rule for bin count, clamped between 5 and 10 for display
-      const binCount = Math.min(10, Math.max(5, Math.ceil(Math.sqrt(data.length)))); 
+      const binCount = Math.min(10, Math.max(5, Math.ceil(Math.sqrt(data.length))));
       const range = max - min;
       const step = range === 0 ? 10000 : range / binCount;
-      
+
       const result = Array.from({ length: binCount }).map((_, i) => ({
           min: min + (i * step),
           max: min + ((i + 1) * step),
@@ -253,7 +253,7 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
 
   const { width, height } = dimensions;
   const padding = { top: 20, right: 10, bottom: 40, left: 30 };
-  
+
   if (width === 0) return <div ref={containerRef} className="w-full h-80 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800" />;
 
   const maxCount = Math.max(...bins.map(b => b.count));
@@ -271,9 +271,9 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
               {/* Grid Lines */}
               {yTicks.map((val, i) => (
                   <g key={`grid-${i}`}>
-                      <line 
-                          x1={padding.left} y1={scaleY(val)} 
-                          x2={width - padding.right} y2={scaleY(val)} 
+                      <line
+                          x1={padding.left} y1={scaleY(val)}
+                          x2={width - padding.right} y2={scaleY(val)}
                           stroke="currentColor" strokeOpacity={0.1} strokeWidth="1" strokeDasharray="4 4"
                           className="text-slate-400"
                       />
@@ -288,7 +288,7 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
                   const x = padding.left + (i * (innerWidth / bins.length)) + barGap / 2;
                   const y = scaleY(bin.count);
                   const h = (height - padding.bottom) - y;
-                  
+
                   return (
                       <g key={i} onMouseEnter={() => setHoveredBin(i)} onMouseLeave={() => setHoveredBin(null)}>
                           <rect
@@ -300,10 +300,10 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
                               className={`transition-all duration-300 ${hoveredBin === i ? 'fill-emerald-400' : 'fill-emerald-600'} opacity-90`}
                           />
                           {/* X-axis Label (Every other bin if tight) */}
-                          <text 
-                              x={x + barWidth / 2} 
-                              y={height - 15} 
-                              textAnchor="middle" 
+                          <text
+                              x={x + barWidth / 2}
+                              y={height - 15}
+                              textAnchor="middle"
                               className="text-[9px] fill-slate-500 dark:fill-slate-400 font-medium"
                               style={{ display: width < 400 && i % 2 !== 0 ? 'none' : 'block' }}
                           >
@@ -320,11 +320,11 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
 
           {/* Tooltip */}
           {hoveredBin !== null && bins[hoveredBin] && (
-               <div 
+               <div
                  className="absolute pointer-events-none z-50 bg-slate-900/95 dark:bg-black/95 backdrop-blur text-white text-xs rounded-lg p-2 shadow-xl border border-slate-700 transform -translate-x-1/2 -translate-y-full"
-                 style={{ 
-                     left: padding.left + (hoveredBin * (innerWidth / bins.length)) + (innerWidth / bins.length) / 2, 
-                     top: scaleY(bins[hoveredBin].count) - 10 
+                 style={{
+                     left: padding.left + (hoveredBin * (innerWidth / bins.length)) + (innerWidth / bins.length) / 2,
+                     top: scaleY(bins[hoveredBin].count) - 10
                  }}
                >
                    <div className="font-bold text-center mb-1">{bins[hoveredBin].count} Homes</div>
@@ -363,7 +363,7 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
   // 2. Data Analysis & Domain Calculation
   const xValues = data.map(d => d.x);
   const yValues = data.map(d => d.y);
-  
+
   const minX = Math.min(...xValues);
   const maxX = Math.max(...xValues);
   const minY = Math.min(...yValues);
@@ -400,16 +400,16 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
   return (
     <div ref={containerRef} className="w-full h-80 relative font-sans select-none bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800 overflow-hidden">
        <svg width={width} height={height} className="w-full h-full">
-          
+
           {/* Background Grid */}
           <g className="text-slate-200 dark:text-slate-700">
              {/* Horizontal Lines & Y-Axis Labels */}
              {yTickValues.map((val, i) => (
                  <g key={`y-${i}`}>
-                     <line 
-                        x1={padding.left} y1={scaleY(val)} 
-                        x2={width - padding.right} y2={scaleY(val)} 
-                        stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" 
+                     <line
+                        x1={padding.left} y1={scaleY(val)}
+                        x2={width - padding.right} y2={scaleY(val)}
+                        stroke="currentColor" strokeWidth="1" strokeDasharray="4 4"
                         strokeOpacity={0.5}
                      />
                      <text x={padding.left - 10} y={scaleY(val)} dy="4" textAnchor="end" className="text-[10px] fill-slate-400 font-medium font-mono">
@@ -420,10 +420,10 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
              {/* Vertical Lines & X-Axis Labels */}
              {xTickValues.map((val, i) => (
                  <g key={`x-${i}`}>
-                     <line 
-                        x1={scaleX(val)} y1={padding.top} 
-                        x2={scaleX(val)} y2={height - padding.bottom} 
-                        stroke="currentColor" strokeWidth="1" strokeDasharray="4 4" 
+                     <line
+                        x1={scaleX(val)} y1={padding.top}
+                        x2={scaleX(val)} y2={height - padding.bottom}
+                        stroke="currentColor" strokeWidth="1" strokeDasharray="4 4"
                         strokeOpacity={0.5}
                      />
                      <text x={scaleX(val)} y={height - padding.bottom + 15} textAnchor="middle" className="text-[10px] fill-slate-400 font-medium font-mono">
@@ -434,7 +434,7 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
           </g>
 
           {/* Connection Line (Sorted by X) */}
-          <path 
+          <path
             d={linePath}
             fill="none"
             stroke="var(--brand-primary)"
@@ -469,7 +469,7 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
 
        {/* Tooltip Overlay */}
        {hovered && (
-           <div 
+           <div
              className="absolute pointer-events-none z-50 bg-slate-900/95 dark:bg-black/95 backdrop-blur text-white text-xs rounded-lg p-3 shadow-2xl border border-slate-700 transform -translate-x-1/2 -translate-y-[130%]"
              style={{ left: hovered.x, top: hovered.y }}
            >
@@ -514,7 +514,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
 
   return (
     <React.Fragment>
-      <tr 
+      <tr
         ref={rowRef}
         onClick={() => setIsOpen(!isOpen)}
         className={`
@@ -559,7 +559,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
           </div>
         </td>
       </tr>
-      
+
       {/* Expanded Detail Row */}
 {isOpen && (
   <tr>
@@ -720,29 +720,29 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  
+
   // State for Sorting
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
 
   // --- Filtering & Sorting Logic ---
   const filteredInventory = useMemo(() => {
     // USE DATA FROM PROPS INSTEAD OF GLOBAL IMPORT
-    let result = inventoryData || []; 
+    let result = inventoryData || [];
 
     // 1. Text Search
     if (searchTerm) {
         const lowerTerm = searchTerm.toLowerCase();
-        result = result.filter(item => 
-            item.address.toLowerCase().includes(lowerTerm) || 
+        result = result.filter(item =>
+            item.address.toLowerCase().includes(lowerTerm) ||
             item.model.toLowerCase().includes(lowerTerm)
         );
     }
-    
+
     // 2. Status Filter
     if (statusFilter !== 'All') {
         result = result.filter(item => item.status === statusFilter);
     }
-    
+
     // 3. Type Filter
     if (typeFilter !== 'All') {
         result = result.filter(item => item.buildingType.includes(typeFilter));
@@ -752,7 +752,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     if (garageFilter !== 'All') {
         const gf = garageFilter.toLowerCase();
         if (gf === 'no garage') {
-             result = result.filter(item => 
+             result = result.filter(item =>
                 item.garageType.toLowerCase().includes('no garage')
              );
         } else {
@@ -858,11 +858,11 @@ if (maxPrice !== '') {
     const unlisted = filteredInventory.filter(i => i.status === 'Unlisted').length;
     const expired = filteredInventory.filter(i => i.status === 'Expired').length;
 
-    
+
     // Status Data for Chart
     const statusData = [
         { label: 'Active', value: active, color: '#10b981' },
-        { label: 'Pending', value: pending, color: '#f59e0b' },   
+        { label: 'Pending', value: pending, color: '#f59e0b' },
         { label: 'Unlisted', value: unlisted, color: '#64748b' },
         { label: 'Expired', value: expired, color: '#64748b' },
         { label: 'Sold', value: sold, color: '#64748b' }
@@ -901,10 +901,10 @@ if (maxPrice !== '') {
     });
 
     const garageData = [
-        { label: 'Double', value: garageCounts['Double'], color: '#3b82f6' }, 
-        { label: 'Single', value: garageCounts['Single'], color: '#8b5cf6' }, 
-        { label: 'No Garage', value: garageCounts['No Garage'], color: '#ef4444' }, 
-        { label: 'Other', value: garageCounts['Other'], color: '#94a3b8' } 
+        { label: 'Double', value: garageCounts['Double'], color: '#3b82f6' },
+        { label: 'Single', value: garageCounts['Single'], color: '#8b5cf6' },
+        { label: 'No Garage', value: garageCounts['No Garage'], color: '#ef4444' },
+        { label: 'Other', value: garageCounts['Other'], color: '#94a3b8' }
     ].filter(d => d.value > 0);
 
     // Scatter Plot Data & Raw Prices for Histogram
@@ -928,63 +928,63 @@ if (maxPrice !== '') {
   // --- PDF Download Handler ---
   const handleDownloadPDF = () => {
     setIsGeneratingPdf(true);
-    
+
     try {
         const doc = new jsPDF({ orientation: 'landscape' });
-        
+
         // --- Header Section ---
         doc.setFillColor(16, 185, 129); // Emerald 500
-        doc.rect(0, 0, 297, 20, "F"); 
-        
+        doc.rect(0, 0, 297, 20, "F");
+
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(18);
         doc.setFont("helvetica", "bold");
         doc.text("MOZAIC INVENTORY REPORT", 14, 13);
-        
+
         // --- Community Info ---
         doc.setTextColor(33, 33, 33);
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
         doc.text(community.name.toUpperCase(), 14, 35);
-        
+
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
         doc.text(`${community.type} | Sherwood Park`, 14, 40);
         doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 45);
-        
+
         // --- Summary Stats ---
-        doc.setFillColor(248, 250, 252); 
+        doc.setFillColor(248, 250, 252);
         doc.rect(14, 50, 269, 20, "F");
-        doc.setDrawColor(226, 232, 240); 
+        doc.setDrawColor(226, 232, 240);
         doc.rect(14, 50, 269, 20, "S");
-        
+
         doc.setFontSize(10);
         doc.text("TOTAL INVENTORY", 20, 63);
         doc.setFont("helvetica", "bold");
         doc.text(stats.total.toString(), 60, 63);
-        
+
         doc.setFont("helvetica", "normal");
         doc.text("ACTIVE", 90, 63);
         doc.setTextColor(16, 185, 129);
         doc.setFont("helvetica", "bold");
         doc.text(stats.active.toString(), 115, 63);
-        
+
         doc.setTextColor(33, 33, 33);
         doc.setFont("helvetica", "normal");
         doc.text("AVG PRICE", 145, 63);
         doc.setFont("helvetica", "bold");
         doc.text(`$${stats.avgPrice.toLocaleString()}`, 170, 63);
-        
+
         // --- Table ---
         const tableColumn = [
-            "Status", 
-            "Address Details", 
-            "Model Info", 
-            "Features", 
-            "Interior", 
+            "Status",
+            "Address Details",
+            "Model Info",
+            "Features",
+            "Interior",
             "Garage",
-            "Site Specs", 
-            "Price", 
+            "Site Specs",
+            "Price",
             "Possession"
         ];
 
@@ -1004,20 +1004,20 @@ if (maxPrice !== '') {
           head: [tableColumn],
           body: tableRows,
           theme: 'grid',
-          headStyles: { 
-              fillColor: [16, 185, 129], 
+          headStyles: {
+              fillColor: [16, 185, 129],
               fontSize: 9,
               fontStyle: 'bold',
               halign: 'left'
           },
-          bodyStyles: { 
-              fontSize: 8, 
+          bodyStyles: {
+              fontSize: 8,
               textColor: [50, 50, 50],
               cellPadding: 3,
               valign: 'middle'
           },
-          alternateRowStyles: { 
-              fillColor: [248, 250, 252] 
+          alternateRowStyles: {
+              fillColor: [248, 250, 252]
           },
           columnStyles: {
             0: { fontStyle: 'bold', cellWidth: 20 },
@@ -1041,7 +1041,7 @@ if (maxPrice !== '') {
               }
           }
         });
-        
+
         doc.save(`${community.name}_Inventory_Report.pdf`);
     } catch (error) {
         console.error("PDF Generation failed:", error);
@@ -1052,15 +1052,15 @@ if (maxPrice !== '') {
   };
 
   const renderSortableHeader = (label: string, sortKey: SortKey, alignRight = false) => (
-    <th 
+    <th
         className={`p-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group select-none`}
         onClick={() => handleSort(sortKey)}
     >
         <div className={`flex items-center gap-1 ${alignRight ? 'justify-end' : ''}`}>
             {label}
-            <SortIcon 
-                active={sortConfig?.key === sortKey} 
-                direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'} 
+            <SortIcon
+                active={sortConfig?.key === sortKey}
+                direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
             />
         </div>
     </th>
@@ -1072,7 +1072,7 @@ if (maxPrice !== '') {
       <div className="bg-white/95 backdrop-blur dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30 transition-all">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
-                <button 
+                <button
                     onClick={onBack}
                     className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-all hover:-translate-x-1"
                     aria-label="Back"
@@ -1086,16 +1086,16 @@ if (maxPrice !== '') {
                     <p className="text-xs text-slate-500 dark:text-slate-400">Sherwood Park • {community.type}</p>
                 </div>
             </div>
-            
+
             <div className="flex gap-3 w-full md:w-auto animate-slide-up delay-100">
-                <button 
+                <button
                   onClick={() => setShowFilters(!showFilters)}
                   className={`flex-1 md:flex-none flex items-center justify-center px-4 py-2 border rounded-lg text-sm font-medium transition-all hover:shadow-md active:scale-95 ${showFilters ? 'bg-slate-100 border-slate-300 dark:bg-slate-800 dark:border-slate-500' : 'border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'} text-slate-700 dark:text-slate-200`}
                 >
                     <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
                     Filters
                 </button>
-                <button 
+                <button
                     onClick={handleDownloadPDF}
                     disabled={isGeneratingPdf}
                     className="flex-1 md:flex-none flex items-center justify-center bg-slate-900 dark:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-800 dark:hover:bg-emerald-700 transition-all shadow-lg shadow-slate-900/10 hover:shadow-slate-900/20 active:scale-95 disabled:opacity-50 disabled:cursor-wait"
@@ -1114,7 +1114,7 @@ if (maxPrice !== '') {
                 </button>
             </div>
         </div>
-        
+
         {/* Collapsible Filter Panel */}
         <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`}>
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -1122,9 +1122,9 @@ if (maxPrice !== '') {
                 <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Search</label>
                     <div className="relative">
-                        <input 
-                            type="text" 
-                            placeholder="Address, Model..." 
+                        <input
+                            type="text"
+                            placeholder="Address, Model..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-shadow"
@@ -1132,11 +1132,11 @@ if (maxPrice !== '') {
                         <svg className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                     </div>
                 </div>
-                
+
                 {/* Status */}
                 <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Status</label>
-                    <select 
+                    <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
                         className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
@@ -1154,7 +1154,7 @@ if (maxPrice !== '') {
                 {/* Home Type */}
                 <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Home Type</label>
-                    <select 
+                    <select
                         value={typeFilter}
                         onChange={(e) => setTypeFilter(e.target.value)}
                         className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
@@ -1170,7 +1170,7 @@ if (maxPrice !== '') {
                 {/* Garage Type Filter */}
                 <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Garage Type</label>
-                    <select 
+                    <select
                         value={garageFilter}
                         onChange={(e) => setGarageFilter(e.target.value)}
                         className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
@@ -1185,12 +1185,12 @@ if (maxPrice !== '') {
                 {/* Sq Ft Range Slider */}
                 <div className="space-y-1 md:col-span-2 lg:col-span-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Square Footage</label>
-                    <DualRangeSlider 
-                        min={450} 
+                    <DualRangeSlider
+                        min={450}
                         max={4000}
                         step={100}
-                        value={sqftRange} 
-                        onChange={setSqftRange} 
+                        value={sqftRange}
+                        onChange={setSqftRange}
                         formatLabel={(v) => `${v} sqft`}
                     />
                 </div>
@@ -1220,7 +1220,7 @@ if (maxPrice !== '') {
       </div>
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        
+
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
             {/* Card 1: Key Metrics */}
@@ -1275,11 +1275,21 @@ if (maxPrice !== '') {
                     {/* Legend */}
                     <div className="flex gap-3">
                         <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Available
+                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Active
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                             <span className="w-2 h-2 rounded-full bg-amber-500"></span> Pending
                         </div>
+                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Unlisted
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                            <span className="w-2 h-2 rounded-full bg-amber-500"></span> Sold
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Expired
+                        </div>
+
                     </div>
                 </div>
                 <ScatterPlot data={stats.scatterData} />
@@ -1316,11 +1326,11 @@ if (maxPrice !== '') {
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                         {filteredInventory.length > 0 ? (
                             paginatedInventory.map((item, idx) => (
-                                <InventoryRow 
-                                    key={item.id} 
-                                    item={item} 
-                                    index={idx} 
-                                    context={`${community.name}, AB`} 
+                                <InventoryRow
+                                    key={item.id}
+                                    item={item}
+                                    index={idx}
+                                    context={`${community.name}, AB`}
                                     defaultOpen={initialExpandedPropertyId === item.id}
                                 />
                             ))
@@ -1334,7 +1344,7 @@ if (maxPrice !== '') {
                     </tbody>
                 </table>
             </div>
-            
+
             {/* Footer / Pagination Placeholder */}
             <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
               <span>
