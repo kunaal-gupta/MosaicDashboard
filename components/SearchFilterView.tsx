@@ -18,6 +18,12 @@ interface ExtendedInventoryItem extends InventoryItem {
   communityId: string;
 }
 
+const formatPrice = (value: number | null | undefined) => {
+  if (!value) return '—';
+  return `${value.toLocaleString('en-CA')}`;
+};
+
+
 // Algorithm to check if point is in polygon (Ray casting)
 const isPointInPolygon = (point: { lat: number, lng: number }, vs: { lat: number, lng: number }[]) => {
   const x = point.lat, y = point.lng;
@@ -233,7 +239,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   // --- Filter States ---
-  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [statusFilter, setStatusFilter] = useState<string>('Active');
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000000]);
   const [sqftRange, setSqftRange] = useState<[number, number]>([500, 4000]);
   const [minBeds, setMinBeds] = useState(0);
@@ -253,7 +259,7 @@ const { inventoryData } = useInventoryData();
   const resetFilters = () => {
     setSearchTerm('');
     setStatusFilter('All');
-    setPriceRange([300000, 1200000]);
+    setPriceRange([0, 1200000]);
     setSqftRange([500, 4000]);
     setMinBeds(0);
     setMinBaths(0);
@@ -437,29 +443,32 @@ const filteredInventory = useMemo(() => {
     markersRef.current.forEach(m => m.remove());
     markersRef.current = [];
     filteredInventory.forEach(item => {
-const color =
-  item.status === 'Active'
-    ? '#10b981'
-    : item.status === 'Pending'
-    ? '#f59e0b'
-    : item.status === 'Sold'
-    ? '#64748b'
-    : item.status === 'Unlisted'
-    ? '#ef4444'
-    : '#6366f1'; // Expired / fallback
-        const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
-        const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
-        const popupContent = `
-            <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden min-w-[200px]">
-                <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-xs text-slate-300 font-medium">${item.model} • ${item.buildingType}</p></div>
-                <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2"><span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Active' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span><span class="font-bold text-slate-900 dark:text-white">${item.listPrice}</span></div><button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button></div>
-            </div>`;
-        const marker = L.marker([item.lat, item.lng], { icon })
-            .bindPopup(popupContent, { closeButton: false, offset: L.point(0, -5), className: isDarkMode ? 'dark-popup' : 'light-popup' })
-            .addTo(mapInstance);
-        markersRef.current.push(marker);
-    });
-  }, [filteredInventory, isDarkMode, onSelectCommunity, mapInstance]);
+    const color =
+      item.status === 'Active'
+        ? '#10b981'
+        : item.status === 'Pending'
+        ? '#f59e0b'
+        : item.status === 'Sold'
+        ? '#64748b'
+        : item.status === 'Unlisted'
+        ? '#ef4444'
+        : '#6366f1'; // Expired / fallback
+            const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
+            const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
+            const popupContent = `
+                <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden min-w-[200px]">
+                    <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-xs text-slate-300 font-medium">${item.model} • ${item.buildingType}</p></div>
+                    <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Active' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span>
+                        <span class="font-bold text-slate-900 dark:text-white">${formatPrice(item.listPrice)}</span></div>
+                        <button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button></div>
+                </div>`;
+            const marker = L.marker([item.lat, item.lng], { icon })
+                .bindPopup(popupContent, { closeButton: false, offset: L.point(0, -5), className: isDarkMode ? 'dark-popup' : 'light-popup' })
+                .addTo(mapInstance);
+            markersRef.current.push(marker);
+        });
+      }, [filteredInventory, isDarkMode, onSelectCommunity, mapInstance]);
 
   // --- Render Helpers ---
   const toggleType = (type: string) => {
@@ -554,12 +563,12 @@ const color =
                                     </div>
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
                                         <span className="text-[10px] font-bold text-slate-400 uppercase">SqFt</span>
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.size}</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{formatPrice(item.size)}</span>
                                     </div>
                                 </div>
 
                                 <div className="text-right">
-                                    <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{item.listPrice}</span>
+                                    <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">${formatPrice(item.listPrice)}</span>
                                 </div>
                             </div>
                         </div>
