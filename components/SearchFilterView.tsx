@@ -3,6 +3,7 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES } from '../constants';
 import { InventoryItem, Community } from '../types';
 import { useInventoryData } from '@/components/useData';
+import { BedDouble, Bath, Ruler } from 'lucide-react';
 
 declare const L: any;
 
@@ -457,7 +458,21 @@ const filteredInventory = useMemo(() => {
             const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
             const popupContent = `
                 <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden min-w-[200px]">
-                    <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-xs text-slate-300 font-medium">${item.model} • ${item.buildingType}</p></div>
+                    <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-xs text-slate-300 font-medium">// --- Icons ---
+import { BedDouble, Bath, Ruler } from 'lucide-react';
+import {isInternalThread} from "node:worker_threads";
+
+const BedIcon = () => (
+  <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
+
+const BathIcon = () => (
+  <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
+
+const AreaIcon = () => (
+  <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);${item.buildingType}</p></div>
                     <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2">
                         <span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Active' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span>
                         <span class="font-bold text-slate-900 dark:text-white">${formatPrice(item.listPrice)}</span></div>
@@ -552,18 +567,20 @@ const filteredInventory = useMemo(() => {
                             {/*</p>*/}
                             <br></br>
 
+                            {/*// --- Icons ---*/}
+
                             <div className="flex items-end justify-between">
                                 <div className="flex items-center gap-3">
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
-                                        <IconBedLarge className="w-3.5 h-3.5 text-slate-400" />
+                                        <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
                                         <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.beds}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
-                                        <IconBathLarge className="w-3.5 h-3.5 text-slate-400" />
+                                        <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
                                         <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.baths}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
-                                        <span className="text-[10px] font-bold text-slate-400 uppercase">SqFt</span>
+                                        <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
                                         <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{formatPrice(item.size)}</span>
                                     </div>
                                 </div>
