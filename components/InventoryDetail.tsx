@@ -98,6 +98,7 @@ interface InventoryDetailProps {
 
 // --- Icons ---
 import { BedDouble, Bath, Ruler } from 'lucide-react';
+import {isInternalThread} from "node:worker_threads";
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -535,7 +536,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         </td>
         <td className="p-4">
           <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{item.address}</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400">{item.propertyBuilder}</div>
         </td>
         <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.model}</td>
         <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
@@ -600,8 +601,8 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             </h4>
 
             <div className="grid grid-cols-2 gap-y-3 text-sm">
-              <span className="text-slate-400">Interior</span>
-              <span className="font-medium text-slate-100">—</span>
+              <span className="text-slate-400">Den Level</span>
+              <span className="font-medium text-slate-100">{item.denLevel}</span>
 
               <span className="text-slate-400">Side Entry</span>
               <span className="font-medium text-slate-100">
@@ -748,9 +749,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         const gf = garageFilter.toLowerCase();
         if (gf === 'no garage') {
              result = result.filter(item => 
-                item.garageType.toLowerCase().includes('no garage') || 
-                item.garageType.toLowerCase().includes('surface') ||
-                item.garageType.toLowerCase().includes('pad')
+                item.garageType.toLowerCase().includes('no garage')
              );
         } else {
              result = result.filter(item => item.garageType.toLowerCase().includes(gf));
@@ -823,24 +822,6 @@ if (maxPrice !== '') {
 
     return result;
   }, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
-
-  console.log("Generating table rows for PDF:", filteredInventory);
-    filteredInventory.forEach((item, i) => {
-      console.log(`PDF Row ${i + 1}`, {
-        status: item.status,
-        address: item.address,
-        model: item.model,
-        buildingType: item.buildingType,
-        beds: item.beds,
-        baths: item.baths,
-        size: item.size,
-        garageType: item.garageType,
-        separateEntrance: item.separateEntrance,
-        landscaped: item.landscaped,
-        listPrice: item.listPrice,
-        possession: item.possession,
-      });});
-
 
 
   // --- Sort Handler ---
@@ -985,7 +966,7 @@ if (maxPrice !== '') {
             "Model Info", 
             "Features", 
             "Interior", 
-            "Garage", 
+            "Garage",
             "Site Specs", 
             "Price", 
             "Possession"
@@ -993,7 +974,7 @@ if (maxPrice !== '') {
 
         const tableRows = filteredInventory.map(item => [
           item.status,
-          `${item.address}\nLot: ${item.address}`,
+          `${item.address}\nLot: ${item.propertyBuilder}`,
           `${item.model}\n${item.buildingType}`,
           `${item.beds} Bed | ${item.baths} Bath\n${item.size} SqFt`,
           item.garageType,

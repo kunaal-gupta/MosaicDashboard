@@ -1,7 +1,9 @@
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { COMMUNITIES, INVENTORY_DATA } from '../constants';
+import { COMMUNITIES } from '../constants';
 import { InventoryItem, Community } from '../types';
+import { useInventoryData } from '@/components/useData';
+
 declare const L: any;
 
 interface SearchFilterViewProps {
@@ -232,7 +234,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
   // --- Filter States ---
   const [statusFilter, setStatusFilter] = useState<string>('All');
-  const [priceRange, setPriceRange] = useState<[number, number]>([300000, 1000000]);
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000000]);
   const [sqftRange, setSqftRange] = useState<[number, number]>([500, 4000]);
   const [minBeds, setMinBeds] = useState(0);
   const [minBaths, setMinBaths] = useState(0);
@@ -244,6 +246,8 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [landscapedFilter, setLandscapedFilter] = useState<string>('Any');
   const [garageFilter, setGarageFilter] = useState<string>('Any');
   const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
+const { inventoryData } = useInventoryData();
+
 
   // --- Reset Function ---
   const resetFilters = () => {
@@ -265,29 +269,27 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
   // --- Data Preparation ---
   const allInventory: ExtendedInventoryItem[] = useMemo(() => {
-    let items: ExtendedInventoryItem[] = [];
-    COMMUNITIES.forEach(comm => {
-      const commInventory = INVENTORY_DATA[comm.id] || [];
+      const items: ExtendedInventoryItem[] = [];
 
-      commInventory.forEach((item, index) => {
-        const latOffset = (Math.random() - 0.5) * 0.02;
-        const lngOffset = (Math.random() - 0.5) * 0.02;
-        items.push({
-          ...item,
-          communityId: comm.id,
-          lat: comm.lat + latOffset,
-          lng: comm.lng + lngOffset
+      COMMUNITIES.forEach(comm => {
+          console.log(comm.id)
+        const commInventory: InventoryItem[] = inventoryData[comm.id] ?? [];
+
+        commInventory.forEach(item => {
+          const latOffset = (Math.random() - 0.5) * 0.02;
+          const lngOffset = (Math.random() - 0.5) * 0.02;
+
+          items.push({
+            ...item,
+            communityId: comm.id,
+            lat: comm.lat + latOffset,
+            lng: comm.lng + lngOffset
+          });
         });
       });
-      console.log(comm, commInventory);
-    });
-    return items;
-  }, []);
 
-  const uniqueModels = useMemo(() => {
-    const models = new Set(allInventory.map(item => item.model).filter(Boolean));
-    return Array.from(models).sort();
-  }, [allInventory]);
+  return items;
+}, [inventoryData]);
 
   const getMonthsToPossession = (possession: string): number | null => {
       const p = possession.toLowerCase();
@@ -309,58 +311,75 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       return null;
   };
 
-  const filteredInventory = useMemo(() => {
-    return allInventory.filter(item => {
-      // Search Term
-      if (searchTerm) {
-          const lower = searchTerm.toLowerCase();
-          if (!item.address.toLowerCase().includes(lower) && !item.model.toLowerCase().includes(lower)) return false;
+const filteredInventory = useMemo(() => {
+  return allInventory.filter(item => {
+    // Search
+    if (searchTerm) {
+      const lower = searchTerm.toLowerCase();
+      const model = item.model?.toLowerCase() ?? '';
+      if (!item.address.toLowerCase().includes(lower) && !model.includes(lower)) {
+        return false;
       }
-      // Price
-      const price = item.listPrice || 0;
-      if (price < priceRange[0] || price > priceRange[1]) return false;
-      // Status
-      if (statusFilter !== 'All' && item.status !== statusFilter) return false;
-      // Type
-      if (selectedTypes.length > 0) {
-        const matchesType = selectedTypes.some(t => item.buildingType.toLowerCase().includes(t.toLowerCase()));
-        if (!matchesType) return false;
-      }
-      // Model
-      if (modelFilter && item.model !== modelFilter) return false;
-      // SqFt
-      if (item.size < sqftRange[0] || item.size > sqftRange[1]) return false;
-      // Bed/Bath
-      if (item.beds < minBeds) return false;
-      if (item.baths < minBaths) return false;
-      // Side Entry
-      if (sideEntryFilter !== 'Any') {
-        if (sideEntryFilter === 'Yes' && !item.separateEntrance) return false;
-        if (sideEntryFilter === 'No' && item.separateEntrance) return false;
-      }
-      // Landscaped
-      if (landscapedFilter !== 'Any') {
-        const isLandscaped = item.landscaped.toLowerCase() === 'yes' || item.landscaped.toLowerCase() === 'front yard';
-        if (landscapedFilter === 'Yes' && !isLandscaped) return false;
-        if (landscapedFilter === 'No' && isLandscaped) return false;
-      }
-      // Garage
-      if (garageFilter !== 'Any' && !item.garageType.toLowerCase().includes(garageFilter.toLowerCase())) return false;
-      // Possession
-      if (possessionFilter !== 'Any') {
-          const months = getMonthsToPossession(item.possession);
-          if (months === null) return false;
-          if (possessionFilter === 'Immediate' && months > 1) return false;
-          if (possessionFilter === 'ShortTerm' && months >= 6) return false;
-          if (possessionFilter === 'MediumTerm' && (months < 6 || months > 12)) return false;
-          if (possessionFilter === 'LongTerm' && months <= 12) return false;
-      }
-      // Area
-      if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
+    }
 
-      return true;
-    });
-  }, [allInventory, priceRange, statusFilter, selectedTypes, modelFilter, sqftRange, minBeds, minBaths, sideEntryFilter, landscapedFilter, garageFilter, possessionFilter, searchArea, searchTerm]);
+    // Price
+    if (item.listPrice < priceRange[0] || item.listPrice > priceRange[1]) return false;
+
+    // Status
+    if (statusFilter !== 'All' && item.status !== statusFilter) return false;
+
+    // Type
+    if (selectedTypes.length > 0) {
+      const type = item.buildingType?.toLowerCase() ?? '';
+      if (!selectedTypes.some(t => type.includes(t.toLowerCase()))) return false;
+    }
+
+    // Model
+    if (modelFilter) {
+      const model = item.model?.toLowerCase() ?? '';
+      if (!model.includes(modelFilter.toLowerCase())) return false;
+    }
+
+    // Size
+    if (item.size < sqftRange[0] || item.size > sqftRange[1]) return false;
+
+    // Beds/Baths
+    if (item.beds < minBeds || item.baths < minBaths) return false;
+
+    // Side Entry
+    if (sideEntryFilter !== 'Any') {
+      if (sideEntryFilter === 'Yes' && !item.separateEntrance) return false;
+      if (sideEntryFilter === 'No' && item.separateEntrance) return false;
+    }
+
+    // Landscaped
+    if (landscapedFilter !== 'Any') {
+      const landscaped = item.landscaped?.toLowerCase() ?? '';
+      const isLandscaped = landscaped === 'yes' || landscaped === 'front yard';
+      if (landscapedFilter === 'Yes' && !isLandscaped) return false;
+      if (landscapedFilter === 'No' && isLandscaped) return false;
+    }
+
+    // Garage
+    const garage = item.garageType?.toLowerCase() ?? '';
+    if (garageFilter !== 'Any' && !garage.includes(garageFilter.toLowerCase())) return false;
+
+    // Possession
+    if (possessionFilter !== 'Any') {
+      const months = getMonthsToPossession(item.possession);
+      if (months === null) return false;
+      if (possessionFilter === 'Immediate' && months > 1) return false;
+      if (possessionFilter === 'ShortTerm' && months >= 6) return false;
+      if (possessionFilter === 'MediumTerm' && (months < 6 || months > 12)) return false;
+      if (possessionFilter === 'LongTerm' && months <= 12) return false;
+    }
+
+    // Area
+    if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
+
+    return true;
+  });
+}, [allInventory, priceRange, statusFilter, selectedTypes, modelFilter, sqftRange, minBeds, minBaths, sideEntryFilter, landscapedFilter, garageFilter, possessionFilter, searchArea, searchTerm]);
 
   // --- Map Logic ---
   useEffect(() => {
@@ -418,13 +437,22 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     markersRef.current.forEach(m => m.remove());
     markersRef.current = [];
     filteredInventory.forEach(item => {
-        const color = item.status === 'Available' ? '#10b981' : (item.status === 'Pending' ? '#f59e0b' : '#64748b');
+const color =
+  item.status === 'Active'
+    ? '#10b981'
+    : item.status === 'Pending'
+    ? '#f59e0b'
+    : item.status === 'Sold'
+    ? '#64748b'
+    : item.status === 'Unlisted'
+    ? '#ef4444'
+    : '#6366f1'; // Expired / fallback
         const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
         const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
         const popupContent = `
             <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden min-w-[200px]">
-                <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-xs text-slate-300 font-medium">${item.model} • ${item.type}</p></div>
-                <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2"><span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Available' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span><span class="font-bold text-slate-900 dark:text-white">${item.listPrice}</span></div><button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button></div>
+                <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-xs text-slate-300 font-medium">${item.model} • ${item.buildingType}</p></div>
+                <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2"><span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Active' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span><span class="font-bold text-slate-900 dark:text-white">${item.listPrice}</span></div><button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button></div>
             </div>`;
         const marker = L.marker([item.lat, item.lng], { icon })
             .bindPopup(popupContent, { closeButton: false, offset: L.point(0, -5), className: isDarkMode ? 'dark-popup' : 'light-popup' })
@@ -644,7 +672,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <label className={SECTION_LABEL_CLASS}>Status</label>
-                                        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-emerald-500"><option value="All">All Statuses</option><option value="Available">Available</option><option value="Pending">Pending</option></select>
+                                        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-emerald-500"><option value="All">All Statuses</option><option value="Active">Active</option><option value="Expired">Expired</option><option value="Pending">Pending</option><option value="Unlisted">Unlisted</option><option value="Sold">Sold</option></select>
                                     </div>
                                     <div>
                                         <label className={SECTION_LABEL_CLASS}>Possession</label>

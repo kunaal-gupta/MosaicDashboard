@@ -14,9 +14,10 @@ import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { COMMUNITIES, AGENT_DATA } from './constants';
-
+import { useInventoryData } from "@/components/useData";
 
 const Dashboard: React.FC = () => {
+
   const { config, updateConfig } = useConfig();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -27,15 +28,12 @@ const Dashboard: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
-
-
-  const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
-  const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
   
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
-
+  const { inventoryData } = useInventoryData();
+const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
 
     type CountUpProps = {
       value: number;
@@ -69,62 +67,6 @@ const Dashboard: React.FC = () => {
 
       return <>{formatter(display)}</>;
     };
-
-const normalizeInventory = (
-  raw: Record<string, any[]>
-): Record<string, InventoryItem[]> => {
-  const result: Record<string, InventoryItem[]> = {};
-
-  Object.entries(raw).forEach(([community, items]) => {
-    result[community] = items.map(r => ({
-      id: r.id,
-      propertyBuilder: r.propertybuilder ?? null,
-      community: r.community,
-      address: r.address,
-
-      beds: Number(r.beds),
-      baths: Number(r.baths),
-      size: Number(r.size),
-
-      model: r.propertybuilder ?? null,
-      buildingType: r.buildingtype ?? null,
-      floors: r.floors ? Number(r.floors) : null,
-      basement: r.basement ?? null,
-
-      separateEntrance: r.separateentrance ?? null,
-      landscaped:
-        r.landscaped === null
-          ? null
-          : r.landscaped
-          ? 'Yes'
-          : 'No',
-
-      garageType: r.separateentrance ? 'Attached' : 'None',
-      possession: r.possession ?? null,
-      denLevel: r.denlevel ?? null,
-
-      status: r.status,
-      listPrice: Number(r.listprice),
-      soldPrice: r.soldprice ? Number(r.soldprice) : null
-    }));
-  });
-
-  return result;
-};
-
-
-useEffect(() => {
-  fetch('http://localhost:3001/api/inventory')
-    .then(res => res.json())
-    .then(data => {
-        console.log(data)
-      const normalized = normalizeInventory(data);
-      console.log('🟢 NORMALIZED INVENTORY:', normalized);
-      setInventoryData(normalized);
-    })
-    .catch(err => console.error(err));
-}, []);
-
 
 
 

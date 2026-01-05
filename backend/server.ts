@@ -2,13 +2,11 @@ import express from 'express';
 import cors from 'cors';
 import { initDb } from '@/backend/initDB.ts';
 import authRoutes from '@/backend/routes/authRoutes.ts';
-import { seedInventory } from '../seedInventory.ts';
 import inventoryRoutes from "@/backend/routes/inventoryRoutes.ts";
 
 const startServer = async () => {
   try {
     await initDb();
-    await seedInventory(); // ⚠️ run once only
     console.log('✅ DB initialized');
 
     const app = express();

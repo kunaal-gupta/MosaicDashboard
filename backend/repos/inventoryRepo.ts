@@ -16,6 +16,7 @@ export const fetchActiveInventory = async () => {
       p.separate_entrance as separateEntrance,
       p.landscaped,
       p.possession,
+      p.garage_type as garageType,
       p.den_level as denLevel,
       t.status,
       t.list_price as listPrice,
@@ -29,6 +30,5 @@ export const fetchActiveInventory = async () => {
       LIMIT 1
     ) t ON true
   `);
-
   return rows;
 };

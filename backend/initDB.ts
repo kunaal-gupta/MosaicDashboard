@@ -60,7 +60,7 @@ export const initDb = async () => {
       );
     `);
 
-await client.query(`
+    await client.query(`
   CREATE TABLE IF NOT EXISTS public.properties
   (
       property_id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -69,7 +69,7 @@ await client.query(`
       community         TEXT NOT NULL,
       address           TEXT NOT NULL,
       unique(community, address),
-      
+      garage_type       TEXT,
       beds              INT,
       baths             NUMERIC(3, 1),
       size              NUMERIC(10, 2),
