@@ -34,6 +34,7 @@ const Dashboard: React.FC = () => {
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { inventoryData } = useInventoryData();
 const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
+const { communitiesWithInventory } = useInventoryData();
 
     type CountUpProps = {
       value: number;
@@ -128,16 +129,36 @@ const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
 
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
-  const filteredCommunities = useMemo(() => {
-    let result = COMMUNITIES.map(c => ({
-        ...c,
-        count: dashboardType === 'INVENTORY' ? (inventoryData[c.id]?.length || 0) : (salesData[c.id]?.length || 0)
-    })).filter(c => c.count > 0);
+    const filteredCommunities = useMemo(() => {
+      let result = communitiesWithInventory
+        .map(c => ({
+          ...c,
+          count:
+            dashboardType === 'INVENTORY'
+              ? c.inventoryCount
+              : salesData[c.id]?.length ?? 0
+        }))
+        .filter(c => c.count > 0);
 
-    if (filterType !== 'All') result = result.filter(c => c.type === filterType);
-    result.sort((a, b) => sortBy === 'name' ? a.name.localeCompare(b.name) : b.count - a.count);
-    return result;
-  }, [filterType, sortBy, dashboardType, inventoryData, salesData]);
+      if (filterType !== 'All') {
+        result = result.filter(c => c.type === filterType);
+      }
+
+      result.sort((a, b) =>
+        sortBy === 'name'
+          ? a.name.localeCompare(b.name)
+          : b.count - a.count
+      );
+
+      return result;
+    }, [
+      communitiesWithInventory,
+      filterType,
+      sortBy,
+      dashboardType,
+      salesData
+    ]);
+
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSelectedCommunity(community);
@@ -151,7 +172,7 @@ const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
               { label: 'Homes Available', val: Object.values(inventoryData).flat().length },
               { label: 'Communities', val: filteredCommunities.length },
               { label: 'Last Updated', val: 2, suffix: ' days ago', static: true, },
-              { label: 'Agent Rating', val: 5.0, decimals: 1}
+              { label: 'Total Agent', val: 25, suffix: "+"  }
           ];
       } else {
           return [
@@ -337,7 +358,7 @@ const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
                      </div>
                      {viewMode === ViewMode.MAP ? (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-[600px] relative">
-                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesMap onSelectCommunity={handleSelectCommunity} />}
+                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity}   communities={communitiesWithInventory}/> : <SalesMap onSelectCommunity={handleSelectCommunity} />}
 
                          </div>
                      ) : (

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { COMMUNITIES } from '../constants';
+// import { COMMUNITIES } from '../constants';
 import { Community } from '../types';
 
 declare const L: any;
@@ -15,7 +15,7 @@ const MAP_STYLES = `
   .custom-map-marker { background: transparent; border: none; }
 `;
 
-export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity }) => {
+export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, communities }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const tileLayerRef = useRef<any>(null);
@@ -35,8 +35,6 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity })
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     mapInstanceRef.current = map;
 
-    initializeMarkers(map);
-
     return () => {
         if (mapInstanceRef.current) {
             mapInstanceRef.current.remove();
@@ -49,7 +47,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity })
       markersRef.current.forEach(m => m.remove());
       markersRef.current = [];
 
-      COMMUNITIES.forEach((c: Community) => {
+        communities.forEach((c: Community) => {
            if (!c.inventoryCount) return;
         const markerHtml = `
           <div class="relative group cursor-pointer">
@@ -108,6 +106,12 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity })
       maxZoom: 20
     }).addTo(mapInstanceRef.current);
   }, []);
+
+  useEffect(() => {
+  if (!mapInstanceRef.current) return;
+  initializeMarkers(mapInstanceRef.current);
+}, [communities]);
+
 
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden group rounded-[2rem]">

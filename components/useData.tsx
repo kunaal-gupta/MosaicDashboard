@@ -1,8 +1,14 @@
 import {Community, InventoryItem} from "@/types.ts";
 import { useEffect, useMemo, useState } from 'react';
-import { COMMUNITIES } from '@/constants';
+import {COMMUNITIES} from '@/constants';
 
 export const useInventoryData = () => {
+    const formatPrice = (price: number) =>
+      price >= 1_000_000
+        ? `$${(price / 1_000_000).toFixed(1)}M`
+        : `$${Math.round(price / 1_000)}k`;
+
+
     const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
 
     const normalizeInventory = (
@@ -62,16 +68,38 @@ export const useInventoryData = () => {
 
   }, []);
 
-  const communitiesWithInventory = useMemo<Community[]>(() => {
-    return COMMUNITIES.map(c => ({
-      ...c,
-      inventoryCount: inventoryData[c.id]?.length ?? 0,
-    }));
-  }, [inventoryData]);
+    const communitiesWithInventory = useMemo<Community[]>(() => {
+      return COMMUNITIES.map(c => {
+        const items = inventoryData[c.id] ?? [];
 
-  return {
-    inventoryData,
-    communitiesWithInventory,
-  };
+        const inventoryCount = items.length;
+
+        const minPriceValue =
+          items.length > 0
+            ? Math.min(...items.map(i => i.listPrice))
+            : null;
+
+        const buildingTypes = Array.from(
+          new Set(items.map(i => i.buildingType).filter(Boolean))
+        );
+
+        return {
+          ...c,
+          inventoryCount,
+          minPrice: minPriceValue ? formatPrice(minPriceValue) : '—',
+          type:
+            buildingTypes.length === 1
+              ? buildingTypes[0]
+              : buildingTypes.length > 1
+                ? 'Mixed'
+                : '—',
+        };
+      });
+    }, [inventoryData]);
+
+      return {
+        inventoryData,
+        communitiesWithInventory,
+      };
 
 }
