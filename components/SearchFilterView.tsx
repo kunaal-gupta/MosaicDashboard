@@ -547,9 +547,10 @@ const filteredInventory = useMemo(() => {
                             <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
                                 {item.address}
                             </h4>
-                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
-                                {item.model} • {item.buildingType}
-                            </p>
+                            {/*<p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">*/}
+                            {/*    {item.model} • {item.buildingType}*/}
+                            {/*</p>*/}
+                            <br></br>
 
                             <div className="flex items-end justify-between">
                                 <div className="flex items-center gap-3">
