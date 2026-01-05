@@ -23,11 +23,11 @@ export const useInventoryData = () => {
                 size: Number(r.size ?? 0),
 
                 model: r.model ?? null,
-                buildingType: r.buildingType,
+                buildingType: r.buildingtype,
                 floors: r.floors ? Number(r.floors) : null,
                 basement: r.basement ?? null,
 
-                separateEntrance: Boolean(r.separateEntrance),
+                separateEntrance: Boolean(r.separateentrance),
 
                 landscaped:
                     r.landscaped === null
@@ -38,12 +38,12 @@ export const useInventoryData = () => {
 
                 garageType: r.garagetype,
                 possession: r.possession ?? null,
-                denLevel: r.denLevel ?? null,
+                denLevel: r.denlevel ?? null,
 
                 status: r.status,
 
                 listPrice: Number(r.listprice ?? 0),
-                soldPrice: r.soldPrice ? Number(r.soldPrice) : null
+                soldPrice: r.soldprice ? Number(r.soldprice) : null
             }));
         });
         console.log("Normalized Inventory Data:", result);
