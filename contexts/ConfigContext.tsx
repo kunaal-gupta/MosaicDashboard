@@ -38,7 +38,7 @@ interface ConfigContextType {
 }
 
 const defaultConfig: BrandConfig = {
-  companyName: "MOZAIC",
+  companyName: "Amazing",
   logoUrl: logo,
   primaryColor: "#06b6d4", // Cyan 500
   secondaryColor: "#0f172a", // Slate 900

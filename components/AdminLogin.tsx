@@ -61,7 +61,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, users, onClose, 
             <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-emerald-700 rounded-2xl flex items-center justify-center mb-4 text-white shadow-lg shadow-emerald-500/30">
                 <span className="font-serif font-bold text-2xl">M</span>
             </div>
-            <h2 className="text-2xl font-bold font-serif text-slate-900 dark:text-white text-center">Mozaic Portal</h2>
+            <h2 className="text-2xl font-bold font-serif text-slate-900 dark:text-white text-center">Radar Portal</h2>
             <p className="text-sm text-slate-500 text-center mt-2">Sign in to access your dashboard.</p>
         </div>
         

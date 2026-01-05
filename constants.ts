@@ -5,7 +5,7 @@ import { AgentProfile, Community, InventoryItem, SalesItem } from './types';
 export const AGENT_DATA: AgentProfile = {
   name: "George Fahmy",
   title: "Broker, Team Lead - New Homes Division",
-  brokerage: "Mozaic Realty Group",
+  brokerage: "Realty Group",
   location: "Edmonton, AB",
   phone: "587-905-0600",
   email: "newhomes@mozaicrealty.ca",

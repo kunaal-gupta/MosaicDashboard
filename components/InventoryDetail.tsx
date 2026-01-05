@@ -705,8 +705,12 @@ interface SortConfig {
 }
 
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData }) => {
-  // State for Filters
-    console.log("this is the data", inventoryData);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10; // change to 20 / 50 if you want
+
+
+    // State for Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
@@ -822,6 +826,18 @@ if (maxPrice !== '') {
 
     return result;
   }, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
+
+    // --- Pagination Logic ---
+  const totalPages = Math.ceil(filteredInventory.length / ITEMS_PER_PAGE);
+
+    const paginatedInventory = useMemo(() => {
+  const start = (currentPage - 1) * ITEMS_PER_PAGE;
+  const end = start + ITEMS_PER_PAGE;
+  return filteredInventory.slice(start, end);
+}, [filteredInventory, currentPage]);
+    useEffect(() => {
+  setCurrentPage(1);
+}, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice]);
 
 
   // --- Sort Handler ---
@@ -1299,7 +1315,7 @@ if (maxPrice !== '') {
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                         {filteredInventory.length > 0 ? (
-                            filteredInventory.map((item, idx) => (
+                            paginatedInventory.map((item, idx) => (
                                 <InventoryRow 
                                     key={item.id} 
                                     item={item} 
@@ -1321,12 +1337,36 @@ if (maxPrice !== '') {
             
             {/* Footer / Pagination Placeholder */}
             <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
-                <span>Showing {filteredInventory.length} properties</span>
-                <div className="flex gap-2">
-                    <button disabled className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 opacity-50 cursor-not-allowed">Previous</button>
-                    <button disabled className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 opacity-50 cursor-not-allowed">Next</button>
-                </div>
+              <span>
+                Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}
+                –
+                {Math.min(currentPage * ITEMS_PER_PAGE, filteredInventory.length)}
+                {' '}of {filteredInventory.length} properties
+              </span>
+
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+                >
+                  Previous
+                </button>
+
+                <span className="px-2 py-1 font-medium">
+                  Page {currentPage} of {totalPages}
+                </span>
+
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
             </div>
+
         </div>
 
       </div>
