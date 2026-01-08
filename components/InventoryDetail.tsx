@@ -541,7 +541,7 @@ const googleMapsUrl =
           <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
           <div className="text-xs text-slate-500 dark:text-slate-400">{item.propertyBuilder}</div>
         </td>
-        <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.model}</td>
+        <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle}</td>
         <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
         {/* Garage Type moved to main row */}
         <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType}</td>
@@ -558,6 +558,9 @@ const googleMapsUrl =
             </span>
             <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
                 <AreaIcon /> {item.size}
+            </span>
+            <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                {item.floors} floors
             </span>
           </div>
         </td>
@@ -616,7 +619,22 @@ const googleMapsUrl =
               <span className="font-medium text-slate-100">
                 {item.landscaped ?? '—'}
               </span>
+
+                              <span className="text-slate-400">Year Built</span>
+              <span className="font-medium text-slate-100">
+                {item.yearBuilt ?? '—'}
+              </span>
+
+                        <span className="text-slate-400">Basement</span>
+              <span className="font-medium text-slate-100">
+                {item.basement || item.basementDevelopment
+                  ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
+                  : '—'}
+              </span>
             </div>
+
+
+
           </div>
 
           {/* POSSESSION */}
@@ -682,15 +700,24 @@ const googleMapsUrl =
         {viewFloorPlan && (
           <div className="mt-8 pt-6 border-t border-slate-700 animate-fade-in">
             <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-800 border border-slate-700">
-              <iframe
-                src="https://drive.google.com/file/d/1cuIttY2NY56NOUiFkQ7O1wbSRnIAqG8x/preview"
-                className="absolute inset-0 w-full h-full"
-                allow="autoplay"
-                title="Floor Plan"
-              />
+
+              {item.floorPlanUrl ? (
+                <iframe
+                  src={item.floorPlanUrl}
+                  className="absolute inset-0 w-full h-full"
+                  allow="autoplay"
+                  title={`Floor Plan - ${item.address}`}
+                />
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center text-slate-400 text-sm">
+                  No floor plan available for this property
+                </div>
+              )}
+
             </div>
           </div>
         )}
+
       </div>
     </td>
   </tr>
@@ -702,7 +729,7 @@ const googleMapsUrl =
 };
 
 // --- Sorting Types ---
-type SortKey = 'status' | 'address' | 'model' | 'type' | 'garageType' | 'price' | 'size';
+type SortKey = 'status' | 'address' | 'propertyStyle' | 'type' | 'garageType' | 'price' | 'size';
 interface SortConfig {
   key: SortKey;
   direction: 'asc' | 'desc';
@@ -738,7 +765,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         const lowerTerm = searchTerm.toLowerCase();
         result = result.filter(item =>
             item.address.toLowerCase().includes(lowerTerm) ||
-            item.model.toLowerCase().includes(lowerTerm)
+            (item.propertyStyle??null).toLowerCase().includes(lowerTerm)
         );
     }
 
@@ -806,9 +833,9 @@ if (maxPrice !== '') {
                     aValue = a.address.toLowerCase();
                     bValue = b.address.toLowerCase();
                     break;
-                case 'model':
-                    aValue = (a.model ?? '').toLowerCase();
-                    bValue = (b.model ?? '').toLowerCase();
+                case 'propertyStyle':
+                    aValue = (a.propertyStyle ?? '').toLowerCase();
+                    bValue = (b.propertyStyle ?? '').toLowerCase();
                     break;
                 case 'type':
                     aValue = a.buildingType.toLowerCase();
@@ -919,7 +946,7 @@ if (maxPrice !== '') {
         return {
             x: item.size,
             y: p,
-            label: item.model,
+            label: item.propertyStyle,
             status: item.status
         };
     }).filter(d => !isNaN(d.x) && !isNaN(d.y) && d.y > 0);
@@ -983,7 +1010,7 @@ if (maxPrice !== '') {
         const tableColumn = [
             "Status",
             "Address Details",
-            "Model Info",
+            "Property Style",
             "Features",
             "Interior",
             "Garage",
@@ -995,10 +1022,10 @@ if (maxPrice !== '') {
         const tableRows = filteredInventory.map(item => [
           item.status,
           `${item.address}\nLot: ${item.propertyBuilder}`,
-          `${item.model}\n${item.buildingType}`,
+          `${item.propertyStyle}\n${item.buildingType}`,
           `${item.beds} Bed | ${item.baths} Bath\n${item.size} SqFt`,
           item.garageType,
-          `Side Entry: ${item.separateEntrance}\nLandscaped: ${item.landscaped}`,
+          `Side Entry: ${item.separateEntrance}\nLandscaped: ${item.landscaped} \nYear Built: ${item.yearBuilt}`,
           item.listPrice,
           item.possession
         ]);
@@ -1128,7 +1155,7 @@ if (maxPrice !== '') {
                     <div className="relative">
                         <input
                             type="text"
-                            placeholder="Address, Model..."
+                            placeholder="Address, Style..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-shadow"
@@ -1320,7 +1347,7 @@ if (maxPrice !== '') {
                             <th className="p-4 w-12">{/* Expand Toggle */}</th>
                             {renderSortableHeader('Status', 'status')}
                             {renderSortableHeader('Address', 'address')}
-                            {renderSortableHeader('Model', 'model')}
+                            {renderSortableHeader('Style', 'propertyStyle')}
                             {renderSortableHeader('Type', 'type')}
                             {renderSortableHeader('Garage', 'garageType')}
                             {renderSortableHeader('Price', 'price')}
