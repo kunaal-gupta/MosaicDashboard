@@ -504,7 +504,6 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     case 'Active':  return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
     case 'Pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
     case 'Sold':    return 'bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-600';
-    case 'Unlisted': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 border-blue-200 dark:border-blue-800';
     case 'Expired': return 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-400 border-rose-200 dark:border-rose-800';
    }
 };
@@ -825,7 +824,7 @@ if (maxPrice !== '') {
                     break;
                 case 'status':
                     // Custom order: Available < Pending < Sold
-                    const statusOrder = { 'Active': 1, 'Pending': 2, 'Sold': 3, 'Expired': 4, 'Unlisted': 5 };
+                    const statusOrder = { 'Active': 1, 'Pending': 2, 'Sold': 3, 'Expired': 4 };
                     aValue = statusOrder[a.status as keyof typeof statusOrder] || 99;
                     bValue = statusOrder[b.status as keyof typeof statusOrder] || 99;
                     break;
@@ -886,7 +885,6 @@ if (maxPrice !== '') {
     const active = filteredInventory.filter(i => i.status === 'Active').length;
     const pending = filteredInventory.filter(i => i.status === 'Pending').length;
     const sold = filteredInventory.filter(i => i.status === 'Sold').length;
-    const unlisted = filteredInventory.filter(i => i.status === 'Unlisted').length;
     const expired = filteredInventory.filter(i => i.status === 'Expired').length;
 
 
@@ -894,7 +892,6 @@ if (maxPrice !== '') {
     const statusData = [
         { label: 'Active', value: active, color: '#10b981' },
         { label: 'Pending', value: pending, color: '#f59e0b' },
-        { label: 'Unlisted', value: unlisted, color: '#64748b' },
         { label: 'Expired', value: expired, color: '#64748b' },
         { label: 'Sold', value: sold, color: '#64748b' }
 
@@ -1176,7 +1173,6 @@ if (maxPrice !== '') {
                         <option value="Active">Active</option>
                         <option value="Pending">Pending</option>
                         <option value="Sold">Sold</option>
-                        <option value="Unlisted">Unlisted</option>
                         <option value="Expired">Expired</option>
 
                     </select>
@@ -1310,9 +1306,6 @@ if (maxPrice !== '') {
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                             <span className="w-2 h-2 rounded-full bg-amber-500"></span> Pending
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Unlisted
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                             <span className="w-2 h-2 rounded-full bg-amber-500"></span> Sold

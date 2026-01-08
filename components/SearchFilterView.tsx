@@ -288,7 +288,7 @@ console.log('hiiiiiiiiiiii', inventoryData)
 
           items.push({
             ...item,
-            communityId: comm.name,
+            communityId: comm.id,
             lat: comm.lat + latOffset,
             lng: comm.lng + lngOffset
           });
@@ -419,8 +419,11 @@ console.log('hiiiiiiiiiiii', inventoryData)
 
     (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
       const community = COMMUNITIES.find(c => c.id === communityId);
-      if (community && onSelectCommunity) { onSelectCommunity(community, propertyId); }
+      if (community && onSelectCommunity) {
+        onSelectCommunity(community, propertyId);
+      }
     };
+
 
     const drawStyles = { color: '#059669', weight: 6, opacity: 1, fillColor: '#10b981', fillOpacity: 0.5, dashArray: '' };
     const drawControl = new L.Control.Draw({
@@ -482,7 +485,7 @@ console.log('hiiiiiiiiiiii', inventoryData)
                     <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2">
                         <span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Active' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span>
                         <span class="font-bold text-slate-900 dark:text-white">${formatPrice(item.listPrice)}</span></div>
-                        <button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button></div>
+                        <button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Property</button></div>
                 </div>`;
             const marker = L.marker([item.lat, item.lng], { icon })
                 .bindPopup(popupContent, { closeButton: false, offset: L.point(0, -5), className: isDarkMode ? 'dark-popup' : 'light-popup' })
@@ -568,10 +571,9 @@ console.log('hiiiiiiiiiiii', inventoryData)
                             <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
                                 {item.address}
                             </h4>
-                            {/*<p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">*/}
-                            {/*    {item.model} • {item.buildingType}*/}
-                            {/*</p>*/}
-                            <br></br>
+                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
+                                {item.propertyStyle} • {item.buildingType}
+                            </p>
 
                             {/*// --- Icons ---*/}
 
@@ -587,12 +589,12 @@ console.log('hiiiiiiiiiiii', inventoryData)
                                     </div>
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
                                         <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.size ? `${item.size} sf` : '—'}</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.size ? `${item.size}` : '—'}</span>
                                     </div>
                                 </div>
 
                                 <div className="text-right">
-                                    <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">${formatPrice(item.listPrice)}</span>
+                                    <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{formatPrice(item.listPrice)}</span>
                                 </div>
                             </div>
                         </div>
@@ -615,7 +617,7 @@ console.log('hiiiiiiiiiiii', inventoryData)
              <div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">
                  <div className="flex items-center gap-3 mb-1">
                     <div className="w-2.5 h-2.5 rounded-full bg-[#10b981] shadow-sm"></div>
-                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Available</span>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Active</span>
                  </div>
                  <div className="flex items-center gap-3">
                      <div className="w-2.5 h-2.5 rounded-full bg-[#f59e0b] shadow-sm"></div>
