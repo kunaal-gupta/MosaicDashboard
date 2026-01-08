@@ -3,7 +3,6 @@ import { Community } from '../types';
 
 declare const L: any;
 interface InventoryMapProps {
-  isDarkMode: boolean;
   onSelectCommunity: (community: Community) => void;
   communities: Community[];
 }

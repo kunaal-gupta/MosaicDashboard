@@ -3,18 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { COMMUNITIES } from "@/constants";
 
 export const useInventoryData = () => {
-  const formatPrice = (price: number) =>
-    price >= 1_000_000
-      ? `$${(price / 1_000_000).toFixed(1)}M`
-      : `$${Math.round(price / 1_000)}k`;
 
-  const [inventoryData, setInventoryData] = useState<
-    Record<string, InventoryItem[]>
-  >({});
+const formatPrice = (price: number) =>
+  price >= 1_000_000
+    ? `$${(price / 1_000_000).toFixed(1)}M`
+    : `$${Math.round(price / 1_000)}k`;
 
-  const normalizeInventory = (
-    raw: Record<string, any[]>
-  ): Record<string, InventoryItem[]> => {
+  const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
+  const normalizeInventory = (raw: Record<string, any[]>): Record<string, InventoryItem[]> => {
     const result: Record<string, InventoryItem[]> = {};
     Object.entries(raw).forEach(([community, items]) => {
       result[community] = items.map((r) => ({
@@ -95,11 +91,12 @@ export const useInventoryData = () => {
 
   const communitiesWithInventory = useMemo<Community[]>(() => {
     return COMMUNITIES.map((c) => {
-      const items = inventoryData[c.name] ?? [];
+        const activeItems = (inventoryData[c.name] ?? []).filter(
+          (i) => i.status === 'Active'
+        );
+      const inventoryCount = activeItems.length;
 
-      const inventoryCount = items.length;
-
-      const prices = items
+      const prices = activeItems
         .map((i) => i.listPrice)
         .filter((p): p is number => p !== null);
 
@@ -107,7 +104,7 @@ export const useInventoryData = () => {
         prices.length > 0 ? Math.min(...prices) : null;
 
       const buildingTypes = Array.from(
-        new Set(items.map((i) => i.buildingType).filter(Boolean))
+        new Set(activeItems.map((i) => i.buildingType).filter(Boolean))
       );
 
       return {
@@ -124,8 +121,40 @@ export const useInventoryData = () => {
     });
   }, [inventoryData]);
 
+const communitiesWithAnalytics = useMemo(() => {
+  return COMMUNITIES
+    .map((c) => {
+      const soldItems = (inventoryData[c.name] ?? []).filter(
+        (i) =>
+          i.status === 'Sold' &&
+          typeof i.soldPrice === 'number' &&
+          !Number.isNaN(i.soldPrice)
+      );
+
+      const soldCount = soldItems.length;
+      if (soldCount === 0) return null;
+
+      const avgSoldPrice =
+        soldItems.reduce((sum, i) => sum + i.soldPrice!, 0) / soldCount;
+
+      return {
+        id: c.id,
+        name: c.name,
+        lat: c.lat,
+        lng: c.lng,
+
+        soldCount,
+        avgSoldPrice: formatPrice(avgSoldPrice),
+      };
+    })
+    .filter(Boolean);
+}, [inventoryData]);
+
+
+    console.log(communitiesWithAnalytics)
   return {
     inventoryData,
     communitiesWithInventory,
+    communitiesWithAnalytics
   };
 };

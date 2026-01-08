@@ -32,9 +32,8 @@ const Dashboard: React.FC = () => {
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
-  const { inventoryData } = useInventoryData();
+  const { inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
 const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
-const { communitiesWithInventory } = useInventoryData();
 
     type CountUpProps = {
       value: number;
@@ -360,7 +359,7 @@ const { communitiesWithInventory } = useInventoryData();
                      </div>
                      {viewMode === ViewMode.MAP ? (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-[600px] relative">
-                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity}   communities={communitiesWithInventory}/> : <SalesMap onSelectCommunity={handleSelectCommunity} />}
+                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity}   communities={communitiesWithInventory}/> : <SalesMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithAnalytics} />}
 
                          </div>
                      ) : (

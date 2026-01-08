@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { SALES_DATA, COMMUNITIES } from '../constants';
 import { Community, SalesItem } from '../types';
+import {Bath, BedDouble, Ruler} from "lucide-react";
 
 declare const L: any;
 
@@ -357,15 +358,15 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                                 <div className="flex items-end justify-between">
                                     <div className="flex items-center gap-3">
                                         <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
-                                            <IconBedLarge className="w-3.5 h-3.5 text-slate-400" />
+                                        <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
                                             <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.beds}</span>
                                         </div>
                                         <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
-                                            <IconBathLarge className="w-3.5 h-3.5 text-slate-400" />
+                                        <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
                                             <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.baths}</span>
                                         </div>
                                         <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase">SqFt</span>
+                                        <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
                                             <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.sqft}</span>
                                         </div>
                                     </div>
