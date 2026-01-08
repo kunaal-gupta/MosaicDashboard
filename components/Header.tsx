@@ -57,7 +57,6 @@ export const Header: React.FC<HeaderProps> = ({
                   {config.companyName.toUpperCase()}
                 </span>
                 <span className="block text-[10px] uppercase tracking-[0.25em] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                  Things Company
                 </span>
               </div>
             </div>

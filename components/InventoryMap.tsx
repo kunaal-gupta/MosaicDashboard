@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from 'react';
-// import { COMMUNITIES } from '../constants';
 import { Community } from '../types';
 
 declare const L: any;

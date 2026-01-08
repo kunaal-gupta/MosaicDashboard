@@ -4,7 +4,6 @@ import { COMMUNITIES } from '../constants';
 import { InventoryItem, Community } from '../types';
 import { useInventoryData } from '@/components/useData';
 import { BedDouble, Bath, Ruler } from 'lucide-react';
-
 declare const L: any;
 
 interface SearchFilterViewProps {
@@ -20,8 +19,8 @@ interface ExtendedInventoryItem extends InventoryItem {
 }
 
 const formatPrice = (value: number | null | undefined) => {
-  if (!value) return '—';
-  return `${value.toLocaleString('en-CA')}`;
+  if (value === null || value === undefined) return '—';
+  return `$${value.toLocaleString('en-CA')}`;
 };
 
 
@@ -254,6 +253,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [garageFilter, setGarageFilter] = useState<string>('Any');
   const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 const { inventoryData } = useInventoryData();
+console.log('hiiiiiiiiiiii', inventoryData)
 
 
   // --- Reset Function ---
@@ -279,8 +279,8 @@ const { inventoryData } = useInventoryData();
       const items: ExtendedInventoryItem[] = [];
 
       COMMUNITIES.forEach(comm => {
-          console.log(comm.id)
-        const commInventory: InventoryItem[] = inventoryData[comm.id] ?? [];
+          console.log(comm.name)
+        const commInventory: InventoryItem[] = inventoryData[comm.name] ?? [];
 
         commInventory.forEach(item => {
           const latOffset = (Math.random() - 0.5) * 0.02;
@@ -288,13 +288,13 @@ const { inventoryData } = useInventoryData();
 
           items.push({
             ...item,
-            communityId: comm.id,
+            communityId: comm.name,
             lat: comm.lat + latOffset,
             lng: comm.lng + lngOffset
           });
         });
       });
-
+    console.log(items)
   return items;
 }, [inventoryData]);
 
@@ -318,75 +318,94 @@ const { inventoryData } = useInventoryData();
       return null;
   };
 
-const filteredInventory = useMemo(() => {
-  return allInventory.filter(item => {
-    // Search
-    if (searchTerm) {
-      const lower = searchTerm.toLowerCase();
-      const model = item.model?.toLowerCase() ?? '';
-      if (!item.address.toLowerCase().includes(lower) && !model.includes(lower)) {
-        return false;
-      }
-    }
+    const filteredInventory = useMemo(() => {
+      return allInventory.filter(item => {
+        // --- Search ---
+        if (searchTerm) {
+          const lower = searchTerm.toLowerCase();
+          if (!item.address.toLowerCase().includes(lower)) {
+            return false;
+          }
+        }
 
-    // Price
-    if (item.listPrice < priceRange[0] || item.listPrice > priceRange[1]) return false;
+        // --- Price ---
+        if (item.listPrice !== null) {
+          if (
+            item.listPrice < priceRange[0] ||
+            item.listPrice > priceRange[1]
+          ) return false;
+        }
 
-    // Status
-    if (statusFilter !== 'All' && item.status !== statusFilter) return false;
+        // --- Status ---
+        if (statusFilter !== 'All' && item.status !== statusFilter) return false;
 
-    // Type
-    if (selectedTypes.length > 0) {
-      const type = item.buildingType?.toLowerCase() ?? '';
-      if (!selectedTypes.some(t => type.includes(t.toLowerCase()))) return false;
-    }
+        // --- Type ---
+        if (selectedTypes.length > 0) {
+          const type = item.buildingType?.toLowerCase() ?? '';
+          if (!selectedTypes.some(t => type.includes(t.toLowerCase()))) return false;
+        }
 
-    // Model
-    if (modelFilter) {
-      const model = item.model?.toLowerCase() ?? '';
-      if (!model.includes(modelFilter.toLowerCase())) return false;
-    }
+        // --- Size ---
+        if (item.size !== null) {
+          if (item.size < sqftRange[0] || item.size > sqftRange[1]) return false;
+        }
 
-    // Size
-    if (item.size < sqftRange[0] || item.size > sqftRange[1]) return false;
+        // --- Beds / Baths ---
+        if (item.beds !== null && item.beds < minBeds) return false;
+        if (item.baths !== null && item.baths < minBaths) return false;
 
-    // Beds/Baths
-    if (item.beds < minBeds || item.baths < minBaths) return false;
+        // --- Side Entry ---
+        if (sideEntryFilter !== 'Any') {
+          if (sideEntryFilter === 'Yes' && item.separateEntrance !== true) return false;
+          if (sideEntryFilter === 'No' && item.separateEntrance !== false) return false;
+        }
 
-    // Side Entry
-    if (sideEntryFilter !== 'Any') {
-      if (sideEntryFilter === 'Yes' && !item.separateEntrance) return false;
-      if (sideEntryFilter === 'No' && item.separateEntrance) return false;
-    }
+        // --- Landscaped ---
+        if (landscapedFilter !== 'Any') {
+          const landscaped = item.landscaped?.toLowerCase() ?? '';
+          const isLandscaped = landscaped === 'yes';
+          if (landscapedFilter === 'Yes' && !isLandscaped) return false;
+          if (landscapedFilter === 'No' && isLandscaped) return false;
+        }
 
-    // Landscaped
-    if (landscapedFilter !== 'Any') {
-      const landscaped = item.landscaped?.toLowerCase() ?? '';
-      const isLandscaped = landscaped === 'yes' || landscaped === 'front yard';
-      if (landscapedFilter === 'Yes' && !isLandscaped) return false;
-      if (landscapedFilter === 'No' && isLandscaped) return false;
-    }
+        // --- Garage ---
+        if (garageFilter !== 'Any') {
+          const garage = item.garageType?.toLowerCase() ?? '';
+          if (!garage.includes(garageFilter.toLowerCase())) return false;
+        }
 
-    // Garage
-    const garage = item.garageType?.toLowerCase() ?? '';
-    if (garageFilter !== 'Any' && !garage.includes(garageFilter.toLowerCase())) return false;
+        // --- Possession ---
+        if (possessionFilter !== 'Any' && item.possession) {
+          const months = getMonthsToPossession(item.possession);
+          if (months === null) return false;
+          if (possessionFilter === 'Immediate' && months > 1) return false;
+          if (possessionFilter === 'ShortTerm' && months >= 6) return false;
+          if (possessionFilter === 'MediumTerm' && (months < 6 || months > 12)) return false;
+          if (possessionFilter === 'LongTerm' && months <= 12) return false;
+        }
 
-    // Possession
-    if (possessionFilter !== 'Any') {
-      const months = getMonthsToPossession(item.possession);
-      if (months === null) return false;
-      if (possessionFilter === 'Immediate' && months > 1) return false;
-      if (possessionFilter === 'ShortTerm' && months >= 6) return false;
-      if (possessionFilter === 'MediumTerm' && (months < 6 || months > 12)) return false;
-      if (possessionFilter === 'LongTerm' && months <= 12) return false;
-    }
+        // --- Polygon ---
+        if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) {
+          return false;
+        }
 
-    // Area
-    if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
-
-    return true;
-  });
-}, [allInventory, priceRange, statusFilter, selectedTypes, modelFilter, sqftRange, minBeds, minBaths, sideEntryFilter, landscapedFilter, garageFilter, possessionFilter, searchArea, searchTerm]);
+        return true;
+      });
+    }, [
+      allInventory,
+      priceRange,
+      statusFilter,
+      selectedTypes,
+      sqftRange,
+      minBeds,
+      minBaths,
+      sideEntryFilter,
+      landscapedFilter,
+      garageFilter,
+      possessionFilter,
+      searchArea,
+      searchTerm
+    ]);
 
   // --- Map Logic ---
   useEffect(() => {
@@ -451,9 +470,10 @@ const filteredInventory = useMemo(() => {
         ? '#f59e0b'
         : item.status === 'Sold'
         ? '#64748b'
-        : item.status === 'Unlisted'
+        : item.status === 'Expired'
         ? '#ef4444'
-        : '#6366f1'; // Expired / fallback
+        : '#6366f1'; // No Activity / fallback
+
             const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
             const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
             const popupContent = `
@@ -559,15 +579,15 @@ const filteredInventory = useMemo(() => {
                                 <div className="flex items-center gap-3">
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
                                         <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.beds}</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">  {item.beds ?? '—'}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
                                         <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.baths}</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.baths ?? '—'}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
                                         <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{formatPrice(item.size)}</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.size ? `${item.size} sf` : '—'}</span>
                                     </div>
                                 </div>
 

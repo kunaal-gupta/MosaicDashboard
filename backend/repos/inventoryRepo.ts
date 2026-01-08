@@ -3,32 +3,59 @@ import { pool } from '../db.js';
 export const fetchActiveInventory = async () => {
   const { rows } = await pool.query(`
     SELECT
-      p.property_id as id,
-      p.property_builder as propertyBuilder,
-      p.community,
-      p.address,
-      p.beds,
-      p.baths,
-      p.size,
-      p.building_type as buildingType,
-      p.floors,
-      p.basement,
-      p.separate_entrance as separateEntrance,
-      p.landscaped,
-      p.possession,
-      p.garage_type as garageType,
-      p.den_level as denLevel,
-      t.status,
-      t.list_price as listPrice,
-      t.sold_price as soldPrice
+      p.property_id                 AS "id",
+    
+      p.property_builder            AS "propertyBuilder",
+      p.property_class              AS "propertyClass",
+      p.building_type               AS "buildingType",
+      p.property_style              AS "propertyStyle",
+    
+      p.community                   AS "community",
+      p.address                     AS "address",
+    
+      p.year_built                  AS "yearBuilt",
+      p.beds                        AS "beds",
+      p.baths                       AS "baths",
+      p.size                        AS "size",
+      p.floors                      AS "floors",
+      p.den_level                   AS "denLevel",
+      p.zero_lot_line               AS "zeroLotLine",
+    
+      p.basement                    AS "basement",
+      p.basement_dev                AS "basementDevelopment",
+      p.separate_entrance           AS "separateEntrance",
+    
+      p.garage_type                 AS "garageType",
+      p.landscaped                  AS "landscaped",
+    
+      p.occupancy                   AS "occupancy",
+      p.condo_fees                  AS "condoFees",
+      p.possession                  AS "possession",
+    
+      p.flooring                    AS "flooring",
+      p.appliances_included         AS "appliancesIncluded",
+      p.floor_plan_url              AS "floorPlanUrl",
+      p.added_date                  AS "addedDate",
+    
+      t.status                      AS "status",
+      t.list_price                  AS "listPrice",
+      t.sold_price                  AS "soldPrice",
+      t.updated_on                  AS "lastTransactionUpdate"
+    
     FROM properties p
     JOIN LATERAL (
-      SELECT *
+      SELECT
+        status,
+        list_price,
+        sold_price,
+        updated_on
       FROM transactions
       WHERE property_id = p.property_id
       ORDER BY updated_on DESC
       LIMIT 1
-    ) t ON true
+    ) t ON true;
+
   `);
+
   return rows;
 };

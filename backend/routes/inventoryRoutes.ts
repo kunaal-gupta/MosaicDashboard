@@ -6,6 +6,9 @@ const router = express.Router();
 router.get('/', async (_req, res) => {
   try {
     const inventory = await getInventoryGroupedByCommunity();
+        console.log('hii inventory');
+
+    console.log('Fetched inventory:', inventory);
     res.json(inventory);
   } catch (err) {
     console.error(err);

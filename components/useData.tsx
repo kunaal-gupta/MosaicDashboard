@@ -1,105 +1,131 @@
-import {Community, InventoryItem} from "@/types.ts";
-import { useEffect, useMemo, useState } from 'react';
-import {COMMUNITIES} from '@/constants';
+import { Community, InventoryItem } from "@/types.ts";
+import { useEffect, useMemo, useState } from "react";
+import { COMMUNITIES } from "@/constants";
 
 export const useInventoryData = () => {
-    const formatPrice = (price: number) =>
-      price >= 1_000_000
-        ? `$${(price / 1_000_000).toFixed(1)}M`
-        : `$${Math.round(price / 1_000)}k`;
+  const formatPrice = (price: number) =>
+    price >= 1_000_000
+      ? `$${(price / 1_000_000).toFixed(1)}M`
+      : `$${Math.round(price / 1_000)}k`;
 
+  const [inventoryData, setInventoryData] = useState<
+    Record<string, InventoryItem[]>
+  >({});
 
-    const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
+  const normalizeInventory = (
+    raw: Record<string, any[]>
+  ): Record<string, InventoryItem[]> => {
+    const result: Record<string, InventoryItem[]> = {};
+    Object.entries(raw).forEach(([community, items]) => {
+      result[community] = items.map((r) => ({
+        /* identifiers */
+        id: r.id,
 
-    const normalizeInventory = (
-        raw: Record<string, any[]>
-    ): Record<string, InventoryItem[]> => {
-        const result: Record<string, InventoryItem[]> = {};
+        /* classification */
+        propertyBuilder: r.propertyBuilder ?? null,
+        propertyClass: r.propertyClass ?? null,
+        buildingType: r.buildingType ?? null,
+        propertyStyle: r.propertyStyle ?? null,
 
-        Object.entries(raw).forEach(([community, items]) => {
-            result[community] = items.map(r => ({
-                id: r.id,
+        /* location */
+        community,
+        address: r.address ?? "",
 
-                propertyBuilder: r.propertybuilder ?? null,
-                community: community,
-                address: r.address ?? '',
+        /* physical */
+        yearBuilt: r.yearBuilt ?? null,
+        beds: r.beds !== null ? Number(r.beds) : null,
+        baths: r.baths !== null ? Number(r.baths) : null,
+        size: r.size !== null ? Number(r.size) : null,
+        floors: r.floors !== null ? Number(r.floors) : null,
+        denLevel: r.denLevel ?? null,
+        zeroLotLine: r.zeroLotLine ?? null,
 
-                beds: Number(r.beds ?? 0),
-                baths: Number(r.baths ?? 0),
-                size: Number(r.size ?? 0),
+        /* basement / entrance */
+        basement: r.basement ?? null,
+        basementDevelopment: r.basementDevelopment ?? null,
+        separateEntrance:
+          r.separateEntrance === null ? null : Boolean(r.separateEntrance),
 
-                model: r.model ?? null,
-                buildingType: r.buildingtype,
-                floors: r.floors ? Number(r.floors) : null,
-                basement: r.basement ?? null,
+        /* exterior */
+        garageType: r.garageType ?? null,
+        landscaped: r.landscaped ?? null,
 
-                separateEntrance: Boolean(r.separateentrance),
+        /* occupancy */
+        occupancy: r.occupancy ?? null,
+        condoFees:
+          r.condoFees !== null && r.condoFees !== undefined
+            ? Number(r.condoFees)
+            : null,
+        possession: r.possession ?? null,
 
-                landscaped:
-                    r.landscaped === null
-                        ? null
-                        : r.landscaped
-                            ? 'Yes'
-                            : 'No',
+        /* misc */
+        flooring: r.flooring ?? null,
+        appliancesIncluded:
+          r.appliancesIncluded === null
+            ? null
+            : Boolean(r.appliancesIncluded),
+        floorPlanUrl: r.floorPlanUrl ?? null,
+        addedDate: r.addedDate ?? null,
 
-                garageType: r.garagetype,
-                possession: r.possession ?? null,
-                denLevel: r.denlevel ?? null,
+        /* transaction snapshot */
+        status: r.status ?? "No Activity",
+        listPrice:
+          r.listPrice !== null && r.listPrice !== undefined
+            ? Number(r.listPrice)
+            : null,
+        soldPrice:
+          r.soldPrice !== null && r.soldPrice !== undefined
+            ? Number(r.soldPrice)
+            : null,
+        lastTransactionUpdate: r.lastTransactionUpdate ?? null,
+      }));
+    });
 
-                status: r.status,
+    return result;
+  };
 
-                listPrice: Number(r.listprice ?? 0),
-                soldPrice: r.soldprice ? Number(r.soldprice) : null
-            }));
-        });
-        console.log("Normalized Inventory Data:", result);
-        return result;
-    };
-
-
-      useEffect(() => {
+  useEffect(() => {
     fetch("http://localhost:3001/api/inventory")
-      .then(res => res.json())
-      .then(data => {
-        const normalized = normalizeInventory(data);
-        setInventoryData(normalized);
+      .then((res) => res.json())
+      .then((data) => {
+        setInventoryData(normalizeInventory(data));
       })
       .catch(console.error);
-
   }, []);
 
-    const communitiesWithInventory = useMemo<Community[]>(() => {
-      return COMMUNITIES.map(c => {
-        const items = inventoryData[c.id] ?? [];
+  const communitiesWithInventory = useMemo<Community[]>(() => {
+    return COMMUNITIES.map((c) => {
+      const items = inventoryData[c.name] ?? [];
 
-        const inventoryCount = items.length;
+      const inventoryCount = items.length;
 
-        const minPriceValue =
-          items.length > 0
-            ? Math.min(...items.map(i => i.listPrice))
-            : null;
+      const prices = items
+        .map((i) => i.listPrice)
+        .filter((p): p is number => p !== null);
 
-        const buildingTypes = Array.from(
-          new Set(items.map(i => i.buildingType).filter(Boolean))
-        );
+      const minPriceValue =
+        prices.length > 0 ? Math.min(...prices) : null;
 
-        return {
-          ...c,
-          inventoryCount,
-          minPrice: minPriceValue ? formatPrice(minPriceValue) : '—',
-          type:
-            buildingTypes.length === 1
-              ? buildingTypes[0]
-              : buildingTypes.length > 1
-                ? 'Mixed'
-                : '—',
-        };
-      });
-    }, [inventoryData]);
+      const buildingTypes = Array.from(
+        new Set(items.map((i) => i.buildingType).filter(Boolean))
+      );
 
       return {
-        inventoryData,
-        communitiesWithInventory,
+        ...c,
+        inventoryCount,
+        minPrice: minPriceValue ? formatPrice(minPriceValue) : "—",
+        type:
+          buildingTypes.length === 1
+            ? buildingTypes[0]
+            : buildingTypes.length > 1
+            ? "Mixed"
+            : "—",
       };
+    });
+  }, [inventoryData]);
 
-}
+  return {
+    inventoryData,
+    communitiesWithInventory,
+  };
+};

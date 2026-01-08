@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import { initDb } from '@/backend/initDB.ts';
+import initDb from '@/backend/initDB.ts';
 import authRoutes from '@/backend/routes/authRoutes.ts';
 import inventoryRoutes from "@/backend/routes/inventoryRoutes.ts";
 

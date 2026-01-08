@@ -1,5 +1,6 @@
 
 import { AgentProfile, Community, InventoryItem, SalesItem } from './types';
+// @ts-ignore
 import logo from "@/assets/George.jpg";
 
 

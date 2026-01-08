@@ -82,12 +82,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
             {/* Form Header */}
             <div className="mb-12">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-12 h-12 bg-slate-900 rounded-2xl flex items-center justify-center text-white shadow-xl shadow-slate-200">
-                  <span className="font-serif font-black text-xl">R</span>
-                </div>
+
                 <div className="h-8 w-px bg-slate-200"></div>
                 <h2 className="text-3xl font-serif font-black text-slate-900 tracking-tight leading-none">
-                  Portal Login
+                  Welcome Back!
                 </h2>
               </div>
               <p className="text-slate-500 font-medium text-sm">

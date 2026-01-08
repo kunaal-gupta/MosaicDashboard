@@ -20,30 +20,56 @@ export interface Community {
   type: 'Single Family' | 'Townhouse' | 'Duplex' | 'Estate';
   landmarks?: Landmark[];
 }
-
 export interface InventoryItem {
+  /* identifiers */
   id: string;
-  propertyBuilder?: string;
+
+  /* classification */
+  propertyBuilder?: string | null;
+  propertyClass?: string | null;
+  buildingType: string | null;
+  propertyStyle?: string | null;
+
+  /* location */
   community: string;
   address: string;
-  beds: number;
-  baths: number;
-  size: number;
-  model: string | null;
-  garageType: string | null;
-  buildingType: string | null;
+
+  /* physical attributes */
+  yearBuilt?: number | null;
+  beds: number | null;
+  baths: number | null;
+  size: number | null;
   floors: number | null;
-  basement: string | null;
-
-  separateEntrance: boolean | null;
-  landscaped: string | null;
-  possession: string | null;
   denLevel: string | null;
-  status: 'Active' | 'Pending' | 'Sold' | 'Unlisted' | 'Expired';
-  listPrice: number;
-  soldPrice: number | null;
+  zeroLotLine?: boolean | null;
 
+  /* basement / entrance */
+  basement: string | null;
+  basementDevelopment?: string | null;
+  separateEntrance: boolean | null;
+
+  /* exterior / parking */
+  garageType: string | null;
+  landscaped: string | null;
+
+  /* occupancy / fees */
+  occupancy?: string | null;
+  condoFees?: number | null;
+  possession: string | null;
+
+  /* misc */
+  flooring?: string | null;
+  appliancesIncluded?: boolean | null;
+  floorPlanUrl?: string | null;
+  addedDate?: string; // ISO timestamp
+
+  /* transaction snapshot */
+  status: 'Active' | 'Pending' | 'Sold' | 'Expired' | 'No Activity';
+  listPrice: number | null;
+  soldPrice: number | null;
+  lastTransactionUpdate?: string | null;
 }
+
 
 export interface SalesItem {
   id: string;

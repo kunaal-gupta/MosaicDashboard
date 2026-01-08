@@ -1,6 +1,6 @@
 import { pool } from './db.js';
 
-export const initDb = async () => {
+const initDb = async () => {
   const client = await pool.connect();
   try {
 
@@ -61,89 +61,74 @@ export const initDb = async () => {
     `);
 
     await client.query(`
-  CREATE TABLE IF NOT EXISTS public.properties
-  (
-      property_id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      property_builder  TEXT,
+      CREATE TABLE IF NOT EXISTS public.properties
+      (
+--        About Property
+          property_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          property_builder      TEXT,
+          
+          year_built            INT,
+          property_class        TEXT,
+          building_type         TEXT,
+          property_style        TEXT,
+          
+          community         TEXT NOT NULL,
+          address           TEXT NOT NULL,
+          occupancy         TEXT,
+          condo_fees        NUMERIC(10, 2),
+          
+          c_dom             INT,
+          flooring          TEXT,
+          appliances_included        bool,
+          jr_high_school    TEXT,
+          sr_high_school    TEXT,
 
-      community         TEXT NOT NULL,
-      address           TEXT NOT NULL,
-      unique(community, address),
-      garage_type       TEXT,
-      beds              INT,
-      baths             NUMERIC(3, 1),
-      size              NUMERIC(10, 2),
-      features          TEXT[],
-      building_type     TEXT,
-      floors            INT,
-      basement          TEXT,
-      separate_entrance BOOLEAN,
-      possession        TEXT,
-      landscaped        TEXT,
-      den_level         TEXT,
-      created_at        TIMESTAMP        DEFAULT now()
-  );
-`);
+          garage_type       TEXT,
+          beds              INT,
+          baths             NUMERIC(3, 1),
+          size              NUMERIC(10, 2),
+          floors            INT,
+          basement          TEXT,
+          basement_dev      TEXT,
+          separate_entrance BOOLEAN,
+          possession        TEXT,
+          landscaped        TEXT,
+          den_level         TEXT,
+          zero_lot_line     BOOLEAN,
+          floor_plan_url   TEXT,
+          added_date        TIMESTAMP        DEFAULT now(),
 
+          unique (community, address)
+      )
+    `);
 
     await client.query(`
-  CREATE TABLE IF NOT EXISTS public.transactions
-  (
-      transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-
-      property_id    UUID NOT NULL,
-      status         TEXT NOT NULL CHECK (status IN ('Active', 'Pending', 'Sold', 'Unlisted', 'Expired')),
-      days_on_market INT,
-      
-      mls_id            TEXT,
-      mls_source        TEXT,
-      UNIQUE (mls_id, mls_source),
-      
-      list_price     NUMERIC(12, 2),
-      sold_price     NUMERIC(12, 2),
-      updated_on     TIMESTAMP        DEFAULT now(),
-
-      CONSTRAINT fk_transactions_property FOREIGN KEY (property_id)
-      REFERENCES public.properties(property_id)
-      ON DELETE CASCADE
-  );
-`);
-
-
-// await client.query(`
-//   CREATE TABLE IF NOT EXISTS public.agent_profiles (
-//     profile_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-//
-//     user_id UUID NOT NULL,
-//     agency_id UUID NOT NULL,
-//
-//     bio TEXT,
-//     headshot_url TEXT,
-//
-//     specialties TEXT[],
-//     years_experience INT,
-//
-//     social_links JSONB,
-//     status TEXT DEFAULT 'Active',
-//
-//     created_at TIMESTAMP DEFAULT now(),
-//
-//     CONSTRAINT fk_agent_profiles_user
-//       FOREIGN KEY (user_id)
-//       REFERENCES public.users(userid)
-//       ON DELETE CASCADE,
-//
-//     CONSTRAINT fk_agent_profiles_agency
-//       FOREIGN KEY (agency_id)
-//       REFERENCES public.agencies(agency_id)
-//       ON DELETE CASCADE,
-//
-//     CONSTRAINT uq_agent_profile_user UNIQUE (user_id)
-//   );
-// `);
+      CREATE TABLE IF NOT EXISTS public.transactions
+      (
+          transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          listing_id TEXT NOT NULL,
+          property_id    UUID NOT NULL,
+          status         TEXT NOT NULL CHECK (status IN ('Active', 'Pending', 'Sold', 'Expired')),
+          dom            INT,
+          
+          mls_number       TEXT,
+          mls_source        TEXT,
+          UNIQUE (mls_number, mls_source),
+          
+          list_price     NUMERIC(12, 2),
+          sold_price     NUMERIC(12, 2),
+          sold_date      TIMESTAMP,
+          updated_on     TIMESTAMP        DEFAULT now(),
+    
+          CONSTRAINT fk_transactions_property FOREIGN KEY (property_id)
+          REFERENCES public.properties(property_id)
+          ON DELETE CASCADE
+      );
+    `);
 
 
   } finally {
     client.release();
   }
 };
+export default initDb

@@ -168,11 +168,13 @@ const { communitiesWithInventory } = useInventoryData();
 
   const mainStats = useMemo(() => {
       if (dashboardType === 'INVENTORY') {
+          // @ts-ignore
+          // @ts-ignore
           return [
-              { label: 'Homes Available', val: Object.values(inventoryData).flat().filter(item => item.status === 'Active').length },
+              { label: 'Homes Available', val: Object.values(inventoryData).flat().filter(item => item["status"] === 'Active').length },
               { label: 'Communities', val: filteredCommunities.length },
-              { label: 'Last Updated', val: 2, suffix: ' days ago', static: true, },
-              { label: 'Total Agents', val: 25, suffix: "+"  }
+              { label: 'Last Updated (days)', val: 10, static: true, },
+              { label: 'New Homes Solds', val: 500, suffix: "+"  }
           ];
       } else {
           return [
@@ -224,7 +226,7 @@ const { communitiesWithInventory } = useInventoryData();
                 <InventoryDetail
                     community={selectedCommunity}
                     onBack={() => setSelectedCommunity(null)}
-                    inventoryData={inventoryData[selectedCommunity.id] || []}
+                    inventoryData={inventoryData[selectedCommunity.name] || []}
                     initialExpandedPropertyId={selectedPropertyId} /> :
                 <SalesDetail community={selectedCommunity}
                      onBack={() => setSelectedCommunity(null)}
