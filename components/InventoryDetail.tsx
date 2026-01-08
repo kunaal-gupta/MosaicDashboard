@@ -97,7 +97,7 @@ interface InventoryDetailProps {
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Ruler } from 'lucide-react';
+import {BedDouble, Bath, Ruler, Layers} from 'lucide-react';
 import {isInternalThread} from "node:worker_threads";
 
 const BedIcon = () => (
@@ -110,6 +110,10 @@ const BathIcon = () => (
 
 const AreaIcon = () => (
   <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
+
+const FloorsIcon = () => (
+  <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
 );
 
 
@@ -484,6 +488,8 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
   );
 };
 
+const ceilToHalf = (value: number) => Math.ceil(value * 2) / 2;
+
 // --- Collapsible Row with Animations ---
 const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean }> = ({ item, index, context, defaultOpen = false }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
@@ -543,23 +549,23 @@ const googleMapsUrl =
         <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle}</td>
         <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
         {/* Garage Type moved to main row */}
-        <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType}</td>
+        <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
         <td className="p-4 font-semibold text-slate-900 dark:text-white">
           ${item.listPrice.toLocaleString()}
         </td>
         <td className="p-4">
           <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
             <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                <BedIcon /> {item.beds}
+                <BedIcon /> {ceilToHalf(item.beds)}
             </span>
             <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                <BathIcon /> {item.baths}
+                <BathIcon /> {ceilToHalf(item.baths)}
             </span>
             <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
                 <AreaIcon /> {item.size}
             </span>
             <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                {item.floors} floors
+                <FloorsIcon/> {item.floors}
             </span>
           </div>
         </td>
@@ -607,7 +613,7 @@ const googleMapsUrl =
 
             <div className="grid grid-cols-2 gap-y-3 text-sm">
               <span className="text-slate-400">Den Level</span>
-              <span className="font-medium text-slate-100">{item.denLevel}</span>
+              <span className="font-medium text-slate-100">{item.denLevel?? '-' }</span>
 
               <span className="text-slate-400">Side Entry</span>
               <span className="font-medium text-slate-100">

@@ -84,6 +84,7 @@ const formatPrice = (price: number) =>
     fetch("http://localhost:3001/api/inventory")
       .then((res) => res.json())
       .then((data) => {
+          console.log(data)
         setInventoryData(normalizeInventory(data));
       })
       .catch(console.error);

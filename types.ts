@@ -64,7 +64,7 @@ export interface InventoryItem {
   addedDate?: string; // ISO timestamp
 
   /* transaction snapshot */
-  status: 'Active' | 'Pending' | 'Sold' | 'Expired' | 'No Activity';
+  status: 'Active' | 'Pending' | 'Sold' | 'Expired' ;
   listPrice: number | null;
   soldPrice: number | null;
   lastTransactionUpdate?: string | null;

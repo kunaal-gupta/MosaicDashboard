@@ -71,7 +71,7 @@ const initDb = async () => {
           property_class        TEXT,
           building_type         TEXT,
           property_style        TEXT,
-          
+          block_lot         TEXT,
           community         TEXT NOT NULL,
           address           TEXT NOT NULL,
           occupancy         TEXT,
@@ -98,7 +98,7 @@ const initDb = async () => {
           floor_plan_url   TEXT,
           added_date        TIMESTAMP        DEFAULT now(),
 
-          unique (community, address)
+          unique (community, block_lot)
       )
     `);
 
@@ -106,14 +106,12 @@ const initDb = async () => {
       CREATE TABLE IF NOT EXISTS public.transactions
       (
           transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          listing_id TEXT NOT NULL,
           property_id    UUID NOT NULL,
-          status         TEXT NOT NULL CHECK (status IN ('Active', 'Pending', 'Sold', 'Expired')),
+          status         TEXT NOT NULL CHECK (LOWER(status) IN ('active', 'pending', 'sold', 'expired')),
           dom            INT,
           
           mls_number       TEXT,
-          mls_source        TEXT,
-          UNIQUE (mls_number, mls_source),
+          mls_source        TEXT UNIQUE,
           
           list_price     NUMERIC(12, 2),
           sold_price     NUMERIC(12, 2),
