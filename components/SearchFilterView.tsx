@@ -23,21 +23,6 @@ const formatPrice = (value: number | null | undefined) => {
   return `$${value.toLocaleString('en-CA')}`;
 };
 
-const BedIcon = () => (
-  <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-);
-
-const BathIcon = () => (
-  <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-);
-
-const AreaIcon = () => (
-  <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-);
-
-const FloorsIcon = () => (
-  <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-);
 
 // Algorithm to check if point is in polygon (Ray casting)
 const isPointInPolygon = (point: { lat: number, lng: number }, vs: { lat: number, lng: number }[]) => {
@@ -52,87 +37,151 @@ const isPointInPolygon = (point: { lat: number, lng: number }, vs: { lat: number
   return inside;
 };
 
+interface DualRangeWithInputsProps {
+  min: number;
+  max: number;
+  step?: number;
+  value: [number, number];
+  onChange: (val: [number, number]) => void;
+  formatLabel?: (v: number) => string;
+  unit?: string;
+}
+
 // --- Custom Dual Range Slider Component ---
-const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
-  min: number,
-  max: number,
-  value: [number, number],
-  onChange: (val: [number, number]) => void,
-  formatLabel: (v: number) => string
-}) => {
-  const [minVal, maxVal] = value;
-  const range = useRef<HTMLDivElement>(null);
+interface DualRangeWithInputsProps {
+  min: number;
+  max: number;
+  step?: number;
+  value: [number, number];
+  onChange: (val: [number, number]) => void;
+  formatLabel?: (v: number) => string;
+  unit?: string;
+}
 
-  // Convert to percentage
-  const getPercent = (value: number) => Math.round(((value - min) / (max - min)) * 100);
+    export const DualRangeWithInputs: React.FC<DualRangeWithInputsProps> = ({
+      min,
+      max,
+      step = 1,
+      value,
+      onChange,
+      formatLabel,
+      unit
+    }) => {
+      const [minVal, maxVal] = value;
+      const rangeRef = useRef<HTMLDivElement>(null);
 
-  // Update the visual range bar
-  useEffect(() => {
-    if (range.current) {
-      const minPercent = getPercent(minVal);
-      const maxPercent = getPercent(maxVal);
-      range.current.style.left = `${minPercent}%`;
-      range.current.style.width = `${maxPercent - minPercent}%`;
-    }
-  }, [minVal, maxVal, min, max]);
+      const getPercent = (v: number) =>
+        Math.round(((v - min) / (max - min)) * 100);
 
-  return (
-    <div className="relative w-full py-5 select-none">
-       {/* Track Background */}
-       <div className="relative h-1.5 rounded-full bg-slate-200 dark:bg-slate-700">
-          {/* Active Range */}
-          <div
-             ref={range}
-             className="absolute h-1.5 rounded-full bg-emerald-500 z-10"
-          />
-       </div>
+      useEffect(() => {
+        if (!rangeRef.current) return;
+        const minPercent = getPercent(minVal);
+        const maxPercent = getPercent(maxVal);
+        rangeRef.current.style.left = `${minPercent}%`;
+        rangeRef.current.style.width = `${maxPercent - minPercent}%`;
+      }, [minVal, maxVal, min, max]);
 
-       {/* Left Thumb Input */}
-       <input
-         type="range"
-         min={min}
-         max={max}
-         value={minVal}
-         onChange={(event) => {
-           const value = Math.min(+event.target.value, maxVal - 1);
-           onChange([value, maxVal]);
-         }}
-         className="absolute top-0 pointer-events-none appearance-none z-20 h-full w-full opacity-0 cursor-pointer [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:appearance-none"
-         style={{ height: '0', top: '12px' }} // Positioning hack to align thumb with track
-       />
-       {/* Visual Left Thumb */}
-       <div
-         className="absolute top-2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5"
-         style={{ left: `${getPercent(minVal)}%` }}
-       />
+      const clamp = (v: number, lo: number, hi: number) =>
+        Math.min(Math.max(v, lo), hi);
 
-       {/* Right Thumb Input */}
-       <input
-         type="range"
-         min={min}
-         max={max}
-         value={maxVal}
-         onChange={(event) => {
-           const value = Math.max(+event.target.value, minVal + 1);
-           onChange([minVal, value]);
-         }}
-         className="absolute top-0 pointer-events-none appearance-none z-20 h-full w-full opacity-0 cursor-pointer [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:appearance-none"
-         style={{ height: '0', top: '12px' }}
-       />
-       {/* Visual Right Thumb */}
-       <div
-         className="absolute top-2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md z-30 pointer-events-none -ml-2.5"
-         style={{ left: `${getPercent(maxVal)}%` }}
-       />
+      return (
+        <div className="space-y-4">
 
-       {/* Labels */}
-       <div className="flex justify-between mt-3 text-xs font-bold text-slate-500 dark:text-slate-400">
-          <span>{formatLabel(minVal)}</span>
-          <span>{formatLabel(maxVal)}</span>
-       </div>
-    </div>
-  );
-};
+          {/* Slider */}
+          <div className="relative w-full">
+            <div className="relative h-6 flex items-center">
+              <div className="relative w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full">
+                <div
+                  ref={rangeRef}
+                  className="absolute h-1.5 bg-emerald-500 rounded-full"
+                />
+              </div>
+            </div>
+
+            {/* Min range */}
+            <input
+              type="range"
+              min={min}
+              max={max}
+              step={step}
+              value={minVal}
+              onChange={(e) =>
+                onChange([Math.min(+e.target.value, maxVal - step), maxVal])
+              }
+              className="absolute inset-0 opacity-0 pointer-events-none
+                [&::-webkit-slider-thumb]:pointer-events-auto
+                [&::-webkit-slider-thumb]:w-6
+                [&::-webkit-slider-thumb]:h-6"
+            />
+
+            {/* Max range */}
+            <input
+              type="range"
+              min={min}
+              max={max}
+              step={step}
+              value={maxVal}
+              onChange={(e) =>
+                onChange([minVal, Math.max(+e.target.value, minVal + step)])
+              }
+              className="absolute inset-0 opacity-0 pointer-events-none
+                [&::-webkit-slider-thumb]:pointer-events-auto
+                [&::-webkit-slider-thumb]:w-6
+                [&::-webkit-slider-thumb]:h-6"
+            />
+
+            {/* Visual thumbs */}
+            <div
+              className="absolute top-1/2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md -translate-y-1/2 -ml-2.5"
+              style={{ left: `${getPercent(minVal)}%` }}
+            />
+            <div
+              className="absolute top-1/2 w-5 h-5 bg-white border-2 border-emerald-500 rounded-full shadow-md -translate-y-1/2 -ml-2.5"
+              style={{ left: `${getPercent(maxVal)}%` }}
+            />
+          </div>
+
+          {/* Inputs */}
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="number"
+              value={minVal}
+              min={min}
+              max={maxVal - step}
+              onChange={(e) =>
+                onChange([
+                  clamp(+e.target.value, min, maxVal - step),
+                  maxVal
+                ])
+              }
+              className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800
+                border border-slate-200 dark:border-slate-700 text-sm"
+            />
+            <input
+              type="number"
+              value={maxVal}
+              min={minVal + step}
+              max={max}
+              onChange={(e) =>
+                onChange([
+                  minVal,
+                  clamp(+e.target.value, minVal + step, max)
+                ])
+              }
+              className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800
+                border border-slate-200 dark:border-slate-700 text-sm"
+            />
+          </div>
+
+          {/* Labels */}
+          <div className="flex justify-between text-xs font-bold text-slate-500">
+            <span>{formatLabel ? formatLabel(minVal) : `${minVal}${unit ?? ""}`}</span>
+            <span>{formatLabel ? formatLabel(maxVal) : `${maxVal}${unit ?? ""}`}</span>
+          </div>
+        </div>
+      );
+    };
+
 
 // --- Illustrative Icons ---
 const IllustrationSingleFamily = ({ className, accentClass }: { className?: string, accentClass?: string }) => (
@@ -486,11 +535,9 @@ console.log('hiiiiiiiiiiii', inventoryData)
         ? '#10b981'
         : item.status === 'Pending'
         ? '#f59e0b'
-        : item.status === 'Sold'
-        ? '#64748b'
-        : item.status === 'Expired'
-        ? '#ef4444'
-        : '#6366f1'; // No Activity / fallback
+        : '#64748b'; // default / fallback
+
+
 
             const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
             const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
@@ -715,8 +762,25 @@ console.log('hiiiiiiiiiiii', inventoryData)
                             <div className="space-y-8">
                                 {/* Price & Size */}
                                 <div className="space-y-6">
-                                    <div><label className={SECTION_LABEL_CLASS}>Price Range</label><DualRangeSlider min={300000} max={1200000} value={priceRange} onChange={setPriceRange} formatLabel={(v) => `$${(v/1000).toFixed(0)}k`} /></div>
-                                    <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeSlider min={500} max={4000} value={sqftRange} onChange={setSqftRange} formatLabel={(v) => `${v} sf`} /></div>
+                                    <div><label className={SECTION_LABEL_CLASS}>Price Range</label>
+                                        <DualRangeWithInputs
+                                          min={0}
+                                          max={1200000}
+                                          step={100}
+                                          value={priceRange}
+                                          onChange={setPriceRange}
+                                          formatLabel={(v) => `$${(v / 1000).toFixed(0)}k`}
+                                        />
+                                    </div>
+                                    <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeWithInputs
+                                          min={0}
+                                          max={4000}
+                                          step={50}
+                                          value={sqftRange}
+                                          onChange={setSqftRange}
+                                          unit=" SqFt"
+                                        />
+                                        </div>
                                 </div>
 
                                 {/* Rooms */}
@@ -729,7 +793,7 @@ console.log('hiiiiiiiiiiii', inventoryData)
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <label className={SECTION_LABEL_CLASS}>Status</label>
-                                        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-emerald-500"><option value="All">All Statuses</option><option value="Active">Active</option><option value="Expired">Expired</option><option value="Pending">Pending</option><option value="Unlisted">Unlisted</option><option value="Sold">Sold</option></select>
+                                        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-emerald-500"><option value="All">All Statuses</option><option value="Active">Active</option><option value="Pending">Pending</option></select>
                                     </div>
                                     <div>
                                         <label className={SECTION_LABEL_CLASS}>Possession</label>

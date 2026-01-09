@@ -509,8 +509,6 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
   switch (status) {
     case 'Active':  return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
     case 'Pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
-    case 'Sold':    return 'bg-slate-100 text-slate-800 dark:bg-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-600';
-    case 'Expired': return 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-400 border-rose-200 dark:border-rose-800';
    }
 };
 
@@ -596,8 +594,6 @@ const googleMapsUrl =
                 ? 'bg-emerald-400'
                 : item.status === 'Pending'
                 ? 'bg-amber-400'
-                : item.status === 'Sold'
-                ? 'bg-slate-400'
                 : 'bg-slate-500'
             }
           `}
@@ -785,17 +781,57 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     }
 
     // 4. Garage Filter
-    if (garageFilter !== 'All') {
-        const gf = garageFilter.toLowerCase();
-        if (gf === 'no garage') {
-             result = result.filter(item =>
-                item.garageType.toLowerCase().includes('no garage')
-             );
-        } else {
-             result = result.filter(item => item.garageType.toLowerCase().includes(gf));
-        }
-    }
+    const normalizeGarageType = (raw?: string | null): 'single' | 'double' | 'none' | 'other' => {
+      if (!raw) return 'none';
 
+      const g = raw.toLowerCase();
+
+      if (
+        g.includes('no garage') ||
+        g.includes('none') ||
+        g.includes('surface')
+      ) {
+        return 'none';
+      }
+
+      if (
+        g.includes('double') ||
+        g.includes('2 car') ||
+        g.includes('two')
+      ) {
+        return 'double';
+      }
+
+      if (
+        g.includes('single') ||
+        g.includes('1 car') ||
+        g.includes('one')
+      ) {
+        return 'single';
+      }
+
+      return 'other';
+    };
+
+    if (garageFilter !== 'All') {
+  result = result.filter(item => {
+    const normalized = normalizeGarageType(item.garageType);
+
+    switch (garageFilter) {
+      case 'Single':
+        return normalized === 'single';
+
+      case 'Double':
+        return normalized === 'double';
+
+      case 'No Garage':
+        return normalized === 'none';
+
+      default:
+        return true;
+    }
+  });
+}
     // 5. Sqft Range Filter
     result = result.filter(item => item.size >= sqftRange[0] && item.size <= sqftRange[1]);
 
@@ -829,8 +865,8 @@ if (maxPrice !== '') {
                     bValue = b.size;
                     break;
                 case 'status':
-                    // Custom order: Available < Pending < Sold
-                    const statusOrder = { 'Active': 1, 'Pending': 2, 'Sold': 3, 'Expired': 4 };
+                    // Custom order: Available < Pending
+                    const statusOrder = { 'Active': 1, 'Pending': 2 };
                     aValue = statusOrder[a.status as keyof typeof statusOrder] || 99;
                     bValue = statusOrder[b.status as keyof typeof statusOrder] || 99;
                     break;
@@ -890,16 +926,12 @@ if (maxPrice !== '') {
     const total = filteredInventory.length;
     const active = filteredInventory.filter(i => i.status === 'Active').length;
     const pending = filteredInventory.filter(i => i.status === 'Pending').length;
-    const sold = filteredInventory.filter(i => i.status === 'Sold').length;
-    const expired = filteredInventory.filter(i => i.status === 'Expired').length;
 
 
     // Status Data for Chart
     const statusData = [
         { label: 'Active', value: active, color: '#10b981' },
         { label: 'Pending', value: pending, color: '#f59e0b' },
-        { label: 'Expired', value: expired, color: '#64748b' },
-        { label: 'Sold', value: sold, color: '#64748b' }
 
     ].filter(d => d.value > 0);
 
@@ -1178,8 +1210,6 @@ if (maxPrice !== '') {
                         <option value="All">All Statuses</option>
                         <option value="Active">Active</option>
                         <option value="Pending">Pending</option>
-                        <option value="Sold">Sold</option>
-                        <option value="Expired">Expired</option>
 
                     </select>
                 </div>
@@ -1313,12 +1343,7 @@ if (maxPrice !== '') {
                         <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                             <span className="w-2 h-2 rounded-full bg-amber-500"></span> Pending
                         </div>
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                            <span className="w-2 h-2 rounded-full bg-amber-500"></span> Sold
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Expired
-                        </div>
+
 
                     </div>
                 </div>
