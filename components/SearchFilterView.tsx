@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES } from '../constants';
 import { InventoryItem, Community } from '../types';
 import { useInventoryData } from '@/components/useData';
-import { BedDouble, Bath, Ruler } from 'lucide-react';
+import {BedDouble, Bath, Ruler, Layers} from 'lucide-react';
 declare const L: any;
 
 interface SearchFilterViewProps {
@@ -23,6 +23,21 @@ const formatPrice = (value: number | null | undefined) => {
   return `$${value.toLocaleString('en-CA')}`;
 };
 
+const BedIcon = () => (
+  <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
+
+const BathIcon = () => (
+  <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
+
+const AreaIcon = () => (
+  <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
+
+const FloorsIcon = () => (
+  <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
 
 // Algorithm to check if point is in polygon (Ray casting)
 const isPointInPolygon = (point: { lat: number, lng: number }, vs: { lat: number, lng: number }[]) => {
@@ -481,7 +496,14 @@ console.log('hiiiiiiiiiiii', inventoryData)
             const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
             const popupContent = `
                 <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden min-w-[200px]">
-                    <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-xs text-slate-300 font-medium">${item.buildingType}</p></div>
+                    <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4>
+                    <p class="text-xs text-slate-300 font-medium"> ${item.buildingType}</p> 
+                        <div class="flex items-center gap-3 text-sm text-slate-200 mt-1">
+                          <span class="flex items-center gap-1">🛏 ${item.beds ?? "—"}</span>
+                          <span class="flex items-center gap-1">🛁 ${item.baths ?? "—"}</span>
+                          <span class="flex items-center gap-1">📐 ${item.size ? Math.round(item.size) : "—"} sqft</span>
+                        </div>
+                    </div>
                     <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2">
                         <span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Active' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span>
                         <span class="font-bold text-slate-900 dark:text-white">${formatPrice(item.listPrice)}</span></div>

@@ -4,12 +4,7 @@ import { COMMUNITIES } from "@/constants";
 
 export const useInventoryData = () => {
 
-const formatPrice = (price: number) =>
-  price >= 1_000_000
-    ? `$${(price / 1_000_000).toFixed(1)}M`
-    : `$${Math.round(price / 1_000)}k`;
-
-  const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
+  // Helper Functions
   const normalizeInventory = (raw: Record<string, any[]>): Record<string, InventoryItem[]> => {
     const result: Record<string, InventoryItem[]> = {};
     Object.entries(raw).forEach(([community, items]) => {
@@ -79,16 +74,40 @@ const formatPrice = (price: number) =>
 
     return result;
   };
+  const formatPrice = (price: number) => price >= 1_000_000
+    ? `$${(price / 1_000_000).toFixed(1)}M`
+    : `$${Math.round(price / 1_000)}k`;
 
-  useEffect(() => {
-    fetch("http://localhost:3001/api/inventory")
-      .then((res) => res.json())
-      .then((data) => {
-          console.log(data)
-        setInventoryData(normalizeInventory(data));
-      })
-      .catch(console.error);
-  }, []);
+  const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
+  const [analyticsData, setAanalyticsData] = useState<Record<string, InventoryItem[]>>({});
+
+
+  // Fetch data on mount
+    useEffect(() => {
+      fetch("http://localhost:3001/api/inventory")
+        .then((res) => res.json())
+        .then((data) => {
+          // 1️⃣ Normalize once (all statuses)
+          const normalizedAll = normalizeInventory(data);
+
+          // 2️⃣ Build inventory-only dataset (Active + Pending)
+          const inventoryOnly: Record<string, InventoryItem[]> = {};
+
+          Object.entries(normalizedAll).forEach(([community, items]) => {
+            inventoryOnly[community] = items.filter(
+              (item) => item.status === "Active" || item.status === "Pending"
+            );
+          });
+
+
+          // 3️⃣ Set both states
+          setInventoryData(inventoryOnly);
+          setAanalyticsData(normalizedAll);
+
+        })
+        .catch(console.error);
+    }, []);
+
 
   const communitiesWithInventory = useMemo<Community[]>(() => {
     return COMMUNITIES.map((c) => {
@@ -121,8 +140,7 @@ const formatPrice = (price: number) =>
       };
     });
   }, [inventoryData]);
-
-const communitiesWithAnalytics = useMemo(() => {
+  const communitiesWithAnalytics = useMemo(() => {
   return COMMUNITIES
     .map((c) => {
       const soldItems = (inventoryData[c.name] ?? []).filter(
@@ -151,10 +169,9 @@ const communitiesWithAnalytics = useMemo(() => {
     .filter(Boolean);
 }, [inventoryData]);
 
-
-    console.log(communitiesWithAnalytics)
-  return {
+ return {
     inventoryData,
+     analyticsData,
     communitiesWithInventory,
     communitiesWithAnalytics
   };
