@@ -781,7 +781,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     }
 
     // 4. Garage Filter
-    const normalizeGarageType = (raw?: string | null): 'single' | 'double' | 'none' | 'other' => {
+    const normalizeGarageType = (raw?: string | null): 'single' | 'double' | 'none' => {
       if (!raw) return 'none';
 
       const g = raw.toLowerCase();
@@ -795,22 +795,18 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
       }
 
       if (
-        g.includes('double') ||
-        g.includes('2 car') ||
-        g.includes('two')
+        g.includes('double')
       ) {
         return 'double';
       }
 
       if (
-        g.includes('single') ||
-        g.includes('1 car') ||
-        g.includes('one')
+        g.includes('single')
       ) {
         return 'single';
       }
 
-      return 'other';
+      return 'none';
     };
 
     if (garageFilter !== 'All') {
@@ -950,7 +946,6 @@ if (maxPrice !== '') {
         'Double': 0,
         'Single': 0,
         'No Garage': 0,
-        'Other': 0
     };
 
     filteredInventory.forEach(item => {
@@ -959,10 +954,8 @@ if (maxPrice !== '') {
             garageCounts['Double']++;
         } else if (gType.includes('single') && !gType.includes('family')) {
              garageCounts['Single']++;
-        } else if (gType.includes('no garage') || gType.includes('surface') || gType.includes('pad') || gType.includes('none')) {
-             garageCounts['No Garage']++;
         } else {
-             garageCounts['Other']++;
+             garageCounts['No Garage']++;
         }
     });
 
@@ -970,7 +963,6 @@ if (maxPrice !== '') {
         { label: 'Double', value: garageCounts['Double'], color: '#3b82f6' },
         { label: 'Single', value: garageCounts['Single'], color: '#8b5cf6' },
         { label: 'No Garage', value: garageCounts['No Garage'], color: '#ef4444' },
-        { label: 'Other', value: garageCounts['Other'], color: '#94a3b8' }
     ].filter(d => d.value > 0);
 
     // Scatter Plot Data & Raw Prices for Histogram
@@ -1056,14 +1048,38 @@ if (maxPrice !== '') {
 
         const tableRows = filteredInventory.map(item => [
           item.status,
-          `${item.address}\nLot: ${item.propertyBuilder}`,
-          `${item.propertyStyle}\n${item.buildingType}`,
-          `${item.beds} Bed | ${item.baths} Bath\n${item.size} SqFt`,
-          item.garageType,
-          `Side Entry: ${item.separateEntrance}\nLandscaped: ${item.landscaped} \nYear Built: ${item.yearBuilt}`,
-          item.listPrice,
-          item.possession
+
+          `${item.address}
+        Builder: ${item.propertyBuilder ?? '-'}`,
+
+          `${item.propertyStyle}
+        ${item.buildingType}`,
+
+          `${item.beds} Bed | ${item.baths} Bath
+        ${item.size} SqFt`,
+
+          // ✅ Interior (NOT garage)
+          [
+            item.basement ?? '—',
+            item.basementDevelopment ?? null
+          ].filter(Boolean).join(' / ') || '—',
+
+          // ✅ Garage
+          item.garageType ?? 'No Garage',
+
+          // ✅ Site Specs
+          `Side Entry: ${item.separateEntrance ? 'Yes' : 'No'}
+        Landscaped: ${item.landscaped ?? '—'}
+        Year Built: ${item.yearBuilt ?? '—'}`,
+
+          // ✅ Price
+          `$${item.listPrice.toLocaleString()}`,
+
+          // ✅ Possession
+          item.possession ?? '—'
         ]);
+
+
 
         autoTable(doc, {
           startY: 80,
@@ -1085,21 +1101,22 @@ if (maxPrice !== '') {
           alternateRowStyles: {
               fillColor: [248, 250, 252]
           },
-          columnStyles: {
-            0: { fontStyle: 'bold', cellWidth: 20 },
-            1: { cellWidth: 45 },
-            2: { cellWidth: 35 },
-            3: { cellWidth: 30 },
-            4: { cellWidth: 35 },
-            5: { cellWidth: 25 },
-            6: { cellWidth: 30 },
-            7: { fontStyle: 'bold', halign: 'right', cellWidth: 25 },
-            8: { cellWidth: 25 }
-          },
+            columnStyles: {
+              0: { cellWidth: 18, fontStyle: 'bold' }, // Status
+              1: { cellWidth: 48 },                    // Address
+              2: { cellWidth: 34 },                    // Style
+              3: { cellWidth: 32 },                    // Features
+              4: { cellWidth: 30 },                    // Interior
+              5: { cellWidth: 26 },                    // Garage
+              6: { cellWidth: 40 },                    // Site Specs
+              7: { cellWidth: 26, halign: 'right', fontStyle: 'bold' }, // Price
+              8: { cellWidth: 26 }                     // Possession
+            },
+
           didParseCell: function(data: any) {
               if (data.section === 'body' && data.column.index === 0) {
                   const status = data.cell.raw;
-                  if (status === 'Available') {
+                  if (status === 'Active') {
                       data.cell.styles.textColor = [16, 185, 129];
                   } else if (status === 'Pending') {
                       data.cell.styles.textColor = [245, 158, 11];
