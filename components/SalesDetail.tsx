@@ -306,15 +306,15 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                     <div><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Market Context</h4><p className="text-sm font-bold text-slate-900 dark:text-white mt-1">Pricing Accuracy</p></div>
                                     <div className="text-right">
                                         {(() => {
-                                            const sold = parseInt(item.soldPrice.replace(/[^0-9]/g, '')) || 0;
-                                            const list = parseInt(item.listPrice.replace(/[^0-9]/g, '')) || 1;
+                                            const sold = parseInt(item.soldPrice);
+                                            const list = parseInt(item.listPrice);
                                             const ratio = ((sold / list) * 100).toFixed(1);
                                             return <><div className="text-lg font-black text-pink-600">{ratio}%</div><div className="text-[9px] font-bold text-slate-400 uppercase">Sold/List Ratio</div></>;
                                         })()}
                                     </div>
                                 </div>
                                 <div className="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                                    <div className="bg-pink-500 h-full rounded-full" style={{ width: `${Math.min(100, (parseInt(item.soldPrice.replace(/[^0-9]/g, '')) / parseInt(item.listPrice.replace(/[^0-9]/g, ''))) * 100)}%` }}></div>
+                                    <div className="bg-pink-500 h-full rounded-full" style={{ width: `${Math.min(100, (parseInt(item.soldPrice) / parseInt(item.listPrice)) * 100)}%` }}></div>
                                 </div>
                                 <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.dom} days within the {item.community} community cluster.</p>
                             </div>
@@ -387,7 +387,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
           const lower = searchTerm.toLowerCase();
           if (!s.address.toLowerCase().includes(lower) && !s.community.toLowerCase().includes(lower)) return false;
       }
-      const price = parseInt(s.soldPrice.replace(/[^0-9]/g, '')) || 0;
+      const price = parseInt(s.soldPrice) || 0;
       if (price < priceRange[0] || price > priceRange[1]) return false;
       if (s.sqft < sqftRange[0] || s.sqft > sqftRange[1]) return false;
       if (s.beds < minBeds) return false;
@@ -397,7 +397,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     result = [...result].sort((a, b) => {
         let aVal: any; let bVal: any;
         switch (sortConfig.key) {
-            case 'soldPrice': aVal = parseInt(a.soldPrice.replace(/[^0-9]/g, '')) || 0; bVal = parseInt(b.soldPrice.replace(/[^0-9]/g, '')) || 0; break;
+            case 'soldPrice': aVal = parseInt(a.soldPrice) || 0; bVal = parseInt(b.soldPrice) || 0; break;
             case 'address': aVal = a.address.toLowerCase(); bVal = b.address.toLowerCase(); break;
             case 'dom': aVal = a.dom; bVal = b.dom; break;
             case 'sqft': aVal = a.sqft; bVal = b.sqft; break;
@@ -413,7 +413,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
   const stats = useMemo(() => {
     const total = filteredSales.length;
-    const prices = filteredSales.map(s => parseInt(s.soldPrice.replace(/[^0-9]/g, ''))).filter(p => !isNaN(p));
+    const prices = filteredSales.map(s => parseInt(s.soldPrice)).filter(p => !isNaN(p));
     const avgSold = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
     const doms = filteredSales.map(s => s.dom).filter(d => !isNaN(d));
     const avgDom = doms.length ? Math.round(doms.reduce((a, b) => a + b, 0) / doms.length) : 0;
@@ -426,7 +426,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
     const scatterData = filteredSales.map(s => ({
         x: s.sqft,
-        y: parseInt(s.soldPrice.replace(/[^0-9]/g, '')) || 0,
+        y: parseInt(s.soldPrice) || 0,
         label: s.address
     })).filter(d => d.y > 0);
 

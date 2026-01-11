@@ -32,7 +32,7 @@ const Dashboard: React.FC = () => {
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
-  const { inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
+  const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
   const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
 
   console.log('Communities with Analytics:', communitiesWithAnalytics);
@@ -231,7 +231,7 @@ const Dashboard: React.FC = () => {
                     initialExpandedPropertyId={selectedPropertyId} /> :
                 <SalesDetail community={selectedCommunity}
                      onBack={() => setSelectedCommunity(null)}
-                     salesData={salesData[selectedCommunity.id] || []} />
+                     salesData={analyticsData[selectedCommunity.name] || []} />
           ) : (
             <>
               {/* Specialized Hero Content */}
