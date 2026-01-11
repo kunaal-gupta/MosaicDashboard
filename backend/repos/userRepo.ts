@@ -19,6 +19,7 @@ export interface DBUser {
   last_active?: string;
   created_at: string;
   updated_at: string;
+  profile_photo: string;
 }
 
 export const UserRepo = {

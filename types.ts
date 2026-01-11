@@ -132,15 +132,15 @@ export interface User {
   lastActive: string;
   phone?: string;
   company?: string;
-  persona?: 'Buyer' | 'Seller' | 'Agent' | 'Investor' | 'Builder' | 'Other';
   professionalRole?: 'Agent' | 'Broker' | 'Builder / Developer';
   title?: string;
   location?: string;
   brokerageName?: string;
   licenseNumber?: string;
-  licenseExpiry?: string;
-  profilePhoto?: string;
+  licenseExpiry?: string | null;
+  profilePhoto?: string | File | null;
   notes?: string;
+
 }
 
 export interface Partner {

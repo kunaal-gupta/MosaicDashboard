@@ -23,6 +23,7 @@ const startServer = async () => {
     app.use('/api/auth', authRoutes);
     app.use('/api/inventory', inventoryRoutes);
     app.use('/api/users', userRoutes);
+    app.use('/uploads', express.static('uploads'));
 
     app.listen(3001, () => {
       console.log('🔥 SERVER LISTENING ON 3001');

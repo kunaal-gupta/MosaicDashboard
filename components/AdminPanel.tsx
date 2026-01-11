@@ -150,8 +150,8 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
         password: '',
         name: '',
         email: '',
-        role: '',
-        professionalRole: '',
+        role: 'Agent',
+        professionalRole: 'Agent',
         status: 'Active',
         lastActive: '',
         phone: '',
@@ -210,13 +210,14 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
     };
 
     const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => setFormData({ ...formData, profilePhoto: reader.result as string });
-            reader.readAsDataURL(file);
-        }
-    };
+  const file = e.target.files?.[0];
+  if (file) {
+    setFormData(prev => ({
+      ...prev,
+      profilePhoto: file, // ✅ File object
+    }));
+  }
+};
 
     return (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
@@ -231,7 +232,15 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         <div className="w-24 h-24 flex-shrink-0">
                             <label className="block w-full h-full rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 relative cursor-pointer group hover:border-emerald-500 transition-colors">
                                 {formData.profilePhoto ? (
-                                    <img src={formData.profilePhoto} alt="Profile" className="w-full h-full object-cover" />
+                                    <img
+                                      src={
+                                        formData.profilePhoto instanceof File
+                                          ? URL.createObjectURL(formData.profilePhoto)
+                                          : formData.profilePhoto || '/avatar-placeholder.png'
+                                      }
+                                      alt="Profile"
+                                      className="w-full h-full object-cover"
+                                    />
                                 ) : (
                                     <div className="flex flex-col items-center justify-center h-full text-slate-400">
                                         <svg className="w-8 h-8 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
@@ -280,7 +289,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                     <div className="grid grid-cols-3 gap-4">
                         <div>
                             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Access Role</label>
-                            <select value={formData.role} onChange={e => setFormData({...formData, role: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                            <select value={formData.role} defaultValue={'Agent'} onChange={e => setFormData({...formData, role: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
                                 <option value="SuperAdmin">Super Admin</option>
                                 <option value="Agent">Agents</option>
                                 <option value="Builder/Client">Builder / Client</option>
@@ -288,8 +297,8 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         </div>
                         <div>
                             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Professional Role</label>
-                            <select value={formData.professionalRole || 'Agent'} onChange={e => setFormData({...formData, professionalRole: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
-                                <option value="Agent">Agent</option>
+                            <select value={formData.professionalRole || 'Agent'} defaultValue={"Agent"} onChange={e => setFormData({...formData, professionalRole: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option  value="Agent">Agent</option>
                                 <option value="Broker">Broker</option>
                                 <option value="Builder / Developer">Builder / Developer</option>
                             </select>
@@ -475,13 +484,12 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
     };
 
     const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onloadend = () => updateField('profilePhoto', reader.result as string);
-            reader.readAsDataURL(file);
-        }
+      const file = e.target.files?.[0];
+      if (file) {
+        updateField('profilePhoto', file); // ✅ File, NOT Base64
+      }
     };
+
 
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 h-full">
@@ -639,7 +647,16 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
     // Kept for SuperAdmin personal settings
     const [formData, setFormData] = useState<User>(user);
     const handleSave = async () => {await updateUser(formData);};
-    const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (file) { const reader = new FileReader(); reader.onloadend = () => setFormData({ ...formData, profilePhoto: reader.result as string }); reader.readAsDataURL(file); } };
+    const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (file) {
+        setFormData(prev => ({
+          ...prev,
+          profilePhoto: file, // ✅
+        }));
+      }
+    };
+
     return (
         <div className="max-w-3xl mx-auto h-full overflow-y-auto custom-scrollbar pb-32">
              <div className="mb-8"><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">My Settings</h3><p className="text-sm text-slate-500">Manage your personal account details.</p></div>

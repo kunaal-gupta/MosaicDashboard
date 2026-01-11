@@ -7,6 +7,8 @@ export interface UserDTO {
   name: string;
   phone?: string;
   company?: string;
+  profilePhoto?: string; // ✅ ADD
+
   brokerageName?: string;
   role: string;
   professionalRole?: string;
@@ -61,6 +63,8 @@ export const UserService = {
       license_number: payload.licenseNumber,
       license_expiry: payload.licenseExpiry || null,
       internal_notes: payload.notes,
+      profile_photo: payload.profilePhoto, // ✅ ADD
+
     });
 
     return mapDBUser(user);
@@ -76,22 +80,24 @@ export const UserService = {
 },
 
 
-  async update(id: string, payload: any): Promise<UserDTO> {
-    const user = await UserRepo.update(id, {
-      full_name: payload.name,
-      phone_number: payload.phone,
-      company: payload.company,
-      brokerage_name: payload.brokerageName,
-      access_role: payload.role,
-      professional_role: payload.professionalRole,
-      status: payload.status,
-      job_title: payload.title,
-      location: payload.location,
-      license_number: payload.licenseNumber,
-      license_expiry: payload.licenseExpiry || null,
-      internal_notes: payload.notes,
-    });
+async update(id: string, payload: any): Promise<UserDTO> {
+  const user = await UserRepo.update(id, {
+    full_name: payload.name,
+    phone_number: payload.phone,
+    company: payload.company,
+    brokerage_name: payload.brokerageName,
+    access_role: payload.role,
+    professional_role: payload.professionalRole,
+    status: payload.status,
+    job_title: payload.title,
+    location: payload.location,
+    license_number: payload.licenseNumber,
+    license_expiry: payload.licenseExpiry || null,
+    internal_notes: payload.notes,
+    ...(payload.profilePhoto && { profile_photo: payload.profilePhoto }), // ✅ ADD
+  });
 
-    return mapDBUser(user);
-  },
+  return mapDBUser(user);
+}
+
 };

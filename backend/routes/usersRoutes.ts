@@ -1,16 +1,27 @@
 import { Router } from 'express';
-import { UserService } from '../services/userService.ts';
+import { upload } from '../middleware/upload';
+import { UserService } from '../services/userService';
 
 const router = Router();
 
+/* ✅ GET USERS (MISSING) */
 router.get('/', async (_req, res) => {
   const users = await UserService.list();
   res.json(users);
 });
 
-router.post('/', async (req, res) => {
+/* CREATE USER */
+router.post('/', upload.single('profilePhoto'), async (req, res) => {
   try {
-    const user = await UserService.create(req.body);
+    const profilePhotoUrl = req.file
+      ? `/uploads/users/${req.file.filename}`
+      : null;
+
+    const user = await UserService.create({
+      ...req.body,
+      profilePhoto: profilePhotoUrl,
+    });
+
     res.status(201).json(user);
   } catch (err: any) {
     if (err.message === 'Email already exists') {
@@ -19,16 +30,27 @@ router.post('/', async (req, res) => {
         message: 'A user with this email already exists.',
       });
     }
-
-    console.error(err);
     res.status(500).json({ message: 'Internal server error' });
   }
 });
 
+/* UPDATE USER */
+router.put('/:id', upload.single('profilePhoto'), async (req, res) => {
+  try {
+    const profilePhotoUrl = req.file
+      ? `/uploads/users/${req.file.filename}`
+      : undefined;
 
-router.put('/:id', async (req, res) => {
-  const user = await UserService.update(req.params.id, req.body);
-  res.json(user);
+    const user = await UserService.update(req.params.id, {
+      ...req.body,
+      profilePhoto: profilePhotoUrl,
+    });
+
+    res.json(user);
+  } catch {
+    res.status(500).json({ message: 'Internal server error' });
+  }
 });
+
 
 export default router;
