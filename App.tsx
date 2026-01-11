@@ -6,7 +6,7 @@ import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
 import { SearchFilterView } from './components/SearchFilterView';
 import { Terms } from './components/Terms';
-import { AdminPanel } from './components/AdminPanel';
+import AdminPanel from './components/AdminPanel';
 import { AdminLogin } from './components/AdminLogin';
 import { LandingPage } from './components/LandingPage';
 import { SalesMap } from './components/SalesMap';

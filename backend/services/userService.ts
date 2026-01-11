@@ -1,60 +1,97 @@
-import * as userRepo from '../repos/userRepo.js';
 import bcrypt from 'bcrypt';
+import { UserRepo, DBUser } from '../repos/userRepo.js';
 
-/**
- * Get all users
- */
-export const getUsers = async () => {
-  return await userRepo.getAllUsers();
-};
+export interface UserDTO {
+  id: string;
+  email: string;
+  name: string;
+  phone?: string;
+  company?: string;
+  brokerageName?: string;
+  role: string;
+  professionalRole?: string;
+  status: string;
+  title?: string;
+  location?: string;
+  licenseNumber: string;
+  licenseExpiry?: string;
+  notes?: string;
+  lastActive?: string;
+}
 
-/**
- * Delete user by ID
- */
-export const deleteUser = async (userId: string) => {
-  if (!userId) {
-    throw { status: 400, message: 'User ID is required' };
+const mapDBUser = (u: DBUser): UserDTO => ({
+  id: u.userid,
+  email: u.email,
+  name: u.full_name,
+  phone: u.phone_number,
+  company: u.company,
+  brokerageName: u.brokerage_name,
+  role: u.access_role,
+  professionalRole: u.professional_role,
+  status: u.status,
+  title: u.job_title,
+  location: u.location,
+  licenseNumber: u.license_number,
+  licenseExpiry: u.license_expiry,
+  notes: u.internal_notes,
+  lastActive: u.last_active,
+});
+
+export const UserService = {
+  async list(): Promise<UserDTO[]> {
+    const users = await UserRepo.getAll();
+    return users.map(mapDBUser);
+  },
+
+  async create(payload: any): Promise<UserDTO> {
+  try {
+    const passwordHash = await bcrypt.hash(payload.password, 10);
+
+    const user = await UserRepo.create({
+      email: payload.email,
+      password_hash: passwordHash,
+      full_name: payload.name,
+      phone_number: payload.phone,
+      company: payload.company,
+      brokerage_name: payload.brokerageName,
+      access_role: payload.role,
+      professional_role: payload.professionalRole,
+      job_title: payload.title,
+      location: payload.location,
+      license_number: payload.licenseNumber,
+      license_expiry: payload.licenseExpiry || null,
+      internal_notes: payload.notes,
+    });
+
+    return mapDBUser(user);
+  } catch (err: any) {
+    console.error('CREATE USER ERROR:', err);
+
+    if (err.code === '23505') {
+      throw new Error('Email already exists');
+    }
+
+    throw err;
   }
+},
 
-  const deleted = await userRepo.deleteUserById(userId);
 
-  if (!deleted) {
-    throw { status: 404, message: 'User not found' };
-  }
+  async update(id: string, payload: any): Promise<UserDTO> {
+    const user = await UserRepo.update(id, {
+      full_name: payload.name,
+      phone_number: payload.phone,
+      company: payload.company,
+      brokerage_name: payload.brokerageName,
+      access_role: payload.role,
+      professional_role: payload.professionalRole,
+      status: payload.status,
+      job_title: payload.title,
+      location: payload.location,
+      license_number: payload.licenseNumber,
+      license_expiry: payload.licenseExpiry || null,
+      internal_notes: payload.notes,
+    });
 
-  return { success: true };
-};
-
-/**
- * Create user
- */
-export const createUser = async (data: any) => {
-  // 1️⃣ Required field validation
-  if (!data.email || !data.password) {
-    throw { status: 400, message: 'Email and password are required' };
-  }
-
-  if (!data.license_number) {
-    throw { status: 400, message: 'License number is required' };
-  }
-
-  // 2️⃣ Business defaults
-  const access_role = data.access_role ?? 'Agent';
-  const status = 'Active';
-
-  // 3️⃣ Business rules
-  if (access_role === 'Admin' && !data.license_number) {
-    throw { status: 400, message: 'Admin must have license number' };
-  }
-
-  // 4️⃣ Hash password
-  const password_hash = await bcrypt.hash(data.password, 12);
-
-  // 5️⃣ Persist
-  return await userRepo.createUser({
-    ...data,
-    access_role,
-    status,
-    password_hash
-  });
+    return mapDBUser(user);
+  },
 };

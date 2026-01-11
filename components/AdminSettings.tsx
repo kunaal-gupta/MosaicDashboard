@@ -117,7 +117,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ isOpen, onClose })
 
                     {/* Agent Section */}
                     <section>
-                         <h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mb-4">Agent Profile</h3>
+                         <h3 className="text-sm font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mb-4">Agffent Profile</h3>
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <input 
                                 type="text" placeholder="Name"

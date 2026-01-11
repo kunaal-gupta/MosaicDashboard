@@ -3,6 +3,7 @@ import cors from 'cors';
 import initDb from '@/backend/initDB.ts';
 import authRoutes from '@/backend/routes/authRoutes.ts';
 import inventoryRoutes from "@/backend/routes/inventoryRoutes.ts";
+import userRoutes from '@/backend/routes/usersRoutes.ts';
 
 const startServer = async () => {
   try {
@@ -21,6 +22,7 @@ const startServer = async () => {
 
     app.use('/api/auth', authRoutes);
     app.use('/api/inventory', inventoryRoutes);
+    app.use('/api/users', userRoutes);
 
     app.listen(3001, () => {
       console.log('🔥 SERVER LISTENING ON 3001');
