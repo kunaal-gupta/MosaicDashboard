@@ -98,6 +98,10 @@ async update(id: string, payload: any): Promise<UserDTO> {
   });
 
   return mapDBUser(user);
+},
+
+async delete(id: string): Promise<void> {
+  await UserRepo.delete(id);
 }
 
 };

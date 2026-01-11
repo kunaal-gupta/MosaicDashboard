@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { SALES_DATA, COMMUNITIES } from '../constants';
-import { Community, SalesItem } from '../types';
+import {COMMUNITIES } from '../constants';
+import {Community, InventoryItem, SalesItem} from '../types';
 import {Bath, BedDouble, Ruler} from "lucide-react";
+import { useInventoryData } from '@/components/useData';
+
 
 declare const L: any;
 
@@ -146,24 +148,52 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const [separateEntranceFilter, setSeparateEntranceFilter] = useState<string>('Any');
     const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 
-    const allSales: ExtendedSalesItem[] = useMemo(() => {
-        let items: ExtendedSalesItem[] = [];
-        Object.entries(SALES_DATA).forEach(([commId, commSales]) => {
-            const community = COMMUNITIES.find(c => c.id === commId);
-            if (!community) return;
-            commSales.forEach((item) => {
-                const latOffset = (Math.random() - 0.5) * 0.015;
-                const lngOffset = (Math.random() - 0.5) * 0.015;
-                items.push({
-                    ...item,
-                    communityId: commId,
-                    lat: community.lat + latOffset,
-                    lng: community.lng + lngOffset
-                });
-            });
+    const { analyticsData } = useInventoryData();
+
+const allSales: ExtendedSalesItem[] = useMemo(() => {
+  const items: ExtendedSalesItem[] = [];
+
+  Object.entries(analyticsData).forEach(
+    ([communityName, records]: [string, InventoryItem[]]) => {
+
+      const community = COMMUNITIES.find(c => c.name === communityName);
+      if (!community) return;
+
+      records
+        .filter(r => r.status === 'Sold' && typeof r.soldPrice === 'number')
+        .forEach((r) => {
+          const latOffset = (Math.random() - 0.5) * 0.01;
+          const lngOffset = (Math.random() - 0.5) * 0.01;
+
+          items.push({
+              basement: "", denLevel: "", dom: 0, style: "",
+              id: r.id,
+            address: r.address,
+            community: communityName,
+            communityId: community.id,
+
+            beds: r.beds ?? 0,
+            baths: r.baths?.toString() ?? "0",
+            sqft: r.size ?? 0,
+            buildingType: r.buildingType ?? "Unknown",
+            separateEntrance: r.separateEntrance ? "Yes" : "No",
+
+            listPrice: r.listPrice
+              ? `$${r.listPrice.toLocaleString()}`
+              : "—",
+
+            soldPrice: `$${r.soldPrice!.toLocaleString()}`,
+
+            lat: community.lat + latOffset,
+            lng: community.lng + lngOffset
+          });
         });
-        return items;
-    }, []);
+    }
+  );
+
+  return items;
+}, [analyticsData]);
+
 
     const filtered = useMemo(() => {
         return allSales.filter(item => {
@@ -171,7 +201,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 const lower = searchTerm.toLowerCase();
                 if (!item.address.toLowerCase().includes(lower) && !item.community.toLowerCase().includes(lower)) return false;
             }
-            const price = parseInt(item.soldPrice.replace(/[^0-9]/g, '')) || 0;
+            const price = Number(item.soldPrice.replace(/,/g, '').replace('$', '')) || 0;
             if (price < priceRange[0] || price > priceRange[1]) return false;
             if (item.sqft < sqftRange[0] || item.sqft > sqftRange[1]) return false;
             if (item.beds < minBeds) return false;

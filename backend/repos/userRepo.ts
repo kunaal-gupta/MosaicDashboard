@@ -113,6 +113,15 @@ export const UserRepo = {
 
     return rows[0];
   },
+
+    async delete(id: string): Promise<void> {
+      await pool.query(
+        `DELETE FROM users WHERE userid = $1`,
+        [id]
+      );
+    }
+
+
 };
 
 export const getUserByEmail = async (email: string) => {

@@ -33,7 +33,9 @@ const Dashboard: React.FC = () => {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
-const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
+  const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
+
+  console.log('Communities with Analytics:', communitiesWithAnalytics);
 
     type CountUpProps = {
       value: number;

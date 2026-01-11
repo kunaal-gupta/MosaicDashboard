@@ -52,5 +52,25 @@ router.put('/:id', upload.single('profilePhoto'), async (req, res) => {
   }
 });
 
+/* DELETE USER */
+router.delete('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Optional safety checks
+    if (id === req.user?.id) {
+      return res.status(400).json({
+        message: 'You cannot delete your own account',
+      });
+    }
+
+    await UserService.delete(id);
+
+    res.status(204).send(); // ✅ No content
+  } catch (err: any) {
+    console.error('DELETE USER ERROR:', err);
+    res.status(500).json({ message: 'Failed to delete user' });
+  }
+});
 
 export default router;
