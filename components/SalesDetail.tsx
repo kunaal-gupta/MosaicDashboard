@@ -50,6 +50,7 @@ const StatusPieChart = ({ data }: { data: { label: string; value: number; color:
   const total = data.reduce((acc, item) => acc + item.value, 0);
   const radius = 40;
   const circumference = 2 * Math.PI * radius;
+
   let currentOffset = 0;
 
   if (total === 0) return <div className="text-gray-400 text-xs text-center p-4">No Data</div>;
@@ -62,50 +63,75 @@ const StatusPieChart = ({ data }: { data: { label: string; value: number; color:
             const strokeDasharray = `${(item.value / total) * circumference} ${circumference}`;
             const strokeDashoffset = -currentOffset;
             currentOffset += (item.value / total) * circumference;
+
             return (
               <circle
-                key={index} cx="50" cy="50" r={radius} fill="transparent" stroke={item.color} strokeWidth="12"
-                strokeDasharray={strokeDasharray} strokeDashoffset={strokeDashoffset}
+                key={index}
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="transparent"
+                stroke={item.color}
+                strokeWidth="12"
+                strokeDasharray={strokeDasharray}
+                strokeDashoffset={strokeDashoffset}
                 className="transition-all duration-700 ease-out hover:stroke-[14] cursor-pointer"
-                style={{ transformOrigin: '50% 50%', opacity: 0, animation: `fadeIn 0.5s ease-out forwards ${index * 0.2}s` }}
+                style={{
+                    transformOrigin: '50% 50%',
+                    opacity: 0,
+                    animation: `fadeIn 0.5s ease-out forwards ${index * 0.2}s`
+                }}
               />
             );
           })}
         </svg>
+        {/* Inner Text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-2xl font-semibold text-slate-900 dark:text-white leading-none">{total}</span>
-          <span className="text-[10px] text-slate-500 uppercase tracking-wide mt-1">Volume</span>
+          <span className="text-2xl font-semibold text-slate-900 dark:text-white leading-none animate-scale-in">{total}</span>
+          <span className="text-[10px] text-slate-500 uppercase tracking-wide mt-1 animate-fade-in delay-200">Total</span>
         </div>
       </div>
-      <div className="space-y-2 flex-1 min-w-0">
+
+      {/* Legend */}
+      <div className="space-y-3 flex-1 min-w-0">
         {data.map((item, index) => (
           <div key={index} className="flex items-center text-xs animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
-            <span className="w-3 h-3 rounded-full mr-2 flex-shrink-0" style={{ backgroundColor: item.color }}></span>
+            <span className="w-3 h-3 rounded-full mr-2 shadow-sm flex-shrink-0" style={{ backgroundColor: item.color }}></span>
             <span className="text-slate-600 dark:text-slate-300 font-medium truncate mr-2">{item.label}</span>
-            <span className="ml-auto font-semibold text-slate-900 dark:text-white">{Math.round((item.value / total) * 100)}%</span>
+            <span className="ml-auto font-semibold text-slate-900 dark:text-white">
+              {Math.round((item.value / total) * 100)}%
+            </span>
           </div>
         ))}
       </div>
     </div>
   );
 };
-
 const BarChart = ({ data }: { data: { label: string; value: number }[] }) => {
   const max = Math.max(...data.map(d => d.value));
   return (
     <div className="space-y-3 w-full">
       {data.map((item, index) => (
         <div key={index} className="flex items-center text-xs group animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
-          <span className="w-24 text-slate-500 dark:text-slate-400 font-medium truncate pr-2">{item.label}</span>
+            <span
+              className=" min-w-[140px] max-w-[180px] text-slate-500 dark:text-slate-400 font-medium pr-3 whitespace-normal leading-tight group-hover:text-emerald-600 transition-colors">
+              {item.label}
+            </span>
           <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-            <div className="h-full bg-pink-500 dark:bg-pink-400 rounded-full transition-all duration-1000 ease-out" style={{ width: `${(item.value / max) * 100}%` }}></div>
+            <div
+              className="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-1000 ease-out group-hover:bg-emerald-600 relative overflow-hidden"
+              style={{ width: `${(item.value / max) * 100}%`, animation: 'widthGrow 1s ease-out forwards' }}
+            >
+                <div className="absolute inset-0 bg-white/20 skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
+            </div>
           </div>
-          <span className="w-8 text-right font-semibold text-slate-700 dark:text-slate-200">{item.value}</span>
+          <span className="w-8 text-right font-semibold text-slate-700 dark:text-slate-200 group-hover:scale-110 transition-transform">{item.value}</span>
         </div>
       ))}
     </div>
   );
 };
+
 
 const PriceHistogram = ({ data }: { data: number[] }) => {
     const containerRef = useRef<HTMLDivElement>(null);
@@ -177,61 +203,149 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
     );
 };
 
-const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string }[] }) => {
-    const containerRef = useRef<HTMLDivElement>(null);
-    const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-    const [hovered, setHovered] = useState<{ x: number, y: number, data: any } | null>(null);
-  
-    useEffect(() => {
-      if (!containerRef.current) return;
-      const resizeObserver = new ResizeObserver((entries) => {
-          if (!entries || entries.length === 0) return;
-          const { width, height } = entries[0].contentRect;
-          setDimensions({ width, height });
-      });
-      resizeObserver.observe(containerRef.current);
-      return () => resizeObserver.disconnect();
-    }, []);
-  
-    if (data.length === 0) return <div className="text-gray-400 text-xs text-center p-12 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl">No Data for Scatter Plot</div>;
-    const sortedData = [...data].sort((a, b) => a.x - b.x);
-    const xValues = data.map(d => d.x);
-    const yValues = data.map(d => d.y);
-    const minX = Math.min(...xValues);
-    const maxX = Math.max(...xValues);
-    const minY = Math.min(...yValues);
-    const maxY = Math.max(...yValues);
-    const xPaddingVal = (maxX - minX) * 0.1 || 100;
-    const yPaddingVal = (maxY - minY) * 0.1 || 50000;
-    const domainX = [Math.max(0, minX - xPaddingVal), maxX + xPaddingVal];
-    const domainY = [Math.max(0, minY - yPaddingVal), maxY + yPaddingVal];
-    const { width, height } = dimensions;
-    const padding = { top: 20, right: 40, bottom: 40, left: 60 };
-    if (width === 0 || height === 0) return <div ref={containerRef} className="w-full h-80 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl" />;
-    const scaleX = (v: number) => padding.left + ((v - domainX[0]) / (domainX[1] - domainX[0])) * (width - padding.left - padding.right);
-    const scaleY = (v: number) => (height - padding.bottom) - ((v - domainY[0]) / (domainY[1] - domainY[0])) * (height - padding.bottom - padding.top);
-    const linePath = sortedData.map((d, i) => `${i === 0 ? 'M' : 'L'} ${scaleX(d.x)} ${scaleY(d.y)}`).join(' ');
-  
-    return (
-      <div ref={containerRef} className="w-full h-80 relative font-sans select-none bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800 overflow-hidden">
-         <svg width={width} height={height} className="w-full h-full">
-            <path d={linePath} fill="none" stroke="#ec4899" strokeWidth="2" strokeOpacity="0.4" strokeLinejoin="round" strokeLinecap="round" />
-            {sortedData.map((item, i) => (
-                <circle
-                  key={i} cx={scaleX(item.x)} cy={scaleY(item.y)} r="4" className="fill-pink-600 stroke-white dark:stroke-slate-900 stroke-2 transition-all cursor-pointer hover:r-6"
-                  onMouseEnter={() => setHovered({ x: scaleX(item.x), y: scaleY(item.y), data: item })}
-                  onMouseLeave={() => setHovered(null)}
-                />
-            ))}
-         </svg>
-         {hovered && (
-             <div className="absolute pointer-events-none z-50 bg-slate-900/95 backdrop-blur text-white text-xs rounded-lg p-3 shadow-2xl transform -translate-x-1/2 -translate-y-[130%]" style={{ left: hovered.x, top: hovered.y }}>
-                 <div className="font-bold text-pink-400 mb-1">{hovered.data.label}</div>
-                 <div className="text-slate-300 font-mono text-[10px] whitespace-nowrap">{hovered.data.x} sqft | ${hovered.data.y.toLocaleString()}</div>
-             </div>
-         )}
-      </div>
-    );
+const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; status: string }[] }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  const [hovered, setHovered] = useState<{ x: number, y: number, data: any } | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const resizeObserver = new ResizeObserver((entries) => {
+        if (!entries || entries.length === 0) return;
+        const { width, height } = entries[0].contentRect;
+        setDimensions({ width, height });
+    });
+    resizeObserver.observe(containerRef.current);
+    return () => resizeObserver.disconnect();
+  }, []);
+
+  if (data.length === 0) return <div className="text-gray-400 text-xs text-center p-12 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800">No Data for Scatter Plot</div>;
+
+  // 1. Sort Data by X (SqFt) for line connection
+  const sortedData = [...data].sort((a, b) => a.x - b.x);
+
+  // 2. Data Analysis & Domain Calculation
+  const xValues = data.map(d => d.x);
+  const yValues = data.map(d => d.y);
+
+  const minX = Math.min(...xValues);
+  const maxX = Math.max(...xValues);
+  const minY = Math.min(...yValues);
+  const maxY = Math.max(...yValues);
+
+  // Padding
+  const xPaddingVal = (maxX - minX) * 0.1 || 100;
+  const yPaddingVal = (maxY - minY) * 0.1 || 50000;
+
+  const domainX = [Math.max(0, minX - xPaddingVal), maxX + xPaddingVal];
+  const domainY = [Math.max(0, minY - yPaddingVal), maxY + yPaddingVal];
+
+  const { width, height } = dimensions;
+  const padding = { top: 20, right: 40, bottom: 40, left: 60 };
+
+  // Wait for dimensions
+  if (width === 0 || height === 0) return <div ref={containerRef} className="w-full h-80 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800" />;
+
+  // 3. Scale Functions
+  const scaleX = (v: number) => padding.left + ((v - domainX[0]) / (domainX[1] - domainX[0])) * (width - padding.left - padding.right);
+  const scaleY = (v: number) => (height - padding.bottom) - ((v - domainY[0]) / (domainY[1] - domainY[0])) * (height - padding.bottom - padding.top);
+
+  // 4. Tick Generation
+  const generateTicks = (min: number, max: number, count: number) => {
+      const step = (max - min) / (count - 1);
+      return Array.from({ length: count }, (_, i) => min + step * i);
+  };
+  const xTickValues = generateTicks(domainX[0], domainX[1], 6);
+  const yTickValues = generateTicks(domainY[0], domainY[1], 5);
+
+  // 5. Generate Path
+  const linePath = sortedData.map((d, i) => `${i === 0 ? 'M' : 'L'} ${scaleX(d.x)} ${scaleY(d.y)}`).join(' ');
+
+  return (
+    <div ref={containerRef} className="w-full h-80 relative font-sans select-none bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800 overflow-hidden">
+       <svg width={width} height={height} className="w-full h-full">
+
+          {/* Background Grid */}
+          <g className="text-slate-200 dark:text-slate-700">
+             {/* Horizontal Lines & Y-Axis Labels */}
+             {yTickValues.map((val, i) => (
+                 <g key={`y-${i}`}>
+                     <line
+                        x1={padding.left} y1={scaleY(val)}
+                        x2={width - padding.right} y2={scaleY(val)}
+                        stroke="currentColor" strokeWidth="1" strokeDasharray="4 4"
+                        strokeOpacity={0.5}
+                     />
+                     <text x={padding.left - 10} y={scaleY(val)} dy="4" textAnchor="end" className="text-[10px] fill-slate-400 font-medium font-mono">
+                         ${(val / 1000).toFixed(0)}k
+                     </text>
+                 </g>
+             ))}
+             {/* Vertical Lines & X-Axis Labels */}
+             {xTickValues.map((val, i) => (
+                 <g key={`x-${i}`}>
+                     <line
+                        x1={scaleX(val)} y1={padding.top}
+                        x2={scaleX(val)} y2={height - padding.bottom}
+                        stroke="currentColor" strokeWidth="1" strokeDasharray="4 4"
+                        strokeOpacity={0.5}
+                     />
+                     <text x={scaleX(val)} y={height - padding.bottom + 15} textAnchor="middle" className="text-[10px] fill-slate-400 font-medium font-mono">
+                         {Math.round(val)} sqft
+                     </text>
+                 </g>
+             ))}
+          </g>
+
+          {/* Connection Line (Sorted by X) */}
+          <path
+            d={linePath}
+            fill="none"
+            stroke="var(--brand-primary)"
+            strokeWidth="2"
+            strokeOpacity="0.6"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+
+          {/* Axis Titles */}
+          <text x={width / 2} y={height - 5} textAnchor="middle" className="text-[10px] font-bold fill-slate-500 dark:fill-slate-400 uppercase tracking-widest">Square Footage</text>
+          <text x={15} y={height / 2} textAnchor="middle" transform={`rotate(-90, 15, ${height / 2})`} className="text-[10px] font-bold fill-slate-500 dark:fill-slate-400 uppercase tracking-widest">Price</text>
+
+          {/* Data Points */}
+          {sortedData.map((item, i) => (
+              <circle
+                key={i}
+                cx={scaleX(item.x)}
+                cy={scaleY(item.y)}
+                r="4"
+                className={`transition-all duration-300 cursor-pointer hover:r-6 ${
+                    item.status === 'Active' ? 'fill-emerald-500 stroke-white dark:stroke-slate-900 stroke-2' : 
+                    item.status === 'Pending' ? 'fill-amber-500 stroke-white dark:stroke-slate-900 stroke-2' : 
+                    'fill-slate-400 stroke-white dark:stroke-slate-900 stroke-2'
+                }`}
+                style={{ filter: 'drop-shadow(0px 2px 3px rgba(0,0,0,0.1))' }}
+                onMouseEnter={() => setHovered({ x: scaleX(item.x), y: scaleY(item.y), data: item })}
+                onMouseLeave={() => setHovered(null)}
+              />
+          ))}
+       </svg>
+
+       {/* Tooltip Overlay */}
+       {hovered && (
+           <div
+             className="absolute pointer-events-none z-50 bg-slate-900/95 dark:bg-black/95 backdrop-blur text-white text-xs rounded-lg p-3 shadow-2xl border border-slate-700 transform -translate-x-1/2 -translate-y-[130%]"
+             style={{ left: hovered.x, top: hovered.y }}
+           >
+               <div className="font-bold text-emerald-400 mb-1">{hovered.data.label}</div>
+               <div className="text-slate-300 font-mono text-[10px] whitespace-nowrap">
+                   {hovered.data.x} sqft <span className="mx-1 text-slate-600">|</span> ${hovered.data.y.toLocaleString()}
+               </div>
+               <div className="absolute bottom-[-6px] left-1/2 -translate-x-1/2 border-l-4 border-l-transparent border-r-4 border-r-transparent border-t-[6px] border-t-slate-900/95"></div>
+           </div>
+       )}
+    </div>
+  );
 };
 
 const getStatusColor = (status: string) => {
@@ -481,6 +595,13 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
   const stats = useMemo(() => {
     const total = filteredSales.length;
+    const active = filteredSales.filter(i => i.status === 'Active').length;
+    const pending = filteredSales.filter(i => i.status === 'Pending').length;
+    const expired = filteredSales.filter(i => i.status === 'Expired').length;
+    const sold = filteredSales.filter(i => i.status === 'Sold').length;
+
+
+
     const prices = filteredSales.map(s => parseInt(s.soldPrice)).filter(p => !isNaN(p));
     const avgSold = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
     const doms = filteredSales.map(s => s.dom).filter(d => !isNaN(d));
@@ -493,12 +614,12 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     const simpleTypeData = Object.entries(typeCounts).map(([label, value]) => ({ label, value }));
 
     const scatterData = filteredSales.map(s => ({
-        x: s.sqft,
+        x: s.size,
         y: parseInt(s.soldPrice) || 0,
         label: s.address
     })).filter(d => d.y > 0);
 
-    return { total, avgSold, avgDom, typeData, simpleTypeData, scatterData, prices };
+    return { total, active, sold, expired, pending, avgSold, avgDom, typeData, simpleTypeData, scatterData, prices };
   }, [filteredSales]);
 
   const handleDownloadPDF = () => {
@@ -510,7 +631,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     doc.setTextColor(33, 33, 33); doc.text(`${community.name.toUpperCase()} - Historical Sold Records`, 14, 35);
     autoTable(doc, {
         startY: 50,
-        head: [['Community', 'Address', 'Sold Price', 'DOM', 'Beds', 'Baths', 'SqFt', 'Type', 'Style']],
+        head: [['Community', 'Address', 'Sold Price', 'DOM', 'Beds', 'Baths', 'Size', 'Type', 'Style']],
         body: filteredSales.map(s => [s.community, s.address, s.soldPrice, s.dom, s.beds, s.baths, s.sqft, s.buildingType, s.style]),
         headStyles: { fillColor: [236, 72, 153] }
     });
@@ -518,11 +639,17 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     setIsGeneratingPdf(false);
   };
 
-  const renderSortableHeader = (label: string, key: SalesSortKey) => (
-    <th onClick={() => handleSort(key)} className="p-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group select-none">
-        <div className="flex items-center gap-1">
-            <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">{label}</span>
-            <SortIcon active={sortConfig.key === key} direction={sortConfig.direction} />
+  const renderSortableHeader = (label: string, sortKey: SalesSortKey, alignRight = false) => (
+    <th
+        className={`p-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group select-none`}
+        onClick={() => handleSort(sortKey)}
+    >
+        <div className={`flex items-center gap-1 ${alignRight ? 'justify-end' : ''}`}>
+            {label}
+            <SortIcon
+                active={sortConfig?.key === sortKey}
+                direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
+            />
         </div>
     </th>
   );
@@ -558,27 +685,36 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* 4 Card Summary Layout like InventoryDetail */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg animate-scale-in">
+            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
                 <div>
-                    <h3 className="text-slate-500 text-[10px] font-bold uppercase tracking-widest mb-4">Historical Records</h3>
-                    <div className="flex items-baseline gap-2 mb-1"><span className="text-4xl font-bold text-slate-900 dark:text-white">{stats.total}</span><span className="text-xs text-pink-600 font-bold">Sold</span></div>
-                    <p className="text-xs text-slate-400">matching current filters</p>
+                    <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Historical Record</h3>
+                    <div className="flex items-baseline gap-2 mb-1">
+                        <span className="text-4xl font-semibold font-serif text-slate-900 dark:text-white">{stats.sold}</span>
+                        <span className="text-sm text-emerald-600 font-medium">Sold</span>
+                    </div>
+                    <p className="text-xs text-slate-400 mb-6">out of {stats.total} total listings</p>
+
                 </div>
                 <div className="pt-4 border-t border-slate-100 dark:border-slate-700">
                     <p className="text-xs text-slate-500 mb-1">Average Sale Price</p>
                     <p className="text-xl font-bold text-slate-800 dark:text-slate-100">${stats.avgSold.toLocaleString()}</p>
                 </div>
             </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg animate-scale-in delay-100">
-                <h3 className="text-slate-500 text-[10px] font-bold uppercase tracking-widest mb-4">Volume by Type</h3>
+            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-100">
+                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Property Types
+                  <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
+                </h3>
                 <StatusPieChart data={stats.typeData} />
             </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg animate-scale-in delay-200">
-                <h3 className="text-slate-500 text-[10px] font-bold uppercase tracking-widest mb-4">Market Types</h3>
+             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-200">
+                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">
+                  Home Types
+                  <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
+                </h3>
                 <BarChart data={stats.simpleTypeData} />
             </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg animate-scale-in delay-300">
-                <h3 className="text-slate-500 text-[10px] font-bold uppercase tracking-widest mb-4">Market Velocity</h3>
+            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-300">
+                                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Market Velocity</h3>
                 <div className="flex flex-col items-center justify-center h-full pb-6">
                     <div className="text-5xl font-black text-slate-900 dark:text-white mb-2">{stats.avgDom}</div>
                     <div className="text-[10px] font-black uppercase text-pink-600 tracking-widest bg-pink-50 px-3 py-1 rounded-full">Avg Days On Mkt</div>
@@ -617,7 +753,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
                             {renderSortableHeader('Features', 'size')}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                         {filteredSales.map((item, idx) => (<SalesRow key={item.id} item={item} index={idx} />))}
                     </tbody>
                 </table>
