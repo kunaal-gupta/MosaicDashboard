@@ -10,7 +10,8 @@ interface SalesDetailProps {
 }
 
 // --- Sorting Types ---
-type SalesSortKey = 'address' | 'soldPrice' | 'dom' | 'sqft' | 'buildingType' | 'beds';
+
+type SalesSortKey = 'status' | 'address' | 'dom' | 'type' | 'garageType' | 'price' | 'size';
 interface SalesSortConfig {
   key: SalesSortKey;
   direction: 'asc' | 'desc';
@@ -233,13 +234,24 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string }[]
     );
 };
 
-  // Status Badge Colors
-    const getStatusColor = (status: string) => {
-      switch (status) {
-        case 'Sold':  return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
-        case 'Pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
-       }
-    };
+const getStatusColor = (status: string) => {
+  switch (status) {
+    case 'Active':
+      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
+
+    case 'Pending':
+      return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
+
+    case 'Sold':
+      return 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-400 border-pink-200 dark:border-pink-800';
+
+    case 'Expired':
+      return 'bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+
+    default:
+      return 'bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+  }
+};
 
 
 // --- Row Component ---
@@ -338,7 +350,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                       </span>
                                     </div>
                                 </div>
-                                <div className="md:col-span-0.5 bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-100 dark:border-slate-700 shadow-sm">
+                                <div className="md:col-span-1 bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-100 dark:border-slate-700 shadow-sm">
                                     <div className="flex justify-between items-start mb-4">
                                         <div><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Market Context</h4><p className="text-sm font-bold text-slate-900 dark:text-white mt-1">Pricing Accuracy</p></div>
                                         <div className="text-right">
@@ -353,7 +365,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                     <div className="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                                         <div className="bg-pink-500 h-full rounded-full" style={{ width: `${Math.min(100, (parseInt(item.soldPrice) / parseInt(item.listPrice)) * 100)}%` }}></div>
                                     </div>
-                                    <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.dom} days within the {item.community} community cluster.</p>
+                                    <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.c_dom} days within the {item.community} community cluster.</p>
                                 </div>
                                 <div className="space-y-4 flex flex-col justify-between">
                                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
@@ -598,7 +610,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
                             <th className="p-4 w-12">{/* Expand Toggle */}</th>
                             {renderSortableHeader('Status', 'status')}
                             {renderSortableHeader('Address', 'address')}
-                            {renderSortableHeader('DOM', 'propertyStyle')}
+                            {renderSortableHeader('DOM', 'dom')}
                             {renderSortableHeader('Type', 'type')}
                             {renderSortableHeader('Garage', 'garageType')}
                             {renderSortableHeader('Price', 'price')}
