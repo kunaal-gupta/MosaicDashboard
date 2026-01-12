@@ -506,11 +506,11 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
 
   // Status Badge Colors
     const getStatusColor = (status: string) => {
-  switch (status) {
-    case 'Active':  return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
-    case 'Pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
-   }
-};
+      switch (status) {
+        case 'Active':  return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
+        case 'Pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
+       }
+    };
 
 
 const googleMapsUrl =
@@ -573,21 +573,9 @@ const googleMapsUrl =
 {isOpen && (
   <tr>
     <td colSpan={8} className="bg-slate-950">
-      <div
-        className="
-          relative
-          mx-4 my-4
-          p-6
-          rounded-xl
-          bg-gradient-to-br from-slate-800/80 to-slate-900/80
-          border border-slate-700/60
-          shadow-[0_10px_28px_rgba(0,0,0,0.35)]
-          animate-expand
-        "
-      >
+      <div className="relative mx-4 my-4 p-6 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/80 border border-slate-700/60 shadow-[0_10px_28px_rgba(0,0,0,0.35)] animate-expand">
         {/* STATUS ACCENT RAIL */}
-        <span
-          className={`
+        <span className={`
             absolute left-0 top-4 bottom-4 w-1 rounded-full
             ${
               item.status === 'Active'
@@ -636,7 +624,7 @@ const googleMapsUrl =
 
 
 
-          </div>
+        </div>
 
           {/* POSSESSION */}
           <div className="space-y-4">

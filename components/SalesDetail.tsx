@@ -17,23 +17,25 @@ interface SalesSortConfig {
 }
 
 // --- Icons ---
+import {BedDouble, Bath, Ruler, Layers} from 'lucide-react';
+
 const BedIcon = () => (
-    <svg className="w-3.5 h-3.5 text-slate-400 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
-    </svg>
+  <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
 );
-  
+
 const BathIcon = () => (
-    <svg className="w-3.5 h-3.5 text-slate-400 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-    </svg>
+  <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
 );
-  
+
 const AreaIcon = () => (
-    <svg className="w-3.5 h-3.5 text-slate-400 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-    </svg>
+  <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
 );
+
+const FloorsIcon = () => (
+  <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
+
+const ceilToHalf = (value: number) => Math.ceil(value * 2) / 2;
 
 const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) => (
     <svg className={`w-3 h-3 ml-1 transition-all transform ${active ? 'text-pink-600 dark:text-pink-400' : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100'} ${active && direction === 'desc' ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -231,6 +233,15 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string }[]
     );
 };
 
+  // Status Badge Colors
+    const getStatusColor = (status: string) => {
+      switch (status) {
+        case 'Sold':  return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
+        case 'Pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
+       }
+    };
+
+
 // --- Row Component ---
 const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index }) => {
     const [isOpen, setIsOpen] = useState(false);
@@ -238,91 +249,136 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
 
     return (
         <React.Fragment>
-            <tr 
+            <tr
                 onClick={() => setIsOpen(!isOpen)}
-                className={`group cursor-pointer transition-all duration-200 animate-slide-up ${isOpen ? 'bg-pink-50/50 dark:bg-pink-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800'} border-b border-slate-100 dark:border-slate-800 last:border-0`}
-                style={{ animationDelay: `${index * 40}ms` }}
+                className={`
+                  group cursor-pointer transition-all duration-200 animate-slide-up
+                  ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
+                  border-b border-slate-100 dark:border-slate-700 last:border-0
+                `}
+                style={{ animationDelay: `${index * 50}ms` }}
             >
-                <td className="p-4">
+                 <td className="p-4">
                     <button className={`p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-transform duration-300 ${isOpen ? 'rotate-180 bg-slate-200 dark:bg-slate-700' : ''}`}>
                         <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
                     </button>
                 </td>
                 <td className="p-4">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-900 text-white shadow-sm border border-slate-800">SOLD</span>
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(item.status)} shadow-sm`}>
+                        {item.status}
+                    </span>
                 </td>
-                <td className="p-4">
-                    <div className="font-bold text-slate-900 dark:text-white group-hover:text-pink-600 transition-colors">{item.address}</div>
-                    <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{item.community}</div>
+
+                  <td className="p-4">
+                  <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{item.propertyBuilder}</div>
                 </td>
-                <td className="p-4">
-                    <div className="font-black text-slate-950 dark:text-white text-base">{item.soldPrice}</div>
-                    <div className="text-[10px] text-slate-400 line-through decoration-pink-500/30 font-bold">{item.listPrice}</div>
-                </td>
+
                 <td className="p-4">
                     <div className="text-sm font-bold text-slate-800 dark:text-slate-200">{item.dom} <span className="text-[10px] text-slate-400 font-medium">days</span></div>
                 </td>
-                <td className="p-4 text-xs font-bold text-slate-600 dark:text-slate-300">
-                    {item.buildingType}
+                <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
+
+                <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
+                <td className="p-4 font-semibold text-slate-900 dark:text-white">
+                    <div className="font-black text-slate-950 dark:text-white text-base">${item.soldPrice.toLocaleString()}</div>
+                    <div className="text-[10px] text-slate-400 line-through decoration-pink-500/30 font-bold">${item.listPrice.toLocaleString()}</div>
                 </td>
+
                 <td className="p-4">
-                    <div className="flex gap-3 text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                        <span className="flex items-center bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700">
-                            <BedIcon /> {item.beds}
-                        </span>
-                        <span className="flex items-center bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700">
-                            <BathIcon /> {item.baths}
-                        </span>
-                        <span className="flex items-center bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700">
-                            <AreaIcon /> {item.sqft}
-                        </span>
-                    </div>
+                  <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
+                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                        <BedIcon /> {ceilToHalf(item.beds)}
+                    </span>
+                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                        <BathIcon /> {ceilToHalf(item.baths)}
+                    </span>
+                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                        <AreaIcon /> {item.size}
+                    </span>
+                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                        <FloorsIcon/> {item.floors}
+                    </span>
+                  </div>
                 </td>
             </tr>
 
             {isOpen && (
-                <tr className="bg-slate-50/50 dark:bg-pink-900/5 border-b border-slate-100 dark:border-slate-700">
-                    <td colSpan={7} className="p-0">
-                        <div className="p-6 grid grid-cols-1 md:grid-cols-4 gap-8 animate-slide-up">
-                            <div className="space-y-4">
-                                <h4 className="text-[10px] font-black uppercase tracking-widest text-pink-600 mb-2">Historical Features</h4>
-                                <div className="space-y-2">
-                                    <div className="flex justify-between text-xs border-b border-slate-100 dark:border-slate-800 pb-1">
-                                        <span className="text-slate-500">Home Style</span>
-                                        <span className="font-bold text-slate-900 dark:text-white">{item.style}</span>
-                                    </div>
-                                    <div className="flex justify-between text-xs border-b border-slate-100 dark:border-slate-800 pb-1">
-                                        <span className="text-slate-500">Basement</span>
-                                        <span className="font-bold text-slate-900 dark:text-white">{item.basement}</span>
-                                    </div>
-                                    <div className="flex justify-between text-xs">
-                                        <span className="text-slate-500">Side Entrance</span>
-                                        <span className="font-bold text-slate-900 dark:text-white">{item.separateEntrance || 'No'}</span>
+                <tr>
+                    <td colSpan={8} className="bg-slate-950">
+                        <div className="relative mx-4 my-4 p-6 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/80 border border-slate-700/60 shadow-[0_10px_28px_rgba(0,0,0,0.35)] animate-expand">
+                           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+
+                                <div className="space-y-3">
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Historical Features</h4>
+                                    <div className="grid grid-cols-2 gap-y-3 text-sm">
+                                      <span className="text-slate-400">Den Level</span>
+                                      <span className="font-medium text-slate-100">{item.denLevel?? '-' }</span>
+
+                                      <span className="text-slate-400">Side Entry</span>
+                                      <span className="font-medium text-slate-100">
+                                        {item.separateEntrance ? 'Yes' : 'No'}
+                                      </span>
+
+                                      <span className="text-slate-400">Landscaped</span>
+                                      <span className="font-medium text-slate-100">
+                                        {item.landscaped ?? '—'}
+                                      </span>
+
+                                      <span className="text-slate-400">Year Built</span>
+                                      <span className="font-medium text-slate-100">
+                                        {item.yearBuilt ?? '—'}
+                                      </span>
+
+                                      <span className="text-slate-400">Basement</span>
+                                      <span className="font-medium text-slate-100">
+                                        {item.basement || item.basementDevelopment
+                                          ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
+                                          : '—'}
+                                      </span>
                                     </div>
                                 </div>
-                            </div>
-                            <div className="md:col-span-2 bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm">
-                                <div className="flex justify-between items-start mb-4">
-                                    <div><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Market Context</h4><p className="text-sm font-bold text-slate-900 dark:text-white mt-1">Pricing Accuracy</p></div>
-                                    <div className="text-right">
-                                        {(() => {
-                                            const sold = parseInt(item.soldPrice);
-                                            const list = parseInt(item.listPrice);
-                                            const ratio = ((sold / list) * 100).toFixed(1);
-                                            return <><div className="text-lg font-black text-pink-600">{ratio}%</div><div className="text-[9px] font-bold text-slate-400 uppercase">Sold/List Ratio</div></>;
-                                        })()}
+                                <div className="md:col-span-0.5 bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-100 dark:border-slate-700 shadow-sm">
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Market Context</h4><p className="text-sm font-bold text-slate-900 dark:text-white mt-1">Pricing Accuracy</p></div>
+                                        <div className="text-right">
+                                            {(() => {
+                                                const sold = parseInt(item.soldPrice);
+                                                const list = parseInt(item.listPrice);
+                                                const ratio = ((sold / list) * 100).toFixed(1);
+                                                return <><div className="text-lg font-black text-pink-600">{ratio}%</div><div className="text-[9px] font-bold text-slate-400 uppercase">Sold/List Ratio</div></>;
+                                            })()}
+                                        </div>
                                     </div>
+                                    <div className="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                                        <div className="bg-pink-500 h-full rounded-full" style={{ width: `${Math.min(100, (parseInt(item.soldPrice) / parseInt(item.listPrice)) * 100)}%` }}></div>
+                                    </div>
+                                    <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.dom} days within the {item.community} community cluster.</p>
                                 </div>
-                                <div className="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                                    <div className="bg-pink-500 h-full rounded-full" style={{ width: `${Math.min(100, (parseInt(item.soldPrice) / parseInt(item.listPrice)) * 100)}%` }}></div>
+                                <div className="space-y-4 flex flex-col justify-between">
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                                  Quick Actions
+                                </h4>
+                                    <div className="flex flex-col gap-2 text-sm">
+                                      <a
+                                        href={googleMapsUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform"
+                                      >
+                                        View on Google Maps
+                                      </a>
+                                      <button
+                                          className="mt-4 bg-white/95 text-slate-900 font-bold py-2 rounded-lg hover:scale-[1.02] transition-transform">
+                                        {'CMA Report'}
+                                      </button>
+
                                 </div>
-                                <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.dom} days within the {item.community} community cluster.</p>
+
+                                </div>
+
                             </div>
-                            <div className="space-y-3">
-                                <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Tools</h4>
-                                <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs font-bold text-pink-600 hover:underline"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>Map View</a>
-                                <button className="w-full mt-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-2 rounded-xl text-xs shadow-lg">CMA Report</button>
-                            </div>
+
                         </div>
                     </td>
                 </tr>
@@ -534,18 +590,19 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
             </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
+        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
             <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[1200px]">
+                <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="bg-[#ccff00] border-b-2 border-slate-900">
-                            <th className="p-4 w-12"></th>
-                            <th className="p-4 w-20 text-[10px] font-black uppercase text-slate-950 tracking-tighter">Status</th>
+                        <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            <th className="p-4 w-12">{/* Expand Toggle */}</th>
+                            {renderSortableHeader('Status', 'status')}
                             {renderSortableHeader('Address', 'address')}
-                            {renderSortableHeader('Sold / List Price', 'soldPrice')}
-                            {renderSortableHeader('Days On Market', 'dom')}
-                            {renderSortableHeader('Type', 'buildingType')}
-                            {renderSortableHeader('Features', 'sqft')}
+                            {renderSortableHeader('DOM', 'propertyStyle')}
+                            {renderSortableHeader('Type', 'type')}
+                            {renderSortableHeader('Garage', 'garageType')}
+                            {renderSortableHeader('Price', 'price')}
+                            {renderSortableHeader('Features', 'size')}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
