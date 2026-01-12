@@ -13,7 +13,7 @@ import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
-import { COMMUNITIES, AGENT_DATA } from './constants';
+import { AGENT_DATA } from './constants';
 import { useInventoryData } from "@/components/useData";
 
 const Dashboard: React.FC = () => {
@@ -33,7 +33,7 @@ const Dashboard: React.FC = () => {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
-  const [salesData, setSalesData] = useState<Record<string, InventoryItem[]>>({});
+
 
   console.log('Communities with Analytics:', communitiesWithAnalytics);
 
@@ -137,7 +137,7 @@ const Dashboard: React.FC = () => {
           count:
             dashboardType === 'INVENTORY'
               ? c.inventoryCount
-              : salesData[c.id]?.length ?? 0
+              : analyticsData[c.name]?.length ?? 0
         }))
         .filter(c => c.count > 0);
 
@@ -157,7 +157,7 @@ const Dashboard: React.FC = () => {
       filterType,
       sortBy,
       dashboardType,
-      salesData
+      analyticsData
     ]);
 
 
@@ -168,6 +168,39 @@ const Dashboard: React.FC = () => {
   };
 
   const mainStats = useMemo(() => {
+            const allSales: SalesItem[] = Object.values(analyticsData).flat();
+
+          const soldPrices = allSales
+            .map(s => Number(s.soldPrice))
+            .filter(v => !isNaN(v) && v > 0);
+
+          const listPrices = allSales
+            .map(s => Number(s.listPrice))
+            .filter(v => !isNaN(v) && v > 0);
+
+          const doms = allSales
+            .map(s => Number(s.dom))
+            .filter(v => !isNaN(v) && v >= 0);
+
+          const avgSoldPrice =
+            soldPrices.length > 0
+              ? soldPrices.reduce((a, b) => a + b, 0) / soldPrices.length
+              : 0;
+
+          const avgDom =
+            doms.length > 0
+              ? doms.reduce((a, b) => a + b, 0) / doms.length
+              : 0;
+
+          const listSoldRatio =
+            soldPrices.length && listPrices.length
+              ? (soldPrices.reduce((a, b) => a + b, 0) /
+                 listPrices.reduce((a, b) => a + b, 0)) * 100
+              : 0;
+
+        const soldCount = allSales.length;
+
+
       if (dashboardType === 'INVENTORY') {
           // @ts-ignore
           // @ts-ignore
@@ -179,13 +212,13 @@ const Dashboard: React.FC = () => {
           ];
       } else {
           return [
-              { label: 'Sold Properties', val: Object.values(salesData).flat().length },
-              { label: 'Avg Sold Price', val: 542, prefix: '$', suffix: 'k' },
-              { label: 'Avg DOM', val: 42 },
-              { label: 'List/Sold Ratio', val: 99.2, suffix: '%', decimals: 1 }
+              { label: 'Sold Properties', val: soldCount},
+              { label: 'Avg Sold Price', val: avgSoldPrice, prefix: '$' },
+              { label: 'Avg DOM', val: avgDom },
+              { label: 'List/Sold Ratio', val: listSoldRatio, suffix: '%', decimals: 1 }
           ];
       }
-  }, [dashboardType, inventoryData, salesData, filteredCommunities]);
+  }, [dashboardType, inventoryData, analyticsData, filteredCommunities]);
 
     if (!authChecked) {
       return (
@@ -289,7 +322,9 @@ const Dashboard: React.FC = () => {
             <CountUp
               value={s.val}
               formatter={(v) =>
-                s.decimals ? v.toFixed(s.decimals) : Math.round(v).toString()
+                Number(
+                  s.decimals ? v.toFixed(s.decimals) : Math.round(v)
+                ).toLocaleString()
               }
             />
             {s.suffix}
@@ -366,9 +401,9 @@ const Dashboard: React.FC = () => {
                          </div>
                      ) : (
                          <div className="relative bg-white/90 dark:bg-slate-900/80 backdrop-blur-xl rounded-[2.25rem]
-                shadow-[0_20px_60px_-20px_rgba(0,0,0,0.15)]
-                border border-slate-200/70 dark:border-slate-700/60
-                overflow-hidden flex flex-col min-h-[600px]">
+                            shadow-[0_20px_60px_-20px_rgba(0,0,0,0.15)]
+                            border border-slate-200/70 dark:border-slate-700/60
+                            overflow-hidden flex flex-col min-h-[600px]">
 
   {/* Header */}
   <div className="px-7 py-5 border-b border-slate-200/60 dark:border-slate-700/60
