@@ -593,6 +593,23 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     return result;
   }, [searchTerm, salesData, priceRange, sqftRange, minBeds, sortConfig]);
 
+  const normalizeGarageType = (g?: string) => {
+  if (!g) return 'No Garage';
+
+  const v = g.toLowerCase();
+
+  if (v.includes('single') && v.includes('attached')) return 'Single Attached';
+  if (v.includes('single') && v.includes('detached')) return 'Single Detached';
+
+  if (v.includes('double') && v.includes('attached')) return 'Double Attached';
+  if (v.includes('double') && v.includes('detached')) return 'Double Detached';
+
+  if (v.includes('triple')) return 'Triple Garage';
+
+  return 'No Garage';
+};
+
+
   const stats = useMemo(() => {
     const total = filteredSales.length;
     const active = filteredSales.filter(i => i.status === 'Active').length;
@@ -610,16 +627,33 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     const typeCounts: Record<string, number> = {};
     filteredSales.forEach(s => { typeCounts[s.buildingType] = (typeCounts[s.buildingType] || 0) + 1; });
     const typeData = Object.entries(typeCounts).map(([label, value], i) => ({ label, value, color: ['#ec4899', '#3b82f6', '#10b981', '#f59e0b'][i % 4] }));
-    
-    const simpleTypeData = Object.entries(typeCounts).map(([label, value]) => ({ label, value }));
 
+    const garageTypeCounts: Record<string, number> = {};
+    filteredSales.forEach(s => {
+      const key = normalizeGarageType(s.garageType);
+      garageTypeCounts[key] = (garageTypeCounts[key] || 0) + 1;
+    });
+
+
+    const garageTypeData = Object.entries(garageTypeCounts).map(([label, value], i) => ({
+      label,
+      value,
+      color: ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b'][i % 6]
+    }));
+
+
+
+    const simpleTypeData = Object.entries(garageTypeCounts).map(([label, value]) => ({
+      label,
+      value
+    }));
     const scatterData = filteredSales.map(s => ({
         x: s.size,
         y: parseInt(s.soldPrice) || 0,
         label: s.address
     })).filter(d => d.y > 0);
 
-    return { total, active, sold, expired, pending, avgSold, avgDom, typeData, simpleTypeData, scatterData, prices };
+    return { total, active, sold, expired, pending, avgSold, avgDom, typeData,   garageTypeData,     simpleTypeData, scatterData, prices };
   }, [filteredSales]);
 
   const handleDownloadPDF = () => {
@@ -684,7 +718,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* 4 Card Summary Layout like InventoryDetail */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
                 <div>
                     <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Historical Record</h3>
@@ -708,10 +742,10 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
             </div>
              <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-200">
                 <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">
-                  Home Types
+                  Garage Types
                   <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
                 </h3>
-                <BarChart data={stats.simpleTypeData} />
+                <StatusPieChart data={stats.garageTypeData} />
             </div>
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-300">
                                 <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Market Velocity</h3>
