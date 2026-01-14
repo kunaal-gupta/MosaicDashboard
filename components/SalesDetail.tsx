@@ -448,7 +448,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
 
                                       <span className="text-slate-400">Landscaped</span>
                                       <span className="font-medium text-slate-100">
-                                        {item.landscaped ?? '—'}
+                                        {item.landscaped === 'TRUE' ? 'Yes' : item.landscaped === 'FALSE' ? 'No' : '—'}
                                       </span>
 
                                       <span className="text-slate-400">Year Built</span>
