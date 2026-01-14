@@ -48,7 +48,8 @@ export const useInventoryData = () => {
             ? Number(r.condoFees)
             : null,
         possession: r.possession ?? null,
-
+        jrHighSchool: r.jrHighSchool ?? null,
+        srHighSchool: r.srHighSchool ?? null,
         /* misc */
         flooring: r.flooring ?? null,
         appliancesIncluded:
@@ -166,6 +167,10 @@ export const useInventoryData = () => {
         })
         .filter(Boolean);
     }, [analyticsData]);
+
+    useEffect(() => {
+    console.log("Communities with An:", communitiesWithAnalytics);
+    }, [communitiesWithAnalytics]);
 
  return {
     inventoryData,

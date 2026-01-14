@@ -31,7 +31,8 @@ export const fetchActiveInventory = async () => {
       p.occupancy                   AS "occupancy",
       p.condo_fees                  AS "condoFees",
       p.possession                  AS "possession",
-    
+      p.jr_high_school              AS "jrHighSchool",
+      p.sr_high_school              AS "srHighSchool",
       p.flooring                    AS "flooring",
       p.appliances_included         AS "appliancesIncluded",
       p.floor_plan_url              AS "floorPlanUrl",

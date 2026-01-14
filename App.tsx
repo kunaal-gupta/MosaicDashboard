@@ -131,14 +131,13 @@ const Dashboard: React.FC = () => {
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
     const filteredCommunities = useMemo(() => {
-      let result = communitiesWithInventory
-        .map(c => ({
-          ...c,
-          count:
-            dashboardType === 'INVENTORY'
-              ? c.inventoryCount
-              : analyticsData[c.name]?.length ?? 0
-        }))
+      let result = dashboardType === 'INVENTORY'
+        ? communitiesWithInventory
+            .filter(c => c.inventoryCount > 0)
+            .map(c => ({ ...c, count: c.inventoryCount }))
+        : communitiesWithAnalytics
+            .map(c => ({ ...c, count: c.soldCount }))
+
         .filter(c => c.count > 0);
 
       if (filterType !== 'All') {

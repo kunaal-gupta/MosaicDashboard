@@ -462,6 +462,16 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                           ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
                                           : '—'}
                                       </span>
+
+                                      <span className="text-slate-400">Jr High School</span>
+                                      <span className="font-medium text-slate-100">
+                                        {item.jrHighSchool ? item.jrHighSchool : '—'}
+                                      </span>
+
+                                      <span className="text-slate-400">Sr High School</span>
+                                      <span className="font-medium text-slate-100">
+                                        {item.srHighSchool ? item.srHighSchool : '—'}
+                                      </span>
                                     </div>
                                 </div>
                                 <div className="md:col-span-1 bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-100 dark:border-slate-700 shadow-sm">
