@@ -548,8 +548,8 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
 
 export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [priceRange, setPriceRange] = useState<[number, number]>([300000, 1000000]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([500, 4000]);
+  const [priceRange, setPriceRange] = useState<[number, number]>([300000, 10000000]);
+  const [sqftRange, setSqftRange] = useState<[number, number]>([500, 8000]);
   const [minBeds, setMinBeds] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);

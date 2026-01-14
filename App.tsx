@@ -14,7 +14,7 @@ import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { AGENT_DATA } from './constants';
-import { useInventoryData } from "@/components/useData";
+import { useInventoryData } from "@/components/api/useData";
 
 const Dashboard: React.FC = () => {
 

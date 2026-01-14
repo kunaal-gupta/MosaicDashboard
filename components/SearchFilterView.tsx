@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES } from '../constants';
 import { InventoryItem, Community } from '../types';
-import { useInventoryData } from '@/components/useData';
+import { useInventoryData } from "@/components/api/useData";
 import {BedDouble, Bath, Ruler, Layers} from 'lucide-react';
 declare const L: any;
 

@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@azure/identity": "^4.13.0",
+    "@microsoft/microsoft-graph-client": "^3.0.7",
     "bcrypt": "^6.0.0",
     "jspdf": "2.5.1",
     "jspdf-autotable": "3.8.2",
