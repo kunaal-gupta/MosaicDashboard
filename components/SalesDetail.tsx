@@ -494,7 +494,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                       >
                                         View on Google Maps
                                       </a>
-                                      <button
+                                      <button disabled
                                           className="mt-4 bg-white/95 text-slate-900 font-bold py-2 rounded-lg hover:scale-[1.02] transition-transform">
                                         {'CMA Report'}
                                       </button>
@@ -617,6 +617,16 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     const expired = filteredSales.filter(i => i.status === 'Expired').length;
     const sold = filteredSales.filter(i => i.status === 'Sold').length;
 
+    const COLOR_PALETTE = [
+      '#ec4899', // pink
+      '#3b82f6', // blue
+      '#10b981', // emerald
+      '#f59e0b', // amber
+      '#8b5cf6', // violet
+      '#ef4444', // red
+      '#06b6d4', // cyan
+      '#84cc16', // lime
+    ];
 
 
     const prices = filteredSales.map(s => parseInt(s.soldPrice)).filter(p => !isNaN(p));
@@ -626,7 +636,11 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
     const typeCounts: Record<string, number> = {};
     filteredSales.forEach(s => { typeCounts[s.buildingType] = (typeCounts[s.buildingType] || 0) + 1; });
-    const typeData = Object.entries(typeCounts).map(([label, value], i) => ({ label, value, color: ['#ec4899', '#3b82f6', '#10b981', '#f59e0b'][i % 4] }));
+    const typeData = Object.entries(typeCounts).map(([label, value], i) => ({
+      label,
+      value,
+      color: COLOR_PALETTE[i % COLOR_PALETTE.length],
+    }));
 
     const garageTypeCounts: Record<string, number> = {};
     filteredSales.forEach(s => {
