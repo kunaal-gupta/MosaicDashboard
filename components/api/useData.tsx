@@ -81,11 +81,6 @@ export const useInventoryData = () => {
 
   const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
   const [analyticsData, setAanalyticsData] = useState<Record<string, InventoryItem[]>>({});
-    useEffect(() => {
-        console.log("Inventory Data fefeUpdated:", analyticsData);
-                console.log("Inventory Data fefeUpdated:", inventoryData);
-
-    }, [analyticsData]);
 
   // Fetch data on mount
     useEffect(() => {
