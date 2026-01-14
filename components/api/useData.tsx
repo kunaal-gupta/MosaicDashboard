@@ -69,6 +69,7 @@ export const useInventoryData = () => {
             ? Number(r.soldPrice)
             : null,
         lastTransactionUpdate: r.lastTransactionUpdate ?? null,
+          dom: r.dom !== null && r.dom !== undefined ? Number(r.dom) : null,
       }));
     });
 

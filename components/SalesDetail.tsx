@@ -479,7 +479,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                     <div className="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                                         <div className="bg-pink-500 h-full rounded-full" style={{ width: `${Math.min(100, (parseInt(item.soldPrice) / parseInt(item.listPrice)) * 100)}%` }}></div>
                                     </div>
-                                    <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.c_dom} days within the {item.community} community cluster.</p>
+                                    <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.dom} days within the {item.community} community cluster.</p>
                                 </div>
                                 <div className="space-y-4 flex flex-col justify-between">
                                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">

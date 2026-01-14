@@ -36,7 +36,7 @@ export const fetchActiveInventory = async () => {
       p.appliances_included         AS "appliancesIncluded",
       p.floor_plan_url              AS "floorPlanUrl",
       p.added_date                  AS "addedDate",
-    
+      t.dom                         AS "dom",
       t.status                      AS "status",
       t.list_price                  AS "listPrice",
       t.sold_price                  AS "soldPrice",
@@ -46,6 +46,7 @@ export const fetchActiveInventory = async () => {
     JOIN LATERAL (
       SELECT
         status,
+        dom,
         list_price,
         sold_price,
         updated_on
