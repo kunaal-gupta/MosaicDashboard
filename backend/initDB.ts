@@ -64,39 +64,43 @@ const initDb = async () => {
       CREATE TABLE IF NOT EXISTS public.properties
       (
 --        About Property
-          property_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          property_id           TEXT PRIMARY KEY,
+              CHECK (property_id ~ '^P[0-9]{7}$'),
+
           property_builder      TEXT,
           
           year_built            INT,
           property_class        TEXT,
           building_type         TEXT,
           property_style        TEXT,
-          block_lot         TEXT,
-          community         TEXT NOT NULL,
-          address           TEXT NOT NULL,
-          occupancy         TEXT,
-          condo_fees        NUMERIC(10, 2),
+          block_lot             TEXT,
+          community             TEXT NOT NULL,
+          address               TEXT NOT NULL,
+          occupancy             TEXT,
+          condo_fees            NUMERIC(10, 2),
           
-          c_dom             INT,
-          flooring          TEXT,
-          appliances_included        bool,
-          jr_high_school    TEXT,
-          sr_high_school    TEXT,
+          c_dom                 INT,
+          flooring              TEXT,
+          appliances_included   bool,
+          jr_high_school        TEXT,
+          sr_high_school        TEXT,
 
-          garage_type       TEXT,
-          beds              INT,
-          baths             NUMERIC(3, 1),
-          size              NUMERIC(10, 2),
-          floors            INT,
-          basement          TEXT,
-          basement_dev      TEXT,
-          separate_entrance BOOLEAN,
-          possession        TEXT,
-          landscaped        TEXT,
-          den_level         TEXT,
-          zero_lot_line     BOOLEAN,
-          floor_plan_url   TEXT,
-          added_date        TIMESTAMP        DEFAULT now(),
+          garage_type           TEXT,
+          beds                  INT,
+          baths                 NUMERIC(3, 1),
+          size                  NUMERIC(10, 2),
+          floors                INT,
+          basement              TEXT,
+          basement_dev          TEXT,
+          separate_entrance     BOOLEAN,
+          possession            TEXT,
+          landscaped            TEXT,
+          den_level             TEXT,
+          zero_lot_line         BOOLEAN,
+          floor_plan_url        TEXT,
+          added_date            TIMESTAMP        DEFAULT now(),
+          is_our_inventory      BOOLEAN,
+
 
           unique (community, block_lot)
       )
@@ -105,18 +109,20 @@ const initDb = async () => {
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.transactions
       (
-          transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          property_id    UUID NOT NULL,
-          status         TEXT NOT NULL CHECK (LOWER(status) IN ('active', 'pending', 'sold', 'expired')),
-          dom            INT,
+          transaction_id  TEXT PRIMARY KEY,
+          CHECK (transaction_id ~ '^T[0-9]{7}$'),
+          property_id     TEXT NOT NULL,
+          CHECK (property_id ~ '^P[0-9]{7}$'),
+          status          TEXT NOT NULL CHECK (LOWER(status) IN ('active', 'pending', 'sold', 'expired')),
+          dom             INT,
           
-          mls_number       TEXT,
-          mls_source        TEXT UNIQUE,
+          mls_number      TEXT UNIQUE,
+          mls_source      TEXT ,
           
-          list_price     NUMERIC(12, 2),
-          sold_price     NUMERIC(12, 2),
-          sold_date      TIMESTAMP,
-          updated_on     TIMESTAMP        DEFAULT now(),
+          list_price      NUMERIC(12, 2),
+          sold_price      NUMERIC(12, 2),
+          sold_date       TIMESTAMP,
+          updated_on      TIMESTAMP        DEFAULT now(),
     
           CONSTRAINT fk_transactions_property FOREIGN KEY (property_id)
           REFERENCES public.properties(property_id)
