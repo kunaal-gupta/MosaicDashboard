@@ -35,7 +35,7 @@ const Dashboard: React.FC = () => {
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
 
 
-  console.log('Communities with Analytics:', communitiesWithAnalytics);
+  // console.log('Communities with Analytics:', communitiesWithAnalytics);
 
     type CountUpProps = {
       value: number;

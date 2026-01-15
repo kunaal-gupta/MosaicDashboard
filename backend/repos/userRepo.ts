@@ -30,7 +30,7 @@ export const UserRepo = {
     return rows;
   },
 
-  async getById(userid: string): Promise<DBUser | null> {
+  async getUserById(userid: string): Promise<DBUser | null> {
     const { rows } = await pool.query(
       `SELECT * FROM users WHERE userid = $1`,
       [userid]

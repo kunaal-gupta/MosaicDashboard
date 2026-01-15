@@ -1,9 +1,13 @@
+import dotenv from 'dotenv';
+dotenv.config()
+
 import express from 'express';
 import cors from 'cors';
 import initDb from '@/backend/initDB.ts';
 import authRoutes from '@/backend/routes/authRoutes.ts';
 import inventoryRoutes from "@/backend/routes/inventoryRoutes.ts";
 import userRoutes from '@/backend/routes/usersRoutes.ts';
+
 
 const startServer = async () => {
   try {

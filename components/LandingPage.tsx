@@ -24,7 +24,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboar
                 {/* Header */}
                 <div className="space-y-4 animate-fade-in">
                     <h1 className="text-5xl md:text-7xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-                        Welcome, {user.name.split(' ')[0]}!
+                        Welcome, {user.name.split(' ')}!
                     </h1>
                     <p className="text-lg text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
                         Select a dashboard to access real-time data and insights.

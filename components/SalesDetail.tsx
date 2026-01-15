@@ -422,9 +422,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                     <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
                         <AreaIcon /> {item.size}
                     </span>
-                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                        <FloorsIcon/> {item.floors}
-                    </span>
+
                   </div>
                 </td>
             </tr>
@@ -696,8 +694,6 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     doc.save(`${community.name}_Sold_Data.pdf`);
     setIsGeneratingPdf(false);
   };
-console.log('Sales count:', salesData.length);
-console.log('Filtered count:', filteredSales.length);
 
   const renderSortableHeader = (label: string, sortKey: SalesSortKey, alignRight = false) => (
     <th

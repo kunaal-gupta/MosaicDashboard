@@ -107,6 +107,28 @@ const initDb = async () => {
     `);
 
     await client.query(`
+      CREATE TABLE IF NOT EXISTS login_otps (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        email TEXT NOT NULL,
+        otp_hash TEXT NOT NULL,
+        expires_at TIMESTAMP NOT NULL,
+        used BOOLEAN DEFAULT FALSE,
+        created_at TIMESTAMP DEFAULT now()
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_login_otps_email
+      ON login_otps(email);
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_login_otps_expires
+      ON login_otps(expires_at);
+    `);
+
+
+    await client.query(`
       CREATE TABLE IF NOT EXISTS public.transactions
       (
           transaction_id  TEXT PRIMARY KEY,

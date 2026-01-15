@@ -317,7 +317,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [garageFilter, setGarageFilter] = useState<string>('Any');
   const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 const { inventoryData } = useInventoryData();
-console.log('hiiiiiiiiiiii', inventoryData)
 
 
   // --- Reset Function ---
@@ -343,7 +342,6 @@ console.log('hiiiiiiiiiiii', inventoryData)
       const items: ExtendedInventoryItem[] = [];
 
       COMMUNITIES.forEach(comm => {
-          console.log(comm.name)
         const commInventory: InventoryItem[] = inventoryData[comm.name] ?? [];
 
         commInventory.forEach(item => {
@@ -358,7 +356,6 @@ console.log('hiiiiiiiiiiii', inventoryData)
           });
         });
       });
-    console.log(items)
   return items;
 }, [inventoryData]);
 

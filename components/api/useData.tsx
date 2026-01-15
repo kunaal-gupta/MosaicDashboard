@@ -90,7 +90,6 @@ export const useInventoryData = () => {
         .then((data) => {
           // 1️⃣ Normalize once (all statuses)
           const normalizedAll = normalizeInventory(data);
-            console.log("Normalized Data:", normalizedAll);
           // 2️⃣ Build inventory-only dataset (Active + Pending)
           const inventoryOnly: Record<string, InventoryItem[]> = {};
 
@@ -169,7 +168,7 @@ export const useInventoryData = () => {
     }, [analyticsData]);
 
     useEffect(() => {
-    console.log("Communities with An:", communitiesWithAnalytics);
+    // console.log("Communities with An:", communitiesWithAnalytics);
     }, [communitiesWithAnalytics]);
 
  return {

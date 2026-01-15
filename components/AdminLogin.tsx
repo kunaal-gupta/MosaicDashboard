@@ -9,44 +9,54 @@ interface AdminLoginProps {
 }
 
 export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin }) => {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+    const [email, setEmail] = useState('');
+    const [otp, setOtp] = useState('');
+    const [step, setStep] = useState<'EMAIL' | 'OTP'>('EMAIL');
+    const [infoMsg, setInfoMsg] = useState('');
+
+    const [error, setError] = useState('');
 
   if (!isOpen) return null;
+    const API_BASE = 'http://localhost:3001';
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
+    const requestOTP = async () => {
+      setError('');
+      setInfoMsg('');
 
-    try {
-      const res = await fetch('http://localhost:3001/api/auth/login', {
+      const res = await fetch(`${API_BASE}/api/auth/request-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: username,
-          password,
-        }),
+        body: JSON.stringify({ email }),
       });
 
       if (!res.ok) {
-        setError('Invalid Email or Password');
+        setError('Something went wrong. Please try again.');
+        return;
+      }
+
+      setInfoMsg('If you are registered, you will receive an OTP.');
+      setStep('OTP');
+      setOtp('');
+    };
+
+    const verifyOTP = async () => {
+      setError('');
+
+      const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, otp }),
+      });
+
+      if (!res.ok) {
+        setError('Invalid or expired code');
         return;
       }
 
       const data = await res.json();
-
-      // 🔑 store JWT
       localStorage.setItem('mozaic_token', data.token);
-
       onLogin(data.user);
-
-      setUsername('');
-      setPassword('');
-    } catch (err) {
-      setError('Unable to connect to server');
-    }
-  };
+    };
 
   return (
     <div className="fixed inset-0 z-[5000] bg-white flex overflow-hidden">
@@ -93,68 +103,94 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form
+              onSubmit={e => {
+                e.preventDefault();
+                step === 'EMAIL' ? requestOTP() : verifyOTP();
+              }}
+              className="space-y-6"
+            >
+              {/* EMAIL */}
               <div className="space-y-2">
                 <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">
-                  Username
+                  Email Address
                 </label>
                 <div className="relative group">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-300 group-focus-within:text-slate-900 transition-colors">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.206" />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2.5"
+                        d="M16 12a4 4 0 10-8 0 4 4 0 008 0z"
+                      />
                     </svg>
                   </div>
                   <input
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    type="email"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
                     className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 transition-all text-slate-900 font-bold placeholder-slate-300"
                     placeholder="email@domain.ca"
+                    required
                     autoFocus
                   />
+
+                    {infoMsg && (
+                      <div className="bg-slate-100 text-slate-700 text-xs font-semibold px-4 py-3 rounded-xl">
+                        {infoMsg}
+                      </div>
+                    )}
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <div className="flex justify-between items-center ml-1">
-                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                    Security Key
+              {/* OTP (ONLY AFTER EMAIL STEP) */}
+              {step === 'OTP' && (
+                <div className="space-y-2">
+                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                    One-Time Passcode
                   </label>
-
-                </div>
-                <div className="relative group">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-300 group-focus-within:text-slate-900 transition-colors">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
+                  <div className="relative group">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-300 group-focus-within:text-slate-900 transition-colors">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2.5"
+                          d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"
+                        />
+                      </svg>
+                    </div>
+                    <input
+                      type="text"
+                      value={otp}
+                      onChange={e => setOtp(e.target.value)}
+                      className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 transition-all text-slate-900 font-bold placeholder-slate-300 tracking-widest"
+                      placeholder="123456"
+                      required
+                    />
                   </div>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setError('');
-                    }}
-                    className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 transition-all text-slate-900 font-bold placeholder-slate-300"
-                    placeholder="••••••••"
-                  />
-                </div>
-              </div>
-
-              {error && (
-                <div className="flex items-center gap-3 bg-red-50 p-4 rounded-xl border border-red-100 animate-shake">
-                  <svg className="w-4 h-4 text-red-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <p className="text-red-600 text-[10px] font-black uppercase tracking-tight">{error}</p>
                 </div>
               )}
 
+              {/* ERROR */}
+              {error && (
+                <div className="flex items-center gap-3 bg-red-50 p-4 rounded-xl border border-red-100 animate-shake">
+                  <svg className="w-4 h-4 text-red-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 8v4m0 4h.01" />
+                  </svg>
+                  <p className="text-red-600 text-[10px] font-black uppercase tracking-tight">
+                    {error}
+                  </p>
+                </div>
+              )}
+
+              {/* SUBMIT */}
               <button
                 type="submit"
                 className="w-full bg-slate-900 text-white font-black py-4 rounded-2xl shadow-2xl shadow-slate-900/10 hover:bg-black hover:-translate-y-0.5 active:scale-95 transition-all text-lg tracking-tight"
               >
-                Sign In to Radar
+                {step === 'EMAIL' ? 'Send Login Code' : 'Verify & Sign In'}
               </button>
             </form>
 
