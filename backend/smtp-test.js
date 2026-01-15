@@ -1,34 +1,43 @@
-import nodemailer from 'nodemailer';
 import 'dotenv/config';
+import { ClientSecretCredential } from "@azure/identity";
+import { Client } from "@microsoft/microsoft-graph-client";
+import "isomorphic-fetch";
 
-const transporter = nodemailer.createTransport({
-  host: 'smtp.office365.com',
-  port: 587,
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
+const credential = new ClientSecretCredential(
+  process.env.AZURE_TENANT_ID,
+  process.env.AZURE_CLIENT_ID,
+  process.env.AZURE_CLIENT_SECRET
+);
+
+const client = Client.initWithMiddleware({
+  authProvider: {
+    getAccessToken: async () => {
+      const token = await credential.getToken("https://graph.microsoft.com/.default");
+      return token.token;
+    }
+  }
 });
 
-(async () => {
-  try {
-    console.log('SMTP_USER:', process.env.SMTP_USER);
-    console.log('SMTP_PASS length:', process.env.SMTP_PASS?.length);
+async function sendTestEmail() {
+  await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
+    message: {
+      subject: "Graph Test Email",
+      body: {
+        contentType: "HTML",
+        content: "<h2>✅ Microsoft Graph email works!</h2>"
+      },
+      toRecipients: [
+        {
+          emailAddress: { address: process.env.EMAIL_FROM }
+        }
+      ]
+    }
+  });
 
-    await transporter.verify();
-    console.log('✅ SMTP connection verified');
+  console.log("✅ Graph email sent successfully");
+}
 
-    const info = await transporter.sendMail({
-      from: `"SMTP Test" <${process.env.SMTP_USER}>`,
-      to: process.env.SMTP_USER, // send to self
-      subject: 'SMTP Test Email',
-      text: 'If you received this, SMTP works.',
-    });
-
-    console.log('✅ Email sent:', info.messageId);
-  } catch (err) {
-    console.error('❌ SMTP FAILED');
-    console.error(err);
-  }
-})();
+sendTestEmail().catch(err => {
+  console.error("❌ GRAPH FAILED");
+  console.error(err);
+});
