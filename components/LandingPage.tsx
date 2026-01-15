@@ -10,6 +10,7 @@ interface LandingPageProps {
 
 export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboard }) => {
     const { config } = useConfig();
+const firstName = user?.name?.trim().split(' ')[0] || 'there';
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center relative overflow-hidden p-6">
@@ -24,7 +25,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboar
                 {/* Header */}
                 <div className="space-y-4 animate-fade-in">
                     <h1 className="text-5xl md:text-7xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-                        Welcome, {user.name.split(' ')}!
+                        {`Welcome back, ${firstName}!`}
                     </h1>
                     <p className="text-lg text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
                         Select a dashboard to access real-time data and insights.
