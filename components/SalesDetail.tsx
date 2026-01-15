@@ -558,8 +558,8 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
 
 export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [priceRange, setPriceRange] = useState<[number, number]>([300000, 10000000]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([500, 8000]);
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000000]);
+  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 8000]);
   const [minBeds, setMinBeds] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -581,7 +581,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
       }
       const price = parseInt(s.soldPrice) || 0;
       if (price < priceRange[0] || price > priceRange[1]) return false;
-      if (s.sqft < sqftRange[0] || s.sqft > sqftRange[1]) return false;
+      if (s.size < sqftRange[0] || s.size > sqftRange[1]) return false;
       if (s.beds < minBeds) return false;
       return true;
     });
@@ -589,11 +589,11 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     result = [...result].sort((a, b) => {
         let aVal: any; let bVal: any;
         switch (sortConfig.key) {
-            case 'soldPrice': aVal = parseInt(a.soldPrice) || 0; bVal = parseInt(b.soldPrice) || 0; break;
+            case 'price': aVal = parseInt(a.soldPrice) || 0; bVal = parseInt(b.soldPrice) || 0; break;
             case 'address': aVal = a.address.toLowerCase(); bVal = b.address.toLowerCase(); break;
             case 'dom': aVal = a.dom; bVal = b.dom; break;
-            case 'sqft': aVal = a.sqft; bVal = b.sqft; break;
-            case 'buildingType': aVal = a.buildingType.toLowerCase(); bVal = b.buildingType.toLowerCase(); break;
+            case 'size': aVal = a.sqft; bVal = b.sqft; break;
+            case 'type': aVal = a.buildingType.toLowerCase(); bVal = b.buildingType.toLowerCase(); break;
             default: aVal = a.beds; bVal = b.beds;
         }
         if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
@@ -690,12 +690,14 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     autoTable(doc, {
         startY: 50,
         head: [['Community', 'Address', 'Sold Price', 'DOM', 'Beds', 'Baths', 'Size', 'Type', 'Style']],
-        body: filteredSales.map(s => [s.community, s.address, s.soldPrice, s.dom, s.beds, s.baths, s.sqft, s.buildingType, s.style]),
+        body: filteredSales.map(s => [s.community, s.address, s.soldPrice, s.dom, s.beds, s.baths, s.size, s.buildingType, s.style]),
         headStyles: { fillColor: [236, 72, 153] }
     });
     doc.save(`${community.name}_Sold_Data.pdf`);
     setIsGeneratingPdf(false);
   };
+console.log('Sales count:', salesData.length);
+console.log('Filtered count:', filteredSales.length);
 
   const renderSortableHeader = (label: string, sortKey: SalesSortKey, alignRight = false) => (
     <th
