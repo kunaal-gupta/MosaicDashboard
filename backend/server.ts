@@ -1,13 +1,14 @@
 import dotenv from 'dotenv';
-dotenv.config()
+dotenv.config();
 
 import express from 'express';
 import cors from 'cors';
-import initDb from '@/backend/initDB.ts';
-import authRoutes from '@/backend/routes/authRoutes.ts';
-import inventoryRoutes from "@/backend/routes/inventoryRoutes.ts";
-import userRoutes from '@/backend/routes/usersRoutes.ts';
 
+import initDb from './initDB.js';
+import authRoutes from './routes/authRoutes.js';
+import inventoryRoutes from './routes/inventoryRoutes.js';
+import userRoutes from './routes/usersRoutes.js';
+import { cleanupExpiredOtps } from './services/otpCleanup.js';
 
 const startServer = async () => {
   try {
@@ -19,7 +20,7 @@ const startServer = async () => {
     app.use(cors({
       origin: 'http://localhost:3000',
       methods: ['GET', 'POST', 'PUT', 'DELETE'],
-      allowedHeaders: ['Content-Type'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
     }));
 
     app.use(express.json());
@@ -31,11 +32,17 @@ const startServer = async () => {
 
     app.listen(3001, () => {
       console.log('🔥 SERVER LISTENING ON 3001');
+
+      // 🧹 Run once on startup
+      cleanupExpiredOtps();
+
+      // ⏱ Run every hour
+      setInterval(cleanupExpiredOtps, 60 * 60 * 1000);
     });
 
   } catch (err) {
     console.error('❌ Server startup failed:', err);
-    process.exit(1); // hard fail is correct
+    process.exit(1);
   }
 };
 
