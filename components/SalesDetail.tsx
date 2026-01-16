@@ -3,6 +3,7 @@ import { Community, SalesItem } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
+
 interface SalesDetailProps {
   community: Community;
   onBack: () => void;
@@ -153,7 +154,7 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
         if (data.length === 0) return [];
         const min = Math.min(...data);
         const max = Math.max(...data);
-        const binCount = Math.min(10, Math.max(5, Math.ceil(Math.sqrt(data.length)))); 
+        const binCount = Math.min(10, Math.max(5, Math.ceil(Math.sqrt(data.length))));
         const range = max - min;
         const step = range === 0 ? 10000 : range / binCount;
         const result = Array.from({ length: binCount }).map((_, i) => ({ min: min + (i * step), max: min + ((i + 1) * step), count: 0 }));
@@ -522,12 +523,12 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
 };
 
 // --- Custom Dual Range Slider ---
-const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: { 
-  min: number, 
-  max: number, 
-  value: [number, number], 
-  onChange: (val: [number, number]) => void, 
-  formatLabel: (v: number) => string 
+const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
+  min: number,
+  max: number,
+  value: [number, number],
+  onChange: (val: [number, number]) => void,
+  formatLabel: (v: number) => string
 }) => {
   const [minVal, maxVal] = value;
   const range = useRef<HTMLDivElement>(null);
@@ -541,7 +542,7 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
     }
   }, [minVal, maxVal, min, max]);
   return (
-    <div className="relative w-full py-5 select-none">
+<div className="relative w-full py-4 select-none">
        <div className="relative h-1.5 rounded-full bg-slate-200 dark:bg-slate-700">
           <div ref={range} className="absolute h-1.5 rounded-full bg-pink-500 z-10" />
        </div>
@@ -554,54 +555,136 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
   );
 };
 
-export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData }) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000000]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 8000]);
-  const [minBeds, setMinBeds] = useState(0);
-  const [showFilters, setShowFilters] = useState(false);
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [sortConfig, setSortConfig] = useState<SalesSortConfig>({ key: 'soldPrice', direction: 'desc' });
+const MultiSelectDropdown = ({
+  label,
+  placeholder,
+  options,
+  values,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  options: string[];
+  values: string[];
+  onChange: (vals: string[]) => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
 
-  const handleSort = (key: SalesSortKey) => {
-    let direction: 'asc' | 'desc' = 'asc';
-    if (sortConfig.key === key && sortConfig.direction === 'asc') {
-      direction = 'desc';
-    }
-    setSortConfig({ key, direction });
+  // Close on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const toggle = (opt: string) => {
+    onChange(
+      values.includes(opt)
+        ? values.filter(v => v !== opt)
+        : [...values, opt]
+    );
   };
 
-  const filteredSales = useMemo(() => {
-    let result = salesData.filter(s => {
-      if (searchTerm) {
-          const lower = searchTerm.toLowerCase();
-          if (!s.address.toLowerCase().includes(lower) && !s.community.toLowerCase().includes(lower)) return false;
-      }
-      const price = parseInt(s.soldPrice) || 0;
-      if (price < priceRange[0] || price > priceRange[1]) return false;
-      if (s.size < sqftRange[0] || s.size > sqftRange[1]) return false;
-      if (s.beds < minBeds) return false;
-      return true;
-    });
+  const remove = (opt: string) => {
+    onChange(values.filter(v => v !== opt));
+  };
 
-    result = [...result].sort((a, b) => {
-        let aVal: any; let bVal: any;
-        switch (sortConfig.key) {
-            case 'price': aVal = parseInt(a.soldPrice) || 0; bVal = parseInt(b.soldPrice) || 0; break;
-            case 'address': aVal = a.address.toLowerCase(); bVal = b.address.toLowerCase(); break;
-            case 'dom': aVal = a.dom; bVal = b.dom; break;
-            case 'size': aVal = a.sqft; bVal = b.sqft; break;
-            case 'type': aVal = a.buildingType.toLowerCase(); bVal = b.buildingType.toLowerCase(); break;
-            default: aVal = a.beds; bVal = b.beds;
-        }
-        if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
-        if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1;
-        return 0;
-    });
-    return result;
-  }, [searchTerm, salesData, priceRange, sqftRange, minBeds, sortConfig]);
+  return (
+    <div ref={ref} className="relative">
+      <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">
+        {label}
+      </label>
 
-  const normalizeGarageType = (g?: string) => {
+      {/* Input */}
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="
+          w-full min-h-[40px]
+          px-3 py-1
+          flex flex-wrap items-center gap-1
+          rounded-lg
+          bg-white dark:bg-slate-900
+          border border-slate-200 dark:border-slate-700
+          text-sm
+          hover:border-pink-500
+          focus:outline-none
+        "
+      >
+        {values.length === 0 && (
+          <span className="text-slate-400">{placeholder}</span>
+        )}
+
+        {values.map(v => (
+          <span
+            key={v}
+            className="
+              flex items-center gap-1
+              bg-pink-100 text-pink-700
+              dark:bg-pink-900/40 dark:text-pink-300
+              px-2 py-0.5
+              rounded-full
+              text-xs font-semibold
+            "
+          >
+            {v}
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                remove(v);
+              }}
+              className="hover:text-pink-900"
+            >
+              ×
+            </button>
+          </span>
+        ))}
+
+        <span className="ml-auto text-slate-400">
+          <svg className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </span>
+      </button>
+
+      {/* Dropdown */}
+      {open && (
+        <div className="absolute z-50 mt-2 w-full max-h-56 overflow-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl">
+          {options.map(opt => (
+            <label
+              key={opt}
+              className="
+                flex items-center gap-3
+                px-4 py-2
+                text-sm
+                cursor-pointer
+                hover:bg-slate-50 dark:hover:bg-slate-800
+              "
+            >
+              <input
+                type="checkbox"
+                checked={values.includes(opt)}
+                onChange={() => toggle(opt)}
+                className="accent-pink-600"
+              />
+              <span className="truncate">{opt}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+
+
+
+    const normalizeGarageType = (g?: string) => {
   if (!g) return 'No Garage';
 
   const v = g.toLowerCase();
@@ -616,6 +699,100 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
   return 'No Garage';
 };
+
+
+export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000000]);
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+    const [propertyTypeFilter, setPropertyTypeFilter] = useState<string[]>([]);
+    const [garageTypeFilter, setGarageTypeFilter] = useState<string[]>([]);
+    const [domRange, setDomRange] = useState<[number, number]>([0, 365]);
+    const [bathRange, setBathRange] = useState<[number, number]>([0, 5]);
+    const [bedRange, setBedRange] = useState<[number, number]>([0, 6]);
+    const [areaRange, setAreaRange] = useState<[number, number]>([0, 4000]);
+
+  const [minBeds, setMinBeds] = useState(0);
+  const [showFilters, setShowFilters] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [sortConfig, setSortConfig] = useState<SalesSortConfig>({ key: 'soldPrice', direction: 'desc' });
+
+  const handleSort = (key: SalesSortKey) => {
+    let direction: 'asc' | 'desc' = 'asc';
+    if (sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const homeTypes = useMemo(
+  () => [...new Set(salesData.map(s => s.buildingType).filter(Boolean))],
+  [salesData]
+);
+
+const garageTypes = useMemo(
+  () => [...new Set(salesData.map(s => normalizeGarageType(s.garageType)))],
+  [salesData]
+);
+
+
+const filteredSales = useMemo(() => {
+  return salesData.filter(s => {
+
+    // 🔎 Search
+    if (searchTerm) {
+      const q = searchTerm.toLowerCase();
+      if (
+        !s.address.toLowerCase().includes(q) &&
+        !s.community.toLowerCase().includes(q)
+      ) return false;
+    }
+
+    // ✅ Status (multi)
+    if (statusFilter.length && !statusFilter.includes(s.status)) return false;
+
+    // 🏠 Property Type (multi)
+    if (
+      propertyTypeFilter.length &&
+      !propertyTypeFilter.includes(s.buildingType)
+    ) return false;
+
+    // 🚗 Garage Type (multi)
+    const garage = normalizeGarageType(s.garageType);
+    if (garageTypeFilter.length && !garageTypeFilter.includes(garage))
+      return false;
+
+    // 💰 Price
+    const price = parseInt(s.soldPrice) || 0;
+    if (price < priceRange[0] || price > priceRange[1]) return false;
+
+    // 🛏 Beds
+    if (s.beds < bedRange[0] || s.beds > bedRange[1]) return false;
+
+    // 🛁 Baths
+    if (s.baths < bathRange[0] || s.baths > bathRange[1]) return false;
+
+    // 📐 Area
+    if (s.size < areaRange[0] || s.size > areaRange[1]) return false;
+
+    // ⏱ DOM
+    if (s.dom < domRange[0] || s.dom > domRange[1]) return false;
+
+    return true;
+  });
+}, [
+  salesData,
+  searchTerm,
+  statusFilter,
+  propertyTypeFilter,
+  garageTypeFilter,
+  priceRange, ,
+  minBeds,
+  bathRange,
+  domRange,
+]);
+
+
 
 
   const stats = useMemo(() => {
@@ -681,8 +858,8 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const handleDownloadPDF = () => {
     setIsGeneratingPdf(true);
     const doc = new jsPDF({ orientation: 'landscape' });
-    doc.setFillColor(236, 72, 153); 
-    doc.rect(0, 0, 297, 20, "F"); 
+    doc.setFillColor(236, 72, 153);
+    doc.rect(0, 0, 297, 20, "F");
     doc.setTextColor(255, 255, 255); doc.setFontSize(18); doc.text("MOZAIC MARKET DATA REPORT", 14, 13);
     doc.setTextColor(33, 33, 33); doc.text(`${community.name.toUpperCase()} - Historical Sold Records`, 14, 35);
     autoTable(doc, {
@@ -727,15 +904,129 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
             </div>
         </div>
         {showFilters && (
-            <div className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-6 animate-fade-in">
-                <div className="max-w-[1400px] mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
-                    <div><label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-2">Sold Price Range</label><DualRangeSlider min={300000} max={1200000} value={priceRange} onChange={setPriceRange} formatLabel={v => `$${(v/1000).toFixed(0)}k`} /></div>
-                    <div><label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-2">Square Footage</label><DualRangeSlider min={500} max={4000} value={sqftRange} onChange={setSqftRange} formatLabel={v => `${v} sf`} /></div>
-                    <div><label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-3">Min Bedrooms</label><div className="flex bg-white dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700">{[0, 1, 2, 3, 4, 5].map(v => (<button key={v} onClick={() => setMinBeds(v)} className={`flex-1 py-1 rounded text-xs font-bold transition-all ${minBeds === v ? 'bg-pink-600 text-white' : 'text-slate-500 hover:bg-slate-50'}`}>{v === 0 ? 'Any' : `${v}+`}</button>))}</div></div>
-                    <div><label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block mb-2">Keyword Search</label><input type="text" placeholder="Address..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none" /></div>
+          <div className="border-t border-white/10 bg-slate-900">
+            <div className="max-w-[1440px] mx-auto px-8 py-6 space-y-6">
+
+              {/* =========================
+                  Row 1 — Inputs
+              ========================= */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+
+                {/* Search */}
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
+                    Search
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Address, Style..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full h-11 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white px-4 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  />
                 </div>
+
+                {/* Status */}
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
+                    Status
+                  </label>
+                  <select
+                    value={statusFilter[0] ?? ''}
+                    onChange={(e) =>
+                      setStatusFilter(e.target.value ? [e.target.value] : [])
+                    }
+                    className="w-full h-11 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white px-4 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  >
+                    <option value="">All Statuses</option>
+                    <option>Sold</option>
+                    <option>Pending</option>
+                    <option>Expired</option>
+                    <option>Active</option>
+                  </select>
+                </div>
+
+                {/* Property Type */}
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
+                    Home Type
+                  </label>
+                  <select
+                    value={propertyTypeFilter[0] ?? ''}
+                    onChange={(e) =>
+                      setPropertyTypeFilter(e.target.value ? [e.target.value] : [])
+                    }
+                    className="w-full h-11 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white px-4 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  >
+                    <option value="">All Types</option>
+                    {[...new Set(salesData.map(s => s.buildingType).filter(Boolean))].map(t => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Garage Type */}
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
+                    Garage Type
+                  </label>
+                  <select
+                    value={garageTypeFilter[0] ?? ''}
+                    onChange={(e) =>
+                      setGarageTypeFilter(e.target.value ? [e.target.value] : [])
+                    }
+                    className="w-full h-11 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white px-4 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  >
+                    <option value="">All Garage Types</option>
+                    {[...new Set(salesData.map(s => normalizeGarageType(s.garageType)))].map(g => (
+                      <option key={g}>{g}</option>
+                    ))}
+                  </select>
+                </div>
+
+              </div>
+
+              {/* =========================
+                  Row 2 — Ranges
+              ========================= */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+
+                {/* Square Footage / DOM */}
+                <div className="md:col-span-8">
+                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
+                    Days on Market
+                  </label>
+                  <DualRangeSlider
+                    min={0}
+                    max={365}
+                    value={domRange}
+                    onChange={setDomRange}
+                    formatLabel={(v) => `${v} days`}
+                  />
+                </div>
+
+                {/* Bath Range */}
+                <div className="md:col-span-4">
+                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
+                    Bath Range
+                  </label>
+                  <DualRangeSlider
+                    min={0}
+                    max={5}
+                    value={bathRange}
+                    onChange={setBathRange}
+                    formatLabel={(v) => `${v}+`}
+                  />
+                </div>
+
+              </div>
+
             </div>
+          </div>
         )}
+
+
+
       </div>
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
