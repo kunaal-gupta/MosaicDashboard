@@ -555,131 +555,134 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
   );
 };
 
-const MultiSelectDropdown = ({
-  label,
-  placeholder,
-  options,
-  values,
-  onChange,
-}: {
-  label: string;
-  placeholder: string;
-  options: string[];
-  values: string[];
-  onChange: (vals: string[]) => void;
-}) => {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+    const MultiSelectDropdown = ({
+      label, placeholder, options, values,      onChange,   }: {
+      label: string;  placeholder: string;
+      options: string[];
+      values: string[];
+      onChange: (vals: string[]) => void;
+    }) => {
+      const [open, setOpen] = useState(false);
+      const ref = useRef<HTMLDivElement>(null);
 
-  // Close on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+      // Close on outside click
+      useEffect(() => {
+        const handler = (e: MouseEvent) => {
+          if (ref.current && !ref.current.contains(e.target as Node)) {
+            setOpen(false);
+          }
+        };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+      }, []);
 
-  const toggle = (opt: string) => {
-    onChange(
-      values.includes(opt)
-        ? values.filter(v => v !== opt)
-        : [...values, opt]
-    );
-  };
+      const toggle = (opt: string) => {
+        onChange(
+          values.includes(opt)
+            ? values.filter(v => v !== opt)
+            : [...values, opt]
+        );
+      };
 
-  const remove = (opt: string) => {
-    onChange(values.filter(v => v !== opt));
-  };
+      const remove = (opt: string) => {
+        onChange(values.filter(v => v !== opt));
+      };
 
-  return (
-    <div ref={ref} className="relative">
-      <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">
-        {label}
-      </label>
+      return (
+        <div ref={ref} className="relative">
+          <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">
+            {label}
+          </label>
 
-      {/* Input */}
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        className="
-          w-full min-h-[40px]
-          px-3 py-1
-          flex flex-wrap items-center gap-1
-          rounded-lg
-          bg-white dark:bg-slate-900
-          border border-slate-200 dark:border-slate-700
-          text-sm
-          hover:border-pink-500
-          focus:outline-none
-        "
-      >
-        {values.length === 0 && (
-          <span className="text-slate-400">{placeholder}</span>
-        )}
-
-        {values.map(v => (
-          <span
-            key={v}
+          {/* Input */}
+          <button
+            type="button"
+            onClick={() => setOpen(o => !o)}
             className="
-              flex items-center gap-1
-              bg-pink-100 text-pink-700
-              dark:bg-pink-900/40 dark:text-pink-300
-              px-2 py-0.5
-              rounded-full
-              text-xs font-semibold
+              w-full h-11
+              px-4
+              flex items-center gap-2
+              rounded-lg
+              bg-slate-800
+              border border-slate-700
+              text-sm text-white
+              focus:outline-none
+              focus:ring-2 focus:ring-cyan-500/50
+              overflow-hidden
             "
+
           >
-            {v}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                remove(v);
-              }}
-              className="hover:text-pink-900"
-            >
-              ×
-            </button>
-          </span>
-        ))}
+            {values.length === 0 && (
+              <span className="text-slate-400">{placeholder}</span>
+            )}
 
-        <span className="ml-auto text-slate-400">
-          <svg className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
-        </span>
-      </button>
+            {values.map(v => (
+              <span
+                key={v}
+                className="
+                  flex items-center gap-1
+                    bg-slate-700 text-white
+                    px-2 py-0.5 rounded-md text-xs font-medium
 
-      {/* Dropdown */}
-      {open && (
-        <div className="absolute z-50 mt-2 w-full max-h-56 overflow-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl">
-          {options.map(opt => (
-            <label
-              key={opt}
-              className="
-                flex items-center gap-3
-                px-4 py-2
-                text-sm
-                cursor-pointer
-                hover:bg-slate-50 dark:hover:bg-slate-800
-              "
-            >
-              <input
-                type="checkbox"
-                checked={values.includes(opt)}
-                onChange={() => toggle(opt)}
-                className="accent-pink-600"
-              />
-              <span className="truncate">{opt}</span>
-            </label>
-          ))}
+                  px-2 py-0.5
+                  rounded-full
+                  text-xs font-semibold
+                "
+              >
+                {v}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    remove(v);
+                  }}
+                  className="hover:text-pink-900"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+
+<span className="ml-auto flex-shrink-0 text-slate-400">
+              <svg className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </span>
+          </button>
+
+          {/* Dropdown */}
+          {open && (
+            <div className="
+              absolute z-50 mt-2 w-full max-h-56 overflow-auto
+              rounded-xl
+              bg-slate-900
+              border border-slate-700
+              shadow-2xl
+            ">
+              {options.map(opt => (
+                <label
+                  key={opt}
+                  className="
+                    flex items-center gap-3
+                      px-4 py-2
+                      text-sm text-slate-200
+                      cursor-pointer
+                      hover:bg-slate-800
+                  "
+                >
+                  <input
+                    type="checkbox"
+                    checked={values.includes(opt)}
+                    onChange={() => toggle(opt)}
+                    className="accent-pink-500"
+                  />
+                  <span className="truncate">{opt}</span>
+                </label>
+              ))}
+            </div>
+          )}
         </div>
-      )}
-    </div>
-  );
-};
+      );
+    };
 
 
 
@@ -710,7 +713,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     const [domRange, setDomRange] = useState<[number, number]>([0, 365]);
     const [bathRange, setBathRange] = useState<[number, number]>([0, 5]);
     const [bedRange, setBedRange] = useState<[number, number]>([0, 6]);
-    const [areaRange, setAreaRange] = useState<[number, number]>([0, 4000]);
+    const [areaRange, setAreaRange] = useState<[number, number]>([0, 10000]);
 
   const [minBeds, setMinBeds] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
@@ -927,99 +930,105 @@ const filteredSales = useMemo(() => {
                 </div>
 
                 {/* Status */}
-                <div className="md:col-span-3">
-                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
-                    Status
-                  </label>
-                  <select
-                    value={statusFilter[0] ?? ''}
-                    onChange={(e) =>
-                      setStatusFilter(e.target.value ? [e.target.value] : [])
-                    }
-                    className="w-full h-11 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white px-4 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-                  >
-                    <option value="">All Statuses</option>
-                    <option>Sold</option>
-                    <option>Pending</option>
-                    <option>Expired</option>
-                    <option>Active</option>
-                  </select>
+                <div className="md:col-span-3 min-w-0">
+                  <MultiSelectDropdown
+                    label="Status"
+                    placeholder="All Statuses"
+                    options={['Sold', 'Pending', 'Expired', 'Active']}
+                    values={statusFilter}
+                    onChange={setStatusFilter}
+                  />
                 </div>
 
                 {/* Property Type */}
-                <div className="md:col-span-3">
-                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
-                    Home Type
-                  </label>
-                  <select
-                    value={propertyTypeFilter[0] ?? ''}
-                    onChange={(e) =>
-                      setPropertyTypeFilter(e.target.value ? [e.target.value] : [])
-                    }
-                    className="w-full h-11 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white px-4 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-                  >
-                    <option value="">All Types</option>
-                    {[...new Set(salesData.map(s => s.buildingType).filter(Boolean))].map(t => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
-                </div>
+                    <div className="md:col-span-3 min-w-0">
+                      <MultiSelectDropdown
+                        label="Home Type"
+                        placeholder="All Types"
+                        options={homeTypes}
+                        values={propertyTypeFilter}
+                        onChange={setPropertyTypeFilter}
+                      />
+                    </div>
+
+
 
                 {/* Garage Type */}
-                <div className="md:col-span-3">
-                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
-                    Garage Type
-                  </label>
-                  <select
-                    value={garageTypeFilter[0] ?? ''}
-                    onChange={(e) =>
-                      setGarageTypeFilter(e.target.value ? [e.target.value] : [])
-                    }
-                    className="w-full h-11 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white px-4 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-                  >
-                    <option value="">All Garage Types</option>
-                    {[...new Set(salesData.map(s => normalizeGarageType(s.garageType)))].map(g => (
-                      <option key={g}>{g}</option>
-                    ))}
-                  </select>
-                </div>
-
-              </div>
-
-              {/* =========================
-                  Row 2 — Ranges
-              ========================= */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
-
-                {/* Square Footage / DOM */}
-                <div className="md:col-span-8">
-                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
-                    Days on Market
-                  </label>
-                  <DualRangeSlider
-                    min={0}
-                    max={365}
-                    value={domRange}
-                    onChange={setDomRange}
-                    formatLabel={(v) => `${v} days`}
+                <div className="md:col-span-3 min-w-0">
+                  <MultiSelectDropdown
+                    label="Garage Type"
+                    placeholder="All Garage Types"
+                    options={garageTypes}
+                    values={garageTypeFilter}
+                    onChange={setGarageTypeFilter}
                   />
                 </div>
 
-                {/* Bath Range */}
-                <div className="md:col-span-4">
-                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
-                    Bath Range
-                  </label>
-                  <DualRangeSlider
-                    min={0}
-                    max={5}
-                    value={bathRange}
-                    onChange={setBathRange}
-                    formatLabel={(v) => `${v}+`}
-                  />
-                </div>
 
               </div>
+
+            {/* =========================
+                Row 2 — Ranges (ONE LINE)
+            ========================= */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+
+              {/* Area */}
+              <div className="md:col-span-4">
+                <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
+                  Area Range (Sq Ft)
+                </label>
+                <DualRangeSlider
+                  min={0}
+                  max={10000}
+                  value={areaRange}
+                  onChange={setAreaRange}
+                  formatLabel={(v) => `${v.toLocaleString()} sqft`}
+                />
+              </div>
+
+              {/* Days on Market */}
+              <div className="md:col-span-4">
+                <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
+                  Days on Market
+                </label>
+                <DualRangeSlider
+                  min={0}
+                  max={365}
+                  value={domRange}
+                  onChange={setDomRange}
+                  formatLabel={(v) => `${v} days`}
+                />
+              </div>
+
+              {/* Beds */}
+              <div className="md:col-span-2">
+                <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
+                  Bed Range
+                </label>
+                <DualRangeSlider
+                  min={0}
+                  max={6}
+                  value={bedRange}
+                  onChange={setBedRange}
+                  formatLabel={(v) => `${v}+`}
+                />
+              </div>
+
+              {/* Baths */}
+              <div className="md:col-span-2">
+                <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
+                  Bath Range
+                </label>
+                <DualRangeSlider
+                  min={0}
+                  max={5}
+                  value={bathRange}
+                  onChange={setBathRange}
+                  formatLabel={(v) => `${v}+`}
+                />
+              </div>
+
+            </div>
 
             </div>
           </div>
