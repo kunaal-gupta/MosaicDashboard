@@ -67,6 +67,8 @@ export interface InventoryItem {
   status: 'Active' | 'Pending' | 'Sold' | 'Expired' ;
   listPrice: number | null;
   soldPrice: number | null;
+  soldDate: string | null;
+  soldDateLabel?: string | null;
   lastTransactionUpdate?: string | null;
 }
 

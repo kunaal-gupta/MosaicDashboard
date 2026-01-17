@@ -12,7 +12,7 @@ interface SalesDetailProps {
 
 // --- Sorting Types ---
 
-type SalesSortKey = 'status' | 'address' | 'dom' | 'type' | 'garageType' | 'price' | 'size';
+type SalesSortKey = 'status' | 'address' | 'dom' | 'type' | 'garageType' | 'soldDate' | 'price' | 'size';
 interface SalesSortConfig {
   key: SalesSortKey;
   direction: 'asc' | 'desc';
@@ -20,6 +20,7 @@ interface SalesSortConfig {
 
 // --- Icons ---
 import {BedDouble, Bath, Ruler, Layers} from 'lucide-react';
+import {DateRangePicker} from "@/components/DateRangePicker.tsx";
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -407,6 +408,12 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                 <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
 
                 <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
+                <td className="p-4">
+                  <div className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    {item.soldDate ?? '—'}
+                  </div>
+                </td>
+
                 <td className="p-4 font-semibold text-slate-900 dark:text-white">
                     <div className="font-black text-slate-950 dark:text-white text-base">${item.soldPrice.toLocaleString()}</div>
                     <div className="text-[10px] text-slate-400 line-through decoration-pink-500/30 font-bold">${item.listPrice.toLocaleString()}</div>
@@ -708,12 +715,13 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [searchTerm, setSearchTerm] = useState('');
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000000]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
-    const [propertyTypeFilter, setPropertyTypeFilter] = useState<string[]>([]);
-    const [garageTypeFilter, setGarageTypeFilter] = useState<string[]>([]);
-    const [domRange, setDomRange] = useState<[number, number]>([0, 365]);
-    const [bathRange, setBathRange] = useState<[number, number]>([0, 5]);
-    const [bedRange, setBedRange] = useState<[number, number]>([0, 6]);
-    const [areaRange, setAreaRange] = useState<[number, number]>([0, 10000]);
+  const [propertyTypeFilter, setPropertyTypeFilter] = useState<string[]>([]);
+  const [garageTypeFilter, setGarageTypeFilter] = useState<string[]>([]);
+  const [domRange, setDomRange] = useState<[number, number]>([0, 365]);
+  const [bathRange, setBathRange] = useState<[number, number]>([0, 5]);
+  const [bedRange, setBedRange] = useState<[number, number]>([0, 6]);
+  const [areaRange, setAreaRange] = useState<[number, number]>([0, 10000]);
+  const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>({});
 
   const [minBeds, setMinBeds] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
@@ -733,14 +741,31 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   [salesData]
 );
 
-const garageTypes = useMemo(
-  () => [...new Set(salesData.map(s => normalizeGarageType(s.garageType)))],
-  [salesData]
-);
+    const garageTypes = useMemo(
+      () => [...new Set(salesData.map(s => normalizeGarageType(s.garageType)))],
+      [salesData]
+    );
+
+
+const presets = [
+  { label: '30 Days', days: 30 },
+  { label: '90 Days', days: 90 },
+];
 
 
 const filteredSales = useMemo(() => {
   return salesData.filter(s => {
+
+    // 📅 Sold Date
+    if (dateRange.from || dateRange.to) {
+      const soldDate = s.soldDate ? new Date(s.soldDate) : null;
+      if (!soldDate) return false;
+
+      if (dateRange.from && soldDate < dateRange.from) return false;
+      if (dateRange.to && soldDate > dateRange.to) return false;
+    }
+
+
 
     // 🔎 Search
     if (searchTerm) {
@@ -769,14 +794,14 @@ const filteredSales = useMemo(() => {
     const price = parseInt(s.soldPrice) || 0;
     if (price < priceRange[0] || price > priceRange[1]) return false;
 
-    // 🛏 Beds
-    if (s.beds < bedRange[0] || s.beds > bedRange[1]) return false;
+    const beds = Number(s.beds) || 0;
+    const baths = Number(s.baths) || 0;
 
-    // 🛁 Baths
-    if (s.baths < bathRange[0] || s.baths > bathRange[1]) return false;
+    if (beds < bedRange[0] || beds > bedRange[1]) return false;
+    if (baths < bathRange[0] || baths > bathRange[1]) return false;
 
-    // 📐 Area
-    if (s.size < areaRange[0] || s.size > areaRange[1]) return false;
+     const size = Number(s.size) || 0;
+    if (size < areaRange[0] || size > areaRange[1]) return false;
 
     // ⏱ DOM
     if (s.dom < domRange[0] || s.dom > domRange[1]) return false;
@@ -789,10 +814,12 @@ const filteredSales = useMemo(() => {
   statusFilter,
   propertyTypeFilter,
   garageTypeFilter,
-  priceRange, ,
-  minBeds,
+  priceRange,
+  bedRange,
   bathRange,
+  areaRange,
   domRange,
+  dateRange,
 ]);
 
 
@@ -1030,6 +1057,22 @@ const filteredSales = useMemo(() => {
 
             </div>
 
+                {/* =========================
+                    Row 3 — Date Range
+                ========================= */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+
+                  <div className="md:col-span-4">
+                    <DateRangePicker
+                      label="Sold Date Range"
+                      value={dateRange}
+                      onChange={setDateRange}
+                    />
+                  </div>
+
+                </div>
+
+
             </div>
           </div>
         )}
@@ -1105,6 +1148,8 @@ const filteredSales = useMemo(() => {
                             {renderSortableHeader('DOM', 'dom')}
                             {renderSortableHeader('Type', 'type')}
                             {renderSortableHeader('Garage', 'garageType')}
+                            {renderSortableHeader('Sold Date', 'soldDate')}
+
                             {renderSortableHeader('Price', 'price')}
                             {renderSortableHeader('Features', 'size')}
                         </tr>

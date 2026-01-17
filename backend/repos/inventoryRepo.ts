@@ -41,7 +41,8 @@ export const fetchActiveInventory = async () => {
       t.status                      AS "status",
       t.list_price                  AS "listPrice",
       t.sold_price                  AS "soldPrice",
-      t.updated_on                  AS "lastTransactionUpdate"
+      t.updated_on                  AS "lastTransactionUpdate",
+      t.sold_date                  AS "soldDate"
     
     FROM properties p
     JOIN LATERAL (
@@ -50,6 +51,7 @@ export const fetchActiveInventory = async () => {
         dom,
         list_price,
         sold_price,
+        sold_date,
         updated_on
       FROM transactions
       WHERE property_id = p.property_id

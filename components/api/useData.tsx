@@ -4,6 +4,7 @@ import { COMMUNITIES } from "@/constants";
 
 export const useInventoryData = () => {
 
+
   // Helper Functions
   const normalizeInventory = (raw: Record<string, any[]>): Record<string, InventoryItem[]> => {
     const result: Record<string, InventoryItem[]> = {};
@@ -69,6 +70,8 @@ export const useInventoryData = () => {
           r.soldPrice !== null && r.soldPrice !== undefined
             ? Number(r.soldPrice)
             : null,
+        soldDate: r.soldDate ?? null,
+        soldDateLabel: formatDate(r.soldDate) ?? null,
         lastTransactionUpdate: r.lastTransactionUpdate ?? null,
           dom: r.dom !== null && r.dom !== undefined ? Number(r.dom) : null,
       }));
@@ -79,6 +82,17 @@ export const useInventoryData = () => {
   const formatPrice = (price: number) => price >= 1_000_000
     ? `$${(price / 1_000_000).toFixed(1)}M`
     : `$${Math.round(price / 1_000)}k`;
+    const formatDate = (date?: string | null) => {
+      if (!date) return null;
+      const d = new Date(date);
+      if (isNaN(d.getTime())) return null;
+
+      return d.toLocaleDateString('en-CA', {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+      });
+    };
 
   const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
   const [analyticsData, setAanalyticsData] = useState<Record<string, InventoryItem[]>>({});
