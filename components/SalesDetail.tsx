@@ -3,7 +3,6 @@ import { Community, SalesItem } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
-
 interface SalesDetailProps {
   community: Community;
   onBack: () => void;
@@ -12,7 +11,7 @@ interface SalesDetailProps {
 
 // --- Sorting Types ---
 
-type SalesSortKey = 'status' | 'address' | 'dom' | 'type' | 'garageType' | 'soldDate' | 'price' | 'size';
+type SalesSortKey = 'status' | 'address' | 'dom' | 'type' | 'garageType' | 'soldDate' | 'soldPrice' | 'size';
 interface SalesSortConfig {
   key: SalesSortKey;
   direction: 'asc' | 'desc';
@@ -166,7 +165,7 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
     if (data.length === 0) return <div className="text-gray-400 text-xs text-center p-12 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl">No Data for Histogram</div>;
     const { width, height } = dimensions;
     const padding = { top: 20, right: 10, bottom: 40, left: 30 };
-    if (width === 0) return <div ref={containerRef} className="w-full h-80 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl" />;
+    if (width === 0) return <div ref={containerRef} className="w-full h-[420px] lg:h-[480px] bg-slate-50/50 dark:bg-slate-900/50 rounded-xl" />;
     const maxCount = Math.max(...bins.map(b => b.count));
     const innerWidth = width - padding.left - padding.right;
     const barWidth = (innerWidth / bins.length) * 0.8;
@@ -180,7 +179,7 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
                 {yTicks.map((val, i) => (
                     <g key={`grid-${i}`}>
                         <line x1={padding.left} y1={scaleY(val)} x2={width - padding.right} y2={scaleY(val)} stroke="currentColor" strokeOpacity={0.1} strokeWidth="1" strokeDasharray="4 4" className="text-slate-400"/>
-                        <text x={padding.left - 5} y={scaleY(val)} dy="3" textAnchor="end" className="text-[9px] fill-slate-400 font-mono">{val}</text>
+                        <text x={padding.left - 5} y={scaleY(val)} dy="3" textAnchor="end" className="text-[11px] lg:text-[12px] fill-slate-400 font-medium font-mono">{val}</text>
                     </g>
                 ))}
                 {bins.map((bin, i) => {
@@ -190,7 +189,7 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
                     return (
                         <g key={i} onMouseEnter={() => setHoveredBin(i)} onMouseLeave={() => setHoveredBin(null)}>
                             <rect x={x} y={y} width={barWidth} height={h} rx="3" className={`transition-all duration-300 ${hoveredBin === i ? 'fill-pink-400' : 'fill-pink-600'} opacity-90`} />
-                            <text x={x + barWidth / 2} y={height - 15} textAnchor="middle" className="text-[9px] fill-slate-500 dark:fill-slate-400 font-medium" style={{ display: width < 400 && i % 2 !== 0 ? 'none' : 'block' }}>${(bin.min / 1000).toFixed(0)}k</text>
+                            <text x={x + barWidth / 2} y={height - 15} textAnchor="middle" className="text-[11px] lg:text-[12px] fill-slate-400 font-medium font-mono" style={{ display: width < 400 && i % 2 !== 0 ? 'none' : 'block' }}>${(bin.min / 1000).toFixed(0)}k</text>
                         </g>
                     );
                 })}
@@ -243,7 +242,7 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
   const domainY = [Math.max(0, minY - yPaddingVal), maxY + yPaddingVal];
 
   const { width, height } = dimensions;
-  const padding = { top: 20, right: 40, bottom: 40, left: 60 };
+const padding = { top: 32, right: 48, bottom: 56, left: 72 };
 
   // Wait for dimensions
   if (width === 0 || height === 0) return <div ref={containerRef} className="w-full h-80 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800" />;
@@ -443,7 +442,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
 
                                 <div className="space-y-3">
-                                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Historical Features</h4>
+                                    <h4 className="text-sm font-bold uppercase tracking-wider tracking-wider text-slate-400">Historical Features</h4>
                                     <div className="grid grid-cols-2 gap-y-3 text-sm">
                                       <span className="text-slate-400">Den Level</span>
                                       <span className="font-medium text-slate-100">{item.denLevel?? '-' }</span>
@@ -489,7 +488,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                                 const sold = parseInt(item.soldPrice);
                                                 const list = parseInt(item.listPrice);
                                                 const ratio = ((sold / list) * 100).toFixed(1);
-                                                return <><div className="text-lg font-black text-pink-600">{ratio}%</div><div className="text-[9px] font-bold text-slate-400 uppercase">Sold/List Ratio</div></>;
+                                                return <><div className="text-lg font-black text-pink-600">{ratio}%</div><div className="text-[11px] lg:text-[12px] fill-slate-400 font-medium font-mono">Sold/List Ratio</div></>;
                                             })()}
                                         </div>
                                     </div>
@@ -499,7 +498,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                     <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.dom} days within the {item.community} community cluster.</p>
                                 </div>
                                 <div className="space-y-4 flex flex-col justify-between">
-                                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                                    <h4 className="text-sm font-bold uppercase tracking-wider tracking-wider text-slate-400">
                                   Quick Actions
                                 </h4>
                                     <div className="flex flex-col gap-1 text-sm">
@@ -823,6 +822,39 @@ const filteredSales = useMemo(() => {
   dateRange,
 ]);
 
+const sortedSales = useMemo(() => {
+  const sorted = [...filteredSales];
+
+  const { key, direction } = sortConfig;
+  const factor = direction === 'asc' ? 1 : -1;
+
+  sorted.sort((a, b) => {
+    const aVal = a[key];
+    const bVal = b[key];
+
+    // Handle null / undefined
+    if (aVal == null && bVal == null) return 0;
+    if (aVal == null) return 1;
+    if (bVal == null) return -1;
+
+    // Numbers
+    if (typeof aVal === 'number' && typeof bVal === 'number') {
+      return (aVal - bVal) * factor;
+    }
+
+    // Dates
+    if (key === 'soldDate') {
+      return (
+        (new Date(aVal).getTime() - new Date(bVal).getTime()) * factor
+      );
+    }
+
+    // Strings
+    return aVal.toString().localeCompare(bVal.toString()) * factor;
+  });
+
+  return sorted;
+}, [filteredSales, sortConfig]);
 
 
 
@@ -932,6 +964,20 @@ const filteredSales = useMemo(() => {
       </th>
     );
 
+    const hoverTimeout = useRef<NodeJS.Timeout | null>(null);
+
+    const openFilters = () => {
+      if (hoverTimeout.current) clearTimeout(hoverTimeout.current);
+      setShowFilters(true);
+    };
+
+    const closeFilters = () => {
+      hoverTimeout.current = setTimeout(() => {
+        setShowFilters(false);
+      }, 180);
+    };
+
+
   return (
     <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       <div className="bg-white/95 backdrop-blur dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30">
@@ -944,12 +990,29 @@ const filteredSales = useMemo(() => {
                 </div>
             </div>
             <div className="flex gap-3 w-full md:w-auto">
-                <button onClick={() => setShowFilters(!showFilters)} className={`px-4 py-2 border rounded-lg text-sm font-bold transition-all ${showFilters ? 'bg-pink-50 border-pink-500 text-pink-600' : 'bg-white border-slate-200 text-slate-600'}`}>Filters</button>
+                <div
+                  onMouseEnter={openFilters}
+                  onMouseLeave={closeFilters}
+                >
+                  <button
+                    onClick={() => setShowFilters(v => !v)} // mobile fallback
+                    className={`
+                      px-4 py-2 border rounded-lg text-sm font-bold transition-all
+                      ${showFilters
+                        ? 'bg-pink-50 border-pink-500 text-pink-600'
+                        : 'bg-white border-slate-200 text-slate-600'}
+                    `}
+                  >
+                    Filters
+                  </button>
+                </div>
                 <button onClick={handleDownloadPDF} disabled={isGeneratingPdf} className="bg-pink-600 text-white px-6 py-2 rounded-lg text-sm font-bold shadow-lg hover:bg-pink-700 transition-all disabled:opacity-50">{isGeneratingPdf ? 'Working...' : 'Export Data'}</button>
             </div>
         </div>
         {showFilters && (
-          <div className="border-t border-white/10 bg-slate-900">
+
+          <div className="border-t border-white/10 bg-slate-900"
+               onMouseEnter={openFilters} onMouseLeave={closeFilters}>
             <div className="max-w-[1440px] mx-auto px-8 py-6 space-y-6">
 
               {/* =========================
@@ -1101,7 +1164,7 @@ const filteredSales = useMemo(() => {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
                 <div>
-                    <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Historical Record</h3>
+                    <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Historical Record</h3>
                     <div className="flex items-baseline gap-2 mb-1">
                         <span className="text-4xl font-semibold font-serif text-slate-900 dark:text-white">{stats.sold}</span>
                         <span className="text-sm text-emerald-600 font-medium">Sold</span>
@@ -1115,20 +1178,20 @@ const filteredSales = useMemo(() => {
                 </div>
             </div>
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-100">
-                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Property Types
+                <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Property Types
                   <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
                 </h3>
                 <StatusPieChart data={stats.typeData} />
             </div>
              <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-200">
-                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">
+                <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">
                   Garage Types
                   <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
                 </h3>
                 <StatusPieChart data={stats.garageTypeData} />
             </div>
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-300">
-                                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Market Velocity</h3>
+                                <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Market Velocity</h3>
                 <div className="flex flex-col items-center justify-center h-full pb-6">
                     <div className="text-5xl font-black text-slate-900 dark:text-white mb-2">{stats.avgDom}</div>
                     <div className="text-[10px] font-black uppercase text-pink-600 tracking-widest bg-pink-50 px-3 py-1 rounded-full">Avg Days On Mkt</div>
@@ -1140,13 +1203,13 @@ const filteredSales = useMemo(() => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-slide-up delay-200">
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
                 <div className="flex justify-between items-center mb-6">
-                    <div><h3 className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">Sale Price vs Size</h3><p className="text-xs text-slate-400 mt-1">Correlation between square footage and historical sold price.</p></div>
+                    <div><h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Sale Price vs Size</h3><p className="text-xs text-slate-400 mt-1">Correlation between square footage and historical sold price.</p></div>
                 </div>
                 <ScatterPlot data={stats.scatterData} />
             </div>
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
                 <div className="flex justify-between items-center mb-6">
-                    <div><h3 className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">Pricing Distribution</h3><p className="text-xs text-slate-400 mt-1">Frequency of sold properties within various price brackets.</p></div>
+                    <div><h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Pricing Distribution</h3><p className="text-xs text-slate-400 mt-1">Frequency of sold properties within various price brackets.</p></div>
                 </div>
                 <PriceHistogram data={stats.prices} />
             </div>
@@ -1165,12 +1228,12 @@ const filteredSales = useMemo(() => {
                             {renderSortableHeader('Garage', 'garageType')}
                             {renderSortableHeader('Sold Date', 'soldDate')}
 
-                            {renderSortableHeader('Price', 'price')}
+                            {renderSortableHeader('Price', 'soldPrice', true)}
                             {renderSortableHeader('Features', 'size')}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                        {filteredSales.map((item, idx) => (<SalesRow key={item.id} item={item} index={idx} />))}
+                        {sortedSales.map((item, idx) => (<SalesRow key={item.id} item={item} index={idx} />))}
                     </tbody>
                 </table>
             </div>
