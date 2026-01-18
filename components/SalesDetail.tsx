@@ -409,9 +409,10 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
 
                 <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
                 <td className="p-4">
-                  <div className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                    {item.soldDate ?? '—'}
-                  </div>
+                <div className="text-sm font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                  {item.soldDateLabel ?? '—'}
+                </div>
+
                 </td>
 
                 <td className="p-4 font-semibold text-slate-900 dark:text-white">
@@ -437,7 +438,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
 
             {isOpen && (
                 <tr>
-                    <td colSpan={8} className="bg-slate-950">
+                    <td colSpan={9} className="bg-slate-950">
                         <div className="relative mx-4 my-4 p-6 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/80 border border-slate-700/60 shadow-[0_10px_28px_rgba(0,0,0,0.35)] animate-expand">
                            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
 
@@ -501,7 +502,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                                   Quick Actions
                                 </h4>
-                                    <div className="flex flex-col gap-2 text-sm">
+                                    <div className="flex flex-col gap-1 text-sm">
                                       <a
                                         href={googleMapsUrl}
                                         target="_blank"
@@ -510,10 +511,10 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                       >
                                         View on Google Maps
                                       </a>
-                                      <button disabled
-                                          className="mt-4 bg-white/95 text-slate-900 font-bold py-2 rounded-lg hover:scale-[1.02] transition-transform">
-                                        {'CMA Report'}
-                                      </button>
+                                      {/*<button disabled*/}
+                                      {/*    className="mt-4 bg-white/95 text-slate-900 font-bold py-2 rounded-lg hover:scale-[1.02] transition-transform">*/}
+                                      {/*  {'CMA Report'}*/}
+                                      {/*</button>*/}
 
                                 </div>
 
@@ -902,20 +903,34 @@ const filteredSales = useMemo(() => {
     setIsGeneratingPdf(false);
   };
 
-  const renderSortableHeader = (label: string, sortKey: SalesSortKey, alignRight = false) => (
-    <th
-        className={`p-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group select-none`}
+    const renderSortableHeader = (
+      label: string,
+      sortKey: SalesSortKey,
+      alignRight = false,
+      minWidth?: string
+    ) => (
+      <th
+        className={`
+          p-4 cursor-pointer select-none
+          hover:bg-slate-100 dark:hover:bg-slate-800
+          transition-colors group
+          ${minWidth ?? ''}
+        `}
         onClick={() => handleSort(sortKey)}
-    >
-        <div className={`flex items-center gap-1 ${alignRight ? 'justify-end' : ''}`}>
-            {label}
-            <SortIcon
-                active={sortConfig?.key === sortKey}
-                direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
-            />
+      >
+        <div
+          className={`flex items-center gap-1 whitespace-nowrap ${
+            alignRight ? 'justify-end' : ''
+          }`}
+        >
+          {label}
+          <SortIcon
+            active={sortConfig?.key === sortKey}
+            direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
+          />
         </div>
-    </th>
-  );
+      </th>
+    );
 
   return (
     <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
