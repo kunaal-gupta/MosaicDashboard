@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Community, SalesItem } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import radarrLogo from '@/assets/Radar.png';
 
 interface SalesDetailProps {
   community: Community;
@@ -277,7 +278,7 @@ const padding = { top: 32, right: 48, bottom: 56, left: 72 };
                         stroke="currentColor" strokeWidth="1" strokeDasharray="4 4"
                         strokeOpacity={0.5}
                      />
-                     <text x={padding.left - 10} y={scaleY(val)} dy="4" textAnchor="end" className="text-[10px] fill-slate-400 font-medium font-mono">
+                     <text x={padding.left - 10} y={scaleY(val)} dy="4" textAnchor="end" className="text-[11px] lg:text-[12px] fill-slate-400 font-medium font-mono">
                          ${(val / 1000).toFixed(0)}k
                      </text>
                  </g>
@@ -291,7 +292,7 @@ const padding = { top: 32, right: 48, bottom: 56, left: 72 };
                         stroke="currentColor" strokeWidth="1" strokeDasharray="4 4"
                         strokeOpacity={0.5}
                      />
-                     <text x={scaleX(val)} y={height - padding.bottom + 15} textAnchor="middle" className="text-[10px] fill-slate-400 font-medium font-mono">
+                     <text x={scaleX(val)} y={height - padding.bottom + 15} textAnchor="middle" className="text-[11px] lg:text-[12px] fill-slate-400 font-medium font-mono">
                          {Math.round(val)} sqft
                      </text>
                  </g>
@@ -918,23 +919,193 @@ const sortedSales = useMemo(() => {
     return { total, active, sold, expired, pending, avgSold, avgDom, typeData,   garageTypeData,     simpleTypeData, scatterData, prices };
   }, [filteredSales]);
 
-  const handleDownloadPDF = () => {
+const handleDownloadPDF = async () => {
+  try {
     setIsGeneratingPdf(true);
-    const doc = new jsPDF({ orientation: 'landscape' });
-    doc.setFillColor(236, 72, 153);
-    doc.rect(0, 0, 297, 20, "F");
-    doc.setTextColor(255, 255, 255); doc.setFontSize(18); doc.text("MOZAIC MARKET DATA REPORT", 14, 13);
-    doc.setTextColor(33, 33, 33); doc.text(`${community.name.toUpperCase()} - Historical Sold Records`, 14, 35);
-    autoTable(doc, {
-        startY: 50,
-        head: [['Community', 'Address', 'Sold Price', 'DOM', 'Beds', 'Baths', 'Size', 'Type', 'Style']],
-        body: filteredSales.map(s => [s.community, s.address, s.soldPrice, s.dom, s.beds, s.baths, s.size, s.buildingType, s.style]),
-        headStyles: { fillColor: [236, 72, 153] }
-    });
-    doc.save(`${community.name}_Sold_Data.pdf`);
-    setIsGeneratingPdf(false);
-  };
 
+    const doc = new jsPDF({
+      orientation: 'landscape',
+      unit: 'mm',
+      format: 'a4',
+    });
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 14;
+
+    /* =========================
+       COLORS
+    ========================= */
+    const primaryPink: [number, number, number] = [236, 72, 153];
+    const darkSlate: [number, number, number] = [30, 41, 59];
+    const borderGray: [number, number, number] = [226, 232, 240];
+    const softGray: [number, number, number] = [248, 250, 252];
+
+    const formattedDate = new Date().toLocaleDateString('en-CA', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+    });
+
+    /* =========================
+       HEADER
+    ========================= */
+    // Accent bar
+    doc.setFillColor(...primaryPink);
+    doc.rect(0, 0, pageWidth, 24, 'F');
+
+    const logoWidth = 32; // Normal professional width in mm
+const logoYPos = 6;   // Vertically centered in the 24mm bar
+const imgProps = doc.getImageProperties(radarrLogo);
+const autoHeight = (imgProps.height * logoWidth) / imgProps.width;
+
+doc.addImage(radarrLogo, 'PNG', margin, logoYPos, logoWidth, autoHeight);
+
+    // Brand name
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(...darkSlate);
+    doc.text('RADARR', margin + 42, 37);
+
+    // Sub-title
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(90);
+    doc.text('Market Intelligence Report', margin + 42, 22);
+
+    // Right-side metadata
+    doc.setFontSize(9);
+    doc.setTextColor(90);
+    doc.text(`Generated: ${formattedDate}`, pageWidth - margin, 16, {
+      align: 'right',
+    });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...primaryPink);
+    doc.text(community.name.toUpperCase(), pageWidth - margin, 22, {
+      align: 'right',
+    });
+
+    /* =========================
+       KPI CARDS
+    ========================= */
+    const cardWidth = (pageWidth - margin * 2 - 10) / 3;
+    const cardY = 32;
+    const cardHeight = 22;
+
+    const drawKpiCard = (x: number, label: string, value: string) => {
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(...borderGray);
+      doc.roundedRect(x, cardY, cardWidth, cardHeight, 2, 2, 'FD');
+
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(120);
+      doc.text(label.toUpperCase(), x + 6, cardY + 7);
+
+      doc.setFontSize(14);
+      doc.setTextColor(...darkSlate);
+      doc.text(value, x + 6, cardY + 17);
+    };
+
+    drawKpiCard(margin, 'Total Sold', `${stats.sold}`);
+    drawKpiCard(
+      margin + cardWidth + 5,
+      'Average Sale Price',
+      `$${stats.avgSold.toLocaleString()}`
+    );
+    drawKpiCard(
+      margin + (cardWidth + 5) * 2,
+      'Average DOM',
+      `${stats.avgDom} days`
+    );
+
+    /* =========================
+       DATA TABLE
+    ========================= */
+    autoTable(doc, {
+      startY: 62,
+      margin: { left: margin, right: margin },
+      theme: 'grid',
+
+      head: [[
+        'STATUS',
+        'ADDRESS',
+        'SOLD DATE',
+        'SOLD PRICE',
+        'LIST PRICE',
+        'DOM',
+        'BEDS',
+        'BATHS',
+        'SQFT',
+        'TYPE',
+        'GARAGE',
+      ]],
+
+      body: filteredSales.map(s => ([
+        { content: s.status, styles: { fontStyle: 'bold', textColor: primaryPink } },
+        { content: s.address, styles: { fontStyle: 'bold' } },
+        s.soldDateLabel ?? '—',
+        `$${Number(s.soldPrice).toLocaleString()}`,
+        `$${Number(s.listPrice).toLocaleString()}`,
+        s.dom,
+        s.beds,
+        s.baths,
+        s.size,
+        s.buildingType,
+        normalizeGarageType(s.garageType),
+      ])),
+
+      styles: {
+        fontSize: 8,
+        textColor: [50, 50, 50],
+        cellPadding: 3,
+        valign: 'middle',
+        lineColor: borderGray,
+        lineWidth: 0.25,
+      },
+
+      headStyles: {
+        fillColor: darkSlate,
+        textColor: 255,
+        fontStyle: 'bold',
+        fontSize: 7,
+        cellPadding: 4,
+        lineWidth: 0.4,
+      },
+
+      alternateRowStyles: {
+        fillColor: softGray,
+      },
+
+      columnStyles: {
+        0: { cellWidth: 16 },
+        1: { cellWidth: 46 },
+        3: { fontStyle: 'bold' },
+      },
+
+      didDrawPage: () => {
+        doc.setFontSize(8);
+        doc.setTextColor(150);
+        doc.setFont('helvetica', 'italic');
+        doc.text(
+          `RADARR Analytics — Confidential • Page ${doc.internal.getNumberOfPages()}`,
+          pageWidth / 2,
+          pageHeight - 8,
+          { align: 'center' }
+        );
+      },
+    });
+
+    /* =========================
+       SAVE
+    ========================= */
+    doc.save(`RADARR_Market_Report_${community.name.replace(/\s+/g, '_')}.pdf`);
+  } finally {
+    setIsGeneratingPdf(false);
+  }
+};
     const renderSortableHeader = (
       label: string,
       sortKey: SalesSortKey,
@@ -1205,13 +1376,13 @@ const sortedSales = useMemo(() => {
                 <div className="flex justify-between items-center mb-6">
                     <div><h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Sale Price vs Size</h3><p className="text-xs text-slate-400 mt-1">Correlation between square footage and historical sold price.</p></div>
                 </div>
-                <ScatterPlot data={stats.scatterData} />
+                      <ScatterPlot data={stats.scatterData} />
             </div>
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
                 <div className="flex justify-between items-center mb-6">
                     <div><h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Pricing Distribution</h3><p className="text-xs text-slate-400 mt-1">Frequency of sold properties within various price brackets.</p></div>
                 </div>
-                <PriceHistogram data={stats.prices} />
+                  <PriceHistogram data={stats.prices} />
             </div>
         </div>
 
