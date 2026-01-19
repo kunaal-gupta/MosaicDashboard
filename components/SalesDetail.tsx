@@ -823,6 +823,33 @@ const filteredSales = useMemo(() => {
   dateRange,
 ]);
 
+const hasActiveFilters = useMemo(() => {
+  return (
+    searchTerm.length > 0 ||
+    statusFilter.length > 0 ||
+    propertyTypeFilter.length > 0 ||
+    garageTypeFilter.length > 0 ||
+    priceRange[0] > 0 || priceRange[1] < 10000000 ||
+    domRange[0] > 0 || domRange[1] < 365 ||
+    bedRange[0] > 0 || bedRange[1] < 6 ||
+    bathRange[0] > 0 || bathRange[1] < 5 ||
+    areaRange[0] > 0 || areaRange[1] < 10000 ||
+    dateRange.from || dateRange.to
+  );
+}, [
+  searchTerm,
+  statusFilter,
+  propertyTypeFilter,
+  garageTypeFilter,
+  priceRange,
+  domRange,
+  bedRange,
+  bathRange,
+  areaRange,
+  dateRange,
+]);
+
+
 const sortedSales = useMemo(() => {
   const sorted = [...filteredSales];
 
@@ -951,41 +978,44 @@ const handleDownloadPDF = async () => {
        HEADER
     ========================= */
     // Accent bar
+    const headerHeight = 32;
+
+    // Accent bar
     doc.setFillColor(...primaryPink);
-    doc.rect(0, 0, pageWidth, 24, 'F');
+    doc.rect(0, 0, pageWidth, headerHeight, 'F');
 
-    const logoWidth = 32; // Normal professional width in mm
-const logoYPos = 6;   // Vertically centered in the 24mm bar
-const imgProps = doc.getImageProperties(radarrLogo);
-const autoHeight = (imgProps.height * logoWidth) / imgProps.width;
+    // Logo
+    const logoWidth = 32;
+    const imgProps = doc.getImageProperties(radarrLogo);
+    const logoHeight = (imgProps.height * logoWidth) / imgProps.width;
+    doc.addImage(
+      radarrLogo,
+      'PNG',
+      margin,
+      (headerHeight - logoHeight) / 2,
+      logoWidth,
+      logoHeight
+    );
 
-doc.addImage(radarrLogo, 'PNG', margin, logoYPos, logoWidth, autoHeight);
-
-    // Brand name
+    // Header text (WHITE)
+    doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.setTextColor(...darkSlate);
-    doc.text('RADARR', margin + 42, 37);
+    doc.setFontSize(18);
+    doc.text('Radar', margin + 42, 20);
 
-    // Sub-title
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
-    doc.setTextColor(90);
-    doc.text('Market Intelligence Report', margin + 42, 22);
+    doc.text('Market Intelligence Report', margin + 42, 26);
 
-    // Right-side metadata
     doc.setFontSize(9);
-    doc.setTextColor(90);
-    doc.text(`Generated: ${formattedDate}`, pageWidth - margin, 16, {
-      align: 'right',
-    });
+    doc.text(`Generated: ${formattedDate}`, pageWidth - margin, 18, { align: 'right' });
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
-    doc.setTextColor(...primaryPink);
-    doc.text(community.name.toUpperCase(), pageWidth - margin, 22, {
-      align: 'right',
-    });
+    doc.text(community.name.toUpperCase(), pageWidth - margin, 26, { align: 'right' });
+
+    // Reset color
+    doc.setTextColor(...darkSlate);
 
     /* =========================
        KPI CARDS
@@ -1090,7 +1120,7 @@ doc.addImage(radarrLogo, 'PNG', margin, logoYPos, logoWidth, autoHeight);
         doc.setTextColor(150);
         doc.setFont('helvetica', 'italic');
         doc.text(
-          `RADARR Analytics — Confidential • Page ${doc.internal.getNumberOfPages()}`,
+          `Radar Real Estate Analytics — Confidential • Page ${doc.internal.getNumberOfPages()}`,
           pageWidth / 2,
           pageHeight - 8,
           { align: 'center' }
@@ -1166,16 +1196,21 @@ doc.addImage(radarrLogo, 'PNG', margin, logoYPos, logoWidth, autoHeight);
                   onMouseLeave={closeFilters}
                 >
                   <button
-                    onClick={() => setShowFilters(v => !v)} // mobile fallback
-                    className={`
-                      px-4 py-2 border rounded-lg text-sm font-bold transition-all
-                      ${showFilters
-                        ? 'bg-pink-50 border-pink-500 text-pink-600'
-                        : 'bg-white border-slate-200 text-slate-600'}
-                    `}
-                  >
-                    Filters
-                  </button>
+                      onClick={() => setShowFilters(v => !v)}
+                      className={`
+                        px-4 py-2 border rounded-lg text-sm font-bold transition-all flex items-center gap-2
+                        ${hasActiveFilters
+                          ? 'bg-pink-50 border-pink-500 text-pink-600 shadow-sm'
+                          : 'bg-white border-slate-200 text-slate-600'}
+                      `}
+                    >
+                      Filters
+                      {hasActiveFilters && (
+                        <span className="inline-flex items-center justify-center text-[10px] font-black bg-pink-600 text-white rounded-full w-5 h-5">
+                          !
+                        </span>
+                      )}
+                    </button>
                 </div>
                 <button onClick={handleDownloadPDF} disabled={isGeneratingPdf} className="bg-pink-600 text-white px-6 py-2 rounded-lg text-sm font-bold shadow-lg hover:bg-pink-700 transition-all disabled:opacity-50">{isGeneratingPdf ? 'Working...' : 'Export Data'}</button>
             </div>
@@ -1331,6 +1366,66 @@ doc.addImage(radarrLogo, 'PNG', margin, logoYPos, logoWidth, autoHeight);
       </div>
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+          {hasActiveFilters && (
+  <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 mt-3 flex flex-wrap items-center gap-2 text-xs">
+
+    <span className="text-slate-500 font-semibold mr-2">
+      Filters Applied:
+    </span>
+
+    {searchTerm && (
+      <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">
+        Search: “{searchTerm}”
+      </span>
+    )}
+
+    {statusFilter.map(s => (
+      <span key={s} className="px-3 py-1 rounded-full bg-pink-100 text-pink-700 font-medium">
+        Status: {s}
+      </span>
+    ))}
+
+    {propertyTypeFilter.map(t => (
+      <span key={t} className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium">
+        Type: {t}
+      </span>
+    ))}
+
+    {garageTypeFilter.map(g => (
+      <span key={g} className="px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-medium">
+        Garage: {g}
+      </span>
+    ))}
+
+    {(dateRange.from || dateRange.to) && (
+      <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-medium">
+        Date:
+        {dateRange.from?.toLocaleDateString() ?? '—'} →
+        {dateRange.to?.toLocaleDateString() ?? '—'}
+      </span>
+    )}
+
+    {/* Clear All */}
+    <button
+      onClick={() => {
+        setSearchTerm('');
+        setStatusFilter([]);
+        setPropertyTypeFilter([]);
+        setGarageTypeFilter([]);
+        setPriceRange([0, 10000000]);
+        setDomRange([0, 365]);
+        setBedRange([0, 6]);
+        setBathRange([0, 5]);
+        setAreaRange([0, 10000]);
+        setDateRange({});
+      }}
+      className="ml-auto text-pink-600 font-bold hover:underline"
+    >
+      Clear all
+    </button>
+  </div>
+)}
+
         {/* 4 Card Summary Layout like InventoryDetail */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
