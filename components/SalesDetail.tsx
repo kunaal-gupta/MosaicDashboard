@@ -440,85 +440,114 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                 <tr>
                     <td colSpan={9} className="bg-slate-950">
                         <div className="relative mx-4 my-4 p-6 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/80 border border-slate-700/60 shadow-[0_10px_28px_rgba(0,0,0,0.35)] animate-expand">
-                           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
 
-                                <div className="space-y-3">
-                                    <h4 className="text-sm font-bold uppercase tracking-wider tracking-wider text-slate-400">Historical Features</h4>
-                                    <div className="grid grid-cols-2 gap-y-3 text-sm">
-                                      <span className="text-slate-400">Den Level</span>
-                                      <span className="font-medium text-slate-100">{item.denLevel?? '-' }</span>
-
-                                      <span className="text-slate-400">Side Entry</span>
-                                      <span className="font-medium text-slate-100">
-                                        {item.separateEntrance ? 'Yes' : 'No'}
-                                      </span>
-
-                                      <span className="text-slate-400">Landscaped</span>
-                                      <span className="font-medium text-slate-100">
-                                        {item.landscaped === 'TRUE' ? 'Yes' : item.landscaped === 'FALSE' ? 'No' : '—'}
-                                      </span>
-
-                                      <span className="text-slate-400">Year Built</span>
-                                      <span className="font-medium text-slate-100">
-                                        {item.yearBuilt ?? '—'}
-                                      </span>
-
-                                      <span className="text-slate-400">Basement</span>
-                                      <span className="font-medium text-slate-100">
-                                        {item.basement || item.basementDevelopment
-                                          ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
-                                          : '—'}
-                                      </span>
-
-                                      <span className="text-slate-400">Jr High School</span>
-                                      <span className="font-medium text-slate-100">
-                                        {item.jrHighSchool ? item.jrHighSchool : '—'}
-                                      </span>
-
-                                      <span className="text-slate-400">Sr High School</span>
-                                      <span className="font-medium text-slate-100">
-                                        {item.srHighSchool ? item.srHighSchool : '—'}
-                                      </span>
-                                    </div>
-                                </div>
-                                <div className="md:col-span-1 bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-100 dark:border-slate-700 shadow-sm">
-                                    <div className="flex justify-between items-start mb-4">
-                                        <div><h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Market Context</h4><p className="text-sm font-bold text-slate-900 dark:text-white mt-1">Pricing Accuracy</p></div>
-                                        <div className="text-right">
-                                            {(() => {
-                                                const sold = parseInt(item.soldPrice);
-                                                const list = parseInt(item.listPrice);
-                                                const ratio = ((sold / list) * 100).toFixed(1);
-                                                return <><div className="text-lg font-black text-pink-600">{ratio}%</div><div className="text-[11px] lg:text-[12px] fill-slate-400 font-medium font-mono">Sold/List Ratio</div></>;
-                                            })()}
-                                        </div>
-                                    </div>
-                                    <div className="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                                        <div className="bg-pink-500 h-full rounded-full" style={{ width: `${Math.min(100, (parseInt(item.soldPrice) / parseInt(item.listPrice)) * 100)}%` }}></div>
-                                    </div>
-                                    <p className="text-[10px] text-slate-400 mt-4 italic leading-relaxed">Recorded as sold in {item.dom} days within the {item.community} community cluster.</p>
-                                </div>
-                                <div className="space-y-4 flex flex-col justify-between">
-                                    <h4 className="text-sm font-bold uppercase tracking-wider tracking-wider text-slate-400">
-                                  Quick Actions
+                              {/* ================= LEFT — HISTORICAL FEATURES ================= */}
+                              <div className="space-y-4">
+                                <h4 className="text-sm font-bold uppercase tracking-wider text-slate-400">
+                                  Historical Features
                                 </h4>
-                                    <div className="flex flex-col gap-1 text-sm">
-                                      <a
-                                        href={googleMapsUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform"
-                                      >
-                                        View on Google Maps
-                                      </a>
-                                      {/*<button disabled*/}
-                                      {/*    className="mt-4 bg-white/95 text-slate-900 font-bold py-2 rounded-lg hover:scale-[1.02] transition-transform">*/}
-                                      {/*  {'CMA Report'}*/}
-                                      {/*</button>*/}
 
+                                <div className="grid grid-cols-2 gap-y-3 text-sm">
+                                  <span className="text-slate-400">Den Level</span>
+                                  <span className="font-medium text-slate-100">{item.denLevel ?? '—'}</span>
+
+                                  <span className="text-slate-400">Side Entry</span>
+                                  <span className="font-medium text-slate-100">
+                                    {item.separateEntrance ? 'Yes' : 'No'}
+                                  </span>
+
+                                  <span className="text-slate-400">Landscaped</span>
+                                  <span className="font-medium text-slate-100">
+                                    {item.landscaped === 'TRUE' ? 'Yes' : item.landscaped === 'FALSE' ? 'No' : '—'}
+                                  </span>
+
+                                  <span className="text-slate-400">Year Built</span>
+                                  <span className="font-medium text-slate-100">{item.yearBuilt ?? '—'}</span>
+
+                                  <span className="text-slate-400">Basement</span>
+                                  <span className="font-medium text-slate-100">
+                                    {item.basement || item.basementDevelopment
+                                      ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
+                                      : '—'}
+                                  </span>
+
+                                  <span className="text-slate-400">Jr High School</span>
+                                  <span className="font-medium text-slate-100">{item.jrHighSchool ?? '—'}</span>
+
+                                  <span className="text-slate-400">Sr High School</span>
+                                  <span className="font-medium text-slate-100">{item.srHighSchool ?? '—'}</span>
+                                </div>
+                              </div>
+
+                              {/* ================= CENTER — PRICING ACCURACY ================= */}
+                              <div className="space-y-3">
+                                <div className="flex justify-between items-start">
+                                  <div>
+                                    <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                      Market Context
+                                    </h4>
+                                    <p className="text-sm font-bold text-white mt-1">
+                                      Pricing Accuracy
+                                    </p>
+                                  </div>
+
+                                  <div className="text-right">
+                                    {(() => {
+                                      const ratio = item.listPrice
+                                        ? ((item.soldPrice / item.listPrice) * 100).toFixed(1)
+                                        : '—';
+                                      return (
+                                        <>
+                                          <div className="text-lg font-black text-pink-500">
+                                            {ratio}%
+                                          </div>
+                                          <div className="text-[11px] text-slate-400 font-mono">
+                                            Sold / List
+                                          </div>
+                                        </>
+                                      );
+                                    })()}
+                                  </div>
                                 </div>
 
+                                <div className="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                                  <div
+                                    className="bg-pink-500 h-full rounded-full transition-all"
+                                    style={{
+                                      width: `${Math.min(
+                                        100,
+                                        (item.soldPrice / item.listPrice) * 100
+                                      )}%`,
+                                    }}
+                                  />
                                 </div>
+
+                                <p className="text-[10px] text-slate-400 italic">
+                                  Sold in {item.dom} days within {item.community}.
+                                </p>
+                              </div>
+
+                              {/* ================= RIGHT — QUICK ACTIONS ================= */}
+                              <div className="flex flex-col justify-between">
+
+                                <a
+                                  href={googleMapsUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="
+                                    mt-6 inline-flex items-center justify-center
+                                    rounded-lg border border-emerald-500/40
+                                    bg-emerald-900/20
+                                    px-4 py-2 text-sm font-bold
+                                    text-emerald-300
+                                    hover:bg-emerald-900/40
+                                    transition-all
+                                  "
+                                >
+                                  View Location on Google
+                                </a>
+                              </div>
 
                             </div>
 
@@ -1212,7 +1241,42 @@ const handleDownloadPDF = async () => {
                       )}
                     </button>
                 </div>
-                <button onClick={handleDownloadPDF} disabled={isGeneratingPdf} className="bg-pink-600 text-white px-6 py-2 rounded-lg text-sm font-bold shadow-lg hover:bg-pink-700 transition-all disabled:opacity-50">{isGeneratingPdf ? 'Working...' : 'Export Data'}</button>
+                    <button
+                      onClick={handleDownloadPDF}
+                      disabled={isGeneratingPdf}
+                      className={`
+                        relative inline-flex items-center justify-center gap-2
+                        px-6 py-2 rounded-lg text-sm font-bold
+                        transition-all duration-200
+                        ${isGeneratingPdf
+                          ? 'bg-pink-400 cursor-not-allowed opacity-70'
+                          : 'bg-pink-600 hover:bg-pink-700 shadow-lg'}
+                      `}
+                    >
+                      {isGeneratingPdf && (
+                        <svg
+                          className="w-4 h-4 animate-spin text-white"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle
+                            className="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                          />
+                          <path
+                            className="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                          />
+                        </svg>
+                      )}
+
+                      {isGeneratingPdf ? 'Generating PDF…' : 'Export Data'}
+                    </button>
             </div>
         </div>
         {showFilters && (
