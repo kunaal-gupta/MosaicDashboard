@@ -1,10 +1,11 @@
-
 import React from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 
 export const AgentCard: React.FC = () => {
   const { config } = useConfig();
   const agent = config.agent;
+  const imageUrl = agent.imageUrl || '../../assets/User.jpg';
+
 
   return (
     <div className="relative group bg-white dark:bg-slate-900 rounded-[2rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-slate-800 overflow-hidden transition-all duration-500 hover:-translate-y-1">
@@ -21,11 +22,13 @@ export const AgentCard: React.FC = () => {
         {/* Profile Image with Unique Shape */}
         <div className="relative mt-8 mb-6">
           <div className="w-32 h-32 rounded-3xl rotate-3 overflow-hidden border-4 border-white dark:border-slate-800 shadow-2xl transition-transform duration-500 group-hover:rotate-0 bg-slate-200">
-            <img 
-              src={agent.imageUrl} 
-              alt={agent.name} 
+            <img
+              src={imageUrl}
+              alt={agent.name}
               className="w-full h-full object-cover scale-110 transition-transform duration-700 group-hover:scale-100"
             />
+
+
           </div>
           {/* Verification / Top Agent Badge */}
           <div className="absolute -bottom-4 -right-4 bg-white dark:bg-slate-800 p-1.5 rounded-2xl shadow-lg border border-slate-100 dark:border-slate-700">
@@ -50,7 +53,7 @@ export const AgentCard: React.FC = () => {
             <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 text-sm bg-slate-50 dark:bg-slate-800/50 py-2 px-4 rounded-full inline-flex mx-auto border border-slate-100 dark:border-slate-800">
                     <svg className="w-4 h-4 text-brand-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
-                    <span className="font-medium">{agent.brokerage}</span>
+                    <span className="font-medium">{agent.company}</span>
                     <span className="text-slate-300 dark:text-slate-600">•</span>
                     <span>{agent.location}</span>
                 </div>

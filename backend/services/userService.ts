@@ -9,7 +9,6 @@ export interface UserDTO {
   company?: string;
   profilePhoto?: string; // ✅ ADD
 
-  brokerageName?: string;
   role: string;
   professionalRole?: string;
   status: string;
@@ -27,7 +26,7 @@ const mapDBUser = (u: DBUser): UserDTO => ({
   name: u.full_name,
   phone: u.phone_number,
   company: u.company,
-  brokerageName: u.brokerage_name,
+  profilePhoto: u.profile_photo, // ✅ ADD
   role: u.access_role,
   professionalRole: u.professional_role,
   status: u.status,
@@ -53,7 +52,6 @@ export const UserService = {
       full_name: payload.name,
       phone_number: payload.phone,
       company: payload.company,
-      brokerage_name: payload.brokerageName,
       access_role: payload.role,
       professional_role: payload.professionalRole,
       job_title: payload.title,
@@ -83,7 +81,6 @@ async update(id: string, payload: any): Promise<UserDTO> {
     full_name: payload.name,
     phone_number: payload.phone,
     company: payload.company,
-    brokerage_name: payload.brokerageName,
     access_role: payload.role,
     professional_role: payload.professionalRole,
     status: payload.status,

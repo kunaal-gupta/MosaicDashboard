@@ -93,7 +93,7 @@ export interface SalesItem {
 export interface AgentProfile {
   name: string;
   title: string;
-  brokerage: string;
+  company: string;
   location: string;
   phone: string;
   email: string;
@@ -136,7 +136,6 @@ export interface User {
   professionalRole?: 'Agent' | 'Broker' | 'Builder / Developer';
   title?: string;
   location?: string;
-  brokerageName?: string;
   licenseNumber?: string;
   licenseExpiry?: string | null;
   profilePhoto?: string | File | null;

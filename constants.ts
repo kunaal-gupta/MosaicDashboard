@@ -1,19 +1,19 @@
 
-import { AgentProfile, Community, InventoryItem, SalesItem } from './types';
+import { AgentProfile } from './types';
 // @ts-ignore
-import logo from "@/assets/George.jpg";
+import fallbackAgentImg from "@/assets/User.jpg";
 
-
-export const AGENT_DATA: AgentProfile = {
-  name: "George Fahmy",
-  title: "Broker, Team Lead - New Homes Division",
-  brokerage: "Realty Group",
+export const AGENT_DATA = {
+  name: "Agent",
+  title: "Licensed Realtor",
+  company: "No Company (Indenpendent)",
   location: "Edmonton, AB",
-  phone: "587-905-0600",
-  email: "newhomes@mozaicrealty.ca",
-  licenseNumber: "R123456",
-  imageUrl: logo
+  phone: "",
+  email: "",
+  licenseNumber: "",
+  imageUrl: fallbackAgentImg
 };
+
 
 export const COMMUNITIES = [
   { id: 'keswick', name: 'Keswick', lat: 53.4180, lng: -113.6350 },
@@ -45,33 +45,6 @@ export const COMMUNITIES = [
 
 ];
 
-
-export const SALES_DATA: Record<string, SalesItem[]> = {
-  cherot: [
-    { id: 's1', community: 'Cherot', address: '3617 5A Avenue', listPrice: '$649,900', soldPrice: '$620,000', dom: 267, beds: 4, baths: '3', sqft: 2087, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: 'Yes', denLevel: '' },
-    { id: 's2', community: 'Cherot', address: '460 29 Street', listPrice: '$499,900', soldPrice: '$490,000', dom: 49, beds: 3, baths: '2.1', sqft: 1642, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: 'Yes', denLevel: 'Main' },
-  ],
-  cambrian: [
-    { id: 's3', community: 'Cambrian', address: '112 29 Street', listPrice: '$769,000', soldPrice: '$745,000', dom: 54, beds: 4, baths: '4', sqft: 2241, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Fully Finished', separateEntrance: 'Yes', denLevel: '' },
-    { id: 's4', community: 'Cambrian', address: '131 61 Street', listPrice: '$449,900', soldPrice: '$445,000', dom: 36, beds: 3, baths: '2.1', sqft: 1431, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: '', denLevel: '' },
-  ],
-  keswick: [
-     { id: 's5', community: 'Keswick', address: '5155 1A Avenue', listPrice: '$484,900', soldPrice: '$470,000', dom: 67, beds: 3, baths: '2.1', sqft: 1622, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Partly Finished', separateEntrance: 'No', denLevel: 'Main' },
-  ]
-};
-
-// export const COMMUNITIES: Community[] = RAW_COMMUNITIES.map(c => {
-//   const sales = SALES_DATA[c.id] || [];
-//   const avgPriceValue = sales.length
-//     ? Math.round(sales.reduce((sum, item) => sum + (parseInt(item.soldPrice.replace(/[^0-9]/g, '')) || 0), 0) / sales.length)
-//     : 0;
-//
-//   return {
-//     ...c,
-//     soldCount: sales.length,
-//     avgSoldPrice: avgPriceValue ? `$${(avgPriceValue / 1000).toFixed(0)}k` : 'N/A',
-//   };
-// });
 
 export const TERMS_TEXT = [
   "All deposits must be made electronically (Due on condition day).",

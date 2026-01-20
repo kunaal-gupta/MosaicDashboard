@@ -131,12 +131,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ isOpen, onClose })
                                 onChange={(e) => setLocalConfig({...localConfig, agent: {...localConfig.agent, title: e.target.value}})}
                                 className="px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none"
                             />
-                             <input 
-                                type="text" placeholder="Brokerage"
-                                value={localConfig.agent.brokerage}
-                                onChange={(e) => setLocalConfig({...localConfig, agent: {...localConfig.agent, brokerage: e.target.value}})}
-                                className="px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none"
-                            />
+
                              <input 
                                 type="text" placeholder="Phone"
                                 value={localConfig.agent.phone}

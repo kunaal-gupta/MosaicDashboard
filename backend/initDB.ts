@@ -20,7 +20,6 @@ const initDb = async () => {
           phone_number      TEXT,
 
           company           TEXT,
-          brokerage_name    TEXT,
 
           access_role       TEXT        NOT NULL,
           professional_role TEXT,
@@ -28,7 +27,7 @@ const initDb = async () => {
 
           job_title         TEXT,
           location          TEXT,
-          license_number    TEXT        NOT NULL,
+          license_number    TEXT       ,
           license_expiry    DATE,
           profile_photo     TEXT,
           internal_notes    TEXT CHECK (char_length(internal_notes) <= 500),

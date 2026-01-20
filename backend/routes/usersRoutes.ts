@@ -10,6 +10,8 @@ router.get('/', async (_req, res) => {
   res.json(users);
 });
 
+
+
 /* CREATE USER */
 router.post('/', upload.single('profilePhoto'), async (req, res) => {
   try {

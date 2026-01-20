@@ -155,7 +155,6 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
         lastActive: '',
         phone: '',
         company: '',
-        brokerageName: '',
         licenseNumber: '',
         licenseExpiry: '',
         profilePhoto: '',
@@ -175,14 +174,12 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
         if (formData.phone && !/^\+?[\d\s-()]{10,}$/.test(formData.phone)) {
             newErrors.phone = "Invalid format (min 10 digits)";
         }
-        if (formData.professionalRole === 'Agent' || formData.professionalRole === 'Broker') {
-            if (!formData.licenseNumber?.trim()) {
-                newErrors.licenseNumber = "Required for Agents/Brokers";
-            }
-            if (!formData.brokerageName?.trim()) {
-                newErrors.brokerageName = "Brokerage Name is required";
-            }
-        }
+        // if (formData.professionalRole === 'Agent' || formData.professionalRole === 'Broker') {
+        //     // if (!formData.licenseNumber?.trim()) {
+        //     //     newErrors.licenseNumber = "Required for Agents/Brokers";
+        //     // }
+        //
+        // }
         if (formData.notes && formData.notes.length > 500) {
             newErrors.notes = "Max 500 characters";
         }
@@ -309,12 +306,10 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                             <InputField label="Location" value={formData.location || ''} onChange={v => setFormData({...formData, location: v})} placeholder="e.g. Edmonton, AB" />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
-                            <InputField label="Brokerage Name" value={formData.brokerageName || ''} onChange={v => setFormData({...formData, brokerageName: v})} error={errors.brokerageName} />
+                            <InputField label="License Expiry" type="date" value={formData.licenseExpiry || ''} onChange={v => setFormData({...formData, licenseExpiry: v})} />
                             <InputField label="License Number" value={formData.licenseNumber || ''} onChange={v => setFormData({...formData, licenseNumber: v})} error={errors.licenseNumber} placeholder={formData.professionalRole !== 'Builder / Developer' ? "Required" : "Optional"} />
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <InputField label="License Expiry" type="date" value={formData.licenseExpiry || ''} onChange={v => setFormData({...formData, licenseExpiry: v})} />
-                        </div>
+
                     </div>
 
                     <div>
@@ -457,7 +452,6 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
         const agentUpdate: Partial<AgentProfile> = {};
         if (field === 'name') agentUpdate.name = value;
         if (field === 'title') agentUpdate.title = value;
-        if (field === 'brokerageName') agentUpdate.brokerage = value;
         if (field === 'location') agentUpdate.location = value;
         if (field === 'phone') agentUpdate.phone = value;
         if (field === 'email') agentUpdate.email = value;
@@ -569,12 +563,12 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                     </div>
                     
                     <div className="grid grid-cols-2 gap-4">
-                        <InputField label="Brokerage Name" value={profileUser.brokerageName || ''} onChange={(v) => updateField('brokerageName', v)} />
                         <InputField label="License Number" value={profileUser.licenseNumber || ''} onChange={(v) => updateField('licenseNumber', v)} placeholder="Required" />
+                        <InputField label="License Expiry" type="date" value={profileUser.licenseExpiry || ''} onChange={(v) => updateField('licenseExpiry', v)} />
+
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
-                        <InputField label="License Expiry" type="date" value={profileUser.licenseExpiry || ''} onChange={(v) => updateField('licenseExpiry', v)} />
                     </div>
                 </div>
 
@@ -595,7 +589,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                 <h3 className="text-xl font-bold text-slate-900 dark:text-white">{localConfig.agent.name}</h3>
                 <p className="text-xs font-bold uppercase tracking-widest mt-1 mb-4" style={{ color: localConfig.primaryColor }}>{localConfig.agent.title}</p>
                 <div className="text-sm text-slate-500 space-y-1">
-                    <p>{localConfig.agent.brokerage}</p>
+                    <p>{localConfig.agent.company}</p>
                     <p>{localConfig.agent.location}</p>
                     {localConfig.agent.licenseNumber && <p className="text-xs text-slate-400 mt-2">Lic: {localConfig.agent.licenseNumber}</p>}
                 </div>
@@ -723,7 +717,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             const userAsAgent: AgentProfile = {
                 name: currentUser.name,
                 title: currentUser.title || currentUser.professionalRole || 'Agent',
-                brokerage: currentUser.brokerageName || currentUser.company || '',
+                company: currentUser.company || '',
                 location: currentUser.location || 'Edmonton, AB',
                 phone: currentUser.phone || '',
                 email: currentUser.email,

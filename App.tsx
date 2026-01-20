@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, {useState, useMemo, useEffect, useRef} from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { Header } from './components/Header';
 import { AgentCard } from './components/AgentCard';
@@ -104,22 +104,34 @@ const Dashboard: React.FC = () => {
 }, []);
 
 
-  useEffect(() => {
-    if (currentUser) {
-        updateConfig({
-            agent: {
-                name: currentUser.name,
-                title: currentUser.title || currentUser.professionalRole || 'Agent',
-                brokerage: currentUser.brokerageName || currentUser.company || '',
-                location: currentUser.location || 'Edmonton, AB',
-                phone: currentUser.phone || '',
-                email: currentUser.email,
-                imageUrl: currentUser.profilePhoto || AGENT_DATA.imageUrl,
-                licenseNumber: currentUser.licenseNumber
-            }
-        });
-    }
-  }, [currentUser]);
+    const agentSyncedRef = useRef(false);
+
+    useEffect(() => {
+      if (!currentUser || agentSyncedRef.current) return;
+
+      agentSyncedRef.current = true;
+
+      updateConfig({
+        agent: {
+          name: currentUser.name,
+          title:
+            currentUser.title ||
+            currentUser.professionalRole ||
+            "Licensed Realtor",
+          company: currentUser.company || "",
+          location: currentUser.location || "",
+          phone: currentUser.phone || "",
+          email: currentUser.email,
+          imageUrl: currentUser.profilePhoto
+            ? currentUser.profilePhoto.startsWith("http")
+              ? currentUser.profilePhoto
+              : `http://localhost:3001${currentUser.profilePhoto}`
+            : AGENT_DATA.imageUrl,
+          licenseNumber: currentUser.licenseNumber || ""
+        }
+      });
+    }, [currentUser]); // ✅ ONLY currentUser
+
 
   const handleLogout = () => {
       setCurrentUser(null);

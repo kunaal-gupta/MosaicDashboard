@@ -6,13 +6,25 @@ const buildFormData = (payload: any) => {
   const fd = new FormData();
 
   Object.entries(payload).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) {
-      fd.append(key, value as any);
+    if (value === undefined || value === null) return;
+
+    // 🚫 never send these
+    if (key === 'id' || key === 'imageUrl') return;
+
+    // ✅ only append File for profilePhoto
+    if (key === 'profilePhoto') {
+      if (value instanceof File) {
+        fd.append('profilePhoto', value);
+      }
+      return;
     }
+
+    fd.append(key, String(value));
   });
 
   return fd;
 };
+
 
 export const useUsers = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -38,31 +50,60 @@ export const useUsers = () => {
     fetchUsers();
   }, []);
 
-  const createUser = async (payload: User) => {
-    const res = await fetch(BASE_URL, {
-      method: 'POST',
-      body: buildFormData(payload),
-    });
+const createUser = async (payload: User) => {
+  const formData = new FormData();
 
-    const data = await res.json();
-    if (!res.ok) throw data;
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      if (value instanceof File) {
+        formData.append(key, value);
+      } else {
+        formData.append(key, String(value));
+      }
+    }
+  });
 
-    setUsers(prev => [data, ...prev]);
-    return data;
-  };
+  const res = await fetch(BASE_URL, {
+    method: 'POST',
+    body: formData, // ❌ NO headers
+  });
 
-  const updateUser = async (payload: User) => {
-    const res = await fetch(`${BASE_URL}/${payload.id}`, {
-      method: 'PUT',
-      body: buildFormData(payload),
-    });
+  const data = await res.json();
+  if (!res.ok) throw data;
 
-    const data = await res.json();
-    if (!res.ok) throw data;
+  setUsers(prev => [data, ...prev]);
+  return data;
+};
 
-    setUsers(prev => prev.map(u => (u.id === data.id ? data : u)));
-    return data;
-  };
+
+ const updateUser = async (payload: User) => {
+  const formData = new FormData();
+
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      if (value instanceof File) {
+        formData.append(key, value);
+      } else {
+        formData.append(key, String(value));
+      }
+    }
+  });
+
+  const res = await fetch(`${BASE_URL}/${payload.id}`, {
+    method: 'PUT',
+    body: formData,
+  });
+
+  const data = await res.json();
+  if (!res.ok) throw data;
+
+  setUsers(prev =>
+    prev.map(u => (u.id === data.id ? data : u))
+  );
+
+  return data;
+};
+
 
   return { users, loading, error, refetch: fetchUsers, createUser, updateUser };
 };

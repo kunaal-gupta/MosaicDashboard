@@ -1,5 +1,7 @@
 import dotenv from 'dotenv';
 dotenv.config();
+import path from 'path';
+
 
 import express from 'express';
 import cors from 'cors';
@@ -20,10 +22,10 @@ const startServer = async () => {
     app.use(cors({
       origin: 'http://localhost:3000',
       methods: ['GET', 'POST', 'PUT', 'DELETE'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
     }));
 
     app.use(express.json());
+    app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
     app.use('/api/auth', authRoutes);
     app.use('/api/inventory', inventoryRoutes);

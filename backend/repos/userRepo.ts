@@ -6,7 +6,6 @@ export interface DBUser {
   full_name: string;
   phone_number?: string;
   company?: string;
-  brokerage_name?: string;
   access_role: string;
   professional_role?: string;
   status: string;
@@ -42,10 +41,9 @@ export const UserRepo = {
       `
       INSERT INTO users (
         email, full_name, phone_number,
-        company, brokerage_name, access_role, professional_role,
+        company, access_role, professional_role,
         status, job_title, location, license_number,
-        license_expiry, internal_notes
-      )
+        license_expiry, internal_notes, profile_photo)
       VALUES (
         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
       )
@@ -56,7 +54,6 @@ export const UserRepo = {
         data.full_name,
         data.phone_number,
         data.company,
-        data.brokerage_name,
         data.access_role,
         data.professional_role,
         data.status ?? 'Active',
@@ -65,6 +62,8 @@ export const UserRepo = {
         data.license_number,
         data.license_expiry,
         data.internal_notes,
+        data.profile_photo, // ✅ ADD
+
       ]
     );
 
@@ -75,28 +74,28 @@ export const UserRepo = {
     const { rows } = await pool.query(
       `
       UPDATE users
-      SET
-        full_name = $1,
-        phone_number = $2,
-        company = $3,
-        brokerage_name = $4,
-        access_role = $5,
-        professional_role = $6,
-        status = $7,
-        job_title = $8,
-        location = $9,
-        license_number = $10,
-        license_expiry = $11,
-        internal_notes = $12,
-        updated_at = now()
-      WHERE userid = $13
-      RETURNING *
+        SET
+          full_name = $1,
+          phone_number = $2,
+          company = $3,
+          access_role = $4,
+          professional_role = $5,
+          status = $6,
+          job_title = $7,
+          location = $8,
+          license_number = $9,
+          license_expiry = $10,
+          internal_notes = $11,
+          profile_photo = COALESCE($12, profile_photo),
+          updated_at = now()
+        WHERE userid = $13
+        RETURNING *
+
       `,
       [
         data.full_name,
         data.phone_number,
         data.company,
-        data.brokerage_name,
         data.access_role,
         data.professional_role,
         data.status,
@@ -105,6 +104,8 @@ export const UserRepo = {
         data.license_number,
         data.license_expiry,
         data.internal_notes,
+        data.profile_photo ?? null, // ✅ ADD
+
         userid,
       ]
     );
@@ -120,18 +121,4 @@ export const UserRepo = {
     }
 
 
-};
-
-export const getUserByEmail = async (email: string) => {
-  const { rows } = await pool.query(
-    `
-    SELECT *
-    FROM users
-    WHERE LOWER(email) = LOWER($1)
-    LIMIT 1
-    `,
-    [email]
-  );
-
-  return rows[0] ?? null;
 };

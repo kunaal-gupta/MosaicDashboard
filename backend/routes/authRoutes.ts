@@ -113,7 +113,6 @@ router.post('/verify-otp', async (req, res) => {
       role: user.access_role,
       location: user.location,
       company: user.company,
-      brokerageName: user.brokerage_name,
       licenseNumber: user.license_number,
       profilePhoto: user.profile_photo,
     },
@@ -139,7 +138,6 @@ router.get('/me', async (req, res) => {
       role: user.access_role,
       location: user.location,
       company: user.company,
-      brokerageName: user.brokerage_name,
       licenseNumber: user.license_number,
       profilePhoto: user.profile_photo,
     });
