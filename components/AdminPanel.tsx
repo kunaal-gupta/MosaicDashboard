@@ -147,7 +147,6 @@ const InputField = ({ label, value, onChange, placeholder = '', type = 'text', e
 const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, partners: Partner[], onClose: () => void, onSave: (u: User) => void }) => {
     const [formData, setFormData] = useState<Omit<User, 'id'>>(user ?? {
         username: '',
-        password: '',
         name: '',
         email: '',
         role: 'Agent',
@@ -172,9 +171,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!formData.email.trim()) newErrors.email = "Required";
         else if (!emailRegex.test(formData.email)) newErrors.email = "Invalid format";
-        if (!user && !formData.password?.trim()) {
-            newErrors.password = "Required for new users";
-        }
+
         if (formData.phone && !/^\+?[\d\s-()]{10,}$/.test(formData.phone)) {
             newErrors.phone = "Invalid format (min 10 digits)";
         }
@@ -259,16 +256,6 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         </div>
                     </div>
 
-                    <div>
-                        <InputField 
-                            label="Password" 
-                            type="text" 
-                            value={formData.password || ''} 
-                            onChange={v => setFormData({...formData, password: v})} 
-                            error={errors.password}
-                            placeholder={user ? "Leave blank to keep unchanged" : "Set login password"} 
-                        />
-                    </div>
 
                     <div className="grid grid-cols-2 gap-4">
                         <InputField label="Phone Number" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} error={errors.phone} />
@@ -516,11 +503,6 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                         <InputField label="Email Address (Login Username)" value={profileUser.email} onChange={(v) => updateField('email', v)} />
                     </div>
                 </div>
-                
-                {/* Password */}
-                <div>
-                    <InputField label="Password" type="text" value={profileUser.password || ''} onChange={(v) => updateField('password', v)} placeholder="Set login password" />
-                </div>
 
                 {/* Phone & Company */}
                 <div className="grid grid-cols-2 gap-4">
@@ -663,7 +645,6 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
             <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-700 space-y-8 shadow-sm">
                 <div className="flex items-center gap-6 pb-8 border-b border-slate-100 dark:border-slate-800"><div className="relative group w-24 h-24 flex-shrink-0"><label className="block w-full h-full rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 relative cursor-pointer group hover:border-emerald-500 transition-colors">{formData.profilePhoto ? <img src={formData.profilePhoto} alt="Profile" className="w-full h-full object-cover" /> : <div className="flex flex-col items-center justify-center h-full text-slate-400"><span className="text-[9px] font-bold uppercase">Upload</span></div>}<div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><span className="text-white text-xs font-bold">Change</span></div><input type="file" className="hidden" accept="image/*" onChange={handlePhotoUpload} /></label></div><div><h4 className="font-bold text-slate-900 dark:text-white text-lg">{formData.name}</h4><p className="text-sm text-slate-500">{formData.email}</p><p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-1 uppercase tracking-wide">{formData.role}</p></div></div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6"><InputField label="Full Name" value={formData.name} onChange={v => setFormData({...formData, name: v})} /><InputField label="Phone Number" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} /><InputField label="Company" value={formData.company || ''} onChange={v => setFormData({...formData, company: v})} /><div className="opacity-50 pointer-events-none"><InputField label="Email (Username) - Contact Admin to Change" value={formData.email} onChange={() => {}} /></div></div>
-                <div className="pt-6 border-t border-slate-100 dark:border-slate-800"><h4 className="text-sm font-bold text-slate-900 dark:text-white mb-4">Security</h4><div className="grid grid-cols-1 md:grid-cols-2 gap-6"><InputField label="New Password" type="password" value={formData.password || ''} onChange={v => setFormData({...formData, password: v})} placeholder="Leave blank to keep current" /></div></div>
                 <div className="flex justify-end pt-4"><button onClick={handleSave} className="px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all">Update Profile</button></div>
             </div>
         </div>
@@ -800,7 +781,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
     // --- CRUD Handlers ---
 
-    const handleSaveUser = async (u: User & { password?: string }) => {
+    const handleSaveUser = async (u: User ) => {
       try {
         if (editingUser) {
           await updateUser(u);

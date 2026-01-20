@@ -167,7 +167,7 @@ const Dashboard: React.FC = () => {
   };
 
   const mainStats = useMemo(() => {
-            const allSales: SalesItem[] = Object.values(analyticsData).flat();
+      const allSales: SalesItem[] = Object.values(analyticsData).flat();
 
           const soldPrices = allSales
             .map(s => Number(s.soldPrice))

@@ -47,11 +47,9 @@ export const UserService = {
 
   async create(payload: any): Promise<UserDTO> {
   try {
-    const passwordHash = await bcrypt.hash(payload.password, 10);
 
     const user = await UserRepo.create({
       email: payload.email,
-      password_hash: passwordHash,
       full_name: payload.name,
       phone_number: payload.phone,
       company: payload.company,

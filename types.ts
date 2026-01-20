@@ -125,7 +125,6 @@ export interface BrandConfig {
 export interface User {
   id: string;
   username: string;
-  password?: string;
   partnerId?: string;
   name: string;
   email: string;

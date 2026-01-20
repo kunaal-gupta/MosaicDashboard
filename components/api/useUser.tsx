@@ -38,7 +38,7 @@ export const useUsers = () => {
     fetchUsers();
   }, []);
 
-  const createUser = async (payload: User & { password: string }) => {
+  const createUser = async (payload: User) => {
     const res = await fetch(BASE_URL, {
       method: 'POST',
       body: buildFormData(payload),

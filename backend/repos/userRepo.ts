@@ -3,7 +3,6 @@ import { pool } from '../db.js';
 export interface DBUser {
   userid: string;
   email: string;
-  password_hash: string;
   full_name: string;
   phone_number?: string;
   company?: string;
@@ -42,19 +41,18 @@ export const UserRepo = {
     const { rows } = await pool.query(
       `
       INSERT INTO users (
-        email, password_hash, full_name, phone_number,
+        email, full_name, phone_number,
         company, brokerage_name, access_role, professional_role,
         status, job_title, location, license_number,
         license_expiry, internal_notes
       )
       VALUES (
-        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
       )
       RETURNING *
       `,
       [
         data.email,
-        data.password_hash,
         data.full_name,
         data.phone_number,
         data.company,

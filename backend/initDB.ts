@@ -12,10 +12,9 @@ const initDb = async () => {
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.users
       (
-          userid            UUID PRIMARY KEY     DEFAULT gen_random_uuid(),
+          userid            TEXT PRIMARY KEY,
 
           email             TEXT UNIQUE NOT NULL,
-          password_hash     TEXT        NOT NULL,
 
           full_name         TEXT        NOT NULL,
           phone_number      TEXT,
@@ -41,21 +40,17 @@ const initDb = async () => {
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.agencies (
-        agency_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    
+        agency_id TEXT PRIMARY KEY,
+
         company_name TEXT NOT NULL,
         website TEXT,
         company_phone TEXT,
-    
+
         custom_domain TEXT UNIQUE,
-    
-        poc_user_id UUID
-          REFERENCES public.users(userid)
-          ON DELETE SET NULL,
-    
+
         status TEXT DEFAULT 'Live',
         internal_notes TEXT,
-    
+
         created_at TIMESTAMP DEFAULT now()
       );
     `);
