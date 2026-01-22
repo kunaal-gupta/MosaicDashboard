@@ -339,13 +339,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   };
 
 
-  useEffect(() => {
-  if (inventoryData) {
-    setIsLoading(false);
-  }
-}, [inventoryData]);
-
-
   // --- Data Preparation ---
   const allInventory: ExtendedInventoryItem[] = useMemo(() => {
       const items: ExtendedInventoryItem[] = [];
@@ -367,6 +360,14 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       });
   return items;
 }, [inventoryData]);
+
+    useEffect(() => {
+      // when analytics data is processed into sales records
+      if (allInventory.length > 0 || Object.keys(inventoryData).length > 0) {
+        setIsLoading(false);
+      }
+    }, [allInventory, inventoryData]);
+
 
   const getMonthsToPossession = (possession: string): number | null => {
       const p = possession.toLowerCase();
@@ -619,18 +620,27 @@ useEffect(() => {
   return (
     <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in relative">
         {isLoading && (
-          <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white dark:bg-slate-950">
-            <div className="flex flex-col items-center gap-4">
-              {/* Spinner */}
-              <div className="w-12 h-12 border-4 border-slate-200 dark:border-slate-700 border-t-emerald-500 rounded-full animate-spin" />
+              <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/90 dark:bg-slate-950/90 backdrop-blur">
+                <div className="flex flex-col items-center gap-6 animate-fade-in">
 
-              {/* Text */}
-              <p className="text-sm font-semibold text-slate-600 dark:text-slate-400 tracking-wide">
-                Loading inventory…
-              </p>
-            </div>
-          </div>
-        )}
+                  {/* Pulsing Ring */}
+                  <div className="relative">
+                    <div className="w-16 h-16 rounded-full border-4 border-pink-200 animate-ping absolute inset-0" />
+                    <div className="w-16 h-16 rounded-full border-4 border-pink-500 border-t-transparent animate-spin relative" />
+                  </div>
+
+                  {/* Text */}
+                  <div className="text-center">
+                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300 tracking-wide">
+                      Loading your Inventory
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      Analyzing available records…
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
 
 
         {/* LEFT PANEL: Results List Only */}
