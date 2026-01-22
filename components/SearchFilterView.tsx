@@ -297,7 +297,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
   const drawnItemsRef = useRef<any>(null);
-  const markersRef = useRef<any[]>([]);
 
   // --- UI State ---
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -316,7 +315,9 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [landscapedFilter, setLandscapedFilter] = useState<string>('Any');
   const [garageFilter, setGarageFilter] = useState<string>('Any');
   const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
-const { inventoryData } = useInventoryData();
+  const { inventoryData } = useInventoryData();
+
+  const [isLoading, setIsLoading] = useState(true);
 
 
   // --- Reset Function ---
@@ -337,6 +338,14 @@ const { inventoryData } = useInventoryData();
     drawnItemsRef.current?.clearLayers();
   };
 
+
+  useEffect(() => {
+  if (inventoryData) {
+    setIsLoading(false);
+  }
+}, [inventoryData]);
+
+
   // --- Data Preparation ---
   const allInventory: ExtendedInventoryItem[] = useMemo(() => {
       const items: ExtendedInventoryItem[] = [];
@@ -345,14 +354,14 @@ const { inventoryData } = useInventoryData();
         const commInventory: InventoryItem[] = inventoryData[comm.name] ?? [];
 
         commInventory.forEach(item => {
-          const latOffset = (Math.random() - 0.5) * 0.02;
-          const lngOffset = (Math.random() - 0.5) * 0.02;
+            const hash = parseInt(item.id.replace(/\D/g, '').slice(-4) || '0');
+            const jitter = (hash % 100) / 10000;
 
           items.push({
             ...item,
             communityId: comm.id,
-            lat: comm.lat + latOffset,
-            lng: comm.lng + lngOffset
+            lat: comm.lat + jitter,
+            lng: comm.lng + jitter
           });
         });
       });
@@ -513,52 +522,55 @@ const { inventoryData } = useInventoryData();
     return () => { resizeObserver.disconnect(); map.remove(); };
   }, []);
 
-  useEffect(() => {
-    if (!mapInstance) return;
-    // Forced Light Mode Tile URL
-    const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-    mapInstance.eachLayer((layer: any) => { if (layer instanceof L.TileLayer) mapInstance.removeLayer(layer); });
-    L.tileLayer(tileUrl, { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(mapInstance);
-    setTimeout(() => { mapInstance.invalidateSize(); }, 200);
-  }, [mapInstance]); // Removed isDarkMode dependency to prevent switching
+const markerMapRef = useRef<Map<string, any>>(new Map());
 
-  useEffect(() => {
-    if (!mapInstance) return;
-    markersRef.current.forEach(m => m.remove());
-    markersRef.current = [];
-    filteredInventory.forEach(item => {
+useEffect(() => {
+  if (!mapInstance) return;
+
+  const visibleIds = new Set(filteredInventory.map(i => i.id));
+
+  markerMapRef.current.forEach((marker, id) => {
+    marker.setOpacity(visibleIds.has(id) ? 1 : 0);
+  });
+}, [filteredInventory, mapInstance]);
+
+
+useEffect(() => {
+  if (!mapInstance) return;
+
+  allInventory.forEach(item => {
+    if (markerMapRef.current.has(item.id)) return;
+
     const color =
       item.status === 'Active'
         ? '#10b981'
         : item.status === 'Pending'
         ? '#f59e0b'
-        : '#64748b'; // default / fallback
+        : '#64748b';
 
+    const icon = L.divIcon({
+      className: 'custom-dot-marker',
+      html: `
+        <div style="
+          background-color:${color};
+          width:14px;
+          height:14px;
+          border-radius:50%;
+          border:2px solid white;
+          box-shadow:0 2px 5px rgba(0,0,0,0.3);
+        "></div>
+      `,
+      iconSize: [14, 14],
+      iconAnchor: [7, 7],
+    });
 
+    const marker = L.marker([item.lat, item.lng], { icon })
+      .bindPopup(/* popup html */)
+      .addTo(mapInstance);
 
-            const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
-            const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
-            const popupContent = `
-                <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden min-w-[200px]">
-                    <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4>
-                    <p class="text-xs text-slate-300 font-medium"> ${item.buildingType}</p> 
-                        <div class="flex items-center gap-3 text-sm text-slate-200 mt-1">
-                          <span class="flex items-center gap-1">🛏 ${item.beds ?? "—"}</span>
-                          <span class="flex items-center gap-1">🛁 ${item.baths ?? "—"}</span>
-                          <span class="flex items-center gap-1">📐 ${item.size ? Math.round(item.size) : "—"} sqft</span>
-                        </div>
-                    </div>
-                    <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2">
-                        <span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Active' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span>
-                        <span class="font-bold text-slate-900 dark:text-white">${formatPrice(item.listPrice)}</span></div>
-                        <button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Property</button></div>
-                </div>`;
-            const marker = L.marker([item.lat, item.lng], { icon })
-                .bindPopup(popupContent, { closeButton: false, offset: L.point(0, -5), className: isDarkMode ? 'dark-popup' : 'light-popup' })
-                .addTo(mapInstance);
-            markersRef.current.push(marker);
-        });
-      }, [filteredInventory, isDarkMode, onSelectCommunity, mapInstance]);
+    markerMapRef.current.set(item.id, marker);
+  });
+}, [mapInstance, allInventory, isDarkMode]);
 
   // --- Render Helpers ---
   const toggleType = (type: string) => {
@@ -606,7 +618,23 @@ const { inventoryData } = useInventoryData();
 
   return (
     <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in relative">
+        {isLoading && (
+          <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white dark:bg-slate-950">
+            <div className="flex flex-col items-center gap-4">
+              {/* Spinner */}
+              <div className="w-12 h-12 border-4 border-slate-200 dark:border-slate-700 border-t-emerald-500 rounded-full animate-spin" />
+
+              {/* Text */}
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-400 tracking-wide">
+                Loading inventory…
+              </p>
+            </div>
+          </div>
+        )}
+
+
         {/* LEFT PANEL: Results List Only */}
+
         <div className="w-full lg:w-[420px] flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10">
             {/* Header */}
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900 sticky top-0 z-20">

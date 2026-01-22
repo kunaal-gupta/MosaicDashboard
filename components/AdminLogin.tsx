@@ -59,11 +59,11 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
     };
 
   return (
-    <div className="fixed inset-0 z-[5000] bg-white flex overflow-hidden">
+    <div className="fixed inset-0 z-[5000] bg-black flex overflow-hidden">
       <div className="w-full h-full flex flex-col lg:flex-row">
 
         {/* ================= LEFT BRAND PANEL (70%) ================= */}
-        <div className="hidden lg:flex lg:w-[60%] flex-col items-center justify-center relative bg-white overflow-hidden border-r border-slate-100">
+        <div className="hidden lg:flex lg:w-[50%] flex-col items-center justify-center relative bg-black overflow-hidden border-r border-white/5">
           {/* Professional Background Elements */}
           <div className="absolute inset-0 opacity-[0.03] pointer-events-none"
                style={{ backgroundImage: 'radial-gradient(circle, #000 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
@@ -86,7 +86,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
         </div>
 
         {/* ================= RIGHT LOGIN PANEL (30%) ================= */}
-        <div className="w-full lg:w-[40%] flex flex-col items-center justify-center p-8 md:p-12 bg-white relative">
+        <div className="w-full lg:w-[50%] flex flex-col items-center justify-center p-8 md:p-12 bg-black relative">
 
           <div className="w-full max-w-[360px] animate-slide-up">
             {/* Form Header */}
@@ -94,11 +94,11 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
               <div className="flex items-center gap-3 mb-4">
 
                 <div className="h-8 w-px bg-slate-200"></div>
-                <h2 className="text-3xl font-serif font-black text-slate-900 tracking-tight leading-none">
+                <h2 className="text-3xl font-serif font-black text-white tracking-tight leading-none">
                   Welcome Back!
                 </h2>
               </div>
-              <p className="text-slate-500 font-medium text-sm">
+                <p className="text-slate-400 font-medium text-sm">
                 Enter secure credentials to access your analytics dashboard.
               </p>
             </div>
@@ -186,10 +186,25 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
               )}
 
               {/* SUBMIT */}
-              <button
-                type="submit"
-                className="w-full bg-slate-900 text-white font-black py-4 rounded-2xl shadow-2xl shadow-slate-900/10 hover:bg-black hover:-translate-y-0.5 active:scale-95 transition-all text-lg tracking-tight"
-              >
+            <button
+              type="submit"
+              className="
+                w-full
+                bg-white
+                text-black
+                font-black
+                py-4
+                rounded-2xl
+                shadow-2xl shadow-black/30
+                hover:bg-slate-200
+                hover:-translate-y-0.5
+                active:scale-95
+                transition-all
+                text-lg
+                tracking-tight
+              "
+            >
+
                 {step === 'EMAIL' ? 'Send Login Code' : 'Verify & Sign In'}
               </button>
             </form>

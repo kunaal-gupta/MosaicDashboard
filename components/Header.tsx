@@ -53,9 +53,9 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               )}
               <div>
-                <span className="block font-serif font-bold text-2xl tracking-tight text-slate-900 dark:text-white leading-none">
-                  {config.companyName.toUpperCase()}
-                </span>
+                {/*<span className="block font-serif font-bold text-2xl tracking-tight text-slate-900 dark:text-white leading-none">*/}
+                {/*  {config.companyName.toUpperCase()}*/}
+                {/*</span>*/}
                 <span className="block text-[10px] uppercase tracking-[0.25em] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
                 </span>
               </div>
@@ -68,7 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button onClick={() => onNavigate && onNavigate('HOME')} className="px-4 py-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-brand-primary dark:hover:text-white transition-all">Home</button>
                 <button onClick={() => onNavigate && onNavigate('SEARCH')} className="px-4 py-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-brand-primary dark:hover:text-white transition-all flex items-center gap-2">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                    {currentDashboard === 'SALES' ? 'Market Search' : 'Inventory Search'}
+                    {currentDashboard === 'SALES' ? 'Map Search' : 'Map Search'}
                 </button>
                 </nav>
             )}

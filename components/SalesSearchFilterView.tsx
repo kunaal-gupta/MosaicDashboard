@@ -4,6 +4,18 @@ import {Community, InventoryItem, SalesItem} from '../types';
 import {Bath, BedDouble, Ruler} from "lucide-react";
 import { useInventoryData } from "@/components/api/useData";
 
+const BedIcon = () => (
+  <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
+
+const BathIcon = () => (
+  <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
+
+const AreaIcon = () => (
+  <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
+);
+
 
 declare const L: any;
 
@@ -140,8 +152,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const drawnItemsRef = useRef<any>(null);
 
     // --- Filter States ---
-    const [priceRange, setPriceRange] = useState<[number, number]>([300000, 1000000]);
-    const [sqftRange, setSqftRange] = useState<[number, number]>([500, 4000]);
+    const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000000]);
+    const [sqftRange, setSqftRange] = useState<[number, number]>([0, 4000]);
     const [minBeds, setMinBeds] = useState(0);
     const [minBaths, setMinBaths] = useState(0);
     const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
@@ -149,9 +161,10 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 
     const { analyticsData } = useInventoryData();
+    const [isLoading, setIsLoading] = useState(true);
 
-const allSales: ExtendedSalesItem[] = useMemo(() => {
-  const items: ExtendedSalesItem[] = [];
+    const allSales: ExtendedSalesItem[] = useMemo(() => {
+    const items: ExtendedSalesItem[] = [];
 
   Object.entries(analyticsData).forEach(
     ([communityName, records]: [string, InventoryItem[]]) => {
@@ -162,9 +175,8 @@ const allSales: ExtendedSalesItem[] = useMemo(() => {
       records
         .filter(r => r.status === 'Sold' && typeof r.soldPrice === 'number')
         .forEach((r) => {
-          const latOffset = (Math.random() - 0.5) * 0.01;
-          const lngOffset = (Math.random() - 0.5) * 0.01;
-
+            const hash = parseInt(r.id.replace(/\D/g, '').slice(-3) || '0');
+            const offset = (hash % 100) / 10000;
           items.push({
               basement: "", denLevel: "", dom: 0, style: "",
               id: r.id,
@@ -183,9 +195,8 @@ const allSales: ExtendedSalesItem[] = useMemo(() => {
               : "—",
 
             soldPrice: `$${r.soldPrice!.toLocaleString()}`,
-
-            lat: community.lat + latOffset,
-            lng: community.lng + lngOffset
+            lat: community.lat + offset,
+            lng: community.lng + offset
           });
         });
     }
@@ -224,10 +235,17 @@ const allSales: ExtendedSalesItem[] = useMemo(() => {
         });
     }, [searchTerm, allSales, priceRange, sqftRange, minBeds, minBaths, selectedTypes, separateEntranceFilter, searchArea]);
 
+    useEffect(() => {
+  // when analytics data is processed into sales records
+  if (allSales.length > 0 || Object.keys(analyticsData).length > 0) {
+    setIsLoading(false);
+  }
+}, [allSales, analyticsData]);
+
     const resetFilters = () => {
         setSearchTerm('');
-        setPriceRange([300000, 1200000]);
-        setSqftRange([500, 4000]);
+        setPriceRange([0, 1200000]);
+        setSqftRange([0, 4000]);
         setMinBeds(0);
         setMinBaths(0);
         setSelectedTypes([]);
@@ -261,9 +279,9 @@ const allSales: ExtendedSalesItem[] = useMemo(() => {
             <div className="flex items-center gap-2">
                 <div className="w-10 h-10 flex-shrink-0 flex items-center justify-center bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm"><Icon className="w-6 h-6" accentClass="text-pink-400" /></div>
                 <div className="flex-grow flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden p-1">
-                    <button onClick={() => onChange(Math.max(0, value - 1))} className="w-8 h-8 flex items-center justify-center bg-white dark:bg-slate-700 rounded text-slate-500 hover:text-pink-600">-</button>
+                    <button onClick={() => onChange(Math.max(0, value - 1))} className="w-8 h-8 flex items-center justify-center bg-white roundeddark:bg-slate-700 hover:text-pink-600 font-black transition leading-none text-lg">-</button>
                     <div className="flex-1 flex items-center justify-center font-bold text-sm text-slate-800 dark:text-white">{value === 0 ? 'Any' : `${value}+`}</div>
-                    <button onClick={() => onChange(value + 1)} className="w-8 h-8 flex items-center justify-center bg-white dark:bg-slate-700 rounded text-slate-500 hover:text-pink-600">+</button>
+                    <button onClick={() => onChange(value + 1)} className="w-8 h-8 flex items-center justify-center bg-white roundeddark:bg-slate-700 hover:text-pink-600 font-black transition leading-none text-lg">+</button>
                 </div>
             </div>
         </div>
@@ -325,34 +343,64 @@ const allSales: ExtendedSalesItem[] = useMemo(() => {
         return () => { resizeObserver.disconnect(); map.remove(); };
     }, []);
 
-    useEffect(() => {
-        if (!mapInstance) return;
-        markersRef.current.forEach(m => m.remove());
-        markersRef.current = [];
+    const markerMapRef = useRef<Map<string, any>>(new Map());
 
-        filtered.forEach(item => {
-            const markerHtml = `<div style="background-color: #ec4899; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
-            const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
-            const popupContent = `
-                <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden min-w-[200px]">
-                    <div class="bg-slate-900 text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-[10px] text-pink-400 font-bold uppercase tracking-wider">SOLD RECORD</p></div>
-                    <div class="p-3 bg-white dark:bg-slate-800">
-                        <div class="flex justify-between items-center mb-2">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${item.community}</span>
-                            <span class="font-bold text-slate-900 dark:text-white">${item.soldPrice}</span>
-                        </div>
-                        <button onclick="window.selectSalesProperty('${item.communityId}', '${item.id}')" class="w-full bg-pink-600 hover:bg-pink-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Intelligence</button>
-                    </div>
-                </div>`;
-            const marker = L.marker([item.lat, item.lng], { icon })
-                .bindPopup(popupContent, { closeButton: false, offset: L.point(0, -5) })
-                .addTo(mapInstance);
-            markersRef.current.push(marker);
+    useEffect(() => {
+      if (!mapInstance) return;
+
+      allSales.forEach(item => {
+        if (markerMapRef.current.has(item.id)) return;
+
+        const icon = L.divIcon({
+          className: 'custom-dot-marker',
+          html: `<div style="background:#ec4899;width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 2px 5px rgba(0,0,0,0.3);"></div>`,
+          iconSize: [14, 14],
+          iconAnchor: [7, 7],
         });
-    }, [filtered, mapInstance]);
+
+        const marker = L.marker([item.lat, item.lng], { icon })
+          .bindPopup(/* same popup HTML */)
+          .addTo(mapInstance);
+
+        markerMapRef.current.set(item.id, marker);
+      });
+    }, [mapInstance, allSales]);
+
+    useEffect(() => {
+      const visibleIds = new Set(filtered.map(i => i.id));
+
+      markerMapRef.current.forEach((marker, id) => {
+        marker.setOpacity(visibleIds.has(id) ? 1 : 0);
+      });
+    }, [filtered]);
 
     return (
         <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in relative">
+
+            {isLoading && (
+              <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/90 dark:bg-slate-950/90 backdrop-blur">
+                <div className="flex flex-col items-center gap-6 animate-fade-in">
+
+                  {/* Pulsing Ring */}
+                  <div className="relative">
+                    <div className="w-16 h-16 rounded-full border-4 border-pink-200 animate-ping absolute inset-0" />
+                    <div className="w-16 h-16 rounded-full border-4 border-pink-500 border-t-transparent animate-spin relative" />
+                  </div>
+
+                  {/* Text */}
+                  <div className="text-center">
+                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300 tracking-wide">
+                      Loading Market Intelligence
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      Analyzing sold records…
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+
             <div className="w-full lg:w-[420px] flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10">
                 <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900 sticky top-0 z-20">
                      <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Sold Records</h2>
@@ -477,12 +525,12 @@ const allSales: ExtendedSalesItem[] = useMemo(() => {
                                 </div>
                                 <div className="space-y-8">
                                     <div className="space-y-6">
-                                        <div><label className={SECTION_LABEL_CLASS}>Sold Price Range</label><DualRangeSlider min={300000} max={1200000} value={priceRange} onChange={setPriceRange} formatLabel={(v) => `$${(v/1000).toFixed(0)}k`} /></div>
-                                        <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeSlider min={500} max={4000} value={sqftRange} onChange={setSqftRange} formatLabel={(v) => `${v} sf`} /></div>
+                                        <div><label className={SECTION_LABEL_CLASS}>Sold Price Range</label><DualRangeSlider min={0} max={1200000} value={priceRange} onChange={setPriceRange} formatLabel={(v) => `$${(v/1000).toFixed(0)}k`} /></div>
+                                        <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeSlider min={0} max={4000} value={sqftRange} onChange={setSqftRange} formatLabel={(v) => `${v} SqFt`} /></div>
                                     </div>
                                     <div className="space-y-4">
-                                        {renderCounter("Bedrooms", minBeds, setMinBeds, IconBedLarge)}
-                                        {renderCounter("Bathrooms", minBaths, setMinBaths, IconBathLarge)}
+                                        {renderCounter("Bedrooms", minBeds, setMinBeds, BedIcon)}
+                                        {renderCounter("Bathrooms", minBaths, setMinBaths, BathIcon)}
                                     </div>
                                 </div>
                             </div>
