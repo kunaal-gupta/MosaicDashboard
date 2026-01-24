@@ -1,10 +1,11 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db.js';
-import { generateOTP, hashOTP } from '../util/otp.js';
+import { hashOTP, generateOTP } from '../util/otp.js';
 import { sendOTPEmail } from '../services/emailService.js';
-import {verifyToken} from "@/backend/util/jwt.ts";
-import { UserRepo } from '@/backend/repos/userRepo.ts';
+import { verifyToken } from '../util/jwt.js';
+import { UserRepo } from '../repos/userRepo.js';
+
 const router = express.Router();
 
 /* REQUEST OTP */

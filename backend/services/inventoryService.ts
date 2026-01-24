@@ -1,10 +1,12 @@
-import { fetchActiveInventory } from '../repos/inventoryRepo.ts';
+import { fetchActiveInventory } from '../repos/inventoryRepo.js';
 
 export const getInventoryGroupedByCommunity = async () => {
   const rows = await fetchActiveInventory();
-  return rows.reduce<Record<string, any[]>>((acc, item) => {
+return rows.reduce<Record<string, any[]>>(
+  (acc: Record<string, any[]>, item: any) => {
     if (!acc[item.community]) acc[item.community] = [];
-    acc[item.community].push(item);
+        acc[item.community] ??= [];
+        acc[item.community].push(item);
     return acc;
   }, {});
 };

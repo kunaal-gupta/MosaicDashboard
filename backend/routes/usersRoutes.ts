@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { upload } from '../middleware/upload';
-import { UserService } from '../services/userService';
+import { upload } from '../middleware/upload.js';
+import { UserService } from '../services/userService.js';
+
 
 const router = Router();
 
@@ -43,7 +44,8 @@ router.put('/:id', upload.single('profilePhoto'), async (req, res) => {
       ? `/uploads/users/${req.file.filename}`
       : undefined;
 
-    const user = await UserService.update(req.params.id, {
+    const user = await UserService.update(String(req.params.id), {
+
       ...req.body,
       profilePhoto: profilePhotoUrl,
     });

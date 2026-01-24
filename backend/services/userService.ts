@@ -1,5 +1,5 @@
-import bcrypt from 'bcrypt';
-import { UserRepo, DBUser } from '../repos/userRepo.js';
+import { UserRepo } from '../repos/userRepo.js';
+import type { DBUser } from '../repos/userRepo.js';
 
 export interface UserDTO {
   id: string;
@@ -7,8 +7,7 @@ export interface UserDTO {
   name: string;
   phone?: string;
   company?: string;
-  profilePhoto?: string; // ✅ ADD
-
+  profilePhoto?: string;
   role: string;
   professionalRole?: string;
   status: string;

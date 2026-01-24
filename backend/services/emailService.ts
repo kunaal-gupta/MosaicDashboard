@@ -3,11 +3,23 @@ import { ClientSecretCredential } from "@azure/identity";
 import { Client } from "@microsoft/microsoft-graph-client";
 import "isomorphic-fetch";
 
+const {
+  AZURE_TENANT_ID,
+  AZURE_CLIENT_ID,
+  AZURE_CLIENT_SECRET,
+  EMAIL_FROM,
+} = process.env;
+
+if (!AZURE_TENANT_ID || !AZURE_CLIENT_ID || !AZURE_CLIENT_SECRET || !EMAIL_FROM) {
+  throw new Error('❌ Missing Azure email environment variables');
+}
+
 const credential = new ClientSecretCredential(
-  process.env.AZURE_TENANT_ID,
-  process.env.AZURE_CLIENT_ID,
-  process.env.AZURE_CLIENT_SECRET
+  AZURE_TENANT_ID,
+  AZURE_CLIENT_ID,
+  AZURE_CLIENT_SECRET
 );
+
 
 const graphClient = Client.initWithMiddleware({
   authProvider: {
@@ -18,7 +30,7 @@ const graphClient = Client.initWithMiddleware({
   }
 });
 
-export async function sendOTPEmail(to, otp) {
+export async function sendOTPEmail(to: string, otp: string): Promise<void> {
   await graphClient.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
     message: {
       subject: "Your Radar Secure Login Code",
