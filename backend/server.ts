@@ -1,18 +1,24 @@
+import './env.js';
+
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-// ✅ ESM replacement for __dirname
+
+// --- resolve env file ---
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const envFile =
+  process.env.NODE_ENV === 'production'
+    ? '.env.production'
+    : '.env.development';
 
 dotenv.config({
-  path: path.resolve(__dirname, '../.env'),
+  path: path.resolve(__dirname, envFile),
 });
 
-
-
+console.log(`🟢 Loaded env: ${envFile}`);
 
 import express from 'express';
 import cors from 'cors';
@@ -24,6 +30,7 @@ import userRoutes from './routes/usersRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
 
 
+// --- server ---
 const startServer = async () => {
   try {
     await initDb();
@@ -32,33 +39,31 @@ const startServer = async () => {
     const app = express();
 
     app.use(cors({
-        origin: '*',
-        methods: ['GET', 'POST', 'PUT', 'DELETE'],
+      origin:
+        process.env.NODE_ENV === 'production'
+          ? ['https://radarr.tech']
+          : '*',
     }));
+
 
     app.use(express.json());
     app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
+    app.get('/api/health', (_req, res) => {
+      res.json({ status: 'ok', env: envFile });
+    });
+
     app.use('/api/auth', authRoutes);
     app.use('/api/inventory', inventoryRoutes);
     app.use('/api/users', userRoutes);
-    app.use('/uploads', express.static('uploads'));
 
     const PORT = Number(process.env.PORT || 3001);
 
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`🔥 SERVER LISTENING ON ${PORT}`);
-
-      // 🧹 Run once on startup
       cleanupExpiredOtps();
-
-      // ⏱ Run every hour
       setInterval(cleanupExpiredOtps, 60 * 60 * 1000);
     });
-    app.get('/api/health', (_req, res) => {
-      res.json({ status: 'ok' });
-    });
-
 
   } catch (err) {
     console.error('❌ Server startup failed:', err);

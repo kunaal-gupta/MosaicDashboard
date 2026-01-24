@@ -1,37 +1,54 @@
-import 'dotenv/config';
 import { ClientSecretCredential } from "@azure/identity";
 import { Client } from "@microsoft/microsoft-graph-client";
 import "isomorphic-fetch";
 
-const {
-  AZURE_TENANT_ID,
-  AZURE_CLIENT_ID,
-  AZURE_CLIENT_SECRET,
-  EMAIL_FROM,
-} = process.env;
+let graphClient: Client | null = null;
 
-if (!AZURE_TENANT_ID || !AZURE_CLIENT_ID || !AZURE_CLIENT_SECRET || !EMAIL_FROM) {
-  throw new Error('❌ Missing Azure email environment variables');
+function getGraphClient() {
+  if (graphClient) return graphClient;
+
+  const {
+    AZURE_TENANT_ID,
+    AZURE_CLIENT_ID,
+    AZURE_CLIENT_SECRET,
+    EMAIL_FROM,
+  } = process.env;
+
+
+  if (!AZURE_TENANT_ID || !AZURE_CLIENT_ID || !AZURE_CLIENT_SECRET || !EMAIL_FROM) {
+    throw new Error('❌ Missing Azure email environment variables');
+  }
+
+  const credential = new ClientSecretCredential(
+    AZURE_TENANT_ID,
+    AZURE_CLIENT_ID,
+    AZURE_CLIENT_SECRET
+  );
+
+  graphClient = Client.initWithMiddleware({
+    authProvider: {
+      getAccessToken: async () => {
+        const token = await credential.getToken(
+          "https://graph.microsoft.com/.default"
+        );
+        return token.token;
+      },
+    },
+  });
+
+  return graphClient;
 }
 
-const credential = new ClientSecretCredential(
-  AZURE_TENANT_ID,
-  AZURE_CLIENT_ID,
-  AZURE_CLIENT_SECRET
-);
+export async function sendOTPEmail(to: string, otp: string) {
+  const client = getGraphClient();
 
-
-const graphClient = Client.initWithMiddleware({
-  authProvider: {
-    getAccessToken: async () => {
-      const token = await credential.getToken("https://graph.microsoft.com/.default");
-      return token.token;
-    }
+  // ✅ DEV MODE: log instead of sending
+  if (!client) {
+    console.log(`📧 DEV OTP → ${to}: ${otp}`);
+    return;
   }
-});
 
-export async function sendOTPEmail(to: string, otp: string): Promise<void> {
-  await graphClient.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
+  await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
     message: {
       subject: "Your Radar Secure Login Code",
       body: {
