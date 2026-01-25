@@ -33,6 +33,9 @@ const Dashboard: React.FC = () => {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
+  console.log('Inventory Data:', inventoryData);
+  console.log('Analytics Data:', analyticsData);
+  console.log('Communities with Inventory:', communitiesWithInventory);
 
 
   // console.log('Communities with Analytics:', communitiesWithAnalytics);
@@ -407,7 +410,8 @@ const Dashboard: React.FC = () => {
                      </div>
                      {viewMode === ViewMode.MAP ? (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-[600px] relative">
-                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity}   communities={communitiesWithInventory}/> : <SalesMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithAnalytics} />}
+                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity}   communities={communitiesWithInventory}/> :
+                                  <SalesMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithAnalytics} />}
 
                          </div>
                      ) : (

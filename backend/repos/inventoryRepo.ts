@@ -37,6 +37,7 @@ export const fetchActiveInventory = async () => {
       p.appliances_included         AS "appliancesIncluded",
       p.floor_plan_url              AS "floorPlanUrl",
       p.added_date                  AS "addedDate",
+      p.is_our_inventory            AS "isOurInventory",
       t.dom                         AS "dom",
       t.status                      AS "status",
       t.list_price                  AS "listPrice",

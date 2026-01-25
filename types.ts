@@ -70,6 +70,7 @@ export interface InventoryItem {
   soldDate: string | null;
   soldDateLabel?: string | null;
   lastTransactionUpdate?: string | null;
+  isOurInventory?: boolean;
 }
 
 

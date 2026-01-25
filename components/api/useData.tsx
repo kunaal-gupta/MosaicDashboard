@@ -1,6 +1,6 @@
-import { Community, InventoryItem } from "@/types.ts";
+import { Community, InventoryItem } from "../../types";
 import { useEffect, useMemo, useState } from "react";
-import { COMMUNITIES } from "@/constants";
+import { COMMUNITIES } from "../../constants";
 
 export const useInventoryData = () => {
 
@@ -74,6 +74,7 @@ export const useInventoryData = () => {
         soldDateLabel: formatDate(r.soldDate) ?? null,
         lastTransactionUpdate: r.lastTransactionUpdate ?? null,
           dom: r.dom !== null && r.dom !== undefined ? Number(r.dom) : null,
+          isOurInventory: Boolean(r.isOurInventory),
       }));
     });
 
@@ -82,7 +83,7 @@ export const useInventoryData = () => {
   const formatPrice = (price: number) => price >= 1_000_000
     ? `$${(price / 1_000_000).toFixed(1)}M`
     : `$${Math.round(price / 1_000)}k`;
-    const formatDate = (date?: string | null) => {
+  const formatDate = (date?: string | null) => {
       if (!date) return null;
       const d = new Date(date);
       if (isNaN(d.getTime())) return null;
@@ -109,7 +110,7 @@ export const useInventoryData = () => {
 
           Object.entries(normalizedAll).forEach(([community, items]) => {
             inventoryOnly[community] = items.filter(
-              (item) => item.status === "Active" || item.status === "Pending"
+              (item) => (item.status === "Active" || item.status === "Pending") && item.isOurInventory == true
             );
           });
 
@@ -121,6 +122,10 @@ export const useInventoryData = () => {
         .catch(console.error);
     }, []);
 
+    useEffect(() => {
+        console.log("Inventory Data11:", inventoryData);
+        console.log("Analytics Data11:", analyticsData);
+    }, [inventoryData, analyticsData]);
 
   const communitiesWithInventory = useMemo<Community[]>(() => {
     return COMMUNITIES.map((c) => {
@@ -153,6 +158,7 @@ export const useInventoryData = () => {
       };
     });
   }, [inventoryData]);
+
   const communitiesWithAnalytics = useMemo(() => {
       return COMMUNITIES
         .map((c) => {
@@ -181,9 +187,6 @@ export const useInventoryData = () => {
         .filter(Boolean);
     }, [analyticsData]);
 
-    useEffect(() => {
-    // console.log("Communities with An:", communitiesWithAnalytics);
-    }, [communitiesWithAnalytics]);
 
  return {
     inventoryData,
