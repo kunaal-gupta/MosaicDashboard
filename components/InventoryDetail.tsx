@@ -724,6 +724,23 @@ interface SortConfig {
   direction: 'asc' | 'desc';
 }
 
+    const normalizeGarageType = (g?: string) => {
+      if (!g) return 'No Garage';
+
+      const v = g.toLowerCase();
+
+      if (v.includes('single') && v.includes('attached')) return 'Single Attached';
+      if (v.includes('single') && v.includes('detached')) return 'Single Detached';
+
+      if (v.includes('double') && v.includes('attached')) return 'Double Attached';
+      if (v.includes('double') && v.includes('detached')) return 'Double Detached';
+
+      if (v.includes('triple')) return 'Triple Garage';
+
+      return 'No Garage';
+    };
+
+
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData }) => {
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -920,38 +937,42 @@ if (maxPrice !== '') {
     ].filter(d => d.value > 0);
 
     // Type Data for Chart
+        const COLOR_PALETTE = [
+      '#ec4899', // pink
+      '#3b82f6', // blue
+      '#10b981', // emerald
+      '#f59e0b', // amber
+      '#8b5cf6', // violet
+      '#ef4444', // red
+      '#06b6d4', // cyan
+      '#84cc16', // lime
+    ];
+
     const typeCounts: Record<string, number> = {};
-    filteredInventory.forEach(item => {
-        const t = item.buildingType;
-        typeCounts[t] = (typeCounts[t] || 0) + 1;
-    });
-    const typeData = Object.entries(typeCounts)
-        .map(([label, value]) => ({ label, value }))
-        .sort((a, b) => b.value - a.value);
+    filteredInventory.forEach(s => { typeCounts[s.buildingType] = (typeCounts[s.buildingType] || 0) + 1; });
+    const typeData = Object.entries(typeCounts).map(([label, value], i) => ({
+      label,
+      value,
+      color: COLOR_PALETTE[i % COLOR_PALETTE.length],
+    }));
+
 
     // Garage Data for Chart
-    const garageCounts: Record<string, number> = {
-        'Double': 0,
-        'Single': 0,
-        'No Garage': 0,
-    };
 
-    filteredInventory.forEach(item => {
-        const gType = (item.garageType || '').toLowerCase();
-        if (gType.includes('double')) {
-            garageCounts['Double']++;
-        } else if (gType.includes('single') && !gType.includes('family')) {
-             garageCounts['Single']++;
-        } else {
-             garageCounts['No Garage']++;
-        }
+
+    const garageTypeCounts: Record<string, number> = {};
+    filteredInventory.forEach(s => {
+      const key = normalizeGarageType(s.garageType);
+      garageTypeCounts[key] = (garageTypeCounts[key] || 0) + 1;
     });
 
-    const garageData = [
-        { label: 'Double', value: garageCounts['Double'], color: '#3b82f6' },
-        { label: 'Single', value: garageCounts['Single'], color: '#8b5cf6' },
-        { label: 'No Garage', value: garageCounts['No Garage'], color: '#ef4444' },
-    ].filter(d => d.value > 0);
+
+    const garageTypeData = Object.entries(garageTypeCounts).map(([label, value], i) => ({
+      label,
+      value,
+      color: ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b'][i % 6]
+    }));
+
 
     // Scatter Plot Data & Raw Prices for Histogram
     const prices: number[] = [];
@@ -968,7 +989,7 @@ if (maxPrice !== '') {
 
     const avgPrice = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
 
-    return { total, active, pending, avgPrice, statusData, typeData, garageData, scatterData, prices };
+    return { total, active, pending, avgPrice, statusData, typeData, garageTypeData, scatterData, prices };
   }, [filteredInventory]);
 
   // --- PDF Download Handler ---
@@ -1290,7 +1311,7 @@ if (maxPrice !== '') {
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
 
         {/* Dashboard Summary Section */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
             {/* Card 1: Key Metrics */}
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
                 <div>
@@ -1316,18 +1337,20 @@ if (maxPrice !== '') {
             </div>
 
              {/* Card 3: Type Distribution */}
-             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-200">
+            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-100">
                 <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">
-                  Home Types
+                  Property Types
                   <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
                 </h3>
-                <BarChart data={stats.typeData} />
+                <StatusPieChart data={stats.typeData} />
             </div>
+
+
 
             {/* Card 4: Garage Distribution */}
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-300">
                                 <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Garage Types</h3>
-                <StatusPieChart data={stats.garageData} />
+                <StatusPieChart data={stats.garageTypeData} />
             </div>
         </div>
 

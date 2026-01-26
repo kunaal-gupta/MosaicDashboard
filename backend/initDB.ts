@@ -132,7 +132,7 @@ const initDb = async () => {
           status          TEXT NOT NULL CHECK (LOWER(status) IN ('active', 'pending', 'sold', 'expired')),
           dom             INT,
           
-          mls_number      TEXT UNIQUE,
+          mls_number      TEXT,
           mls_source      TEXT ,
           
           list_price      NUMERIC(12, 2),

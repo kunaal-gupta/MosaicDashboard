@@ -221,7 +221,7 @@ const Dashboard: React.FC = () => {
           return [
               { label: 'Homes Available', val: Object.values(inventoryData).flat().filter(item => item["status"] === 'Active').length },
               { label: 'Communities', val: filteredCommunities.length },
-              { label: 'Last Updated (days)', val: 10, static: true, },
+              { label: 'Last Updated (days)', val: 3, static: true, },
               { label: 'New Homes Solds', val: 500, suffix: "+"  }
           ];
       } else {

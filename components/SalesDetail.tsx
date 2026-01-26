@@ -416,8 +416,8 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                 </td>
 
                 <td className="p-4 font-semibold text-slate-900 dark:text-white">
-                    <div className="font-black text-slate-950 dark:text-white text-base">${item.soldPrice.toLocaleString()}</div>
-                    <div className="text-[10px] text-slate-400 line-through decoration-pink-500/30 font-bold">${item.listPrice.toLocaleString()}</div>
+                    <div className="font-black text-slate-950 dark:text-white text-base">${item.soldPrice?.toLocaleString()}</div>
+                    <div className="text-[10px] text-slate-400 line-through decoration-pink-500/30 font-bold">${item.listPrice?.toLocaleString()}</div>
                 </td>
 
                 <td className="p-4">
@@ -771,10 +771,10 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   [salesData]
 );
 
-    const garageTypes = useMemo(
-      () => [...new Set(salesData.map(s => normalizeGarageType(s.garageType)))],
-      [salesData]
-    );
+const garageTypes = useMemo(
+  () => [...new Set(salesData.map(s => normalizeGarageType(s.garageType)))],
+  [salesData]
+);
 
 
 const presets = [
@@ -939,20 +939,13 @@ const sortedSales = useMemo(() => {
     const doms = filteredSales.map(s => s.dom).filter(d => !isNaN(d));
     const avgDom = doms.length ? Math.round(doms.reduce((a, b) => a + b, 0) / doms.length) : 0;
 
-    const typeCounts: Record<string, number> = {};
-    filteredSales.forEach(s => { typeCounts[s.buildingType] = (typeCounts[s.buildingType] || 0) + 1; });
-    const typeData = Object.entries(typeCounts).map(([label, value], i) => ({
-      label,
-      value,
-      color: COLOR_PALETTE[i % COLOR_PALETTE.length],
-    }));
+
 
     const garageTypeCounts: Record<string, number> = {};
     filteredSales.forEach(s => {
       const key = normalizeGarageType(s.garageType);
       garageTypeCounts[key] = (garageTypeCounts[key] || 0) + 1;
     });
-
 
     const garageTypeData = Object.entries(garageTypeCounts).map(([label, value], i) => ({
       label,
@@ -961,8 +954,15 @@ const sortedSales = useMemo(() => {
     }));
 
 
+    const typeCounts: Record<string, number> = {};
+    filteredSales.forEach(s => { typeCounts[s.buildingType] = (typeCounts[s.buildingType] || 0) + 1; });
+    const typeData = Object.entries(typeCounts).map(([label, value], i) => ({
+      label,
+      value,
+      color: COLOR_PALETTE[i % COLOR_PALETTE.length],
+    }));
 
-    const simpleTypeData = Object.entries(garageTypeCounts).map(([label, value]) => ({
+    const simpleTypeData = Object.entries(typeCounts).map(([label, value]) => ({
       label,
       value
     }));

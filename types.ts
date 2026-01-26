@@ -75,21 +75,58 @@ export interface InventoryItem {
 
 
 export interface SalesItem {
-  id: string;
-  community: string;
-  address: string;
-  listPrice: string;
-  soldPrice: string;
-  dom: number; // Days On Market
-  beds: number;
-  baths: string; // 2.1 etc
-  sqft: number;
-  buildingType: string;
-  style: string;
-  basement: string;
-  separateEntrance: string;
-  denLevel: string;
-}
+    /* identifiers */
+    id: string;
+
+    /* classification */
+    propertyBuilder?: string | null;
+    propertyClass?: string | null;
+    buildingType: string | null;
+    propertyStyle?: string | null;
+
+    /* location */
+    community: string;
+    address: string;
+
+    /* physical attributes */
+    yearBuilt?: number | null;
+    beds: number | null;
+    baths: number | null;
+    size: number | null;
+    floors: number | null;
+    denLevel: string | null;
+    zeroLotLine?: boolean | null;
+
+    /* basement / entrance */
+    basement: string | null;
+    basementDevelopment?: string | null;
+    separateEntrance: boolean | null;
+
+    /* exterior / parking */
+    garageType: string | null;
+    landscaped: string | null;
+
+    /* occupancy / fees */
+    occupancy?: string | null;
+    condoFees?: number | null;
+    possession: string | null;
+
+    /* misc */
+    flooring?: string | null;
+    appliancesIncluded?: boolean | null;
+    floorPlanUrl?: string | null;
+    addedDate?: string; // ISO timestamp
+
+    /* transaction snapshot */
+    status: 'Active' | 'Pending' | 'Sold' | 'Expired';
+    listPrice: number | null;
+    soldPrice: number | null;
+    soldDate: string | null;
+    soldDateLabel?: string | null;
+    lastTransactionUpdate?: string | null;
+    isOurInventory?: boolean;
+
+};
 
 export interface AgentProfile {
   name: string;
