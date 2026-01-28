@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
 import { AGENT_DATA, TERMS_TEXT } from '../constants';
-import {useUsers} from "@/components/api/useUser.tsx";
+import {useUsers} from "./api/useUser";
 
 interface AdminPanelProps {
   user: User;

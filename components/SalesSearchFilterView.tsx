@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {COMMUNITIES } from '../constants';
 import {Community, InventoryItem, SalesItem} from '../types';
 import {Bath, BedDouble, Ruler} from "lucide-react";
-import { useInventoryData } from "@/components/api/useData";
+import { useInventoryData } from "../components/api/useData";
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />

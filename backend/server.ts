@@ -1,27 +1,9 @@
-import './env.js';
-
-import dotenv from 'dotenv';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-
-// --- resolve env file ---
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const envFile =
-  process.env.NODE_ENV === 'production'
-    ? '.env.production'
-    : '.env.development';
-
-dotenv.config({
-  path: path.resolve(__dirname, envFile),
-});
-
-console.log(`🟢 Loaded env: ${envFile}`);
+// src/server.ts
+import './env.js'; // ✅ MUST be first (compiled from env.ts)
 
 import express from 'express';
 import cors from 'cors';
+import path from 'path';
 
 import initDb from './initDB.js';
 import authRoutes from './routes/authRoutes.js';
@@ -29,8 +11,6 @@ import inventoryRoutes from './routes/inventoryRoutes.js';
 import userRoutes from './routes/usersRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
 
-
-// --- server ---
 const startServer = async () => {
   try {
     await initDb();
@@ -38,24 +18,38 @@ const startServer = async () => {
 
     const app = express();
 
-    app.use(cors({
-      origin:
-        process.env.NODE_ENV === 'production'
-          ? ['https://radarr.tech']
-          : '*',
-    }));
+    const allowedOrigins =
+      process.env.NODE_ENV === 'production'
+        ? ['https://radarre.tech']
+        : ['http://localhost:5173'];
 
+    app.use(
+      cors({
+        origin: allowedOrigins,
+        credentials: true,
+      })
+    );
 
     app.use(express.json());
-    app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+
+    app.use(
+      '/uploads',
+      express.static(path.join(process.cwd(), 'uploads'))
+    );
 
     app.get('/api/health', (_req, res) => {
-      res.json({ status: 'ok', env: envFile });
+      res.json({
+        status: 'ok',
+        env: process.env.NODE_ENV,
+      });
     });
 
+    // IMPORTANT: routes mounted WITHOUT /api
+    // server.ts
     app.use('/api/auth', authRoutes);
     app.use('/api/inventory', inventoryRoutes);
     app.use('/api/users', userRoutes);
+
 
     const PORT = Number(process.env.PORT || 3001);
 

@@ -1,17 +1,32 @@
+// src/env.ts
 import dotenv from 'dotenv';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// Decide env
+const NODE_ENV = process.env.NODE_ENV || 'development';
 
+// Pick env file
 const envFile =
-  process.env.NODE_ENV === 'production'
+  NODE_ENV === 'production'
     ? '.env.production'
     : '.env.development';
 
+// Load from PROJECT ROOT (not dist!)
 dotenv.config({
-  path: path.resolve(__dirname, envFile),
+  path: path.resolve(process.cwd(), envFile),
 });
 
 console.log(`🟢 Loaded env file: ${envFile}`);
+
+// --- hard fail if critical env missing ---
+const requiredVars = [
+  'JWT_SECRET',
+  'FRONTEND_URL',
+];
+
+for (const key of requiredVars) {
+  if (!process.env[key]) {
+    console.error(`❌ Missing required env var: ${key}`);
+    process.exit(1);
+  }
+}

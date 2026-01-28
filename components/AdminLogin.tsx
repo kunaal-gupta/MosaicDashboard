@@ -16,37 +16,44 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
 
     const [error, setError] = useState('');
 
-  if (!isOpen) return null;
-    const API_BASE = 'http://localhost:3001';
+
+    const [loading, setLoading] = useState(false);
 
     const requestOTP = async () => {
+      if (loading) return;
+      setLoading(true);
+
       setError('');
       setInfoMsg('');
 
-      const res = await fetch(`${API_BASE}/api/auth/request-otp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
+      try {
+        const res = await fetch('/api/auth/request-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email }),
+        });
 
-      if (!res.ok) {
+        if (!res.ok) throw new Error();
+
+        setInfoMsg('If you are registered, you will receive an OTP.');
+        setStep('OTP');
+        setOtp('');
+      } catch {
         setError('Something went wrong. Please try again.');
-        return;
+      } finally {
+        setLoading(false);
       }
-
-      setInfoMsg('If you are registered, you will receive an OTP.');
-      setStep('OTP');
-      setOtp('');
     };
 
     const verifyOTP = async () => {
       setError('');
 
-      const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
+      const res = await fetch(`/api/auth/verify-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, otp }),
       });
+
 
       if (!res.ok) {
         setError('Invalid or expired code');

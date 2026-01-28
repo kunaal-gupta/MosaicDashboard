@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Community, SalesItem } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import radarrLogo from '@/assets/Radar.png';
+import radarrLogo from '../assets/Radar.png';
 
 interface SalesDetailProps {
   community: Community;

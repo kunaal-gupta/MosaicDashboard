@@ -14,7 +14,7 @@ import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { AGENT_DATA } from './constants';
-import { useInventoryData } from "@/components/api/useData";
+import { useInventoryData } from "./components/api/useData";
 
 const Dashboard: React.FC = () => {
 
@@ -83,7 +83,7 @@ const Dashboard: React.FC = () => {
     return;
   }
 
-  fetch('http://localhost:3001/api/auth/me', {
+  fetch('/auth/me', {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -128,7 +128,7 @@ const Dashboard: React.FC = () => {
           imageUrl: currentUser.profilePhoto
             ? currentUser.profilePhoto.startsWith("http")
               ? currentUser.profilePhoto
-              : `http://localhost:3001${currentUser.profilePhoto}`
+              : currentUser.profilePhoto
             : AGENT_DATA.imageUrl,
           licenseNumber: currentUser.licenseNumber || ""
         }
@@ -184,33 +184,33 @@ const Dashboard: React.FC = () => {
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();
 
-          const soldPrices = allSales
-            .map(s => Number(s.soldPrice))
-            .filter(v => !isNaN(v) && v > 0);
+      const soldPrices = allSales
+        .map(s => Number(s.soldPrice))
+        .filter(v => !isNaN(v) && v > 0);
 
-          const listPrices = allSales
-            .map(s => Number(s.listPrice))
-            .filter(v => !isNaN(v) && v > 0);
+      const listPrices = allSales
+        .map(s => Number(s.listPrice))
+        .filter(v => !isNaN(v) && v > 0);
 
-          const doms = allSales
-            .map(s => Number(s.dom))
-            .filter(v => !isNaN(v) && v >= 0);
+      const doms = allSales
+        .map(s => Number(s.dom))
+        .filter(v => !isNaN(v) && v >= 0);
 
-          const avgSoldPrice =
-            soldPrices.length > 0
-              ? soldPrices.reduce((a, b) => a + b, 0) / soldPrices.length
-              : 0;
+      const avgSoldPrice =
+        soldPrices.length > 0
+          ? soldPrices.reduce((a, b) => a + b, 0) / soldPrices.length
+          : 0;
 
-          const avgDom =
-            doms.length > 0
-              ? doms.reduce((a, b) => a + b, 0) / doms.length
-              : 0;
+      const avgDom =
+        doms.length > 0
+          ? doms.reduce((a, b) => a + b, 0) / doms.length
+          : 0;
 
-          const listSoldRatio =
-            soldPrices.length && listPrices.length
-              ? (soldPrices.reduce((a, b) => a + b, 0) /
-                 listPrices.reduce((a, b) => a + b, 0)) * 100
-              : 0;
+      const listSoldRatio =
+        soldPrices.length && listPrices.length
+          ? (soldPrices.reduce((a, b) => a + b, 0) /
+             listPrices.reduce((a, b) => a + b, 0)) * 100
+          : 0;
 
         const soldCount = allSales.length;
 
