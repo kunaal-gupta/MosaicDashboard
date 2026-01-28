@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { BrandConfig } from '../types';
 import { AGENT_DATA, TERMS_TEXT } from '../constants';
 // @ts-ignore
-import logo from '../assets/Radar.png';
+import radarLogo from '../assets/Radar.png';
 
 const hexToRgb = (hex: string) => {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -39,7 +39,7 @@ interface ConfigContextType {
 
 const defaultConfig: BrandConfig = {
   companyName: "Radar",
-  logoUrl: logo,
+  logoUrl: radarLogo,
   primaryColor: "#06b6d4", // Cyan 500
   secondaryColor: "#0f172a", // Slate 900
   accentColor: "#ec4899", // Pink 500

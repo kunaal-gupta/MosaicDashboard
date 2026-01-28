@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
 import { User } from '../types';
+import radarLogo from '../assets/Radar.png';
 
 interface AdminLoginProps {
   isOpen: boolean;
@@ -70,14 +71,14 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
       <div className="w-full h-full flex flex-col lg:flex-row">
 
         {/* ================= LEFT BRAND PANEL (70%) ================= */}
-        <div className="hidden lg:flex lg:w-[50%] flex-col items-center justify-center relative bg-black overflow-hidden border-r border-white/5">
+        <div className="flex lg:w-[50%] flex-col items-center justify-center relative bg-black overflow-hidden border-r border-white/5">
           {/* Professional Background Elements */}
           <div className="absolute inset-0 opacity-[0.03] pointer-events-none"
                style={{ backgroundImage: 'radial-gradient(circle, #000 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
 
           <div className="relative z-10 animate-scale-in">
             <img
-              src="/assets/Radar.png"
+              src={radarLogo}
               alt="Mozaic Logo"
               className="
                 w-[580px]

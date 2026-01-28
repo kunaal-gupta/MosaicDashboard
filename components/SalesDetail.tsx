@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Community, SalesItem } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import radarrLogo from '../assets/Radar.png';
+import radarLogo from '../assets/Radar.png';
 
 interface SalesDetailProps {
   community: Community;
@@ -1015,10 +1015,10 @@ const handleDownloadPDF = async () => {
 
     // Logo
     const logoWidth = 32;
-    const imgProps = doc.getImageProperties(radarrLogo);
+    const imgProps = doc.getImageProperties(radarLogo);
     const logoHeight = (imgProps.height * logoWidth) / imgProps.width;
     doc.addImage(
-      radarrLogo,
+      radarLogo,
       'PNG',
       margin,
       (headerHeight - logoHeight) / 2,
