@@ -33,9 +33,9 @@ const Dashboard: React.FC = () => {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
-  console.log('Inventory Data:', inventoryData);
-  console.log('Analytics Data:', analyticsData);
-  console.log('Communities with Inventory:', communitiesWithInventory);
+  // console.log('Inventory Data:', inventoryData);
+  // console.log('Analytics Data:', analyticsData);
+  // console.log('Communities with Inventory:', communitiesWithInventory);
 
 
   // console.log('Communities with Analytics:', communitiesWithAnalytics);

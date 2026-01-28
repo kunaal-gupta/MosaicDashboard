@@ -122,11 +122,6 @@ export const useInventoryData = () => {
         .catch(console.error);
     }, []);
 
-    useEffect(() => {
-        console.log("Inventory Data11:", inventoryData);
-        console.log("Analytics Data11:", analyticsData);
-    }, [inventoryData, analyticsData]);
-
   const communitiesWithInventory = useMemo<Community[]>(() => {
     return COMMUNITIES.map((c) => {
         const activeItems = (inventoryData[c.name] ?? []).filter(

@@ -57,11 +57,6 @@ router.post('/request-otp', async (req, res) => {
   );
 
   await sendOTPEmail(email, otp);
-console.log('reqest OTP ENV', {
-  NODE_ENV: process.env.NODE_ENV,
-  DB_HOST: process.env.DB_HOST,
-  DB_NAME: process.env.DB_NAME
-});
 
 
   return res.json({ success: true });
@@ -110,12 +105,6 @@ router.post('/verify-otp', async (req, res) => {
     process.env.JWT_SECRET!,
     { expiresIn: '12h' }
   );
-
-  console.log('VERIFY OTP ENV', {
-  NODE_ENV: process.env.NODE_ENV,
-  DB_HOST: process.env.DB_HOST,
-  DB_NAME: process.env.DB_NAME
-});
 
 
   return res.json({
