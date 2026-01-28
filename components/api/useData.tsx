@@ -100,7 +100,7 @@ export const useInventoryData = () => {
 
   // Fetch data on mount
     useEffect(() => {
-      fetch("/inventory")
+      fetch("api/inventory")
         .then((res) => res.json())
         .then((data) => {
           // 1️⃣ Normalize once (all statuses)
