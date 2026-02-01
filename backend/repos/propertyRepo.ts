@@ -191,40 +191,46 @@ export const PropertyRepo = {
   async create(payload: DBProperty) {
     const { rows } = await pool.query(
       `
-      INSERT INTO properties (
-        property_id,
-        community,
-        address,
-        property_builder,
-        year_built,
-        property_class,
-        building_type,
-        property_style,
-        block_lot,
-        occupancy,
-        condo_fees,
-        c_dom,
-        flooring,
-        appliances_included,
-        jr_high_school,
-        sr_high_school,
-        garage_type,
-        beds,
-        baths,
-        size,
-        floors,
-        basement,
-        basement_dev,
-        separate_entrance,
-        possession,
-        landscaped,
-        den_level,
-        zero_lot_line,
-        floor_plan_url,
-        added_date,
-        is_our_inventory
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
-      RETURNING *;
+   INSERT INTO properties (
+      property_id,
+      community,
+      address,
+      property_builder,
+      year_built,
+      property_class,
+      building_type,
+      property_style,
+      block_lot,
+      occupancy,
+      condo_fees,
+      c_dom,
+      flooring,
+      appliances_included,
+      jr_high_school,
+      sr_high_school,
+      garage_type,
+      beds,
+      baths,
+      size,
+      floors,
+      basement,
+      basement_dev,
+      separate_entrance,
+      possession,
+      landscaped,
+      den_level,
+      zero_lot_line,
+      floor_plan_url,
+      added_date,
+      is_our_inventory
+    )
+    VALUES (
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+      $11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
+      $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31
+    )
+    RETURNING *;
+
       `,
       [
         payload.property_id,

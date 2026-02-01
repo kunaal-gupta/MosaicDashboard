@@ -86,46 +86,52 @@ export const TransactionRepo = {
     return rows.length > 0;
   },
 
-  async create(payload: DBTransaction) {
-    const { rows } = await pool.query(
-      `
-      INSERT INTO transactions (
-        transaction_id,
-        property_id,
-        status,
-        dom,
-        mls_number,
-        mls_source,
-        list_price,
-        sold_price,
-        sold_date
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-      RETURNING
-        transaction_id AS "id",
-        property_id AS "propertyId",
-        status AS "status",
-        dom AS "dom",
-        mls_number AS "mlsNumber",
-        mls_source AS "mlsSource",
-        list_price AS "listPrice",
-        sold_price AS "soldPrice",
-        sold_date AS "soldDate",
-        updated_on AS "updatedOn";
-      `,
-      [
-        payload.transaction_id,
-        payload.property_id,
-        payload.status,
-        payload.dom,
-        payload.mls_number,
-        payload.mls_source,
-        payload.list_price,
-        payload.sold_price,
-        payload.sold_date
-      ]
-    );
-    return rows[0];
-  },
+
+async create(payload: DBTransaction) {
+  const soldDate =
+    payload.sold_date === '' || payload.sold_date === undefined
+      ? null
+      : payload.sold_date;
+
+  const { rows } = await pool.query(
+    `
+    INSERT INTO transactions (
+      transaction_id,
+      property_id,
+      status,
+      dom,
+      mls_number,
+      mls_source,
+      list_price,
+      sold_price,
+      sold_date
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+    RETURNING
+      transaction_id AS "id",
+      property_id AS "propertyId",
+      status AS "status",
+      dom AS "dom",
+      mls_number AS "mlsNumber",
+      mls_source AS "mlsSource",
+      list_price AS "listPrice",
+      sold_price AS "soldPrice",
+      sold_date AS "soldDate",
+      updated_on AS "updatedOn";
+    `,
+    [
+      payload.transaction_id,
+      payload.property_id,
+      payload.status,
+      payload.dom,
+      payload.mls_number,
+      payload.mls_source,
+      payload.list_price,
+      payload.sold_price,
+      soldDate
+    ]
+  );
+  return rows[0];
+},
 
   async delete(id: string) {
     await pool.query(`DELETE FROM transactions WHERE transaction_id = $1;`, [id]);
