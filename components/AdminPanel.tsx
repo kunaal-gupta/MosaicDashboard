@@ -15,37 +15,37 @@ interface AdminPanelProps {
 // --- Constants ---
 
 const THEME_PRESETS = [
-    { 
+    {
         id: 'mozaic',
-        name: 'Mozaic Default', 
+        name: 'Mozaic Default',
         colors: { primary: '#06b6d4', secondary: '#0f172a', accent: '#ec4899' },
         fonts: { heading: 'Outfit', body: 'Plus Jakarta Sans' },
         radius: '1rem'
     },
-    { 
+    {
         id: 'executive',
-        name: 'Executive Navy', 
+        name: 'Executive Navy',
         colors: { primary: '#0f172a', secondary: '#1e293b', accent: '#38bdf8' },
         fonts: { heading: 'Playfair Display', body: 'Inter' },
         radius: '0.25rem'
     },
-    { 
+    {
         id: 'luxury',
-        name: 'Luxury Gold', 
+        name: 'Luxury Gold',
         colors: { primary: '#d97706', secondary: '#18181b', accent: '#78350f' },
         fonts: { heading: 'Merriweather', body: 'Lato' },
         radius: '0px'
     },
-    { 
+    {
         id: 'forest',
-        name: 'Eco Forest', 
+        name: 'Eco Forest',
         colors: { primary: '#059669', secondary: '#064e3b', accent: '#f59e0b' },
         fonts: { heading: 'Montserrat', body: 'Open Sans' },
         radius: '0.75rem'
     },
-    { 
+    {
         id: 'berry',
-        name: 'Berry Burst', 
+        name: 'Berry Burst',
         colors: { primary: '#be185d', secondary: '#881337', accent: '#f472b6' },
         fonts: { heading: 'Outfit', body: 'Roboto' },
         radius: '1.5rem'
@@ -66,15 +66,15 @@ const FONT_OPTIONS = [
 ];
 
 const INITIAL_PARTNERS: Partner[] = [
-    { 
+    {
         id: '1', slug: 'apex-homes', companyName: 'Apex Homes', contactName: 'David Miller', email: 'info@apexhomes.com', domain: 'apex.mozaic.ca', status: 'Live',
         website: 'https://apexhomes.com', address: '123 Builder Way', city: 'Edmonton', province: 'AB', phone: '780-555-1234', description: 'Premier home builder in Edmonton specializing in modern single-family homes.',
-        brandConfig: { 
-            companyName: 'Apex Homes', logoUrl: null, primaryColor: '#2563eb', secondaryColor: '#1e293b', accentColor: '#f97316', 
-            agent: { ...AGENT_DATA, name: 'David Miller', email: 'david@apexhomes.com' }, terms: TERMS_TEXT 
+        brandConfig: {
+            companyName: 'Apex Homes', logoUrl: null, primaryColor: '#2563eb', secondaryColor: '#1e293b', accentColor: '#f97316',
+            agent: { ...AGENT_DATA, name: 'David Miller', email: 'david@apexhomes.com' }, terms: TERMS_TEXT
         }
     },
-    { 
+    {
         id: '2', slug: 'landmark-legacy', companyName: 'Landmark Legacy', contactName: 'Sarah Smith', email: 'hello@landmark.ca', domain: 'landmark.mozaic.ca', status: 'Draft',
         website: 'https://landmarklegacy.ca', address: '456 Legacy Drive', city: 'Calgary', province: 'AB', phone: '403-555-9988', description: 'Building legacy homes for future generations.',
     },
@@ -195,16 +195,16 @@ const ColorInput = ({ label, value, onChange }: { label: string, value: string, 
         <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">{label}</label>
         <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1.5 rounded-xl focus-within:ring-2 focus-within:ring-emerald-500/50 transition-all">
             <div className="w-10 h-10 rounded-lg overflow-hidden relative shadow-sm border border-slate-100 dark:border-slate-800 flex-shrink-0">
-                <input 
-                    type="color" 
-                    value={value} 
-                    onChange={(e) => onChange(e.target.value)} 
-                    className="absolute inset-0 w-[150%] h-[150%] -top-[25%] -left-[25%] cursor-pointer p-0 border-0" 
+                <input
+                    type="color"
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    className="absolute inset-0 w-[150%] h-[150%] -top-[25%] -left-[25%] cursor-pointer p-0 border-0"
                 />
             </div>
-            <input 
-                type="text" 
-                value={value} 
+            <input
+                type="text"
+                value={value}
                 onChange={(e) => onChange(e.target.value)}
                 className="flex-1 bg-transparent text-sm font-mono text-slate-900 dark:text-white outline-none uppercase"
             />
@@ -213,8 +213,8 @@ const ColorInput = ({ label, value, onChange }: { label: string, value: string, 
 );
 
 const SidebarItem = ({ icon, label, tab, activeTab, onClick }: { icon: React.ReactNode, label: string, tab: Tab, activeTab: Tab, onClick: (t: Tab) => void }) => (
-    <button 
-        onClick={() => onClick(tab)} 
+    <button
+        onClick={() => onClick(tab)}
         className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-200 group relative overflow-hidden ${activeTab === tab ? 'bg-white/10 text-white shadow-lg' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
     >
         <div className={`absolute left-0 top-0 bottom-0 w-1 bg-emerald-500 transition-all duration-300 ${activeTab === tab ? 'opacity-100' : 'opacity-0'}`}></div>
@@ -229,12 +229,12 @@ const InputField = ({ label, value, onChange, placeholder = '', type = 'text', e
             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${error ? 'text-red-500' : 'text-slate-500'}`}>{label}</label>
             {error && <span className="text-[10px] text-red-500 font-bold">{error}</span>}
         </div>
-        <input 
-            type={type} 
-            value={value} 
-            onChange={(e) => onChange(e.target.value)} 
+        <input
+            type={type}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
-            className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 placeholder-slate-400 transition-all ${error ? 'border-red-300 focus:ring-red-200 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500 focus:border-emerald-500'}`} 
+            className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 placeholder-slate-400 transition-all ${error ? 'border-red-300 focus:ring-red-200 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500 focus:border-emerald-500'}`}
         />
     </div>
 );
@@ -317,7 +317,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                     <h3 className="font-bold text-lg text-slate-900 dark:text-white">{user ? 'Edit User' : 'Add New User'}</h3>
                     <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
                 </div>
-                
+
                 <div className="p-6 space-y-6">
                     <div className="flex gap-6">
                         <div className="w-24 h-24 flex-shrink-0">
@@ -414,9 +414,9 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                             <label className={`block text-[10px] font-bold uppercase tracking-widest ${errors.notes ? 'text-red-500' : 'text-slate-500'}`}>Internal Notes (Optional)</label>
                             <span className={`text-[10px] ${formData.notes && formData.notes.length > 500 ? 'text-red-500 font-bold' : 'text-slate-400'}`}>{formData.notes?.length || 0}/500</span>
                         </div>
-                        <textarea 
+                        <textarea
                             rows={3}
-                            value={formData.notes || ''} 
+                            value={formData.notes || ''}
                             onChange={(e) => setFormData({...formData, notes: e.target.value})}
                             className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 resize-none transition-all ${errors.notes ? 'border-red-300 focus:ring-red-200 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500'}`}
                         />
@@ -1454,7 +1454,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
     const updateField = (field: keyof User, value: any) => {
         const updatedUser = { ...profileUser, [field]: value };
         setProfileUser(updatedUser);
-        
+
         // Sync visual fields to localConfig for preview
         const agentUpdate: Partial<AgentProfile> = {};
         if (field === 'name') agentUpdate.name = value;
@@ -1510,14 +1510,14 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                     <InputField label="Phone Number" value={profileUser.phone || ''} onChange={(v) => updateField('phone', v)} />
                     <div>
                         <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Company</label>
-                        <select 
-                            value={profileUser.company} 
+                        <select
+                            value={profileUser.company}
                             onChange={(e) => {
                                 const val = e.target.value;
                                 const partner = partners.find((p: Partner) => p.companyName === val);
                                 const updatedUser = { ...profileUser, company: val, partnerId: partner ? partner.id : undefined };
                                 setProfileUser(updatedUser);
-                            }} 
+                            }}
                             className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                         >
                             <option value="The Amazing Things Company">The Amazing Things Company</option>
@@ -1568,7 +1568,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                             <InputField label="Title / Job" value={profileUser.title || ''} onChange={(v) => updateField('title', v)} placeholder="e.g. Senior Associate" />
                             <InputField label="Location" value={profileUser.location || ''} onChange={(v) => updateField('location', v)} placeholder="City, Prov" />
                     </div>
-                    
+
                     <div className="grid grid-cols-2 gap-4">
                         <InputField label="License Number" value={profileUser.licenseNumber || ''} onChange={(v) => updateField('licenseNumber', v)} placeholder="Required" />
                         <InputField label="License Expiry" type="date" value={profileUser.licenseExpiry || ''} onChange={(v) => updateField('licenseExpiry', v)} />
@@ -1586,7 +1586,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                 </div>
             </div>
         </div>
-        
+
         {/* Preview Card */}
         <div className="flex items-center justify-center bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 h-fit self-start sticky top-8">
             <div className="bg-white dark:bg-slate-900 shadow-xl rounded-2xl p-6 w-full max-w-sm text-center border border-slate-100 dark:border-slate-800">
@@ -1705,7 +1705,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     // Default tab logic
     const defaultTab = isClient ? 'PROFILE' : 'DASHBOARD';
     const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
-    
+
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
 
     // Initial Data
@@ -1727,7 +1727,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         setLocalConfig(prev => ({
             ...prev,
             ...config,
-            // Preserve current local agent state unless config change was external 
+            // Preserve current local agent state unless config change was external
             // (handled by next effect)
         }));
     }, [config]);
@@ -1736,7 +1736,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     useEffect(() => {
         if (currentUser) {
             setProfileTabUser(currentUser);
-            
+
             // Only update localConfig agent if currentUser changed significantly or initially
             // This prevents race condition overwrites during save
             const userAsAgent: AgentProfile = {
@@ -1749,7 +1749,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 imageUrl: currentUser.profilePhoto || config.agent.imageUrl,
                 licenseNumber: currentUser.licenseNumber || ''
             };
-            
+
             setLocalConfig(prev => ({
                 ...prev,
                 agent: userAsAgent
@@ -2239,24 +2239,24 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                             <span className="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold">Admin Suite</span>
                         </div>
                     </div>
-                    
+
                     <nav className="space-y-1">
                         {isSuperAdmin && <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />}
-                        
+
                         {isSuperAdmin && (
                             <>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Design & Content</div>
                                 <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
                                 <SidebarItem tab="PROFILE" label="Agent Profile (Site)" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
                                 <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
-                                
+
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
                                 <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
                             </>
                         )}
-                        
+
                         {(isClient || isSuperAdmin) && (
                             <>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Personal</div>
@@ -2271,7 +2271,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                         )}
                     </nav>
                 </div>
-                
+
                 <div className="mt-auto p-6 border-t border-slate-800 bg-black/20">
                      <div className="flex items-center gap-3 mb-4">
                         <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-white font-bold text-sm overflow-hidden">
@@ -2328,8 +2328,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                              </div>
                              <h2 className="text-3xl font-bold font-serif text-slate-900 dark:text-white">Dashboard Overview</h2>
                              <p className="text-slate-500 max-w-lg mx-auto">
-                                {isSuperAdmin 
-                                    ? "Welcome to the enhanced configuration suite. Select a module from the left to customize your white-labeled environment." 
+                                {isSuperAdmin
+                                    ? "Welcome to the enhanced configuration suite. Select a module from the left to customize your white-labeled environment."
                                     : "Manage your profile and account settings."}
                              </p>
                              {isSuperAdmin ? (
@@ -2339,11 +2339,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                              )}
                         </div>
                     )}
-                    
+
                     {/* Public Views (Only for SuperAdmin in this setup) */}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
-                    
+
                     {/* Profile View - Visible to SuperAdmin AND Client */}
                     {(isSuperAdmin || isClient) && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}
 
@@ -2374,7 +2374,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     
                     {/* Personal Settings (For everyone inside admin panel, but mostly for non-superadmins who have limited tabs) */}
                     {activeTab === 'MY_SETTINGS' && (
-                        <PersonalSettingsView 
+                        <PersonalSettingsView
                             user={currentUser}
                             updateUser={updateUser}
                         />
@@ -2385,3 +2385,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     );
 };
 export default AdminPanel
+
+
+
