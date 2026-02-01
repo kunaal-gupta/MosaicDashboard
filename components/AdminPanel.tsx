@@ -4,6 +4,7 @@ import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
 import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
+import { useInventoryData } from './api/useData';
 
 interface AdminPanelProps {
   user: User;
@@ -121,6 +122,38 @@ const PARTNER_TABLE_FIELDS: DataField[] = [
     { key: 'domain', label: 'Domain', placeholder: 'partner.mozaic.ca' },
     { key: 'website', label: 'Website', placeholder: 'https://' },
     { key: 'phone', label: 'Phone' },
+];
+
+const PROPERTY_TABLE_FIELDS: DataField[] = [
+    { key: 'id', label: 'Property ID', readOnly: true },
+    { key: 'community', label: 'Community', required: true },
+    { key: 'address', label: 'Address', required: true },
+    { key: 'propertyBuilder', label: 'Builder' },
+    { key: 'buildingType', label: 'Building Type' },
+    { key: 'propertyStyle', label: 'Property Style' },
+    { key: 'beds', label: 'Beds', type: 'number' },
+    { key: 'baths', label: 'Baths', type: 'number' },
+    { key: 'size', label: 'Size (sq ft)', type: 'number' },
+    { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], defaultValue: 'Active' },
+    { key: 'listPrice', label: 'List Price', type: 'number' },
+    { key: 'soldPrice', label: 'Sold Price', type: 'number' },
+    { key: 'soldDate', label: 'Sold Date', type: 'date' },
+    { key: 'lastTransactionId', label: 'Last Transaction ID', readOnly: true },
+    { key: 'lastTransactionStatus', label: 'Last Transaction Status', readOnly: true },
+    { key: 'lastTransactionUpdate', label: 'Last Transaction Updated', readOnly: true },
+];
+
+const TRANSACTION_TABLE_FIELDS: DataField[] = [
+    { key: 'id', label: 'Transaction ID', readOnly: true },
+    { key: 'propertyId', label: 'Property ID', required: true },
+    { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], required: true, defaultValue: 'Active' },
+    { key: 'dom', label: 'DOM', type: 'number' },
+    { key: 'mlsNumber', label: 'MLS Number' },
+    { key: 'mlsSource', label: 'MLS Source' },
+    { key: 'listPrice', label: 'List Price', type: 'number' },
+    { key: 'soldPrice', label: 'Sold Price', type: 'number' },
+    { key: 'soldDate', label: 'Sold Date', type: 'date' },
+    { key: 'updatedOn', label: 'Updated On', readOnly: true },
 ];
 
 // --- Shared Components ---
@@ -1188,6 +1221,7 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
 const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) => {
     const { config, updateConfig } = useConfig();
     const { users, loading, error, refetch, createUser, updateUser, deleteUser } = useUsers();
+    const { analyticsData } = useInventoryData();
 
     // Access Control
     const isSuperAdmin = currentUser.role === 'SuperAdmin';
@@ -1223,6 +1257,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
     // Initial Data
     const [partners, setPartners] = useState<Partner[]>(INITIAL_PARTNERS);
+    const [properties, setProperties] = useState<Record<string, any>[]>([]);
+    const [transactions, setTransactions] = useState<Record<string, any>[]>([]);
+    const [inventoryInitialized, setInventoryInitialized] = useState(false);
 
     // Modal States
     const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -1269,6 +1306,64 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             }));
         }
     }, [currentUser]); // Removed config dependency from here
+
+    useEffect(() => {
+        if (inventoryInitialized) return;
+        const allItems = Object.values(analyticsData ?? {}).flat();
+        if (!allItems.length) return;
+
+        const initialProperties: Record<string, any>[] = [];
+        const initialTransactions: Record<string, any>[] = [];
+        const seen = new Set<string>();
+
+        const buildTransactionId = (propertyId: string, timestamp?: string | null) => {
+            const suffix = timestamp ? String(new Date(timestamp).getTime()).slice(-6) : Math.random().toString(36).slice(2, 7);
+            return `T${propertyId.replace(/[^0-9]/g, '').slice(-4)}${suffix}`.toUpperCase();
+        };
+
+        allItems.forEach(item => {
+            if (!item?.id || seen.has(item.id)) return;
+            seen.add(item.id);
+            const transactionId = buildTransactionId(item.id, item.lastTransactionUpdate);
+            const updatedOn = item.lastTransactionUpdate ?? new Date().toISOString();
+
+            initialTransactions.push({
+                id: transactionId,
+                propertyId: item.id,
+                status: item.status ?? 'Active',
+                dom: item.dom ?? null,
+                mlsNumber: item.mlsNumber ?? '',
+                mlsSource: item.mlsSource ?? '',
+                listPrice: item.listPrice ?? null,
+                soldPrice: item.soldPrice ?? null,
+                soldDate: item.soldDate ?? null,
+                updatedOn
+            });
+
+            initialProperties.push({
+                id: item.id,
+                community: item.community ?? '',
+                address: item.address ?? '',
+                propertyBuilder: item.propertyBuilder ?? '',
+                buildingType: item.buildingType ?? '',
+                propertyStyle: item.propertyStyle ?? '',
+                beds: item.beds ?? null,
+                baths: item.baths ?? null,
+                size: item.size ?? null,
+                status: item.status ?? 'Active',
+                listPrice: item.listPrice ?? null,
+                soldPrice: item.soldPrice ?? null,
+                soldDate: item.soldDate ?? null,
+                lastTransactionId: transactionId,
+                lastTransactionStatus: item.status ?? 'Active',
+                lastTransactionUpdate: updatedOn
+            });
+        });
+
+        setProperties(initialProperties);
+        setTransactions(initialTransactions);
+        setInventoryInitialized(true);
+    }, [analyticsData, inventoryInitialized]);
 
     const handleUpdateLocal = (changes: Partial<BrandConfig>) => {
         const updated = { ...localConfig, ...changes };
@@ -1365,8 +1460,24 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             fields: PARTNER_TABLE_FIELDS,
             rows: partners,
             allowBulkUpload: true
+        },
+        {
+            id: 'properties',
+            name: 'Properties',
+            description: 'Property inventory, metadata, and linked transaction snapshots.',
+            fields: PROPERTY_TABLE_FIELDS,
+            rows: properties,
+            allowBulkUpload: true
+        },
+        {
+            id: 'transactions',
+            name: 'Transactions',
+            description: 'Transaction history records tied to individual properties.',
+            fields: TRANSACTION_TABLE_FIELDS,
+            rows: transactions,
+            allowBulkUpload: true
         }
-    ]), [partners, users]);
+    ]), [partners, properties, transactions, users]);
 
     const normalizeUserRole = (value: string | undefined): User['role'] => {
         if (value === 'SuperAdmin' || value === 'Builder/Client' || value === 'Agent') {
@@ -1381,6 +1492,58 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
     const normalizePartnerStatus = (value: string | undefined): Partner['status'] => {
         return value === 'Live' ? 'Live' : 'Draft';
+    };
+
+    const normalizeTransactionStatus = (value: string | undefined) => {
+        if (value === 'Pending' || value === 'Sold' || value === 'Expired') {
+            return value;
+        }
+        return 'Active';
+    };
+
+    const buildPropertyId = () => `P${Math.random().toString(36).slice(2, 9).toUpperCase()}`;
+    const buildTransactionId = () => `T${Math.random().toString(36).slice(2, 9).toUpperCase()}`;
+
+    const syncPropertyTransaction = (propertyId: string, transaction: Record<string, any>) => {
+        setProperties(prev =>
+            prev.map(property =>
+                property.id === propertyId
+                    ? {
+                          ...property,
+                          status: normalizeTransactionStatus(transaction.status ?? property.status),
+                          listPrice: transaction.listPrice ?? property.listPrice,
+                          soldPrice: transaction.soldPrice ?? property.soldPrice,
+                          soldDate: transaction.soldDate ?? property.soldDate,
+                          lastTransactionId: transaction.id,
+                          lastTransactionStatus: normalizeTransactionStatus(transaction.status ?? property.status),
+                          lastTransactionUpdate: transaction.updatedOn
+                      }
+                    : property
+            )
+        );
+    };
+
+    const updatePropertyLastTransaction = (propertyId: string, updatedTransactions: Record<string, any>[]) => {
+        const propertyTransactions = updatedTransactions
+            .filter(transaction => transaction.propertyId === propertyId)
+            .sort((a, b) => new Date(b.updatedOn ?? 0).getTime() - new Date(a.updatedOn ?? 0).getTime());
+        const latest = propertyTransactions[0];
+        setProperties(prev =>
+            prev.map(property =>
+                property.id === propertyId
+                    ? {
+                          ...property,
+                          lastTransactionId: latest?.id ?? null,
+                          lastTransactionStatus: latest ? normalizeTransactionStatus(latest.status) : null,
+                          lastTransactionUpdate: latest?.updatedOn ?? null,
+                          status: latest ? normalizeTransactionStatus(latest.status) : property.status,
+                          listPrice: latest?.listPrice ?? property.listPrice,
+                          soldPrice: latest?.soldPrice ?? property.soldPrice,
+                          soldDate: latest?.soldDate ?? property.soldDate
+                      }
+                    : property
+            )
+        );
     };
 
     const handleDataCreate = async (tableId: string, row: Record<string, any>) => {
@@ -1410,7 +1573,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             const slugBase = String(row.companyName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
             const newPartner: Partner = {
                 id: row.id ?? Math.random().toString(36).slice(2),
-                slug: row.slug ?? slugBase || `partner-${Date.now()}`,
+                slug: row.slug ?? (slugBase || `partner-${Date.now()}`),
                 companyName: row.companyName ?? '',
                 contactName: row.contactName ?? '',
                 email: row.email ?? '',
@@ -1422,6 +1585,52 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 notes: row.notes ?? ''
             };
             setPartners(prev => [...prev, newPartner]);
+        }
+
+        if (tableId === 'properties') {
+            const newProperty = {
+                id: row.id ?? buildPropertyId(),
+                community: row.community ?? '',
+                address: row.address ?? '',
+                propertyBuilder: row.propertyBuilder ?? '',
+                buildingType: row.buildingType ?? '',
+                propertyStyle: row.propertyStyle ?? '',
+                beds: row.beds ?? null,
+                baths: row.baths ?? null,
+                size: row.size ?? null,
+                status: normalizeTransactionStatus(row.status),
+                listPrice: row.listPrice ?? null,
+                soldPrice: row.soldPrice ?? null,
+                soldDate: row.soldDate ?? null,
+                lastTransactionId: row.lastTransactionId ?? null,
+                lastTransactionStatus: row.lastTransactionStatus ?? null,
+                lastTransactionUpdate: row.lastTransactionUpdate ?? null
+            };
+            setProperties(prev => [...prev, newProperty]);
+        }
+
+        if (tableId === 'transactions') {
+            if (!row.propertyId) {
+                throw new Error('Property ID is required for transactions.');
+            }
+            const propertyExists = properties.some(property => property.id === row.propertyId);
+            if (!propertyExists) {
+                throw new Error('Property not found. Create the property first.');
+            }
+            const transaction = {
+                id: row.id ?? buildTransactionId(),
+                propertyId: row.propertyId,
+                status: normalizeTransactionStatus(row.status),
+                dom: row.dom ?? null,
+                mlsNumber: row.mlsNumber ?? '',
+                mlsSource: row.mlsSource ?? '',
+                listPrice: row.listPrice ?? null,
+                soldPrice: row.soldPrice ?? null,
+                soldDate: row.soldDate ?? null,
+                updatedOn: new Date().toISOString()
+            };
+            setTransactions(prev => [...prev, transaction]);
+            syncPropertyTransaction(row.propertyId, transaction);
         }
     };
 
@@ -1449,6 +1658,44 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 )
             );
         }
+
+        if (tableId === 'properties') {
+            setProperties(prev =>
+                prev.map(property =>
+                    property.id === row.id
+                        ? {
+                              ...property,
+                              ...row,
+                              status: normalizeTransactionStatus(row.status ?? property.status)
+                          }
+                        : property
+                )
+            );
+        }
+
+        if (tableId === 'transactions') {
+            if (!row.propertyId) {
+                throw new Error('Property ID is required for transactions.');
+            }
+            const propertyExists = properties.some(property => property.id === row.propertyId);
+            if (!propertyExists) {
+                throw new Error('Property not found. Create the property first.');
+            }
+            const transaction = {
+                id: buildTransactionId(),
+                propertyId: row.propertyId,
+                status: normalizeTransactionStatus(row.status),
+                dom: row.dom ?? null,
+                mlsNumber: row.mlsNumber ?? '',
+                mlsSource: row.mlsSource ?? '',
+                listPrice: row.listPrice ?? null,
+                soldPrice: row.soldPrice ?? null,
+                soldDate: row.soldDate ?? null,
+                updatedOn: new Date().toISOString()
+            };
+            setTransactions(prev => [...prev, transaction]);
+            syncPropertyTransaction(row.propertyId, transaction);
+        }
     };
 
     const handleDataDelete = async (tableId: string, row: Record<string, any>) => {
@@ -1460,6 +1707,21 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         if (tableId === 'partners') {
             setPartners(prev => prev.filter(partner => partner.id !== row.id));
+        }
+
+        if (tableId === 'properties') {
+            setProperties(prev => prev.filter(property => property.id !== row.id));
+            setTransactions(prev => prev.filter(transaction => transaction.propertyId !== row.id));
+        }
+
+        if (tableId === 'transactions') {
+            setTransactions(prev => {
+                const updated = prev.filter(transaction => transaction.id !== row.id);
+                if (row.propertyId) {
+                    updatePropertyLastTransaction(row.propertyId, updated);
+                }
+                return updated;
+            });
         }
     };
 
@@ -1505,7 +1767,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 const slugBase = String(row.companyName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
                 newPartners.push({
                     id: row.id ?? Math.random().toString(36).slice(2),
-                    slug: row.slug ?? slugBase || `partner-${Date.now()}`,
+                    slug: row.slug ?? (slugBase || `partner-${Date.now()}`),
                     companyName: row.companyName,
                     contactName: row.contactName ?? '',
                     email: row.email,
@@ -1520,6 +1782,71 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             if (newPartners.length) {
                 setPartners(prev => [...prev, ...newPartners]);
                 added = newPartners.length;
+            }
+        }
+
+        if (tableId === 'properties') {
+            const newProperties: Record<string, any>[] = [];
+            rows.forEach(row => {
+                if (!row.community || !row.address) {
+                    skipped += 1;
+                    return;
+                }
+                newProperties.push({
+                    id: row.id ?? buildPropertyId(),
+                    community: row.community,
+                    address: row.address,
+                    propertyBuilder: row.propertyBuilder ?? '',
+                    buildingType: row.buildingType ?? '',
+                    propertyStyle: row.propertyStyle ?? '',
+                    beds: row.beds ?? null,
+                    baths: row.baths ?? null,
+                    size: row.size ?? null,
+                    status: normalizeTransactionStatus(row.status),
+                    listPrice: row.listPrice ?? null,
+                    soldPrice: row.soldPrice ?? null,
+                    soldDate: row.soldDate ?? null,
+                    lastTransactionId: row.lastTransactionId ?? null,
+                    lastTransactionStatus: row.lastTransactionStatus ?? null,
+                    lastTransactionUpdate: row.lastTransactionUpdate ?? null
+                });
+            });
+            if (newProperties.length) {
+                setProperties(prev => [...prev, ...newProperties]);
+                added = newProperties.length;
+            }
+        }
+
+        if (tableId === 'transactions') {
+            const newTransactions: Record<string, any>[] = [];
+            rows.forEach(row => {
+                if (!row.propertyId) {
+                    skipped += 1;
+                    return;
+                }
+                const propertyExists = properties.some(property => property.id === row.propertyId);
+                if (!propertyExists) {
+                    skipped += 1;
+                    return;
+                }
+                const transaction = {
+                    id: row.id ?? buildTransactionId(),
+                    propertyId: row.propertyId,
+                    status: normalizeTransactionStatus(row.status),
+                    dom: row.dom ?? null,
+                    mlsNumber: row.mlsNumber ?? '',
+                    mlsSource: row.mlsSource ?? '',
+                    listPrice: row.listPrice ?? null,
+                    soldPrice: row.soldPrice ?? null,
+                    soldDate: row.soldDate ?? null,
+                    updatedOn: new Date().toISOString()
+                };
+                newTransactions.push(transaction);
+            });
+            if (newTransactions.length) {
+                setTransactions(prev => [...prev, ...newTransactions]);
+                newTransactions.forEach(transaction => syncPropertyTransaction(transaction.propertyId, transaction));
+                added = newTransactions.length;
             }
         }
 
