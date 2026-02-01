@@ -56,8 +56,11 @@ const createUser = async (payload: User) => {
 
   Object.entries(payload).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
+      if (key === 'id') return;
       if (value instanceof File) {
         formData.append(key, value);
+      } else if (key === 'profilePhoto' && value === '') {
+        return;
       } else {
         formData.append(key, String(value));
       }
@@ -82,8 +85,11 @@ const createUser = async (payload: User) => {
 
   Object.entries(payload).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
+      if (key === 'id') return;
       if (value instanceof File) {
         formData.append(key, value);
+      } else if (key === 'profilePhoto' && value === '') {
+        return;
       } else {
         formData.append(key, String(value));
       }
@@ -106,5 +112,18 @@ const createUser = async (payload: User) => {
 };
 
 
-  return { users, loading, error, refetch: fetchUsers, createUser, updateUser };
+const deleteUser = async (id: string) => {
+  const res = await fetch(`${BASE_URL}/${id}`, {
+    method: 'DELETE',
+  });
+
+  if (!res.ok) {
+    const data = await res.json();
+    throw data;
+  }
+
+  setUsers(prev => prev.filter(u => u.id !== id));
+};
+
+  return { users, loading, error, refetch: fetchUsers, createUser, updateUser, deleteUser };
 };
