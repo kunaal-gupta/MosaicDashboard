@@ -2349,6 +2349,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             }
             if (addedProperties) {
                 added = addedProperties;
+                await refetchProperties();
             }
         }
 
