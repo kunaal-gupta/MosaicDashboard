@@ -59,6 +59,8 @@ const createUser = async (payload: User) => {
       if (key === 'id') return;
       if (value instanceof File) {
         formData.append(key, value);
+      } else if (key === 'profilePhoto' && value === '') {
+        return;
       } else {
         formData.append(key, String(value));
       }
@@ -86,6 +88,8 @@ const createUser = async (payload: User) => {
       if (key === 'id') return;
       if (value instanceof File) {
         formData.append(key, value);
+      } else if (key === 'profilePhoto' && value === '') {
+        return;
       } else {
         formData.append(key, String(value));
       }

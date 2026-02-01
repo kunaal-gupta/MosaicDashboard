@@ -87,7 +87,7 @@ type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNE
 type DataField = {
     key: string;
     label: string;
-    type?: 'text' | 'email' | 'select' | 'number' | 'date' | 'textarea';
+    type?: 'text' | 'email' | 'select' | 'number' | 'date' | 'textarea' | 'file';
     options?: string[];
     required?: boolean;
     readOnly?: boolean;
@@ -119,6 +119,7 @@ const USER_TABLE_FIELDS: DataField[] = [
     { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'], required: true, defaultValue: 'Active' },
     { key: 'company', label: 'Company', placeholder: 'Company' },
     { key: 'phone', label: 'Phone', placeholder: '+1 (555) 555-5555' },
+    { key: 'profilePhoto', label: 'Profile Photo', type: 'file' },
 ];
 
 const PARTNER_TABLE_FIELDS: DataField[] = [
@@ -570,6 +571,31 @@ const DataRowModal = ({
                             {isReadOnly ? (
                                 <div className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-500">
                                     {formData[field.key] || 'Auto-generated'}
+                                </div>
+                            ) : field.type === 'file' ? (
+                                <div className="space-y-2">
+                                    {typeof formData[field.key] === 'string' && formData[field.key] && (
+                                        <div className="flex items-center gap-3">
+                                            <img
+                                                src={formData[field.key]}
+                                                alt={`${field.label} preview`}
+                                                className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                                            />
+                                            <span className="text-[11px] text-slate-500 truncate">
+                                                {formData[field.key]}
+                                            </span>
+                                        </div>
+                                    )}
+                                    <input
+                                        type="file"
+                                        onChange={(e) =>
+                                            setFormData(prev => ({
+                                                ...prev,
+                                                [field.key]: e.target.files?.[0] ?? prev[field.key]
+                                            }))
+                                        }
+                                        className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                                    />
                                 </div>
                             ) : field.type === 'select' ? (
                                 <select
@@ -2269,40 +2295,59 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
     };
 
+    const processInBatches = async <T,>(
+        items: T[],
+        batchSize: number,
+        handler: (item: T) => Promise<void>
+    ) => {
+        let addedCount = 0;
+        let skippedCount = 0;
+        for (let i = 0; i < items.length; i += batchSize) {
+            const chunk = items.slice(i, i + batchSize);
+            const results = await Promise.allSettled(chunk.map(item => handler(item)));
+            results.forEach(result => {
+                if (result.status === 'fulfilled') {
+                    addedCount += 1;
+                } else {
+                    skippedCount += 1;
+                }
+            });
+        }
+        return { addedCount, skippedCount };
+    };
+
     const handleBulkUpload = async (tableId: string, rows: Record<string, any>[]) => {
         let added = 0;
         let skipped = 0;
 
         if (tableId === 'users') {
-            for (const row of rows) {
-                if (!row.email || !row.name) {
-                    skipped += 1;
-                    continue;
-                }
-                const payload: User = {
-                    id: row.id ?? '',
-                    username: row.email,
-                    name: row.name,
-                    email: row.email,
-                    role: normalizeUserRole(row.role),
-                    status: normalizeUserStatus(row.status),
-                    lastActive: new Date().toISOString(),
-                    phone: row.phone ?? '',
-                    company: row.company ?? '',
-                    professionalRole: row.professionalRole ?? 'Agent',
-                    title: row.title ?? '',
-                    location: row.location ?? '',
-                    licenseNumber: row.licenseNumber ?? '',
-                    licenseExpiry: row.licenseExpiry ?? null,
-                    notes: row.notes ?? ''
-                };
-                try {
+            const results = await processInBatches(
+                rows.filter(row => row.email && row.name),
+                10,
+                async row => {
+                    const payload: User = {
+                        id: row.id ?? '',
+                        username: row.email,
+                        name: row.name,
+                        email: row.email,
+                        role: normalizeUserRole(row.role),
+                        status: normalizeUserStatus(row.status),
+                        lastActive: new Date().toISOString(),
+                        phone: row.phone ?? '',
+                        company: row.company ?? '',
+                        professionalRole: row.professionalRole ?? 'Agent',
+                        title: row.title ?? '',
+                        location: row.location ?? '',
+                        licenseNumber: row.licenseNumber ?? '',
+                        licenseExpiry: row.licenseExpiry ?? null,
+                        notes: row.notes ?? '',
+                        profilePhoto: row.profilePhoto ?? ''
+                    };
                     await createUser(payload);
-                    added += 1;
-                } catch (err) {
-                    skipped += 1;
                 }
-            }
+            );
+            added += results.addedCount;
+            skipped += results.skippedCount + rows.filter(row => !row.email || !row.name).length;
         }
 
         if (tableId === 'partners') {
@@ -2334,37 +2379,27 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (isPropertiesTable(tableId)) {
-            let addedProperties = 0;
-            for (const row of rows) {
-                if (!row.community || !row.address) {
-                    skipped += 1;
-                    continue;
-                }
-                try {
+            const validRows = rows.filter(row => row.community && row.address);
+            const results = await processInBatches(
+                validRows,
+                20,
+                async row => {
                     await createProperty(buildPropertyPayload(row, tableId));
-                    addedProperties += 1;
-                } catch (err) {
-                    skipped += 1;
                 }
-            }
-            if (addedProperties) {
-                added = addedProperties;
+            );
+            added += results.addedCount;
+            skipped += results.skippedCount + (rows.length - validRows.length);
+            if (results.addedCount) {
                 await refetchProperties();
             }
         }
 
         if (tableId === 'transactions') {
-            let addedTransactions = 0;
-            for (const row of rows) {
-                if (!row.propertyId) {
-                    skipped += 1;
-                    continue;
-                }
-                if (!properties.find(property => property.id === row.propertyId)) {
-                    skipped += 1;
-                    continue;
-                }
-                try {
+            const validRows = rows.filter(row => row.propertyId && properties.find(property => property.id === row.propertyId));
+            const results = await processInBatches(
+                validRows,
+                20,
+                async row => {
                     await createTransaction({
                         transactionId: row.id ?? undefined,
                         propertyId: row.propertyId,
@@ -2376,13 +2411,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                         soldPrice: normalizeNumber(row.soldPrice),
                         soldDate: row.soldDate ?? null
                     });
-                    addedTransactions += 1;
-                } catch (err) {
-                    skipped += 1;
                 }
-            }
-            if (addedTransactions) {
-                added = addedTransactions;
+            );
+            added += results.addedCount;
+            skipped += results.skippedCount + (rows.length - validRows.length);
+            if (results.addedCount) {
                 await refetchProperties();
             }
         }
