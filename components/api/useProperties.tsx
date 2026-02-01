@@ -1,21 +1,37 @@
 import { useEffect, useState } from 'react';
 
 export type PropertyPayload = {
+  propertyId?: string;
   community: string;
   address: string;
   propertyBuilder?: string;
+  yearBuilt?: number | null;
+  propertyClass?: string;
   buildingType?: string;
   propertyStyle?: string;
+  blockLot?: string;
+  occupancy?: string;
+  condoFees?: number | null;
+  cDom?: number | null;
+  flooring?: string;
+  appliancesIncluded?: boolean | null;
+  jrHighSchool?: string;
+  srHighSchool?: string;
+  garageType?: string;
   beds?: number | null;
   baths?: number | null;
   size?: number | null;
-  status?: string;
-  listPrice?: number | null;
-  soldPrice?: number | null;
-  soldDate?: string | null;
-  dom?: number | null;
-  mlsNumber?: string;
-  mlsSource?: string;
+  floors?: number | null;
+  basement?: string;
+  basementDevelopment?: string;
+  separateEntrance?: boolean | null;
+  possession?: string;
+  landscaped?: string;
+  denLevel?: string;
+  zeroLotLine?: boolean | null;
+  floorPlanUrl?: string;
+  addedDate?: string | null;
+  isOurInventory?: boolean | null;
 };
 
 export type PropertyRecord = PropertyPayload & {

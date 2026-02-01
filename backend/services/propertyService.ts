@@ -1,46 +1,38 @@
 import { PropertyRepo } from '../repos/propertyRepo.js';
-import { TransactionRepo } from '../repos/transactionRepo.js';
-import { TransactionService } from './transactionService.js';
-
-const buildPropertyId = () =>
-  `P${Math.floor(1000000 + Math.random() * 9000000)}`;
+const propertyIdPattern = /^P\d{7}$/;
 
 const mapPropertyPayload = (payload: any) => ({
   community: payload.community,
   address: payload.address,
   property_builder: payload.propertyBuilder ?? null,
+  year_built: payload.yearBuilt ?? null,
+  property_class: payload.propertyClass ?? null,
   building_type: payload.buildingType ?? null,
   property_style: payload.propertyStyle ?? null,
+  block_lot: payload.blockLot ?? null,
+  occupancy: payload.occupancy ?? null,
+  condo_fees: payload.condoFees ?? null,
+  c_dom: payload.cDom ?? null,
+  flooring: payload.flooring ?? null,
+  appliances_included: payload.appliancesIncluded ?? null,
+  jr_high_school: payload.jrHighSchool ?? null,
+  sr_high_school: payload.srHighSchool ?? null,
+  garage_type: payload.garageType ?? null,
   beds: payload.beds ?? null,
   baths: payload.baths ?? null,
-  size: payload.size ?? null
+  size: payload.size ?? null,
+  floors: payload.floors ?? null,
+  basement: payload.basement ?? null,
+  basement_dev: payload.basementDevelopment ?? null,
+  separate_entrance: payload.separateEntrance ?? null,
+  possession: payload.possession ?? null,
+  landscaped: payload.landscaped ?? null,
+  den_level: payload.denLevel ?? null,
+  zero_lot_line: payload.zeroLotLine ?? null,
+  floor_plan_url: payload.floorPlanUrl ?? null,
+  added_date: payload.addedDate ?? null,
+  is_our_inventory: payload.isOurInventory ?? null
 });
-
-const transactionFields = [
-  'status',
-  'dom',
-  'mlsNumber',
-  'mlsSource',
-  'listPrice',
-  'soldPrice',
-  'soldDate'
-];
-
-const hasTransactionPayload = (payload: any) =>
-  transactionFields.some(field => payload[field] !== undefined);
-
-const hasTransactionChanges = (payload: any, latest: any) => {
-  if (!latest) return true;
-  return (
-    (payload.status ?? latest.status) !== latest.status ||
-    (payload.dom ?? latest.dom) !== latest.dom ||
-    (payload.mlsNumber ?? latest.mls_number) !== latest.mls_number ||
-    (payload.mlsSource ?? latest.mls_source) !== latest.mls_source ||
-    (payload.listPrice ?? latest.list_price) !== latest.list_price ||
-    (payload.soldPrice ?? latest.sold_price) !== latest.sold_price ||
-    (payload.soldDate ?? latest.sold_date) !== latest.sold_date
-  );
-};
 
 export const PropertyService = {
   async list() {
@@ -48,25 +40,29 @@ export const PropertyService = {
   },
 
   async create(payload: any) {
-    const propertyId = buildPropertyId();
+    if (!payload.community || !payload.address) {
+      throw new Error('Community and address are required');
+    }
+    let propertyId = payload.propertyId ? String(payload.propertyId).trim().toUpperCase() : null;
+    if (propertyId) {
+      if (!propertyIdPattern.test(propertyId)) {
+        throw new Error('Property ID must match P0000001 format');
+      }
+      const exists = await PropertyRepo.exists(propertyId);
+      if (exists) {
+        throw new Error('Property ID already exists');
+      }
+    } else {
+      propertyId = await PropertyRepo.getNextId();
+    }
+    const mappedPayload = mapPropertyPayload(payload);
+    if (!mappedPayload.added_date) {
+      mappedPayload.added_date = new Date().toISOString();
+    }
     await PropertyRepo.create({
       property_id: propertyId,
-      ...mapPropertyPayload(payload)
+      ...mappedPayload
     });
-
-    if (hasTransactionPayload(payload)) {
-      await TransactionService.create({
-        propertyId,
-        status: payload.status,
-        dom: payload.dom,
-        mlsNumber: payload.mlsNumber,
-        mlsSource: payload.mlsSource,
-        listPrice: payload.listPrice,
-        soldPrice: payload.soldPrice,
-        soldDate: payload.soldDate
-      });
-    }
-
     return PropertyRepo.getWithLastTransaction(propertyId);
   },
 
@@ -80,29 +76,36 @@ export const PropertyService = {
       community: payload.community ?? existing.community,
       address: payload.address ?? existing.address,
       property_builder: payload.propertyBuilder ?? existing.property_builder,
+      year_built: payload.yearBuilt ?? existing.year_built,
+      property_class: payload.propertyClass ?? existing.property_class,
       building_type: payload.buildingType ?? existing.building_type,
       property_style: payload.propertyStyle ?? existing.property_style,
+      block_lot: payload.blockLot ?? existing.block_lot,
+      occupancy: payload.occupancy ?? existing.occupancy,
+      condo_fees: payload.condoFees ?? existing.condo_fees,
+      c_dom: payload.cDom ?? existing.c_dom,
+      flooring: payload.flooring ?? existing.flooring,
+      appliances_included:
+        payload.appliancesIncluded ?? existing.appliances_included,
+      jr_high_school: payload.jrHighSchool ?? existing.jr_high_school,
+      sr_high_school: payload.srHighSchool ?? existing.sr_high_school,
+      garage_type: payload.garageType ?? existing.garage_type,
       beds: payload.beds ?? existing.beds,
       baths: payload.baths ?? existing.baths,
-      size: payload.size ?? existing.size
+      size: payload.size ?? existing.size,
+      floors: payload.floors ?? existing.floors,
+      basement: payload.basement ?? existing.basement,
+      basement_dev: payload.basementDevelopment ?? existing.basement_dev,
+      separate_entrance:
+        payload.separateEntrance ?? existing.separate_entrance,
+      possession: payload.possession ?? existing.possession,
+      landscaped: payload.landscaped ?? existing.landscaped,
+      den_level: payload.denLevel ?? existing.den_level,
+      zero_lot_line: payload.zeroLotLine ?? existing.zero_lot_line,
+      floor_plan_url: payload.floorPlanUrl ?? existing.floor_plan_url,
+      added_date: payload.addedDate ?? existing.added_date,
+      is_our_inventory: payload.isOurInventory ?? existing.is_our_inventory
     });
-
-    if (hasTransactionPayload(payload)) {
-      const latest = await TransactionRepo.getLatestByPropertyId(id);
-      if (hasTransactionChanges(payload, latest)) {
-        await TransactionService.create({
-          propertyId: id,
-          status: payload.status ?? latest?.status,
-          dom: payload.dom ?? latest?.dom,
-          mlsNumber: payload.mlsNumber ?? latest?.mls_number,
-          mlsSource: payload.mlsSource ?? latest?.mls_source,
-          listPrice: payload.listPrice ?? latest?.list_price,
-          soldPrice: payload.soldPrice ?? latest?.sold_price,
-          soldDate: payload.soldDate ?? latest?.sold_date
-        });
-      }
-    }
-
     return PropertyRepo.getWithLastTransaction(id);
   },
 

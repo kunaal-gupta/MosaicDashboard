@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
@@ -15,37 +14,37 @@ interface AdminPanelProps {
 // --- Constants ---
 
 const THEME_PRESETS = [
-    { 
+    {
         id: 'mozaic',
-        name: 'Mozaic Default', 
+        name: 'Mozaic Default',
         colors: { primary: '#06b6d4', secondary: '#0f172a', accent: '#ec4899' },
         fonts: { heading: 'Outfit', body: 'Plus Jakarta Sans' },
         radius: '1rem'
     },
-    { 
+    {
         id: 'executive',
-        name: 'Executive Navy', 
+        name: 'Executive Navy',
         colors: { primary: '#0f172a', secondary: '#1e293b', accent: '#38bdf8' },
         fonts: { heading: 'Playfair Display', body: 'Inter' },
         radius: '0.25rem'
     },
-    { 
+    {
         id: 'luxury',
-        name: 'Luxury Gold', 
+        name: 'Luxury Gold',
         colors: { primary: '#d97706', secondary: '#18181b', accent: '#78350f' },
         fonts: { heading: 'Merriweather', body: 'Lato' },
         radius: '0px'
     },
-    { 
+    {
         id: 'forest',
-        name: 'Eco Forest', 
+        name: 'Eco Forest',
         colors: { primary: '#059669', secondary: '#064e3b', accent: '#f59e0b' },
         fonts: { heading: 'Montserrat', body: 'Open Sans' },
         radius: '0.75rem'
     },
-    { 
+    {
         id: 'berry',
-        name: 'Berry Burst', 
+        name: 'Berry Burst',
         colors: { primary: '#be185d', secondary: '#881337', accent: '#f472b6' },
         fonts: { heading: 'Outfit', body: 'Roboto' },
         radius: '1.5rem'
@@ -66,15 +65,15 @@ const FONT_OPTIONS = [
 ];
 
 const INITIAL_PARTNERS: Partner[] = [
-    { 
+    {
         id: '1', slug: 'apex-homes', companyName: 'Apex Homes', contactName: 'David Miller', email: 'info@apexhomes.com', domain: 'apex.mozaic.ca', status: 'Live',
         website: 'https://apexhomes.com', address: '123 Builder Way', city: 'Edmonton', province: 'AB', phone: '780-555-1234', description: 'Premier home builder in Edmonton specializing in modern single-family homes.',
-        brandConfig: { 
-            companyName: 'Apex Homes', logoUrl: null, primaryColor: '#2563eb', secondaryColor: '#1e293b', accentColor: '#f97316', 
-            agent: { ...AGENT_DATA, name: 'David Miller', email: 'david@apexhomes.com' }, terms: TERMS_TEXT 
+        brandConfig: {
+            companyName: 'Apex Homes', logoUrl: null, primaryColor: '#2563eb', secondaryColor: '#1e293b', accentColor: '#f97316',
+            agent: { ...AGENT_DATA, name: 'David Miller', email: 'david@apexhomes.com' }, terms: TERMS_TEXT
         }
     },
-    { 
+    {
         id: '2', slug: 'landmark-legacy', companyName: 'Landmark Legacy', contactName: 'Sarah Smith', email: 'hello@landmark.ca', domain: 'landmark.mozaic.ca', status: 'Draft',
         website: 'https://landmarklegacy.ca', address: '456 Legacy Drive', city: 'Calgary', province: 'AB', phone: '403-555-9988', description: 'Building legacy homes for future generations.',
     },
@@ -91,6 +90,7 @@ type DataField = {
     options?: string[];
     required?: boolean;
     readOnly?: boolean;
+    readOnlyOnEdit?: boolean;
     placeholder?: string;
     defaultValue?: string | number;
 };
@@ -126,22 +126,37 @@ const PARTNER_TABLE_FIELDS: DataField[] = [
 ];
 
 const PROPERTY_TABLE_FIELDS: DataField[] = [
-    { key: 'id', label: 'Property ID', readOnly: true },
+    { key: 'id', label: 'Property ID', readOnlyOnEdit: true, placeholder: 'P0000001' },
     { key: 'community', label: 'Community', required: true },
     { key: 'address', label: 'Address', required: true },
     { key: 'propertyBuilder', label: 'Builder' },
+    { key: 'yearBuilt', label: 'Year Built', type: 'number' },
+    { key: 'propertyClass', label: 'Property Class' },
     { key: 'buildingType', label: 'Building Type' },
     { key: 'propertyStyle', label: 'Property Style' },
+    { key: 'blockLot', label: 'Block/Lot' },
+    { key: 'occupancy', label: 'Occupancy' },
+    { key: 'condoFees', label: 'Condo Fees', type: 'number' },
+    { key: 'cDom', label: 'C-DOM', type: 'number' },
+    { key: 'flooring', label: 'Flooring' },
+    { key: 'appliancesIncluded', label: 'Appliances Included', type: 'select', options: ['true', 'false'] },
+    { key: 'jrHighSchool', label: 'Jr High School' },
+    { key: 'srHighSchool', label: 'Sr High School' },
+    { key: 'garageType', label: 'Garage Type' },
     { key: 'beds', label: 'Beds', type: 'number' },
     { key: 'baths', label: 'Baths', type: 'number' },
     { key: 'size', label: 'Size (sq ft)', type: 'number' },
-    { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], defaultValue: 'Active' },
-    { key: 'listPrice', label: 'List Price', type: 'number' },
-    { key: 'soldPrice', label: 'Sold Price', type: 'number' },
-    { key: 'soldDate', label: 'Sold Date', type: 'date' },
-    { key: 'lastTransactionId', label: 'Last Transaction ID', readOnly: true },
-    { key: 'lastTransactionStatus', label: 'Last Transaction Status', readOnly: true },
-    { key: 'lastTransactionUpdate', label: 'Last Transaction Updated', readOnly: true },
+    { key: 'floors', label: 'Floors', type: 'number' },
+    { key: 'basement', label: 'Basement' },
+    { key: 'basementDevelopment', label: 'Basement Development' },
+    { key: 'separateEntrance', label: 'Separate Entrance', type: 'select', options: ['true', 'false'] },
+    { key: 'possession', label: 'Possession' },
+    { key: 'landscaped', label: 'Landscaped' },
+    { key: 'denLevel', label: 'Den Level' },
+    { key: 'zeroLotLine', label: 'Zero Lot Line', type: 'select', options: ['true', 'false'] },
+    { key: 'floorPlanUrl', label: 'Floor Plan URL' },
+    { key: 'addedDate', label: 'Added Date', type: 'date', readOnly: true },
+    { key: 'isOurInventory', label: 'Is Our Inventory', type: 'select', options: ['true', 'false'] }
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
@@ -173,16 +188,16 @@ const ColorInput = ({ label, value, onChange }: { label: string, value: string, 
         <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">{label}</label>
         <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1.5 rounded-xl focus-within:ring-2 focus-within:ring-emerald-500/50 transition-all">
             <div className="w-10 h-10 rounded-lg overflow-hidden relative shadow-sm border border-slate-100 dark:border-slate-800 flex-shrink-0">
-                <input 
-                    type="color" 
-                    value={value} 
-                    onChange={(e) => onChange(e.target.value)} 
-                    className="absolute inset-0 w-[150%] h-[150%] -top-[25%] -left-[25%] cursor-pointer p-0 border-0" 
+                <input
+                    type="color"
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    className="absolute inset-0 w-[150%] h-[150%] -top-[25%] -left-[25%] cursor-pointer p-0 border-0"
                 />
             </div>
-            <input 
-                type="text" 
-                value={value} 
+            <input
+                type="text"
+                value={value}
                 onChange={(e) => onChange(e.target.value)}
                 className="flex-1 bg-transparent text-sm font-mono text-slate-900 dark:text-white outline-none uppercase"
             />
@@ -191,8 +206,8 @@ const ColorInput = ({ label, value, onChange }: { label: string, value: string, 
 );
 
 const SidebarItem = ({ icon, label, tab, activeTab, onClick }: { icon: React.ReactNode, label: string, tab: Tab, activeTab: Tab, onClick: (t: Tab) => void }) => (
-    <button 
-        onClick={() => onClick(tab)} 
+    <button
+        onClick={() => onClick(tab)}
         className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-200 group relative overflow-hidden ${activeTab === tab ? 'bg-white/10 text-white shadow-lg' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
     >
         <div className={`absolute left-0 top-0 bottom-0 w-1 bg-emerald-500 transition-all duration-300 ${activeTab === tab ? 'opacity-100' : 'opacity-0'}`}></div>
@@ -207,12 +222,12 @@ const InputField = ({ label, value, onChange, placeholder = '', type = 'text', e
             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${error ? 'text-red-500' : 'text-slate-500'}`}>{label}</label>
             {error && <span className="text-[10px] text-red-500 font-bold">{error}</span>}
         </div>
-        <input 
-            type={type} 
-            value={value} 
-            onChange={(e) => onChange(e.target.value)} 
+        <input
+            type={type}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
-            className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 placeholder-slate-400 transition-all ${error ? 'border-red-300 focus:ring-red-200 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500 focus:border-emerald-500'}`} 
+            className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 placeholder-slate-400 transition-all ${error ? 'border-red-300 focus:ring-red-200 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500 focus:border-emerald-500'}`}
         />
     </div>
 );
@@ -295,7 +310,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                     <h3 className="font-bold text-lg text-slate-900 dark:text-white">{user ? 'Edit User' : 'Add New User'}</h3>
                     <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>
                 </div>
-                
+
                 <div className="p-6 space-y-6">
                     <div className="flex gap-6">
                         <div className="w-24 h-24 flex-shrink-0">
@@ -392,9 +407,9 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                             <label className={`block text-[10px] font-bold uppercase tracking-widest ${errors.notes ? 'text-red-500' : 'text-slate-500'}`}>Internal Notes (Optional)</label>
                             <span className={`text-[10px] ${formData.notes && formData.notes.length > 500 ? 'text-red-500 font-bold' : 'text-slate-400'}`}>{formData.notes?.length || 0}/500</span>
                         </div>
-                        <textarea 
+                        <textarea
                             rows={3}
-                            value={formData.notes || ''} 
+                            value={formData.notes || ''}
                             onChange={(e) => setFormData({...formData, notes: e.target.value})}
                             className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 resize-none transition-all ${errors.notes ? 'border-red-300 focus:ring-red-200 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500'}`}
                         />
@@ -521,12 +536,14 @@ const DataRowModal = ({
                     </button>
                 </div>
                 <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {fields.map(field => (
+                    {fields.map(field => {
+                        const isReadOnly = field.readOnly || (field.readOnlyOnEdit && initialValues?.id);
+                        return (
                         <div key={field.key} className={field.type === 'textarea' ? 'md:col-span-2' : ''}>
                             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors[field.key] ? 'text-red-500' : 'text-slate-500'}`}>
                                 {field.label}
                             </label>
-                            {field.readOnly ? (
+                            {isReadOnly ? (
                                 <div className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-500">
                                     {formData[field.key] || 'Auto-generated'}
                                 </div>
@@ -560,7 +577,7 @@ const DataRowModal = ({
                             )}
                             {errors[field.key] && <span className="text-[10px] text-red-500 font-bold">{errors[field.key]}</span>}
                         </div>
-                    ))}
+                    )})}
                 </div>
                 <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 sticky bottom-0 bg-white dark:bg-slate-900 z-10">
                     <button onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
@@ -595,27 +612,32 @@ const DataManagerView = ({
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
     const [search, setSearch] = useState('');
     const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
-    const [page, setPage] = useState(1);
+    const [filtersByTable, setFiltersByTable] = useState<Record<string, Record<string, string>>>({});
     const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
 
     const activeTable = useMemo(() => tables.find(table => table.id === activeTableId) ?? tables[0], [activeTableId, tables]);
 
-    useEffect(() => {
-        setPage(1);
-    }, [activeTableId, search]);
-
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
     const filteredRows = useMemo(() => {
         if (!activeTable) return [];
-        if (!search.trim()) return activeTable.rows;
+        const filters = filtersByTable[activeTable.id] ?? {};
         const query = search.trim().toLowerCase();
-        return activeTable.rows.filter(row =>
-            activeTable.fields.some(field => String(row[field.key] ?? '').toLowerCase().includes(query))
-        );
-    }, [activeTable, search]);
+        return activeTable.rows.filter(row => {
+            const matchesSearch = !query
+                ? true
+                : activeTable.fields.some(field =>
+                      String(row[field.key] ?? '').toLowerCase().includes(query)
+                  );
+            const matchesFilters = Object.entries(filters).every(([key, value]) => {
+                if (!value) return true;
+                return String(row[key] ?? '').toLowerCase().includes(value.toLowerCase());
+            });
+            return matchesSearch && matchesFilters;
+        });
+    }, [activeTable, filtersByTable, search]);
 
     const sortedRows = useMemo(() => {
         if (!sortConfig) return filteredRows;
@@ -632,10 +654,6 @@ const DataManagerView = ({
         });
         return sortConfig.direction === 'asc' ? sorted : sorted.reverse();
     }, [filteredRows, sortConfig]);
-
-    const pageSize = 8;
-    const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
-    const paginatedRows = sortedRows.slice((page - 1) * pageSize, page * pageSize);
 
     const handleSort = (key: string) => {
         setSortConfig(prev => {
@@ -665,7 +683,7 @@ const DataManagerView = ({
             }
             setModalState(null);
         } catch (err: any) {
-            showToast(err?.message || 'Unable to save record', 'error');
+            showToast(err?.message || err?.error || 'Unable to save record', 'error');
         } finally {
             setIsSaving(false);
         }
@@ -679,7 +697,7 @@ const DataManagerView = ({
             await onDeleteRow(activeTable.id, row);
             showToast(`${activeTable.name} record deleted`, 'success');
         } catch (err: any) {
-            showToast(err?.message || 'Unable to delete record', 'error');
+            showToast(err?.message || err?.error || 'Unable to delete record', 'error');
         }
     };
 
@@ -778,7 +796,7 @@ const DataManagerView = ({
             const result = await onBulkUpload(activeTable.id, rows);
             showToast(`Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.`, 'success');
         } catch (err: any) {
-            showToast(err?.message || 'Bulk upload failed', 'error');
+            showToast(err?.message || err?.error || 'Bulk upload failed', 'error');
         } finally {
             setIsUploading(false);
             event.target.value = '';
@@ -856,12 +874,18 @@ const DataManagerView = ({
                                 className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                             />
                         </div>
+                        <button
+                            onClick={() => setFiltersByTable(prev => ({ ...prev, [activeTable.id]: {} }))}
+                            className="px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl"
+                        >
+                            Clear Filters
+                        </button>
                         <div className="flex items-center gap-2 text-xs text-slate-500">
                             <span className="font-semibold text-slate-900 dark:text-white">{sortedRows.length}</span> rows
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+                    <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl max-h-[520px] overflow-y-auto">
                         <table className="min-w-full text-left">
                             <thead className="bg-slate-50 dark:bg-slate-900/60 text-xs uppercase tracking-wider text-slate-500">
                                 <tr>
@@ -877,9 +901,30 @@ const DataManagerView = ({
                                     ))}
                                     <th className="px-4 py-3 font-bold text-right">Actions</th>
                                 </tr>
+                                <tr>
+                                    {activeTable.fields.map(field => (
+                                        <th key={`${field.key}-filter`} className="px-4 py-2">
+                                            <input
+                                                value={filtersByTable[activeTable.id]?.[field.key] ?? ''}
+                                                onChange={(e) =>
+                                                    setFiltersByTable(prev => ({
+                                                        ...prev,
+                                                        [activeTable.id]: {
+                                                            ...(prev[activeTable.id] ?? {}),
+                                                            [field.key]: e.target.value
+                                                        }
+                                                    }))
+                                                }
+                                                placeholder={`Filter ${field.label}`}
+                                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-600 dark:text-slate-200"
+                                            />
+                                        </th>
+                                    ))}
+                                    <th />
+                                </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {paginatedRows.map((row, idx) => (
+                                {sortedRows.map((row, idx) => (
                                     <tr key={row.id ?? idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
                                         {activeTable.fields.map(field => (
                                             <td key={field.key} className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
@@ -894,6 +939,20 @@ const DataManagerView = ({
                                                 >
                                                     Edit
                                                 </button>
+                                                {activeTable.id.startsWith('properties-') && (
+                                                    <button
+                                                        onClick={() => {
+                                                            setFiltersByTable(prev => ({
+                                                                ...prev,
+                                                                transactions: { propertyId: row.id }
+                                                            }));
+                                                            setActiveTableId('transactions');
+                                                        }}
+                                                        className="px-3 py-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg"
+                                                    >
+                                                        Transactions
+                                                    </button>
+                                                )}
                                                 <button
                                                     onClick={() => handleDelete(row)}
                                                     className="px-3 py-1.5 text-xs font-bold text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg"
@@ -904,7 +963,7 @@ const DataManagerView = ({
                                         </td>
                                     </tr>
                                 ))}
-                                {!paginatedRows.length && (
+                                {!sortedRows.length && (
                                     <tr>
                                         <td colSpan={activeTable.fields.length + 1} className="px-4 py-8 text-center text-sm text-slate-400">
                                             No records match your filters.
@@ -913,26 +972,6 @@ const DataManagerView = ({
                                 )}
                             </tbody>
                         </table>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 text-xs text-slate-500">
-                        <span>Page {page} of {totalPages}</span>
-                        <div className="flex items-center gap-2">
-                            <button
-                                onClick={() => setPage(prev => Math.max(1, prev - 1))}
-                                disabled={page === 1}
-                                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-                            >
-                                Previous
-                            </button>
-                            <button
-                                onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
-                                disabled={page === totalPages}
-                                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-                            >
-                                Next
-                            </button>
-                        </div>
                     </div>
                 </div>
 
@@ -1019,7 +1058,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
     const updateField = (field: keyof User, value: any) => {
         const updatedUser = { ...profileUser, [field]: value };
         setProfileUser(updatedUser);
-        
+
         // Sync visual fields to localConfig for preview
         const agentUpdate: Partial<AgentProfile> = {};
         if (field === 'name') agentUpdate.name = value;
@@ -1075,14 +1114,14 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                     <InputField label="Phone Number" value={profileUser.phone || ''} onChange={(v) => updateField('phone', v)} />
                     <div>
                         <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Company</label>
-                        <select 
-                            value={profileUser.company} 
+                        <select
+                            value={profileUser.company}
                             onChange={(e) => {
                                 const val = e.target.value;
                                 const partner = partners.find((p: Partner) => p.companyName === val);
                                 const updatedUser = { ...profileUser, company: val, partnerId: partner ? partner.id : undefined };
                                 setProfileUser(updatedUser);
-                            }} 
+                            }}
                             className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                         >
                             <option value="The Amazing Things Company">The Amazing Things Company</option>
@@ -1133,7 +1172,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                             <InputField label="Title / Job" value={profileUser.title || ''} onChange={(v) => updateField('title', v)} placeholder="e.g. Senior Associate" />
                             <InputField label="Location" value={profileUser.location || ''} onChange={(v) => updateField('location', v)} placeholder="City, Prov" />
                     </div>
-                    
+
                     <div className="grid grid-cols-2 gap-4">
                         <InputField label="License Number" value={profileUser.licenseNumber || ''} onChange={(v) => updateField('licenseNumber', v)} placeholder="Required" />
                         <InputField label="License Expiry" type="date" value={profileUser.licenseExpiry || ''} onChange={(v) => updateField('licenseExpiry', v)} />
@@ -1151,7 +1190,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                 </div>
             </div>
         </div>
-        
+
         {/* Preview Card */}
         <div className="flex items-center justify-center bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 h-fit self-start sticky top-8">
             <div className="bg-white dark:bg-slate-900 shadow-xl rounded-2xl p-6 w-full max-w-sm text-center border border-slate-100 dark:border-slate-800">
@@ -1270,7 +1309,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     // Default tab logic
     const defaultTab = isClient ? 'PROFILE' : 'DASHBOARD';
     const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
-    
+
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
 
     // Initial Data
@@ -1292,7 +1331,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         setLocalConfig(prev => ({
             ...prev,
             ...config,
-            // Preserve current local agent state unless config change was external 
+            // Preserve current local agent state unless config change was external
             // (handled by next effect)
         }));
     }, [config]);
@@ -1301,7 +1340,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     useEffect(() => {
         if (currentUser) {
             setProfileTabUser(currentUser);
-            
+
             // Only update localConfig agent if currentUser changed significantly or initially
             // This prevents race condition overwrites during save
             const userAsAgent: AgentProfile = {
@@ -1314,7 +1353,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 imageUrl: currentUser.profilePhoto || config.agent.imageUrl,
                 licenseNumber: currentUser.licenseNumber || ''
             };
-            
+
             setLocalConfig(prev => ({
                 ...prev,
                 agent: userAsAgent
@@ -1404,6 +1443,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         setEditingPartner(null);
     };
 
+    const propertyAnalyticsRows = properties;
+    const propertyInventoryRows = properties.filter(property => property.isOurInventory === true);
+
     const dataTables = useMemo<DataTable[]>(() => ([
         {
             id: 'users',
@@ -1422,11 +1464,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             allowBulkUpload: true
         },
         {
-            id: 'properties',
-            name: 'Properties',
-            description: 'Property inventory, metadata, and linked transaction snapshots.',
+            id: 'properties-analytics',
+            name: 'Properties (Analytics)',
+            description: 'Full property analytics dataset from the database.',
             fields: PROPERTY_TABLE_FIELDS,
-            rows: properties,
+            rows: propertyAnalyticsRows,
+            allowBulkUpload: true
+        },
+        {
+            id: 'properties-inventory',
+            name: 'Properties (Inventory)',
+            description: 'Inventory-only properties flagged as our inventory.',
+            fields: PROPERTY_TABLE_FIELDS,
+            rows: propertyInventoryRows,
             allowBulkUpload: true
         },
         {
@@ -1437,7 +1487,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             rows: transactions,
             allowBulkUpload: true
         }
-    ]), [partners, properties, transactions, users]);
+    ]), [partners, propertyAnalyticsRows, propertyInventoryRows, transactions, users]);
 
     const normalizeUserRole = (value: string | undefined): User['role'] => {
         if (value === 'SuperAdmin' || value === 'Builder/Client' || value === 'Agent') {
@@ -1460,6 +1510,54 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
         return 'Active';
     };
+
+    const normalizeBoolean = (value: any) => {
+        if (value === true || value === 'true') return true;
+        if (value === false || value === 'false') return false;
+        return null;
+    };
+
+    const normalizeNumber = (value: any) => {
+        if (value === '' || value === undefined || value === null) return null;
+        const parsed = Number(value);
+        return Number.isNaN(parsed) ? null : parsed;
+    };
+
+    const isPropertiesTable = (tableId: string) => tableId.startsWith('properties');
+
+    const buildPropertyPayload = (row: Record<string, any>) => ({
+        propertyId: row.id ? String(row.id).trim() : undefined,
+        community: row.community ?? '',
+        address: row.address ?? '',
+        propertyBuilder: row.propertyBuilder ?? '',
+        yearBuilt: normalizeNumber(row.yearBuilt),
+        propertyClass: row.propertyClass ?? '',
+        buildingType: row.buildingType ?? '',
+        propertyStyle: row.propertyStyle ?? '',
+        blockLot: row.blockLot ?? '',
+        occupancy: row.occupancy ?? '',
+        condoFees: normalizeNumber(row.condoFees),
+        cDom: normalizeNumber(row.cDom),
+        flooring: row.flooring ?? '',
+        appliancesIncluded: normalizeBoolean(row.appliancesIncluded),
+        jrHighSchool: row.jrHighSchool ?? '',
+        srHighSchool: row.srHighSchool ?? '',
+        garageType: row.garageType ?? '',
+        beds: normalizeNumber(row.beds),
+        baths: normalizeNumber(row.baths),
+        size: normalizeNumber(row.size),
+        floors: normalizeNumber(row.floors),
+        basement: row.basement ?? '',
+        basementDevelopment: row.basementDevelopment ?? '',
+        separateEntrance: normalizeBoolean(row.separateEntrance),
+        possession: row.possession ?? '',
+        landscaped: row.landscaped ?? '',
+        denLevel: row.denLevel ?? '',
+        zeroLotLine: normalizeBoolean(row.zeroLotLine),
+        floorPlanUrl: row.floorPlanUrl ?? '',
+        isOurInventory: normalizeBoolean(row.isOurInventory),
+        addedDate: row.addedDate ?? null
+    });
 
     const handleDataCreate = async (tableId: string, row: Record<string, any>) => {
         if (tableId === 'users') {
@@ -1502,24 +1600,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             setPartners(prev => [...prev, newPartner]);
         }
 
-        if (tableId === 'properties') {
-            await createProperty({
-                community: row.community ?? '',
-                address: row.address ?? '',
-                propertyBuilder: row.propertyBuilder ?? '',
-                buildingType: row.buildingType ?? '',
-                propertyStyle: row.propertyStyle ?? '',
-                beds: row.beds ?? null,
-                baths: row.baths ?? null,
-                size: row.size ?? null,
-                status: normalizeTransactionStatus(row.status),
-                listPrice: row.listPrice ?? null,
-                soldPrice: row.soldPrice ?? null,
-                soldDate: row.soldDate ?? null,
-                dom: row.dom ?? null,
-                mlsNumber: row.mlsNumber ?? '',
-                mlsSource: row.mlsSource ?? ''
-            });
+        if (isPropertiesTable(tableId)) {
+            await createProperty(buildPropertyPayload(row));
             return;
         }
 
@@ -1566,24 +1648,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             );
         }
 
-        if (tableId === 'properties') {
-            await updateProperty(row.id, {
-                community: row.community ?? '',
-                address: row.address ?? '',
-                propertyBuilder: row.propertyBuilder ?? '',
-                buildingType: row.buildingType ?? '',
-                propertyStyle: row.propertyStyle ?? '',
-                beds: row.beds ?? null,
-                baths: row.baths ?? null,
-                size: row.size ?? null,
-                status: normalizeTransactionStatus(row.status),
-                listPrice: row.listPrice ?? null,
-                soldPrice: row.soldPrice ?? null,
-                soldDate: row.soldDate ?? null,
-                dom: row.dom ?? null,
-                mlsNumber: row.mlsNumber ?? '',
-                mlsSource: row.mlsSource ?? ''
-            });
+        if (isPropertiesTable(tableId)) {
+            await updateProperty(row.id, buildPropertyPayload(row));
             return;
         }
 
@@ -1616,7 +1682,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             setPartners(prev => prev.filter(partner => partner.id !== row.id));
         }
 
-        if (tableId === 'properties') {
+        if (isPropertiesTable(tableId)) {
             await deleteProperty(row.id);
             await refetchTransactions();
             return;
@@ -1688,30 +1754,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             }
         }
 
-        if (tableId === 'properties') {
+        if (isPropertiesTable(tableId)) {
             let addedProperties = 0;
             for (const row of rows) {
                 if (!row.community || !row.address) {
                     skipped += 1;
                     continue;
                 }
-                await createProperty({
-                    community: row.community,
-                    address: row.address,
-                    propertyBuilder: row.propertyBuilder ?? '',
-                    buildingType: row.buildingType ?? '',
-                    propertyStyle: row.propertyStyle ?? '',
-                    beds: row.beds ?? null,
-                    baths: row.baths ?? null,
-                    size: row.size ?? null,
-                    status: normalizeTransactionStatus(row.status),
-                    listPrice: row.listPrice ?? null,
-                    soldPrice: row.soldPrice ?? null,
-                    soldDate: row.soldDate ?? null,
-                    dom: row.dom ?? null,
-                    mlsNumber: row.mlsNumber ?? '',
-                    mlsSource: row.mlsSource ?? ''
-                });
+                await createProperty(buildPropertyPayload(row));
                 addedProperties += 1;
             }
             if (addedProperties) {
@@ -1771,24 +1821,24 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                             <span className="text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold">Admin Suite</span>
                         </div>
                     </div>
-                    
+
                     <nav className="space-y-1">
                         {isSuperAdmin && <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />}
-                        
+
                         {isSuperAdmin && (
                             <>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Design & Content</div>
                                 <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
                                 <SidebarItem tab="PROFILE" label="Agent Profile (Site)" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
                                 <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
-                                
+
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
                                 <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
                             </>
                         )}
-                        
+
                         {(isClient || isSuperAdmin) && (
                             <>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Personal</div>
@@ -1803,7 +1853,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                         )}
                     </nav>
                 </div>
-                
+
                 <div className="mt-auto p-6 border-t border-slate-800 bg-black/20">
                      <div className="flex items-center gap-3 mb-4">
                         <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-white font-bold text-sm overflow-hidden">
@@ -1860,8 +1910,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                              </div>
                              <h2 className="text-3xl font-bold font-serif text-slate-900 dark:text-white">Dashboard Overview</h2>
                              <p className="text-slate-500 max-w-lg mx-auto">
-                                {isSuperAdmin 
-                                    ? "Welcome to the enhanced configuration suite. Select a module from the left to customize your white-labeled environment." 
+                                {isSuperAdmin
+                                    ? "Welcome to the enhanced configuration suite. Select a module from the left to customize your white-labeled environment."
                                     : "Manage your profile and account settings."}
                              </p>
                              {isSuperAdmin ? (
@@ -1871,11 +1921,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                              )}
                         </div>
                     )}
-                    
+
                     {/* Public Views (Only for SuperAdmin in this setup) */}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
-                    
+
                     {/* Profile View - Visible to SuperAdmin AND Client */}
                     {(isSuperAdmin || isClient) && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}
 
@@ -1903,10 +1953,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                             showToast={showToast}
                         />
                     )}
-                    
+
                     {/* Personal Settings (For everyone inside admin panel, but mostly for non-superadmins who have limited tabs) */}
                     {activeTab === 'MY_SETTINGS' && (
-                        <PersonalSettingsView 
+                        <PersonalSettingsView
                             user={currentUser}
                             updateUser={updateUser}
                         />
@@ -1917,3 +1967,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     );
 };
 export default AdminPanel
+
+
+

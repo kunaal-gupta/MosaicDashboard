@@ -5,11 +5,33 @@ export type DBProperty = {
   community: string;
   address: string;
   property_builder: string | null;
+  year_built: number | null;
+  property_class: string | null;
   building_type: string | null;
   property_style: string | null;
+  block_lot: string | null;
+  occupancy: string | null;
+  condo_fees: number | null;
+  c_dom: number | null;
+  flooring: string | null;
+  appliances_included: boolean | null;
+  jr_high_school: string | null;
+  sr_high_school: string | null;
+  garage_type: string | null;
   beds: number | null;
   baths: number | null;
   size: number | null;
+  floors: number | null;
+  basement: string | null;
+  basement_dev: string | null;
+  separate_entrance: boolean | null;
+  possession: string | null;
+  landscaped: string | null;
+  den_level: string | null;
+  zero_lot_line: boolean | null;
+  floor_plan_url: string | null;
+  added_date?: string | null;
+  is_our_inventory: boolean | null;
 };
 
 export const PropertyRepo = {
@@ -20,11 +42,33 @@ export const PropertyRepo = {
         p.community AS "community",
         p.address AS "address",
         p.property_builder AS "propertyBuilder",
+        p.year_built AS "yearBuilt",
+        p.property_class AS "propertyClass",
         p.building_type AS "buildingType",
         p.property_style AS "propertyStyle",
+        p.block_lot AS "blockLot",
+        p.occupancy AS "occupancy",
+        p.condo_fees AS "condoFees",
+        p.c_dom AS "cDom",
+        p.flooring AS "flooring",
+        p.appliances_included AS "appliancesIncluded",
+        p.jr_high_school AS "jrHighSchool",
+        p.sr_high_school AS "srHighSchool",
+        p.garage_type AS "garageType",
         p.beds AS "beds",
         p.baths AS "baths",
         p.size AS "size",
+        p.floors AS "floors",
+        p.basement AS "basement",
+        p.basement_dev AS "basementDevelopment",
+        p.separate_entrance AS "separateEntrance",
+        p.possession AS "possession",
+        p.landscaped AS "landscaped",
+        p.den_level AS "denLevel",
+        p.zero_lot_line AS "zeroLotLine",
+        p.floor_plan_url AS "floorPlanUrl",
+        p.added_date AS "addedDate",
+        p.is_our_inventory AS "isOurInventory",
         t.transaction_id AS "lastTransactionId",
         t.status AS "lastTransactionStatus",
         t.updated_on AS "lastTransactionUpdate",
@@ -53,11 +97,33 @@ export const PropertyRepo = {
           community,
           address,
           property_builder,
+          year_built,
+          property_class,
           building_type,
           property_style,
+          block_lot,
+          occupancy,
+          condo_fees,
+          c_dom,
+          flooring,
+          appliances_included,
+          jr_high_school,
+          sr_high_school,
+          garage_type,
           beds,
           baths,
-          size
+          size,
+          floors,
+          basement,
+          basement_dev,
+          separate_entrance,
+          possession,
+          landscaped,
+          den_level,
+          zero_lot_line,
+          floor_plan_url,
+          added_date,
+          is_our_inventory
         FROM properties
         WHERE property_id = $1;
       `,
@@ -74,11 +140,33 @@ export const PropertyRepo = {
         p.community AS "community",
         p.address AS "address",
         p.property_builder AS "propertyBuilder",
+        p.year_built AS "yearBuilt",
+        p.property_class AS "propertyClass",
         p.building_type AS "buildingType",
         p.property_style AS "propertyStyle",
+        p.block_lot AS "blockLot",
+        p.occupancy AS "occupancy",
+        p.condo_fees AS "condoFees",
+        p.c_dom AS "cDom",
+        p.flooring AS "flooring",
+        p.appliances_included AS "appliancesIncluded",
+        p.jr_high_school AS "jrHighSchool",
+        p.sr_high_school AS "srHighSchool",
+        p.garage_type AS "garageType",
         p.beds AS "beds",
         p.baths AS "baths",
         p.size AS "size",
+        p.floors AS "floors",
+        p.basement AS "basement",
+        p.basement_dev AS "basementDevelopment",
+        p.separate_entrance AS "separateEntrance",
+        p.possession AS "possession",
+        p.landscaped AS "landscaped",
+        p.den_level AS "denLevel",
+        p.zero_lot_line AS "zeroLotLine",
+        p.floor_plan_url AS "floorPlanUrl",
+        p.added_date AS "addedDate",
+        p.is_our_inventory AS "isOurInventory",
         t.transaction_id AS "lastTransactionId",
         t.status AS "lastTransactionStatus",
         t.updated_on AS "lastTransactionUpdate",
@@ -108,12 +196,34 @@ export const PropertyRepo = {
         community,
         address,
         property_builder,
+        year_built,
+        property_class,
         building_type,
         property_style,
+        block_lot,
+        occupancy,
+        condo_fees,
+        c_dom,
+        flooring,
+        appliances_included,
+        jr_high_school,
+        sr_high_school,
+        garage_type,
         beds,
         baths,
-        size
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        size,
+        floors,
+        basement,
+        basement_dev,
+        separate_entrance,
+        possession,
+        landscaped,
+        den_level,
+        zero_lot_line,
+        floor_plan_url,
+        added_date,
+        is_our_inventory
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
       RETURNING *;
       `,
       [
@@ -121,11 +231,33 @@ export const PropertyRepo = {
         payload.community,
         payload.address,
         payload.property_builder,
+        payload.year_built,
+        payload.property_class,
         payload.building_type,
         payload.property_style,
+        payload.block_lot,
+        payload.occupancy,
+        payload.condo_fees,
+        payload.c_dom,
+        payload.flooring,
+        payload.appliances_included,
+        payload.jr_high_school,
+        payload.sr_high_school,
+        payload.garage_type,
         payload.beds,
         payload.baths,
-        payload.size
+        payload.size,
+        payload.floors,
+        payload.basement,
+        payload.basement_dev,
+        payload.separate_entrance,
+        payload.possession,
+        payload.landscaped,
+        payload.den_level,
+        payload.zero_lot_line,
+        payload.floor_plan_url,
+        payload.added_date,
+        payload.is_our_inventory
       ]
     );
     return rows[0];
@@ -139,11 +271,33 @@ export const PropertyRepo = {
         community = $2,
         address = $3,
         property_builder = $4,
-        building_type = $5,
-        property_style = $6,
-        beds = $7,
-        baths = $8,
-        size = $9
+        year_built = $5,
+        property_class = $6,
+        building_type = $7,
+        property_style = $8,
+        block_lot = $9,
+        occupancy = $10,
+        condo_fees = $11,
+        c_dom = $12,
+        flooring = $13,
+        appliances_included = $14,
+        jr_high_school = $15,
+        sr_high_school = $16,
+        garage_type = $17,
+        beds = $18,
+        baths = $19,
+        size = $20,
+        floors = $21,
+        basement = $22,
+        basement_dev = $23,
+        separate_entrance = $24,
+        possession = $25,
+        landscaped = $26,
+        den_level = $27,
+        zero_lot_line = $28,
+        floor_plan_url = $29,
+        added_date = $30,
+        is_our_inventory = $31
       WHERE property_id = $1
       RETURNING *;
       `,
@@ -152,11 +306,33 @@ export const PropertyRepo = {
         payload.community,
         payload.address,
         payload.property_builder,
+        payload.year_built,
+        payload.property_class,
         payload.building_type,
         payload.property_style,
+        payload.block_lot,
+        payload.occupancy,
+        payload.condo_fees,
+        payload.c_dom,
+        payload.flooring,
+        payload.appliances_included,
+        payload.jr_high_school,
+        payload.sr_high_school,
+        payload.garage_type,
         payload.beds,
         payload.baths,
-        payload.size
+        payload.size,
+        payload.floors,
+        payload.basement,
+        payload.basement_dev,
+        payload.separate_entrance,
+        payload.possession,
+        payload.landscaped,
+        payload.den_level,
+        payload.zero_lot_line,
+        payload.floor_plan_url,
+        payload.added_date,
+        payload.is_our_inventory
       ]
     );
     return rows[0];
@@ -164,5 +340,26 @@ export const PropertyRepo = {
 
   async delete(id: string) {
     await pool.query(`DELETE FROM properties WHERE property_id = $1;`, [id]);
+  },
+
+  async exists(id: string) {
+    const { rows } = await pool.query(
+      `SELECT 1 FROM properties WHERE property_id = $1;`,
+      [id]
+    );
+    return rows.length > 0;
+  },
+
+  async getNextId() {
+    const { rows } = await pool.query(
+      `SELECT MAX(property_id) AS max_id FROM properties;`
+    );
+    const maxId = rows[0]?.max_id as string | null;
+    if (!maxId) {
+      return 'P0000001';
+    }
+    const numeric = Number(maxId.replace(/\D/g, ''));
+    const nextNumeric = Number.isNaN(numeric) ? 1 : numeric + 1;
+    return `P${String(nextNumeric).padStart(7, '0')}`;
   }
 };

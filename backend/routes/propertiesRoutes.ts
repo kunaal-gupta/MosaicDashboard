@@ -19,7 +19,14 @@ router.post('/', async (req, res) => {
     res.status(201).json(property);
   } catch (err: any) {
     console.error(err);
-    res.status(500).json({ message: err.message ?? 'Failed to create property' });
+    const message = err.message ?? 'Failed to create property';
+    if (message.includes('required') || message.includes('format')) {
+      return res.status(400).json({ message });
+    }
+    if (message.includes('already exists')) {
+      return res.status(409).json({ message });
+    }
+    res.status(500).json({ message });
   }
 });
 
@@ -29,7 +36,11 @@ router.put('/:id', async (req, res) => {
     res.json(property);
   } catch (err: any) {
     console.error(err);
-    res.status(500).json({ message: err.message ?? 'Failed to update property' });
+    const message = err.message ?? 'Failed to update property';
+    if (message.includes('not found')) {
+      return res.status(404).json({ message });
+    }
+    res.status(500).json({ message });
   }
 });
 
