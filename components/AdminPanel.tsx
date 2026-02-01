@@ -91,7 +91,6 @@ type DataField = {
     options?: string[];
     required?: boolean;
     readOnly?: boolean;
-    readOnlyOnEdit?: boolean;
     placeholder?: string;
     defaultValue?: string | number;
 };
@@ -127,37 +126,22 @@ const PARTNER_TABLE_FIELDS: DataField[] = [
 ];
 
 const PROPERTY_TABLE_FIELDS: DataField[] = [
-    { key: 'id', label: 'Property ID', readOnlyOnEdit: true, placeholder: 'P0000001' },
+    { key: 'id', label: 'Property ID', readOnly: true },
     { key: 'community', label: 'Community', required: true },
     { key: 'address', label: 'Address', required: true },
     { key: 'propertyBuilder', label: 'Builder' },
-    { key: 'yearBuilt', label: 'Year Built', type: 'number' },
-    { key: 'propertyClass', label: 'Property Class' },
     { key: 'buildingType', label: 'Building Type' },
     { key: 'propertyStyle', label: 'Property Style' },
-    { key: 'blockLot', label: 'Block/Lot' },
-    { key: 'occupancy', label: 'Occupancy' },
-    { key: 'condoFees', label: 'Condo Fees', type: 'number' },
-    { key: 'cDom', label: 'C-DOM', type: 'number' },
-    { key: 'flooring', label: 'Flooring' },
-    { key: 'appliancesIncluded', label: 'Appliances Included', type: 'select', options: ['true', 'false'] },
-    { key: 'jrHighSchool', label: 'Jr High School' },
-    { key: 'srHighSchool', label: 'Sr High School' },
-    { key: 'garageType', label: 'Garage Type' },
     { key: 'beds', label: 'Beds', type: 'number' },
     { key: 'baths', label: 'Baths', type: 'number' },
     { key: 'size', label: 'Size (sq ft)', type: 'number' },
-    { key: 'floors', label: 'Floors', type: 'number' },
-    { key: 'basement', label: 'Basement' },
-    { key: 'basementDevelopment', label: 'Basement Development' },
-    { key: 'separateEntrance', label: 'Separate Entrance', type: 'select', options: ['true', 'false'] },
-    { key: 'possession', label: 'Possession' },
-    { key: 'landscaped', label: 'Landscaped' },
-    { key: 'denLevel', label: 'Den Level' },
-    { key: 'zeroLotLine', label: 'Zero Lot Line', type: 'select', options: ['true', 'false'] },
-    { key: 'floorPlanUrl', label: 'Floor Plan URL' },
-    { key: 'addedDate', label: 'Added Date', type: 'date', readOnly: true },
-    { key: 'isOurInventory', label: 'Is Our Inventory', type: 'select', options: ['true', 'false'] }
+    { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], defaultValue: 'Active' },
+    { key: 'listPrice', label: 'List Price', type: 'number' },
+    { key: 'soldPrice', label: 'Sold Price', type: 'number' },
+    { key: 'soldDate', label: 'Sold Date', type: 'date' },
+    { key: 'lastTransactionId', label: 'Last Transaction ID', readOnly: true },
+    { key: 'lastTransactionStatus', label: 'Last Transaction Status', readOnly: true },
+    { key: 'lastTransactionUpdate', label: 'Last Transaction Updated', readOnly: true },
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
@@ -537,14 +521,12 @@ const DataRowModal = ({
                     </button>
                 </div>
                 <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {fields.map(field => {
-                        const isReadOnly = field.readOnly || (field.readOnlyOnEdit && initialValues?.id);
-                        return (
+                    {fields.map(field => (
                         <div key={field.key} className={field.type === 'textarea' ? 'md:col-span-2' : ''}>
                             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors[field.key] ? 'text-red-500' : 'text-slate-500'}`}>
                                 {field.label}
                             </label>
-                            {isReadOnly ? (
+                            {field.readOnly ? (
                                 <div className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-500">
                                     {formData[field.key] || 'Auto-generated'}
                                 </div>
@@ -578,7 +560,7 @@ const DataRowModal = ({
                             )}
                             {errors[field.key] && <span className="text-[10px] text-red-500 font-bold">{errors[field.key]}</span>}
                         </div>
-                    )})}
+                    ))}
                 </div>
                 <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 sticky bottom-0 bg-white dark:bg-slate-900 z-10">
                     <button onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
@@ -613,32 +595,27 @@ const DataManagerView = ({
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
     const [search, setSearch] = useState('');
     const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
-    const [filtersByTable, setFiltersByTable] = useState<Record<string, Record<string, string>>>({});
+    const [page, setPage] = useState(1);
     const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
 
     const activeTable = useMemo(() => tables.find(table => table.id === activeTableId) ?? tables[0], [activeTableId, tables]);
 
+    useEffect(() => {
+        setPage(1);
+    }, [activeTableId, search]);
+
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
     const filteredRows = useMemo(() => {
         if (!activeTable) return [];
-        const filters = filtersByTable[activeTable.id] ?? {};
+        if (!search.trim()) return activeTable.rows;
         const query = search.trim().toLowerCase();
-        return activeTable.rows.filter(row => {
-            const matchesSearch = !query
-                ? true
-                : activeTable.fields.some(field =>
-                      String(row[field.key] ?? '').toLowerCase().includes(query)
-                  );
-            const matchesFilters = Object.entries(filters).every(([key, value]) => {
-                if (!value) return true;
-                return String(row[key] ?? '').toLowerCase().includes(value.toLowerCase());
-            });
-            return matchesSearch && matchesFilters;
-        });
-    }, [activeTable, filtersByTable, search]);
+        return activeTable.rows.filter(row =>
+            activeTable.fields.some(field => String(row[field.key] ?? '').toLowerCase().includes(query))
+        );
+    }, [activeTable, search]);
 
     const sortedRows = useMemo(() => {
         if (!sortConfig) return filteredRows;
@@ -655,6 +632,10 @@ const DataManagerView = ({
         });
         return sortConfig.direction === 'asc' ? sorted : sorted.reverse();
     }, [filteredRows, sortConfig]);
+
+    const pageSize = 8;
+    const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+    const paginatedRows = sortedRows.slice((page - 1) * pageSize, page * pageSize);
 
     const handleSort = (key: string) => {
         setSortConfig(prev => {
@@ -684,7 +665,7 @@ const DataManagerView = ({
             }
             setModalState(null);
         } catch (err: any) {
-            showToast(err?.message || err?.error || 'Unable to save record', 'error');
+            showToast(err?.message || 'Unable to save record', 'error');
         } finally {
             setIsSaving(false);
         }
@@ -698,7 +679,7 @@ const DataManagerView = ({
             await onDeleteRow(activeTable.id, row);
             showToast(`${activeTable.name} record deleted`, 'success');
         } catch (err: any) {
-            showToast(err?.message || err?.error || 'Unable to delete record', 'error');
+            showToast(err?.message || 'Unable to delete record', 'error');
         }
     };
 
@@ -797,7 +778,7 @@ const DataManagerView = ({
             const result = await onBulkUpload(activeTable.id, rows);
             showToast(`Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.`, 'success');
         } catch (err: any) {
-            showToast(err?.message || err?.error || 'Bulk upload failed', 'error');
+            showToast(err?.message || 'Bulk upload failed', 'error');
         } finally {
             setIsUploading(false);
             event.target.value = '';
@@ -875,18 +856,12 @@ const DataManagerView = ({
                                 className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                             />
                         </div>
-                        <button
-                            onClick={() => setFiltersByTable(prev => ({ ...prev, [activeTable.id]: {} }))}
-                            className="px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl"
-                        >
-                            Clear Filters
-                        </button>
                         <div className="flex items-center gap-2 text-xs text-slate-500">
                             <span className="font-semibold text-slate-900 dark:text-white">{sortedRows.length}</span> rows
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl max-h-[520px] overflow-y-auto">
+                    <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
                         <table className="min-w-full text-left">
                             <thead className="bg-slate-50 dark:bg-slate-900/60 text-xs uppercase tracking-wider text-slate-500">
                                 <tr>
@@ -902,30 +877,9 @@ const DataManagerView = ({
                                     ))}
                                     <th className="px-4 py-3 font-bold text-right">Actions</th>
                                 </tr>
-                                <tr>
-                                    {activeTable.fields.map(field => (
-                                        <th key={`${field.key}-filter`} className="px-4 py-2">
-                                            <input
-                                                value={filtersByTable[activeTable.id]?.[field.key] ?? ''}
-                                                onChange={(e) =>
-                                                    setFiltersByTable(prev => ({
-                                                        ...prev,
-                                                        [activeTable.id]: {
-                                                            ...(prev[activeTable.id] ?? {}),
-                                                            [field.key]: e.target.value
-                                                        }
-                                                    }))
-                                                }
-                                                placeholder={`Filter ${field.label}`}
-                                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-600 dark:text-slate-200"
-                                            />
-                                        </th>
-                                    ))}
-                                    <th />
-                                </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {sortedRows.map((row, idx) => (
+                                {paginatedRows.map((row, idx) => (
                                     <tr key={row.id ?? idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
                                         {activeTable.fields.map(field => (
                                             <td key={field.key} className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
@@ -940,20 +894,6 @@ const DataManagerView = ({
                                                 >
                                                     Edit
                                                 </button>
-                                                {activeTable.id.startsWith('properties-') && (
-                                                    <button
-                                                        onClick={() => {
-                                                            setFiltersByTable(prev => ({
-                                                                ...prev,
-                                                                transactions: { propertyId: row.id }
-                                                            }));
-                                                            setActiveTableId('transactions');
-                                                        }}
-                                                        className="px-3 py-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg"
-                                                    >
-                                                        Transactions
-                                                    </button>
-                                                )}
                                                 <button
                                                     onClick={() => handleDelete(row)}
                                                     className="px-3 py-1.5 text-xs font-bold text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg"
@@ -964,7 +904,7 @@ const DataManagerView = ({
                                         </td>
                                     </tr>
                                 ))}
-                                {!sortedRows.length && (
+                                {!paginatedRows.length && (
                                     <tr>
                                         <td colSpan={activeTable.fields.length + 1} className="px-4 py-8 text-center text-sm text-slate-400">
                                             No records match your filters.
@@ -973,6 +913,26 @@ const DataManagerView = ({
                                 )}
                             </tbody>
                         </table>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 text-xs text-slate-500">
+                        <span>Page {page} of {totalPages}</span>
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={() => setPage(prev => Math.max(1, prev - 1))}
+                                disabled={page === 1}
+                                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+                            >
+                                Previous
+                            </button>
+                            <button
+                                onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
+                                disabled={page === totalPages}
+                                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+                            >
+                                Next
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1444,9 +1404,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         setEditingPartner(null);
     };
 
-    const propertyAnalyticsRows = properties;
-    const propertyInventoryRows = properties.filter(property => property.isOurInventory === true);
-
     const dataTables = useMemo<DataTable[]>(() => ([
         {
             id: 'users',
@@ -1465,19 +1422,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             allowBulkUpload: true
         },
         {
-            id: 'properties-analytics',
-            name: 'Properties (Analytics)',
-            description: 'Full property analytics dataset from the database.',
+            id: 'properties',
+            name: 'Properties',
+            description: 'Property inventory, metadata, and linked transaction snapshots.',
             fields: PROPERTY_TABLE_FIELDS,
-            rows: propertyAnalyticsRows,
-            allowBulkUpload: true
-        },
-        {
-            id: 'properties-inventory',
-            name: 'Properties (Inventory)',
-            description: 'Inventory-only properties flagged as our inventory.',
-            fields: PROPERTY_TABLE_FIELDS,
-            rows: propertyInventoryRows,
+            rows: properties,
             allowBulkUpload: true
         },
         {
@@ -1488,7 +1437,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             rows: transactions,
             allowBulkUpload: true
         }
-    ]), [partners, propertyAnalyticsRows, propertyInventoryRows, transactions, users]);
+    ]), [partners, properties, transactions, users]);
 
     const normalizeUserRole = (value: string | undefined): User['role'] => {
         if (value === 'SuperAdmin' || value === 'Builder/Client' || value === 'Agent') {
@@ -1511,54 +1460,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
         return 'Active';
     };
-
-    const normalizeBoolean = (value: any) => {
-        if (value === true || value === 'true') return true;
-        if (value === false || value === 'false') return false;
-        return null;
-    };
-
-    const normalizeNumber = (value: any) => {
-        if (value === '' || value === undefined || value === null) return null;
-        const parsed = Number(value);
-        return Number.isNaN(parsed) ? null : parsed;
-    };
-
-    const isPropertiesTable = (tableId: string) => tableId.startsWith('properties');
-
-    const buildPropertyPayload = (row: Record<string, any>) => ({
-        propertyId: row.id ? String(row.id).trim() : undefined,
-        community: row.community ?? '',
-        address: row.address ?? '',
-        propertyBuilder: row.propertyBuilder ?? '',
-        yearBuilt: normalizeNumber(row.yearBuilt),
-        propertyClass: row.propertyClass ?? '',
-        buildingType: row.buildingType ?? '',
-        propertyStyle: row.propertyStyle ?? '',
-        blockLot: row.blockLot ?? '',
-        occupancy: row.occupancy ?? '',
-        condoFees: normalizeNumber(row.condoFees),
-        cDom: normalizeNumber(row.cDom),
-        flooring: row.flooring ?? '',
-        appliancesIncluded: normalizeBoolean(row.appliancesIncluded),
-        jrHighSchool: row.jrHighSchool ?? '',
-        srHighSchool: row.srHighSchool ?? '',
-        garageType: row.garageType ?? '',
-        beds: normalizeNumber(row.beds),
-        baths: normalizeNumber(row.baths),
-        size: normalizeNumber(row.size),
-        floors: normalizeNumber(row.floors),
-        basement: row.basement ?? '',
-        basementDevelopment: row.basementDevelopment ?? '',
-        separateEntrance: normalizeBoolean(row.separateEntrance),
-        possession: row.possession ?? '',
-        landscaped: row.landscaped ?? '',
-        denLevel: row.denLevel ?? '',
-        zeroLotLine: normalizeBoolean(row.zeroLotLine),
-        floorPlanUrl: row.floorPlanUrl ?? '',
-        isOurInventory: normalizeBoolean(row.isOurInventory),
-        addedDate: row.addedDate ?? null
-    });
 
     const handleDataCreate = async (tableId: string, row: Record<string, any>) => {
         if (tableId === 'users') {
@@ -1601,8 +1502,24 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             setPartners(prev => [...prev, newPartner]);
         }
 
-        if (isPropertiesTable(tableId)) {
-            await createProperty(buildPropertyPayload(row));
+        if (tableId === 'properties') {
+            await createProperty({
+                community: row.community ?? '',
+                address: row.address ?? '',
+                propertyBuilder: row.propertyBuilder ?? '',
+                buildingType: row.buildingType ?? '',
+                propertyStyle: row.propertyStyle ?? '',
+                beds: row.beds ?? null,
+                baths: row.baths ?? null,
+                size: row.size ?? null,
+                status: normalizeTransactionStatus(row.status),
+                listPrice: row.listPrice ?? null,
+                soldPrice: row.soldPrice ?? null,
+                soldDate: row.soldDate ?? null,
+                dom: row.dom ?? null,
+                mlsNumber: row.mlsNumber ?? '',
+                mlsSource: row.mlsSource ?? ''
+            });
             return;
         }
 
@@ -1649,8 +1566,24 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             );
         }
 
-        if (isPropertiesTable(tableId)) {
-            await updateProperty(row.id, buildPropertyPayload(row));
+        if (tableId === 'properties') {
+            await updateProperty(row.id, {
+                community: row.community ?? '',
+                address: row.address ?? '',
+                propertyBuilder: row.propertyBuilder ?? '',
+                buildingType: row.buildingType ?? '',
+                propertyStyle: row.propertyStyle ?? '',
+                beds: row.beds ?? null,
+                baths: row.baths ?? null,
+                size: row.size ?? null,
+                status: normalizeTransactionStatus(row.status),
+                listPrice: row.listPrice ?? null,
+                soldPrice: row.soldPrice ?? null,
+                soldDate: row.soldDate ?? null,
+                dom: row.dom ?? null,
+                mlsNumber: row.mlsNumber ?? '',
+                mlsSource: row.mlsSource ?? ''
+            });
             return;
         }
 
@@ -1683,7 +1616,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             setPartners(prev => prev.filter(partner => partner.id !== row.id));
         }
 
-        if (isPropertiesTable(tableId)) {
+        if (tableId === 'properties') {
             await deleteProperty(row.id);
             await refetchTransactions();
             return;
@@ -1755,14 +1688,30 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             }
         }
 
-        if (isPropertiesTable(tableId)) {
+        if (tableId === 'properties') {
             let addedProperties = 0;
             for (const row of rows) {
                 if (!row.community || !row.address) {
                     skipped += 1;
                     continue;
                 }
-                await createProperty(buildPropertyPayload(row));
+                await createProperty({
+                    community: row.community,
+                    address: row.address,
+                    propertyBuilder: row.propertyBuilder ?? '',
+                    buildingType: row.buildingType ?? '',
+                    propertyStyle: row.propertyStyle ?? '',
+                    beds: row.beds ?? null,
+                    baths: row.baths ?? null,
+                    size: row.size ?? null,
+                    status: normalizeTransactionStatus(row.status),
+                    listPrice: row.listPrice ?? null,
+                    soldPrice: row.soldPrice ?? null,
+                    soldDate: row.soldDate ?? null,
+                    dom: row.dom ?? null,
+                    mlsNumber: row.mlsNumber ?? '',
+                    mlsSource: row.mlsSource ?? ''
+                });
                 addedProperties += 1;
             }
             if (addedProperties) {

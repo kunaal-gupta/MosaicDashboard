@@ -1,5 +1,4 @@
 import { TransactionRepo } from '../repos/transactionRepo.js';
-import { PropertyRepo } from '../repos/propertyRepo.js';
 
 const buildTransactionId = () =>
   `T${Math.floor(1000000 + Math.random() * 9000000)}`;
@@ -21,13 +20,6 @@ export const TransactionService = {
   },
 
   async create(payload: any) {
-    if (!payload.propertyId) {
-      throw new Error('Property ID is required');
-    }
-    const propertyExists = await PropertyRepo.exists(payload.propertyId);
-    if (!propertyExists) {
-      throw new Error('Property not found');
-    }
     const transactionId = buildTransactionId();
     return TransactionRepo.create({
       transaction_id: transactionId,
@@ -40,16 +32,11 @@ export const TransactionService = {
     if (!existing) {
       throw new Error('Transaction not found');
     }
-    const propertyId = payload.propertyId ?? existing.property_id;
-    const propertyExists = await PropertyRepo.exists(propertyId);
-    if (!propertyExists) {
-      throw new Error('Property not found');
-    }
     const transactionId = buildTransactionId();
     return TransactionRepo.create({
       transaction_id: transactionId,
       ...mapPayload({
-        propertyId,
+        propertyId: payload.propertyId ?? existing.property_id,
         status: payload.status ?? existing.status,
         dom: payload.dom ?? existing.dom,
         mlsNumber: payload.mlsNumber ?? existing.mls_number,
