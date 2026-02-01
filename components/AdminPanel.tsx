@@ -643,8 +643,9 @@ const DataManagerView = ({
     const [bulkPreview, setBulkPreview] = useState<{
         table: DataTable;
         validRows: Record<string, any>[];
-        invalidRows: { row: Record<string, any>; errors: string[] }[];
+        invalidRows: { row: Record<string, any>; errors: string[]; rowNumber: number }[];
         fileName: string;
+        totalRows: number;
     } | null>(null);
     const [tableZoom, setTableZoom] = useState(1);
     const [selectedProperty, setSelectedProperty] = useState<Record<string, any> | null>(null);
@@ -719,6 +720,17 @@ const DataManagerView = ({
         });
         return sortConfig.direction === 'asc' ? sorted : sorted.reverse();
     }, [filteredRows, sortConfig]);
+
+    const activeFilterCount = useMemo(() => {
+        if (!activeTable) return 0;
+        const filters = filtersByTable[activeTable.id] ?? {};
+        return Object.values(filters).reduce((count, filter) => {
+            if (filter.value || filter.min || filter.max) {
+                return count + 1;
+            }
+            return count;
+        }, 0);
+    }, [activeTable, filtersByTable]);
 
     const handleSort = (key: string) => {
         setSortConfig(prev => {
@@ -965,16 +977,17 @@ const DataManagerView = ({
                 showToast('No rows detected in the upload.', 'error');
                 return;
             }
-            const invalidRows: { row: Record<string, any>; errors: string[] }[] = [];
+            const invalidRows: { row: Record<string, any>; errors: string[]; rowNumber: number }[] = [];
             const validRows: Record<string, any>[] = [];
-            rows.forEach(row => {
+            rows.forEach((row, index) => {
                 const validation = validateRow(activeTable, row);
                 if (validation.isValid) {
                     validRows.push(row);
                 } else {
                     invalidRows.push({
                         row,
-                        errors: validation.rowErrors.length ? validation.rowErrors : Object.values(validation.errors)
+                        errors: validation.rowErrors.length ? validation.rowErrors : Object.values(validation.errors),
+                        rowNumber: index + 2
                     });
                 }
             });
@@ -982,7 +995,8 @@ const DataManagerView = ({
                 table: activeTable,
                 validRows,
                 invalidRows,
-                fileName: file.name
+                fileName: file.name,
+                totalRows: rows.length
             });
         } catch (err: any) {
             showToast(err?.message || err?.error || 'Bulk upload failed', 'error');
@@ -1069,6 +1083,12 @@ const DataManagerView = ({
                         >
                             Clear Filters
                         </button>
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                            <span className={`font-semibold ${activeFilterCount ? 'text-emerald-600' : 'text-slate-400'}`}>
+                                {activeFilterCount}
+                            </span>
+                            active filters
+                        </div>
                         <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2">
                             <button
                                 onClick={() => setTableZoom(prev => Math.max(0.8, Number((prev - 0.1).toFixed(2))))}
@@ -1428,6 +1448,9 @@ const DataManagerView = ({
                                 <p className="text-xs text-slate-500">
                                     {bulkPreview.fileName} • {bulkPreview.table.name}
                                 </p>
+                                <p className="text-[10px] text-slate-400 mt-1">
+                                    Total rows: {bulkPreview.totalRows} • Valid: {bulkPreview.validRows.length} • Invalid: {bulkPreview.invalidRows.length}
+                                </p>
                             </div>
                             <button
                                 onClick={() => setBulkPreview(null)}
@@ -1444,19 +1467,21 @@ const DataManagerView = ({
                                     <h4 className="text-sm font-bold text-slate-900 dark:text-white">Valid Records</h4>
                                     <span className="text-xs text-emerald-600 font-semibold">{bulkPreview.validRows.length}</span>
                                 </div>
-                                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-auto max-h-72">
+                                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-auto max-h-[360px]">
                                     <table className="min-w-full text-left text-xs">
                                         <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase text-[10px]">
                                             <tr>
-                                                {bulkPreview.table.fields.slice(0, 6).map(field => (
+                                                <th className="px-3 py-2 font-bold">Row</th>
+                                                {bulkPreview.table.fields.map(field => (
                                                     <th key={field.key} className="px-3 py-2 font-bold">{field.label}</th>
                                                 ))}
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                            {bulkPreview.validRows.slice(0, 20).map((row, idx) => (
+                                            {bulkPreview.validRows.map((row, idx) => (
                                                 <tr key={idx}>
-                                                    {bulkPreview.table.fields.slice(0, 6).map(field => (
+                                                    <td className="px-3 py-2 text-slate-500 font-mono">{idx + 2}</td>
+                                                    {bulkPreview.table.fields.map(field => (
                                                         <td key={field.key} className="px-3 py-2 text-slate-600 dark:text-slate-200">
                                                             {String(row[field.key] ?? '-')}
                                                         </td>
@@ -1465,35 +1490,40 @@ const DataManagerView = ({
                                             ))}
                                             {!bulkPreview.validRows.length && (
                                                 <tr>
-                                                    <td colSpan={6} className="px-3 py-6 text-center text-slate-400">No valid rows found.</td>
+                                                    <td colSpan={bulkPreview.table.fields.length + 1} className="px-3 py-6 text-center text-slate-400">No valid rows found.</td>
                                                 </tr>
                                             )}
                                         </tbody>
                                     </table>
                                 </div>
-                                {bulkPreview.validRows.length > 20 && (
-                                    <p className="text-[10px] text-slate-400">Showing first 20 rows.</p>
-                                )}
                             </div>
                             <div className="space-y-4">
                                 <div className="flex items-center justify-between">
                                     <h4 className="text-sm font-bold text-slate-900 dark:text-white">Invalid Records</h4>
                                     <span className="text-xs text-red-600 font-semibold">{bulkPreview.invalidRows.length}</span>
                                 </div>
-                                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-auto max-h-72">
+                                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-auto max-h-[360px]">
                                     <table className="min-w-full text-left text-xs">
                                         <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase text-[10px]">
                                             <tr>
                                                 <th className="px-3 py-2 font-bold">Row</th>
+                                                {bulkPreview.table.fields.map(field => (
+                                                    <th key={field.key} className="px-3 py-2 font-bold">{field.label}</th>
+                                                ))}
                                                 <th className="px-3 py-2 font-bold">Issues</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                            {bulkPreview.invalidRows.slice(0, 20).map((item, idx) => (
+                                            {bulkPreview.invalidRows.map((item, idx) => (
                                                 <tr key={idx}>
                                                     <td className="px-3 py-2 text-slate-600 dark:text-slate-200">
-                                                        {Object.values(item.row).slice(0, 3).join(' • ') || `Row ${idx + 1}`}
+                                                        {item.rowNumber}
                                                     </td>
+                                                    {bulkPreview.table.fields.map(field => (
+                                                        <td key={field.key} className="px-3 py-2 text-slate-600 dark:text-slate-200">
+                                                            {String(item.row[field.key] ?? '-')}
+                                                        </td>
+                                                    ))}
                                                     <td className="px-3 py-2 text-red-500">
                                                         {item.errors.join(', ')}
                                                     </td>
@@ -1501,15 +1531,12 @@ const DataManagerView = ({
                                             ))}
                                             {!bulkPreview.invalidRows.length && (
                                                 <tr>
-                                                    <td colSpan={2} className="px-3 py-6 text-center text-slate-400">No invalid rows detected.</td>
+                                                    <td colSpan={bulkPreview.table.fields.length + 2} className="px-3 py-6 text-center text-slate-400">No invalid rows detected.</td>
                                                 </tr>
                                             )}
                                         </tbody>
                                     </table>
                                 </div>
-                                {bulkPreview.invalidRows.length > 20 && (
-                                    <p className="text-[10px] text-slate-400">Showing first 20 invalid rows.</p>
-                                )}
                             </div>
                         </div>
                         <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
