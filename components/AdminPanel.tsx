@@ -4,7 +4,8 @@ import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
 import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
-import { useInventoryData } from './api/useData';
+import { useProperties } from './api/useProperties';
+import { useTransactions } from './api/useTransactions';
 
 interface AdminPanelProps {
   user: User;
@@ -1221,7 +1222,24 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
 const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) => {
     const { config, updateConfig } = useConfig();
     const { users, loading, error, refetch, createUser, updateUser, deleteUser } = useUsers();
-    const { analyticsData } = useInventoryData();
+    const {
+        properties,
+        loading: propertiesLoading,
+        error: propertiesError,
+        refetch: refetchProperties,
+        createProperty,
+        updateProperty,
+        deleteProperty
+    } = useProperties();
+    const {
+        transactions,
+        loading: transactionsLoading,
+        error: transactionsError,
+        refetch: refetchTransactions,
+        createTransaction,
+        updateTransaction,
+        deleteTransaction
+    } = useTransactions();
 
     // Access Control
     const isSuperAdmin = currentUser.role === 'SuperAdmin';
@@ -1257,9 +1275,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
     // Initial Data
     const [partners, setPartners] = useState<Partner[]>(INITIAL_PARTNERS);
-    const [properties, setProperties] = useState<Record<string, any>[]>([]);
-    const [transactions, setTransactions] = useState<Record<string, any>[]>([]);
-    const [inventoryInitialized, setInventoryInitialized] = useState(false);
 
     // Modal States
     const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -1307,63 +1322,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
     }, [currentUser]); // Removed config dependency from here
 
-    useEffect(() => {
-        if (inventoryInitialized || properties.length || transactions.length) return;
-        const allItems = Object.values(analyticsData ?? {}).flat();
-        if (!allItems.length) return;
-
-        const initialProperties: Record<string, any>[] = [];
-        const initialTransactions: Record<string, any>[] = [];
-        const seen = new Set<string>();
-
-        const buildTransactionId = (propertyId: string, timestamp?: string | null) => {
-            const suffix = timestamp ? String(new Date(timestamp).getTime()).slice(-6) : Math.random().toString(36).slice(2, 7);
-            return `T${propertyId.replace(/[^0-9]/g, '').slice(-4)}${suffix}`.toUpperCase();
-        };
-
-        allItems.forEach(item => {
-            if (!item?.id || seen.has(item.id)) return;
-            seen.add(item.id);
-            const transactionId = buildTransactionId(item.id, item.lastTransactionUpdate);
-            const updatedOn = item.lastTransactionUpdate ?? new Date().toISOString();
-
-            initialTransactions.push({
-                id: transactionId,
-                propertyId: item.id,
-                status: item.status ?? 'Active',
-                dom: item.dom ?? null,
-                mlsNumber: item.mlsNumber ?? '',
-                mlsSource: item.mlsSource ?? '',
-                listPrice: item.listPrice ?? null,
-                soldPrice: item.soldPrice ?? null,
-                soldDate: item.soldDate ?? null,
-                updatedOn
-            });
-
-            initialProperties.push({
-                id: item.id,
-                community: item.community ?? '',
-                address: item.address ?? '',
-                propertyBuilder: item.propertyBuilder ?? '',
-                buildingType: item.buildingType ?? '',
-                propertyStyle: item.propertyStyle ?? '',
-                beds: item.beds ?? null,
-                baths: item.baths ?? null,
-                size: item.size ?? null,
-                status: item.status ?? 'Active',
-                listPrice: item.listPrice ?? null,
-                soldPrice: item.soldPrice ?? null,
-                soldDate: item.soldDate ?? null,
-                lastTransactionId: transactionId,
-                lastTransactionStatus: item.status ?? 'Active',
-                lastTransactionUpdate: updatedOn
-            });
-        });
-
-        setProperties(initialProperties);
-        setTransactions(initialTransactions);
-        setInventoryInitialized(true);
-    }, [analyticsData, inventoryInitialized, properties.length, transactions.length]);
+    const dataLoading = loading || propertiesLoading || transactionsLoading;
+    const dataError = error || propertiesError || transactionsError;
 
     const handleUpdateLocal = (changes: Partial<BrandConfig>) => {
         const updated = { ...localConfig, ...changes };
@@ -1501,51 +1461,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         return 'Active';
     };
 
-    const buildPropertyId = () => `P${Math.random().toString(36).slice(2, 9).toUpperCase()}`;
-    const buildTransactionId = () => `T${Math.random().toString(36).slice(2, 9).toUpperCase()}`;
-
-    const syncPropertyTransaction = (propertyId: string, transaction: Record<string, any>) => {
-        setProperties(prev =>
-            prev.map(property =>
-                property.id === propertyId
-                    ? {
-                          ...property,
-                          status: normalizeTransactionStatus(transaction.status ?? property.status),
-                          listPrice: transaction.listPrice ?? property.listPrice,
-                          soldPrice: transaction.soldPrice ?? property.soldPrice,
-                          soldDate: transaction.soldDate ?? property.soldDate,
-                          lastTransactionId: transaction.id,
-                          lastTransactionStatus: normalizeTransactionStatus(transaction.status ?? property.status),
-                          lastTransactionUpdate: transaction.updatedOn
-                      }
-                    : property
-            )
-        );
-    };
-
-    const updatePropertyLastTransaction = (propertyId: string, updatedTransactions: Record<string, any>[]) => {
-        const propertyTransactions = updatedTransactions
-            .filter(transaction => transaction.propertyId === propertyId)
-            .sort((a, b) => new Date(b.updatedOn ?? 0).getTime() - new Date(a.updatedOn ?? 0).getTime());
-        const latest = propertyTransactions[0];
-        setProperties(prev =>
-            prev.map(property =>
-                property.id === propertyId
-                    ? {
-                          ...property,
-                          lastTransactionId: latest?.id ?? null,
-                          lastTransactionStatus: latest ? normalizeTransactionStatus(latest.status) : null,
-                          lastTransactionUpdate: latest?.updatedOn ?? null,
-                          status: latest ? normalizeTransactionStatus(latest.status) : property.status,
-                          listPrice: latest?.listPrice ?? property.listPrice,
-                          soldPrice: latest?.soldPrice ?? property.soldPrice,
-                          soldDate: latest?.soldDate ?? property.soldDate
-                      }
-                    : property
-            )
-        );
-    };
-
     const handleDataCreate = async (tableId: string, row: Record<string, any>) => {
         if (tableId === 'users') {
             const payload: User = {
@@ -1588,8 +1503,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (tableId === 'properties') {
-            const newProperty = {
-                id: row.id ?? buildPropertyId(),
+            await createProperty({
                 community: row.community ?? '',
                 address: row.address ?? '',
                 propertyBuilder: row.propertyBuilder ?? '',
@@ -1602,23 +1516,18 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 listPrice: row.listPrice ?? null,
                 soldPrice: row.soldPrice ?? null,
                 soldDate: row.soldDate ?? null,
-                lastTransactionId: row.lastTransactionId ?? null,
-                lastTransactionStatus: row.lastTransactionStatus ?? null,
-                lastTransactionUpdate: row.lastTransactionUpdate ?? null
-            };
-            setProperties(prev => [...prev, newProperty]);
+                dom: row.dom ?? null,
+                mlsNumber: row.mlsNumber ?? '',
+                mlsSource: row.mlsSource ?? ''
+            });
+            return;
         }
 
         if (tableId === 'transactions') {
             if (!row.propertyId) {
                 throw new Error('Property ID is required for transactions.');
             }
-            const propertyExists = properties.some(property => property.id === row.propertyId);
-            if (!propertyExists) {
-                throw new Error('Property not found. Create the property first.');
-            }
-            const transaction = {
-                id: row.id ?? buildTransactionId(),
+            await createTransaction({
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
                 dom: row.dom ?? null,
@@ -1626,11 +1535,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 mlsSource: row.mlsSource ?? '',
                 listPrice: row.listPrice ?? null,
                 soldPrice: row.soldPrice ?? null,
-                soldDate: row.soldDate ?? null,
-                updatedOn: new Date().toISOString()
-            };
-            setTransactions(prev => [...prev, transaction]);
-            syncPropertyTransaction(row.propertyId, transaction);
+                soldDate: row.soldDate ?? null
+            });
+            await refetchProperties();
         }
     };
 
@@ -1660,29 +1567,31 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (tableId === 'properties') {
-            setProperties(prev =>
-                prev.map(property =>
-                    property.id === row.id
-                        ? {
-                              ...property,
-                              ...row,
-                              status: normalizeTransactionStatus(row.status ?? property.status)
-                          }
-                        : property
-                )
-            );
+            await updateProperty(row.id, {
+                community: row.community ?? '',
+                address: row.address ?? '',
+                propertyBuilder: row.propertyBuilder ?? '',
+                buildingType: row.buildingType ?? '',
+                propertyStyle: row.propertyStyle ?? '',
+                beds: row.beds ?? null,
+                baths: row.baths ?? null,
+                size: row.size ?? null,
+                status: normalizeTransactionStatus(row.status),
+                listPrice: row.listPrice ?? null,
+                soldPrice: row.soldPrice ?? null,
+                soldDate: row.soldDate ?? null,
+                dom: row.dom ?? null,
+                mlsNumber: row.mlsNumber ?? '',
+                mlsSource: row.mlsSource ?? ''
+            });
+            return;
         }
 
         if (tableId === 'transactions') {
             if (!row.propertyId) {
                 throw new Error('Property ID is required for transactions.');
             }
-            const propertyExists = properties.some(property => property.id === row.propertyId);
-            if (!propertyExists) {
-                throw new Error('Property not found. Create the property first.');
-            }
-            const transaction = {
-                id: buildTransactionId(),
+            await updateTransaction(row.id, {
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
                 dom: row.dom ?? null,
@@ -1690,11 +1599,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 mlsSource: row.mlsSource ?? '',
                 listPrice: row.listPrice ?? null,
                 soldPrice: row.soldPrice ?? null,
-                soldDate: row.soldDate ?? null,
-                updatedOn: new Date().toISOString()
-            };
-            setTransactions(prev => [...prev, transaction]);
-            syncPropertyTransaction(row.propertyId, transaction);
+                soldDate: row.soldDate ?? null
+            });
+            await refetchProperties();
         }
     };
 
@@ -1710,18 +1617,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (tableId === 'properties') {
-            setProperties(prev => prev.filter(property => property.id !== row.id));
-            setTransactions(prev => prev.filter(transaction => transaction.propertyId !== row.id));
+            await deleteProperty(row.id);
+            await refetchTransactions();
+            return;
         }
 
         if (tableId === 'transactions') {
-            setTransactions(prev => {
-                const updated = prev.filter(transaction => transaction.id !== row.id);
-                if (row.propertyId) {
-                    updatePropertyLastTransaction(row.propertyId, updated);
-                }
-                return updated;
-            });
+            await deleteTransaction(row.id);
+            await refetchProperties();
         }
     };
 
@@ -1786,14 +1689,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (tableId === 'properties') {
-            const newProperties: Record<string, any>[] = [];
-            rows.forEach(row => {
+            let addedProperties = 0;
+            for (const row of rows) {
                 if (!row.community || !row.address) {
                     skipped += 1;
-                    return;
+                    continue;
                 }
-                newProperties.push({
-                    id: row.id ?? buildPropertyId(),
+                await createProperty({
                     community: row.community,
                     address: row.address,
                     propertyBuilder: row.propertyBuilder ?? '',
@@ -1806,31 +1708,25 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     listPrice: row.listPrice ?? null,
                     soldPrice: row.soldPrice ?? null,
                     soldDate: row.soldDate ?? null,
-                    lastTransactionId: row.lastTransactionId ?? null,
-                    lastTransactionStatus: row.lastTransactionStatus ?? null,
-                    lastTransactionUpdate: row.lastTransactionUpdate ?? null
+                    dom: row.dom ?? null,
+                    mlsNumber: row.mlsNumber ?? '',
+                    mlsSource: row.mlsSource ?? ''
                 });
-            });
-            if (newProperties.length) {
-                setProperties(prev => [...prev, ...newProperties]);
-                added = newProperties.length;
+                addedProperties += 1;
+            }
+            if (addedProperties) {
+                added = addedProperties;
             }
         }
 
         if (tableId === 'transactions') {
-            const newTransactions: Record<string, any>[] = [];
-            rows.forEach(row => {
+            let addedTransactions = 0;
+            for (const row of rows) {
                 if (!row.propertyId) {
                     skipped += 1;
-                    return;
+                    continue;
                 }
-                const propertyExists = properties.some(property => property.id === row.propertyId);
-                if (!propertyExists) {
-                    skipped += 1;
-                    return;
-                }
-                const transaction = {
-                    id: row.id ?? buildTransactionId(),
+                await createTransaction({
                     propertyId: row.propertyId,
                     status: normalizeTransactionStatus(row.status),
                     dom: row.dom ?? null,
@@ -1838,15 +1734,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     mlsSource: row.mlsSource ?? '',
                     listPrice: row.listPrice ?? null,
                     soldPrice: row.soldPrice ?? null,
-                    soldDate: row.soldDate ?? null,
-                    updatedOn: new Date().toISOString()
-                };
-                newTransactions.push(transaction);
-            });
-            if (newTransactions.length) {
-                setTransactions(prev => [...prev, ...newTransactions]);
-                newTransactions.forEach(transaction => syncPropertyTransaction(transaction.propertyId, transaction));
-                added = newTransactions.length;
+                    soldDate: row.soldDate ?? null
+                });
+                addedTransactions += 1;
+            }
+            if (addedTransactions) {
+                added = addedTransactions;
+                await refetchProperties();
             }
         }
 
@@ -1928,11 +1822,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
             {/* Main Content */}
             <main className="flex-1 overflow-hidden flex flex-col bg-slate-50 dark:bg-slate-950 relative">
-                  {error && (
+                  {dataError && (
                     <div className="mx-8 mt-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 flex items-center justify-between">
-                      <span>{error}</span>
+                      <span>{dataError}</span>
                       <button
-                        onClick={refetch}
+                        onClick={() => {
+                            refetch();
+                            refetchProperties();
+                            refetchTransactions();
+                        }}
                         className="ml-4 text-xs font-semibold text-red-700 underline hover:text-red-900"
                       >
                         Retry
@@ -1984,7 +1882,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
                     {/* Restricted Tabs */}
                     {activeTab === 'ACCESS' && isSuperAdmin && (
-                      loading ? (
+                      dataLoading ? (
                         <div className="text-slate-400">Loading users…</div>
                       ) : (
                         <AccessView
