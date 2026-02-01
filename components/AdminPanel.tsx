@@ -1308,7 +1308,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     }, [currentUser]); // Removed config dependency from here
 
     useEffect(() => {
-        if (inventoryInitialized) return;
+        if (inventoryInitialized || properties.length || transactions.length) return;
         const allItems = Object.values(analyticsData ?? {}).flat();
         if (!allItems.length) return;
 
@@ -1363,7 +1363,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         setProperties(initialProperties);
         setTransactions(initialTransactions);
         setInventoryInitialized(true);
-    }, [analyticsData, inventoryInitialized]);
+    }, [analyticsData, inventoryInitialized, properties.length, transactions.length]);
 
     const handleUpdateLocal = (changes: Partial<BrandConfig>) => {
         const updated = { ...localConfig, ...changes };
