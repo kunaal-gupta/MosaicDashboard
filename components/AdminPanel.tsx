@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
@@ -102,6 +103,12 @@ type DataTable = {
     fields: DataField[];
     rows: Record<string, any>[];
     allowBulkUpload?: boolean;
+};
+
+type ValidationResult = {
+    isValid: boolean;
+    errors: Record<string, string>;
+    rowErrors: string[];
 };
 
 const USER_TABLE_FIELDS: DataField[] = [
@@ -496,7 +503,8 @@ const DataRowModal = ({
     initialValues,
     onClose,
     onSave,
-    isSaving
+    isSaving,
+    customValidation
 }: {
     title: string;
     fields: DataField[];
@@ -504,6 +512,7 @@ const DataRowModal = ({
     onClose: () => void;
     onSave: (values: Record<string, any>) => Promise<void> | void;
     isSaving: boolean;
+    customValidation?: (values: Record<string, any>) => Record<string, string>;
 }) => {
     const [formData, setFormData] = useState<Record<string, any>>(initialValues);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -514,7 +523,22 @@ const DataRowModal = ({
             if (field.required && !String(formData[field.key] ?? '').trim()) {
                 nextErrors[field.key] = `${field.label} is required`;
             }
+            if (field.type === 'number' && formData[field.key]) {
+                const numericValue = Number(formData[field.key]);
+                if (Number.isNaN(numericValue)) {
+                    nextErrors[field.key] = `${field.label} must be a valid number`;
+                }
+            }
+            if (field.type === 'date' && formData[field.key]) {
+                const dateValue = new Date(formData[field.key]);
+                if (Number.isNaN(dateValue.getTime())) {
+                    nextErrors[field.key] = `${field.label} must be a valid date`;
+                }
+            }
         });
+        if (customValidation) {
+            Object.assign(nextErrors, customValidation(formData));
+        }
         setErrors(nextErrors);
         return Object.keys(nextErrors).length === 0;
     };
@@ -612,14 +636,22 @@ const DataManagerView = ({
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
     const [search, setSearch] = useState('');
     const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
-    const [filtersByTable, setFiltersByTable] = useState<Record<string, Record<string, string>>>({});
+    const [filtersByTable, setFiltersByTable] = useState<Record<string, Record<string, { value?: string; min?: string; max?: string }>>>({});
     const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
+    const [bulkPreview, setBulkPreview] = useState<{
+        table: DataTable;
+        validRows: Record<string, any>[];
+        invalidRows: { row: Record<string, any>; errors: string[] }[];
+        fileName: string;
+    } | null>(null);
+    const [tableZoom, setTableZoom] = useState(1);
 
     const activeTable = useMemo(() => tables.find(table => table.id === activeTableId) ?? tables[0], [activeTableId, tables]);
 
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const propertyIdPattern = /^P\d{7}$/;
 
     const filteredRows = useMemo(() => {
         if (!activeTable) return [];
@@ -631,9 +663,39 @@ const DataManagerView = ({
                 : activeTable.fields.some(field =>
                       String(row[field.key] ?? '').toLowerCase().includes(query)
                   );
-            const matchesFilters = Object.entries(filters).every(([key, value]) => {
-                if (!value) return true;
-                return String(row[key] ?? '').toLowerCase().includes(value.toLowerCase());
+            const matchesFilters = Object.entries(filters).every(([key, filter]) => {
+                const field = activeTable.fields.find(item => item.key === key);
+                if (!field) return true;
+                const rawValue = row[key];
+                if (field.type === 'number' || field.type === 'date') {
+                    if (!filter.min && !filter.max) return true;
+                    const comparator =
+                        field.type === 'date'
+                            ? new Date(rawValue).getTime()
+                            : Number(rawValue);
+                    if (Number.isNaN(comparator)) return false;
+                    if (filter.min) {
+                        const minValue =
+                            field.type === 'date'
+                                ? new Date(filter.min).getTime()
+                                : Number(filter.min);
+                        if (!Number.isNaN(minValue) && comparator < minValue) return false;
+                    }
+                    if (filter.max) {
+                        const maxValue =
+                            field.type === 'date'
+                                ? new Date(filter.max).getTime()
+                                : Number(filter.max);
+                        if (!Number.isNaN(maxValue) && comparator > maxValue) return false;
+                    }
+                    return true;
+                }
+                if (field.type === 'select') {
+                    if (!filter.value) return true;
+                    return String(rawValue ?? '').toLowerCase() === filter.value.toLowerCase();
+                }
+                if (!filter.value) return true;
+                return String(rawValue ?? '').toLowerCase().includes(filter.value.toLowerCase());
             });
             return matchesSearch && matchesFilters;
         });
@@ -670,8 +732,60 @@ const DataManagerView = ({
             return acc;
         }, {} as Record<string, any>) ?? {};
 
+    const validateRow = (table: DataTable, row: Record<string, any>): ValidationResult => {
+        const errors: Record<string, string> = {};
+        const rowErrors: string[] = [];
+
+        table.fields.forEach(field => {
+            if (field.required && !String(row[field.key] ?? '').trim()) {
+                errors[field.key] = `${field.label} is required`;
+            }
+            if (field.type === 'number' && row[field.key]) {
+                if (Number.isNaN(Number(row[field.key]))) {
+                    errors[field.key] = `${field.label} must be a valid number`;
+                }
+            }
+            if (field.type === 'date' && row[field.key]) {
+                const dateValue = new Date(row[field.key]);
+                if (Number.isNaN(dateValue.getTime())) {
+                    errors[field.key] = `${field.label} must be a valid date`;
+                }
+            }
+        });
+
+        if (table.id.startsWith('properties') && row.id) {
+            const normalizedId = String(row.id).trim().toUpperCase();
+            if (!propertyIdPattern.test(normalizedId)) {
+                errors.id = 'Property ID must match P0000001 format';
+            }
+        }
+
+        if (table.id === 'transactions') {
+            if (!row.propertyId) {
+                errors.propertyId = 'Property ID is required';
+            }
+            const propertyTable = tables.find(item => item.id === 'properties-analytics');
+            if (row.propertyId && propertyTable && !propertyTable.rows.some(property => property.id === row.propertyId)) {
+                errors.propertyId = 'Property ID does not exist';
+            }
+        }
+
+        rowErrors.push(...Object.values(errors));
+
+        return {
+            isValid: Object.keys(errors).length === 0,
+            errors,
+            rowErrors
+        };
+    };
+
     const handleSaveRow = async (values: Record<string, any>) => {
         if (!activeTable) return;
+        const validation = validateRow(activeTable, values);
+        if (!validation.isValid) {
+            showToast('Please resolve validation errors before saving.', 'error');
+            return;
+        }
         setIsSaving(true);
         try {
             if (modalState?.mode === 'create') {
@@ -753,22 +867,66 @@ const DataManagerView = ({
         return rows;
     };
 
-    const parseSpreadsheet = async (file: File, fields: DataField[]) => {
-        const text = await file.text();
-        const rows = parseCsvText(text);
+    const loadXlsx = async () => {
+        const existing = (window as any).XLSX;
+        if (existing) return existing;
+        return await new Promise<any>((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+            script.async = true;
+            script.onload = () => resolve((window as any).XLSX);
+            script.onerror = () => reject(new Error('Failed to load Excel parser.'));
+            document.head.appendChild(script);
+        });
+    };
+
+    const buildHeaderMap = (fields: DataField[], tableId: string) => {
+        const map = new Map<string, string>();
+        fields.forEach(field => {
+            map.set(normalizeKey(field.key), field.key);
+            map.set(normalizeKey(field.label), field.key);
+        });
+        const addAlias = (alias: string, key: string) => map.set(normalizeKey(alias), key);
+        if (tableId.startsWith('properties')) {
+            addAlias('property_id', 'id');
+            addAlias('propertyid', 'id');
+            addAlias('is_inventory', 'isOurInventory');
+            addAlias('isinventory', 'isOurInventory');
+            addAlias('is_our_inventory', 'isOurInventory');
+        }
+        if (tableId === 'transactions') {
+            addAlias('transaction_id', 'id');
+            addAlias('transactionid', 'id');
+            addAlias('property_id', 'propertyId');
+        }
+        return map;
+    };
+
+    const parseSpreadsheet = async (file: File, fields: DataField[], tableId: string) => {
+        const extension = file.name.split('.').pop()?.toLowerCase();
+        let rows: string[][] = [];
+        if (extension === 'xlsx' || extension === 'xls') {
+            const data = await file.arrayBuffer();
+            const xlsx = await loadXlsx();
+            const workbook = xlsx.read(data, { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            rows = xlsx.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as string[][];
+        } else {
+            const text = await file.text();
+            rows = parseCsvText(text);
+        }
         if (!rows.length) return [];
         const headers = rows[0].map(header => header.trim());
         const dataRows = rows.slice(1);
+        const headerMap = buildHeaderMap(fields, tableId);
         const mappedRows = dataRows.map(row => {
             const mapped: Record<string, any> = {};
             row.forEach((value, index) => {
                 const header = headers[index];
-                const match = fields.find(field =>
-                    normalizeKey(field.key) === normalizeKey(header) ||
-                    normalizeKey(field.label) === normalizeKey(header)
-                );
-                if (match) {
-                    mapped[match.key] = value;
+                const normalizedHeader = normalizeKey(header);
+                const targetKey = headerMap.get(normalizedHeader);
+                if (targetKey) {
+                    mapped[targetKey] = value;
                 }
             });
             return mapped;
@@ -780,21 +938,38 @@ const DataManagerView = ({
         if (!activeTable) return;
         const file = event.target.files?.[0];
         if (!file) return;
-        const extension = file.name.split('.').pop()?.toLowerCase();
-        if (extension && extension !== 'csv') {
-            showToast('Please export Excel files as CSV before uploading.', 'error');
-            event.target.value = '';
-            return;
-        }
         setIsUploading(true);
         try {
-            const rows = await parseSpreadsheet(file, activeTable.fields);
+            const extension = file.name.split('.').pop()?.toLowerCase();
+            if (extension && !['csv', 'xlsx', 'xls'].includes(extension)) {
+                showToast('Please upload CSV or Excel files only.', 'error');
+                event.target.value = '';
+                return;
+            }
+            const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
             if (!rows.length) {
                 showToast('No rows detected in the upload.', 'error');
                 return;
             }
-            const result = await onBulkUpload(activeTable.id, rows);
-            showToast(`Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.`, 'success');
+            const invalidRows: { row: Record<string, any>; errors: string[] }[] = [];
+            const validRows: Record<string, any>[] = [];
+            rows.forEach(row => {
+                const validation = validateRow(activeTable, row);
+                if (validation.isValid) {
+                    validRows.push(row);
+                } else {
+                    invalidRows.push({
+                        row,
+                        errors: validation.rowErrors.length ? validation.rowErrors : Object.values(validation.errors)
+                    });
+                }
+            });
+            setBulkPreview({
+                table: activeTable,
+                validRows,
+                invalidRows,
+                fileName: file.name
+            });
         } catch (err: any) {
             showToast(err?.message || err?.error || 'Bulk upload failed', 'error');
         } finally {
@@ -855,8 +1030,8 @@ const DataManagerView = ({
                             </button>
                             {activeTable.allowBulkUpload && (
                                 <label className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-all ${isUploading ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-white dark:bg-slate-900 text-slate-600 border-slate-200 dark:border-slate-700 hover:border-emerald-400'}`}>
-                                    {isUploading ? 'Uploading...' : 'Bulk Upload (CSV)'}
-                                    <input type="file" className="hidden" accept=".csv" onChange={handleBulkFile} />
+                                    {isUploading ? 'Uploading...' : 'Bulk Upload (CSV/XLSX)'}
+                                    <input type="file" className="hidden" accept=".csv,.xlsx,.xls" onChange={handleBulkFile} />
                                 </label>
                             )}
                             <button onClick={handleDownloadTemplate} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-200 rounded-xl text-xs font-bold">
@@ -880,14 +1055,39 @@ const DataManagerView = ({
                         >
                             Clear Filters
                         </button>
+                        <div className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2">
+                            <button
+                                onClick={() => setTableZoom(prev => Math.max(0.8, Number((prev - 0.1).toFixed(2))))}
+                                className="text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                            >
+                                -
+                            </button>
+                            <input
+                                type="range"
+                                min="0.8"
+                                max="1.3"
+                                step="0.05"
+                                value={tableZoom}
+                                onChange={(e) => setTableZoom(Number(e.target.value))}
+                                className="accent-emerald-600"
+                            />
+                            <button
+                                onClick={() => setTableZoom(prev => Math.min(1.3, Number((prev + 0.1).toFixed(2))))}
+                                className="text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                            >
+                                +
+                            </button>
+                            <span className="text-[10px] font-semibold text-slate-500">{Math.round(tableZoom * 100)}%</span>
+                        </div>
                         <div className="flex items-center gap-2 text-xs text-slate-500">
                             <span className="font-semibold text-slate-900 dark:text-white">{sortedRows.length}</span> rows
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl max-h-[520px] overflow-y-auto">
-                        <table className="min-w-full text-left">
-                            <thead className="bg-slate-50 dark:bg-slate-900/60 text-xs uppercase tracking-wider text-slate-500">
+                    <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl max-h-[560px] overflow-y-auto">
+                        <div style={{ transform: `scale(${tableZoom})`, transformOrigin: 'top left', width: `${100 / tableZoom}%` }}>
+                        <table className="min-w-full text-left table-auto">
+                            <thead className="bg-slate-50 dark:bg-slate-900/60 text-xs uppercase tracking-wider text-slate-500 sticky top-0 z-10">
                                 <tr>
                                     {activeTable.fields.map(field => (
                                         <th key={field.key} className="px-4 py-3 font-bold cursor-pointer" onClick={() => handleSort(field.key)}>
@@ -904,20 +1104,83 @@ const DataManagerView = ({
                                 <tr>
                                     {activeTable.fields.map(field => (
                                         <th key={`${field.key}-filter`} className="px-4 py-2">
-                                            <input
-                                                value={filtersByTable[activeTable.id]?.[field.key] ?? ''}
-                                                onChange={(e) =>
-                                                    setFiltersByTable(prev => ({
-                                                        ...prev,
-                                                        [activeTable.id]: {
-                                                            ...(prev[activeTable.id] ?? {}),
-                                                            [field.key]: e.target.value
+                                            {field.type === 'select' ? (
+                                                <select
+                                                    value={filtersByTable[activeTable.id]?.[field.key]?.value ?? ''}
+                                                    onChange={(e) =>
+                                                        setFiltersByTable(prev => ({
+                                                            ...prev,
+                                                            [activeTable.id]: {
+                                                                ...(prev[activeTable.id] ?? {}),
+                                                                [field.key]: { value: e.target.value }
+                                                            }
+                                                        }))
+                                                    }
+                                                    className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-600 dark:text-slate-200"
+                                                >
+                                                    <option value="">All</option>
+                                                    {field.options?.map(option => (
+                                                        <option key={option} value={option}>{option}</option>
+                                                    ))}
+                                                </select>
+                                            ) : field.type === 'number' || field.type === 'date' ? (
+                                                <div className="flex gap-1">
+                                                    <input
+                                                        type={field.type}
+                                                        value={filtersByTable[activeTable.id]?.[field.key]?.min ?? ''}
+                                                        onChange={(e) =>
+                                                            setFiltersByTable(prev => ({
+                                                                ...prev,
+                                                                [activeTable.id]: {
+                                                                    ...(prev[activeTable.id] ?? {}),
+                                                                    [field.key]: {
+                                                                        ...(prev[activeTable.id]?.[field.key] ?? {}),
+                                                                        min: e.target.value
+                                                                    }
+                                                                }
+                                                            }))
                                                         }
-                                                    }))
-                                                }
-                                                placeholder={`Filter ${field.label}`}
-                                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-600 dark:text-slate-200"
-                                            />
+                                                        placeholder="Min"
+                                                        className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-600 dark:text-slate-200"
+                                                    />
+                                                    <input
+                                                        type={field.type}
+                                                        value={filtersByTable[activeTable.id]?.[field.key]?.max ?? ''}
+                                                        onChange={(e) =>
+                                                            setFiltersByTable(prev => ({
+                                                                ...prev,
+                                                                [activeTable.id]: {
+                                                                    ...(prev[activeTable.id] ?? {}),
+                                                                    [field.key]: {
+                                                                        ...(prev[activeTable.id]?.[field.key] ?? {}),
+                                                                        max: e.target.value
+                                                                    }
+                                                                }
+                                                            }))
+                                                        }
+                                                        placeholder="Max"
+                                                        className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-600 dark:text-slate-200"
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <input
+                                                    value={filtersByTable[activeTable.id]?.[field.key]?.value ?? ''}
+                                                    onChange={(e) =>
+                                                        setFiltersByTable(prev => ({
+                                                            ...prev,
+                                                            [activeTable.id]: {
+                                                                ...(prev[activeTable.id] ?? {}),
+                                                                [field.key]: {
+                                                                    ...(prev[activeTable.id]?.[field.key] ?? {}),
+                                                                    value: e.target.value
+                                                                }
+                                                            }
+                                                        }))
+                                                    }
+                                                    placeholder={`Filter ${field.label}`}
+                                                    className="w-full px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-600 dark:text-slate-200"
+                                                />
+                                            )}
                                         </th>
                                     ))}
                                     <th />
@@ -925,7 +1188,19 @@ const DataManagerView = ({
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                 {sortedRows.map((row, idx) => (
-                                    <tr key={row.id ?? idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+                                    <tr
+                                        key={row.id ?? idx}
+                                        className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${activeTable.id.startsWith('properties-') ? 'cursor-pointer' : ''}`}
+                                        onClick={() => {
+                                            if (!activeTable.id.startsWith('properties-')) return;
+                                            setFiltersByTable(prev => ({
+                                                ...prev,
+                                                transactions: { propertyId: { value: row.id } }
+                                            }));
+                                            setSearch('');
+                                            setActiveTableId('transactions');
+                                        }}
+                                    >
                                         {activeTable.fields.map(field => (
                                             <td key={field.key} className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
                                                 {String(row[field.key] ?? '-')}
@@ -934,27 +1209,19 @@ const DataManagerView = ({
                                         <td className="px-4 py-3 text-right">
                                             <div className="flex items-center justify-end gap-2">
                                                 <button
-                                                    onClick={() => setModalState({ mode: 'edit', row })}
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        setModalState({ mode: 'edit', row });
+                                                    }}
                                                     className="px-3 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-lg"
                                                 >
                                                     Edit
                                                 </button>
-                                                {activeTable.id.startsWith('properties-') && (
-                                                    <button
-                                                        onClick={() => {
-                                                            setFiltersByTable(prev => ({
-                                                                ...prev,
-                                                                transactions: { propertyId: row.id }
-                                                            }));
-                                                            setActiveTableId('transactions');
-                                                        }}
-                                                        className="px-3 py-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg"
-                                                    >
-                                                        Transactions
-                                                    </button>
-                                                )}
                                                 <button
-                                                    onClick={() => handleDelete(row)}
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        handleDelete(row);
+                                                    }}
                                                     className="px-3 py-1.5 text-xs font-bold text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg"
                                                 >
                                                     Delete
@@ -972,6 +1239,7 @@ const DataManagerView = ({
                                 )}
                             </tbody>
                         </table>
+                        </div>
                     </div>
                 </div>
 
@@ -991,7 +1259,7 @@ const DataManagerView = ({
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
                             <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Bulk Import</p>
-                            <p className="text-sm text-slate-500">Upload CSVs directly or export Excel sheets as CSV before import.</p>
+                            <p className="text-sm text-slate-500">Upload CSV or Excel files and review a validation preview before importing.</p>
                         </div>
                     </div>
                 </div>
@@ -1005,7 +1273,135 @@ const DataManagerView = ({
                     onClose={() => setModalState(null)}
                     onSave={handleSaveRow}
                     isSaving={isSaving}
+                    customValidation={(values) => validateRow(activeTable, values).errors}
                 />
+            )}
+
+            {bulkPreview && (
+                <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-5xl shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in max-h-[90vh] overflow-hidden flex flex-col">
+                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                            <div>
+                                <h3 className="font-bold text-lg text-slate-900 dark:text-white">Bulk Upload Preview</h3>
+                                <p className="text-xs text-slate-500">
+                                    {bulkPreview.fileName} • {bulkPreview.table.name}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => setBulkPreview(null)}
+                                className="text-slate-400 hover:text-slate-600"
+                            >
+                                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 overflow-y-auto">
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">Valid Records</h4>
+                                    <span className="text-xs text-emerald-600 font-semibold">{bulkPreview.validRows.length}</span>
+                                </div>
+                                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-auto max-h-72">
+                                    <table className="min-w-full text-left text-xs">
+                                        <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase text-[10px]">
+                                            <tr>
+                                                {bulkPreview.table.fields.slice(0, 6).map(field => (
+                                                    <th key={field.key} className="px-3 py-2 font-bold">{field.label}</th>
+                                                ))}
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                            {bulkPreview.validRows.slice(0, 20).map((row, idx) => (
+                                                <tr key={idx}>
+                                                    {bulkPreview.table.fields.slice(0, 6).map(field => (
+                                                        <td key={field.key} className="px-3 py-2 text-slate-600 dark:text-slate-200">
+                                                            {String(row[field.key] ?? '-')}
+                                                        </td>
+                                                    ))}
+                                                </tr>
+                                            ))}
+                                            {!bulkPreview.validRows.length && (
+                                                <tr>
+                                                    <td colSpan={6} className="px-3 py-6 text-center text-slate-400">No valid rows found.</td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {bulkPreview.validRows.length > 20 && (
+                                    <p className="text-[10px] text-slate-400">Showing first 20 rows.</p>
+                                )}
+                            </div>
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">Invalid Records</h4>
+                                    <span className="text-xs text-red-600 font-semibold">{bulkPreview.invalidRows.length}</span>
+                                </div>
+                                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-auto max-h-72">
+                                    <table className="min-w-full text-left text-xs">
+                                        <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase text-[10px]">
+                                            <tr>
+                                                <th className="px-3 py-2 font-bold">Row</th>
+                                                <th className="px-3 py-2 font-bold">Issues</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                            {bulkPreview.invalidRows.slice(0, 20).map((item, idx) => (
+                                                <tr key={idx}>
+                                                    <td className="px-3 py-2 text-slate-600 dark:text-slate-200">
+                                                        {Object.values(item.row).slice(0, 3).join(' • ') || `Row ${idx + 1}`}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-red-500">
+                                                        {item.errors.join(', ')}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                            {!bulkPreview.invalidRows.length && (
+                                                <tr>
+                                                    <td colSpan={2} className="px-3 py-6 text-center text-slate-400">No invalid rows detected.</td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {bulkPreview.invalidRows.length > 20 && (
+                                    <p className="text-[10px] text-slate-400">Showing first 20 invalid rows.</p>
+                                )}
+                            </div>
+                        </div>
+                        <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                            <p className="text-xs text-slate-500">Only valid rows will be uploaded. Fix invalid rows and re-upload to include them.</p>
+                            <div className="flex gap-3">
+                                <button
+                                    onClick={() => setBulkPreview(null)}
+                                    className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={async () => {
+                                        if (!bulkPreview.validRows.length) return;
+                                        setIsUploading(true);
+                                        try {
+                                            const result = await onBulkUpload(bulkPreview.table.id, bulkPreview.validRows);
+                                            showToast(`Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.`, 'success');
+                                            setBulkPreview(null);
+                                        } catch (err: any) {
+                                            showToast(err?.message || err?.error || 'Bulk upload failed', 'error');
+                                        } finally {
+                                            setIsUploading(false);
+                                        }
+                                    }}
+                                    disabled={!bulkPreview.validRows.length || isUploading}
+                                    className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20 disabled:opacity-60 disabled:cursor-not-allowed"
+                                >
+                                    {isUploading ? 'Uploading...' : 'Upload Valid Records'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );
@@ -1609,14 +2005,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             if (!row.propertyId) {
                 throw new Error('Property ID is required for transactions.');
             }
+            if (!properties.find(property => property.id === row.propertyId)) {
+                throw new Error('Property ID does not exist.');
+            }
             await createTransaction({
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
-                dom: row.dom ?? null,
+                dom: normalizeNumber(row.dom),
                 mlsNumber: row.mlsNumber ?? '',
                 mlsSource: row.mlsSource ?? '',
-                listPrice: row.listPrice ?? null,
-                soldPrice: row.soldPrice ?? null,
+                listPrice: normalizeNumber(row.listPrice),
+                soldPrice: normalizeNumber(row.soldPrice),
                 soldDate: row.soldDate ?? null
             });
             await refetchProperties();
@@ -1657,14 +2056,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             if (!row.propertyId) {
                 throw new Error('Property ID is required for transactions.');
             }
+            if (!properties.find(property => property.id === row.propertyId)) {
+                throw new Error('Property ID does not exist.');
+            }
             await updateTransaction(row.id, {
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
-                dom: row.dom ?? null,
+                dom: normalizeNumber(row.dom),
                 mlsNumber: row.mlsNumber ?? '',
                 mlsSource: row.mlsSource ?? '',
-                listPrice: row.listPrice ?? null,
-                soldPrice: row.soldPrice ?? null,
+                listPrice: normalizeNumber(row.listPrice),
+                soldPrice: normalizeNumber(row.soldPrice),
                 soldDate: row.soldDate ?? null
             });
             await refetchProperties();
@@ -1721,8 +2123,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     licenseExpiry: row.licenseExpiry ?? null,
                     notes: row.notes ?? ''
                 };
-                await createUser(payload);
-                added += 1;
+                try {
+                    await createUser(payload);
+                    added += 1;
+                } catch (err) {
+                    skipped += 1;
+                }
             }
         }
 
@@ -1761,8 +2167,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     skipped += 1;
                     continue;
                 }
-                await createProperty(buildPropertyPayload(row));
-                addedProperties += 1;
+                try {
+                    await createProperty(buildPropertyPayload(row));
+                    addedProperties += 1;
+                } catch (err) {
+                    skipped += 1;
+                }
             }
             if (addedProperties) {
                 added = addedProperties;
@@ -1776,17 +2186,25 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     skipped += 1;
                     continue;
                 }
-                await createTransaction({
-                    propertyId: row.propertyId,
-                    status: normalizeTransactionStatus(row.status),
-                    dom: row.dom ?? null,
-                    mlsNumber: row.mlsNumber ?? '',
-                    mlsSource: row.mlsSource ?? '',
-                    listPrice: row.listPrice ?? null,
-                    soldPrice: row.soldPrice ?? null,
-                    soldDate: row.soldDate ?? null
-                });
-                addedTransactions += 1;
+                if (!properties.find(property => property.id === row.propertyId)) {
+                    skipped += 1;
+                    continue;
+                }
+                try {
+                    await createTransaction({
+                        propertyId: row.propertyId,
+                        status: normalizeTransactionStatus(row.status),
+                        dom: normalizeNumber(row.dom),
+                        mlsNumber: row.mlsNumber ?? '',
+                        mlsSource: row.mlsSource ?? '',
+                        listPrice: normalizeNumber(row.listPrice),
+                        soldPrice: normalizeNumber(row.soldPrice),
+                        soldDate: row.soldDate ?? null
+                    });
+                    addedTransactions += 1;
+                } catch (err) {
+                    skipped += 1;
+                }
             }
             if (addedTransactions) {
                 added = addedTransactions;
@@ -1953,7 +2371,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                             showToast={showToast}
                         />
                     )}
-
+                    
                     {/* Personal Settings (For everyone inside admin panel, but mostly for non-superadmins who have limited tabs) */}
                     {activeTab === 'MY_SETTINGS' && (
                         <PersonalSettingsView
