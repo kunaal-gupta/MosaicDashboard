@@ -1,0 +1,133 @@
+import { pool } from '../db.js';
+
+export type DBTransaction = {
+  transaction_id: string;
+  property_id: string;
+  status: string;
+  dom: number | null;
+  mls_number: string | null;
+  mls_source: string | null;
+  list_price: number | null;
+  sold_price: number | null;
+  sold_date: string | null;
+};
+
+export const TransactionRepo = {
+  async getAll() {
+    const { rows } = await pool.query(`
+      SELECT
+        transaction_id AS "id",
+        property_id AS "propertyId",
+        status AS "status",
+        dom AS "dom",
+        mls_number AS "mlsNumber",
+        mls_source AS "mlsSource",
+        list_price AS "listPrice",
+        sold_price AS "soldPrice",
+        sold_date AS "soldDate",
+        updated_on AS "updatedOn"
+      FROM transactions
+      ORDER BY updated_on DESC;
+    `);
+    return rows;
+  },
+
+  async getById(id: string) {
+    const { rows } = await pool.query(
+      `
+      SELECT
+        transaction_id,
+        property_id,
+        status,
+        dom,
+        mls_number,
+        mls_source,
+        list_price,
+        sold_price,
+        sold_date,
+        updated_on
+      FROM transactions
+      WHERE transaction_id = $1;
+      `,
+      [id]
+    );
+    return rows[0] ?? null;
+  },
+
+  async getLatestByPropertyId(propertyId: string) {
+    const { rows } = await pool.query(
+      `
+      SELECT
+        transaction_id,
+        property_id,
+        status,
+        dom,
+        mls_number,
+        mls_source,
+        list_price,
+        sold_price,
+        sold_date,
+        updated_on
+      FROM transactions
+      WHERE property_id = $1
+      ORDER BY updated_on DESC
+      LIMIT 1;
+      `,
+      [propertyId]
+    );
+    return rows[0] ?? null;
+  },
+
+  async exists(id: string) {
+    const { rows } = await pool.query(
+      `SELECT 1 FROM transactions WHERE transaction_id = $1;`,
+      [id]
+    );
+    return rows.length > 0;
+  },
+
+  async create(payload: DBTransaction) {
+    const { rows } = await pool.query(
+      `
+      INSERT INTO transactions (
+        transaction_id,
+        property_id,
+        status,
+        dom,
+        mls_number,
+        mls_source,
+        list_price,
+        sold_price,
+        sold_date
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      RETURNING
+        transaction_id AS "id",
+        property_id AS "propertyId",
+        status AS "status",
+        dom AS "dom",
+        mls_number AS "mlsNumber",
+        mls_source AS "mlsSource",
+        list_price AS "listPrice",
+        sold_price AS "soldPrice",
+        sold_date AS "soldDate",
+        updated_on AS "updatedOn";
+      `,
+      [
+        payload.transaction_id,
+        payload.property_id,
+        payload.status,
+        payload.dom,
+        payload.mls_number,
+        payload.mls_source,
+        payload.list_price,
+        payload.sold_price,
+        payload.sold_date
+      ]
+    );
+    return rows[0];
+  },
+
+  async delete(id: string) {
+    await pool.query(`DELETE FROM transactions WHERE transaction_id = $1;`, [id]);
+  }
+};
