@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 export type TransactionPayload = {
+  transactionId?: string;
   propertyId: string;
   status?: string;
   dom?: number | null;

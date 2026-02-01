@@ -28,7 +28,17 @@ export const TransactionService = {
     if (!propertyExists) {
       throw new Error('Property not found');
     }
-    const transactionId = buildTransactionId();
+    let transactionId = payload.transactionId
+      ? String(payload.transactionId).trim()
+      : null;
+    if (transactionId) {
+      const exists = await TransactionRepo.exists(transactionId);
+      if (exists) {
+        throw new Error('Transaction ID already exists');
+      }
+    } else {
+      transactionId = buildTransactionId();
+    }
     return TransactionRepo.create({
       transaction_id: transactionId,
       ...mapPayload(payload)

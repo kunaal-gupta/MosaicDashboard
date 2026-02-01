@@ -647,11 +647,14 @@ const DataManagerView = ({
         fileName: string;
     } | null>(null);
     const [tableZoom, setTableZoom] = useState(1);
+    const [selectedProperty, setSelectedProperty] = useState<Record<string, any> | null>(null);
+    const [transactionModal, setTransactionModal] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
 
     const activeTable = useMemo(() => tables.find(table => table.id === activeTableId) ?? tables[0], [activeTableId, tables]);
 
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
     const propertyIdPattern = /^P\d{7}$/;
+    const transactionsTable = useMemo(() => tables.find(table => table.id === 'transactions'), [tables]);
 
     const filteredRows = useMemo(() => {
         if (!activeTable) return [];
@@ -801,6 +804,17 @@ const DataManagerView = ({
         } finally {
             setIsSaving(false);
         }
+    };
+
+    const getPropertyTransactions = (propertyId: string) => {
+        if (!transactionsTable) return [];
+        return transactionsTable.rows
+            .filter(row => row.propertyId === propertyId)
+            .sort((a, b) => {
+                const aTime = new Date(a.updatedOn ?? a.soldDate ?? 0).getTime();
+                const bTime = new Date(b.updatedOn ?? b.soldDate ?? 0).getTime();
+                return bTime - aTime;
+            });
     };
 
     const handleDelete = async (row: Record<string, any>) => {
@@ -1193,12 +1207,7 @@ const DataManagerView = ({
                                         className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${activeTable.id.startsWith('properties-') ? 'cursor-pointer' : ''}`}
                                         onClick={() => {
                                             if (!activeTable.id.startsWith('properties-')) return;
-                                            setFiltersByTable(prev => ({
-                                                ...prev,
-                                                transactions: { propertyId: { value: row.id } }
-                                            }));
-                                            setSearch('');
-                                            setActiveTableId('transactions');
+                                            setSelectedProperty(row);
                                         }}
                                     >
                                         {activeTable.fields.map(field => (
@@ -1274,6 +1283,139 @@ const DataManagerView = ({
                     onSave={handleSaveRow}
                     isSaving={isSaving}
                     customValidation={(values) => validateRow(activeTable, values).errors}
+                />
+            )}
+
+            {selectedProperty && transactionsTable && (
+                <div className="fixed inset-0 z-[10000] flex justify-end bg-black/30">
+                    <div className="h-full w-full max-w-xl bg-white dark:bg-slate-950 shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col">
+                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                            <div>
+                                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Transaction Timeline</h3>
+                                <p className="text-xs text-slate-500">
+                                    {selectedProperty.address} • {selectedProperty.id}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => setSelectedProperty(null)}
+                                className="text-slate-400 hover:text-slate-600"
+                            >
+                                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div className="p-6 flex-1 overflow-y-auto custom-scrollbar space-y-4">
+                            <button
+                                onClick={() =>
+                                    setTransactionModal({
+                                        mode: 'create',
+                                        row: { propertyId: selectedProperty.id, status: 'Active' }
+                                    })
+                                }
+                                className="w-full px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/20 transition-all"
+                            >
+                                + Add Transaction
+                            </button>
+                            {getPropertyTransactions(selectedProperty.id).length === 0 && (
+                                <div className="text-center text-sm text-slate-400 py-10">
+                                    No transactions found for this property.
+                                </div>
+                            )}
+                            {getPropertyTransactions(selectedProperty.id).map((transaction, index) => (
+                                <div key={transaction.id ?? index} className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-slate-50 dark:bg-slate-900/40">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <div>
+                                            <p className="text-xs uppercase tracking-widest text-slate-400 font-semibold">Status</p>
+                                            <p className="text-sm font-bold text-slate-900 dark:text-white">{transaction.status}</p>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-xs text-slate-400">Updated</p>
+                                            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                                {transaction.updatedOn ? new Date(transaction.updatedOn).toLocaleDateString() : '—'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-3 text-xs text-slate-600 dark:text-slate-300">
+                                        <div>
+                                            <p className="text-[10px] uppercase tracking-widest text-slate-400">List Price</p>
+                                            <p>{transaction.listPrice ?? '—'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-[10px] uppercase tracking-widest text-slate-400">Sold Price</p>
+                                            <p>{transaction.soldPrice ?? '—'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-[10px] uppercase tracking-widest text-slate-400">MLS Number</p>
+                                            <p>{transaction.mlsNumber ?? '—'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-[10px] uppercase tracking-widest text-slate-400">DOM</p>
+                                            <p>{transaction.dom ?? '—'}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center justify-end gap-2 mt-4">
+                                        <button
+                                            onClick={() =>
+                                                setTransactionModal({
+                                                    mode: 'edit',
+                                                    row: transaction
+                                                })
+                                            }
+                                            className="px-3 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-200 bg-white dark:bg-slate-800 rounded-lg"
+                                        >
+                                            Update
+                                        </button>
+                                        <button
+                                            onClick={async () => {
+                                                try {
+                                                    await onDeleteRow('transactions', transaction);
+                                                    showToast('Transaction deleted', 'success');
+                                                } catch (err: any) {
+                                                    showToast(err?.message || err?.error || 'Unable to delete transaction', 'error');
+                                                }
+                                            }}
+                                            className="px-3 py-1.5 text-xs font-bold text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg"
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {transactionModal && transactionsTable && (
+                <DataRowModal
+                    title={
+                        transactionModal.mode === 'create'
+                            ? 'Add Transaction'
+                            : 'Update Transaction'
+                    }
+                    fields={transactionsTable.fields}
+                    initialValues={transactionModal.row}
+                    onClose={() => setTransactionModal(null)}
+                    onSave={async (values) => {
+                        setIsSaving(true);
+                        try {
+                            if (transactionModal.mode === 'create') {
+                                await onCreateRow('transactions', values);
+                                showToast('Transaction added', 'success');
+                            } else {
+                                await onUpdateRow('transactions', values);
+                                showToast('Transaction updated', 'success');
+                            }
+                            setTransactionModal(null);
+                        } catch (err: any) {
+                            showToast(err?.message || err?.error || 'Unable to save transaction', 'error');
+                        } finally {
+                            setIsSaving(false);
+                        }
+                    }}
+                    isSaving={isSaving}
+                    customValidation={(values) => validateRow(transactionsTable, values).errors}
                 />
             )}
 
@@ -1921,39 +2063,42 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
     const isPropertiesTable = (tableId: string) => tableId.startsWith('properties');
 
-    const buildPropertyPayload = (row: Record<string, any>) => ({
-        propertyId: row.id ? String(row.id).trim() : undefined,
-        community: row.community ?? '',
-        address: row.address ?? '',
-        propertyBuilder: row.propertyBuilder ?? '',
-        yearBuilt: normalizeNumber(row.yearBuilt),
-        propertyClass: row.propertyClass ?? '',
-        buildingType: row.buildingType ?? '',
-        propertyStyle: row.propertyStyle ?? '',
-        blockLot: row.blockLot ?? '',
-        occupancy: row.occupancy ?? '',
-        condoFees: normalizeNumber(row.condoFees),
-        cDom: normalizeNumber(row.cDom),
-        flooring: row.flooring ?? '',
-        appliancesIncluded: normalizeBoolean(row.appliancesIncluded),
-        jrHighSchool: row.jrHighSchool ?? '',
-        srHighSchool: row.srHighSchool ?? '',
-        garageType: row.garageType ?? '',
-        beds: normalizeNumber(row.beds),
-        baths: normalizeNumber(row.baths),
-        size: normalizeNumber(row.size),
-        floors: normalizeNumber(row.floors),
-        basement: row.basement ?? '',
-        basementDevelopment: row.basementDevelopment ?? '',
-        separateEntrance: normalizeBoolean(row.separateEntrance),
-        possession: row.possession ?? '',
-        landscaped: row.landscaped ?? '',
-        denLevel: row.denLevel ?? '',
-        zeroLotLine: normalizeBoolean(row.zeroLotLine),
-        floorPlanUrl: row.floorPlanUrl ?? '',
-        isOurInventory: normalizeBoolean(row.isOurInventory),
-        addedDate: row.addedDate ?? null
-    });
+    const buildPropertyPayload = (row: Record<string, any>, tableId?: string) => {
+        const normalizedInventory = normalizeBoolean(row.isOurInventory);
+        return {
+            propertyId: row.id ? String(row.id).trim() : undefined,
+            community: row.community ?? '',
+            address: row.address ?? '',
+            propertyBuilder: row.propertyBuilder ?? '',
+            yearBuilt: normalizeNumber(row.yearBuilt),
+            propertyClass: row.propertyClass ?? '',
+            buildingType: row.buildingType ?? '',
+            propertyStyle: row.propertyStyle ?? '',
+            blockLot: row.blockLot ?? '',
+            occupancy: row.occupancy ?? '',
+            condoFees: normalizeNumber(row.condoFees),
+            cDom: normalizeNumber(row.cDom),
+            flooring: row.flooring ?? '',
+            appliancesIncluded: normalizeBoolean(row.appliancesIncluded),
+            jrHighSchool: row.jrHighSchool ?? '',
+            srHighSchool: row.srHighSchool ?? '',
+            garageType: row.garageType ?? '',
+            beds: normalizeNumber(row.beds),
+            baths: normalizeNumber(row.baths),
+            size: normalizeNumber(row.size),
+            floors: normalizeNumber(row.floors),
+            basement: row.basement ?? '',
+            basementDevelopment: row.basementDevelopment ?? '',
+            separateEntrance: normalizeBoolean(row.separateEntrance),
+            possession: row.possession ?? '',
+            landscaped: row.landscaped ?? '',
+            denLevel: row.denLevel ?? '',
+            zeroLotLine: normalizeBoolean(row.zeroLotLine),
+            floorPlanUrl: row.floorPlanUrl ?? '',
+            isOurInventory: tableId === 'properties-inventory' ? true : normalizedInventory,
+            addedDate: row.addedDate ?? null
+        };
+    };
 
     const handleDataCreate = async (tableId: string, row: Record<string, any>) => {
         if (tableId === 'users') {
@@ -1997,7 +2142,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (isPropertiesTable(tableId)) {
-            await createProperty(buildPropertyPayload(row));
+            await createProperty(buildPropertyPayload(row, tableId));
             return;
         }
 
@@ -2009,6 +2154,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 throw new Error('Property ID does not exist.');
             }
             await createTransaction({
+                transactionId: row.id ?? undefined,
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
                 dom: normalizeNumber(row.dom),
@@ -2048,7 +2194,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (isPropertiesTable(tableId)) {
-            await updateProperty(row.id, buildPropertyPayload(row));
+            await updateProperty(row.id, buildPropertyPayload(row, tableId));
             return;
         }
 
@@ -2168,7 +2314,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     continue;
                 }
                 try {
-                    await createProperty(buildPropertyPayload(row));
+                    await createProperty(buildPropertyPayload(row, tableId));
                     addedProperties += 1;
                 } catch (err) {
                     skipped += 1;
@@ -2192,6 +2338,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 }
                 try {
                     await createTransaction({
+                        transactionId: row.id ?? undefined,
                         propertyId: row.propertyId,
                         status: normalizeTransactionStatus(row.status),
                         dom: normalizeNumber(row.dom),

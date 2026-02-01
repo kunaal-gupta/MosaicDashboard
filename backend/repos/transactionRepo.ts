@@ -78,6 +78,14 @@ export const TransactionRepo = {
     return rows[0] ?? null;
   },
 
+  async exists(id: string) {
+    const { rows } = await pool.query(
+      `SELECT 1 FROM transactions WHERE transaction_id = $1;`,
+      [id]
+    );
+    return rows.length > 0;
+  },
+
   async create(payload: DBTransaction) {
     const { rows } = await pool.query(
       `
