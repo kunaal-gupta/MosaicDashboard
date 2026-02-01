@@ -1,9 +1,11 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
 import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
+import { useProperties } from './api/useProperties';
+import { useTransactions } from './api/useTransactions';
 
 interface AdminPanelProps {
   user: User;
@@ -80,7 +82,80 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS' | 'MY_SETTINGS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS' | 'DATA' | 'MY_SETTINGS';
+
+type DataField = {
+    key: string;
+    label: string;
+    type?: 'text' | 'email' | 'select' | 'number' | 'date' | 'textarea';
+    options?: string[];
+    required?: boolean;
+    readOnly?: boolean;
+    placeholder?: string;
+    defaultValue?: string | number;
+};
+
+type DataTable = {
+    id: string;
+    name: string;
+    description: string;
+    fields: DataField[];
+    rows: Record<string, any>[];
+    allowBulkUpload?: boolean;
+};
+
+const USER_TABLE_FIELDS: DataField[] = [
+    { key: 'id', label: 'ID', readOnly: true },
+    { key: 'name', label: 'Name', required: true, placeholder: 'Full name' },
+    { key: 'email', label: 'Email', type: 'email', required: true, placeholder: 'name@company.com' },
+    { key: 'role', label: 'Role', type: 'select', options: ['SuperAdmin', 'Agent', 'Builder/Client'], required: true, defaultValue: 'Agent' },
+    { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Inactive'], required: true, defaultValue: 'Active' },
+    { key: 'company', label: 'Company', placeholder: 'Company' },
+    { key: 'phone', label: 'Phone', placeholder: '+1 (555) 555-5555' },
+];
+
+const PARTNER_TABLE_FIELDS: DataField[] = [
+    { key: 'id', label: 'ID', readOnly: true },
+    { key: 'companyName', label: 'Company', required: true, placeholder: 'Partner name' },
+    { key: 'contactName', label: 'Contact Name', placeholder: 'Primary contact' },
+    { key: 'email', label: 'Email', type: 'email', required: true },
+    { key: 'status', label: 'Status', type: 'select', options: ['Live', 'Draft'], required: true, defaultValue: 'Draft' },
+    { key: 'domain', label: 'Domain', placeholder: 'partner.mozaic.ca' },
+    { key: 'website', label: 'Website', placeholder: 'https://' },
+    { key: 'phone', label: 'Phone' },
+];
+
+const PROPERTY_TABLE_FIELDS: DataField[] = [
+    { key: 'id', label: 'Property ID', readOnly: true },
+    { key: 'community', label: 'Community', required: true },
+    { key: 'address', label: 'Address', required: true },
+    { key: 'propertyBuilder', label: 'Builder' },
+    { key: 'buildingType', label: 'Building Type' },
+    { key: 'propertyStyle', label: 'Property Style' },
+    { key: 'beds', label: 'Beds', type: 'number' },
+    { key: 'baths', label: 'Baths', type: 'number' },
+    { key: 'size', label: 'Size (sq ft)', type: 'number' },
+    { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], defaultValue: 'Active' },
+    { key: 'listPrice', label: 'List Price', type: 'number' },
+    { key: 'soldPrice', label: 'Sold Price', type: 'number' },
+    { key: 'soldDate', label: 'Sold Date', type: 'date' },
+    { key: 'lastTransactionId', label: 'Last Transaction ID', readOnly: true },
+    { key: 'lastTransactionStatus', label: 'Last Transaction Status', readOnly: true },
+    { key: 'lastTransactionUpdate', label: 'Last Transaction Updated', readOnly: true },
+];
+
+const TRANSACTION_TABLE_FIELDS: DataField[] = [
+    { key: 'id', label: 'Transaction ID', readOnly: true },
+    { key: 'propertyId', label: 'Property ID', required: true },
+    { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], required: true, defaultValue: 'Active' },
+    { key: 'dom', label: 'DOM', type: 'number' },
+    { key: 'mlsNumber', label: 'MLS Number' },
+    { key: 'mlsSource', label: 'MLS Source' },
+    { key: 'listPrice', label: 'List Price', type: 'number' },
+    { key: 'soldPrice', label: 'Sold Price', type: 'number' },
+    { key: 'soldDate', label: 'Sold Date', type: 'date' },
+    { key: 'updatedOn', label: 'Updated On', readOnly: true },
+];
 
 // --- Shared Components ---
 
@@ -400,6 +475,503 @@ const PartnersView = ({ partners, users, onEdit, onAdd }: { partners: Partner[],
     </div>
 );
 
+const DataRowModal = ({
+    title,
+    fields,
+    initialValues,
+    onClose,
+    onSave,
+    isSaving
+}: {
+    title: string;
+    fields: DataField[];
+    initialValues: Record<string, any>;
+    onClose: () => void;
+    onSave: (values: Record<string, any>) => Promise<void> | void;
+    isSaving: boolean;
+}) => {
+    const [formData, setFormData] = useState<Record<string, any>>(initialValues);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+
+    const validate = () => {
+        const nextErrors: Record<string, string> = {};
+        fields.forEach(field => {
+            if (field.required && !String(formData[field.key] ?? '').trim()) {
+                nextErrors[field.key] = `${field.label} is required`;
+            }
+        });
+        setErrors(nextErrors);
+        return Object.keys(nextErrors).length === 0;
+    };
+
+    const handleSubmit = async () => {
+        if (!validate()) return;
+        await onSave(formData);
+    };
+
+    return (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in max-h-[90vh] overflow-y-auto custom-scrollbar">
+                <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center sticky top-0 bg-white dark:bg-slate-900 z-10">
+                    <h3 className="font-bold text-lg text-slate-900 dark:text-white">{title}</h3>
+                    <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {fields.map(field => (
+                        <div key={field.key} className={field.type === 'textarea' ? 'md:col-span-2' : ''}>
+                            <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors[field.key] ? 'text-red-500' : 'text-slate-500'}`}>
+                                {field.label}
+                            </label>
+                            {field.readOnly ? (
+                                <div className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-500">
+                                    {formData[field.key] || 'Auto-generated'}
+                                </div>
+                            ) : field.type === 'select' ? (
+                                <select
+                                    value={formData[field.key] ?? ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, [field.key]: e.target.value }))}
+                                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                                >
+                                    <option value="">Select...</option>
+                                    {field.options?.map(option => (
+                                        <option key={option} value={option}>{option}</option>
+                                    ))}
+                                </select>
+                            ) : field.type === 'textarea' ? (
+                                <textarea
+                                    rows={4}
+                                    value={formData[field.key] ?? ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, [field.key]: e.target.value }))}
+                                    placeholder={field.placeholder}
+                                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                                />
+                            ) : (
+                                <input
+                                    type={field.type ?? 'text'}
+                                    value={formData[field.key] ?? ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, [field.key]: e.target.value }))}
+                                    placeholder={field.placeholder}
+                                    className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 transition-all ${errors[field.key] ? 'border-red-300 focus:ring-red-200' : 'border-slate-200 dark:border-slate-700 focus:ring-emerald-500'}`}
+                                />
+                            )}
+                            {errors[field.key] && <span className="text-[10px] text-red-500 font-bold">{errors[field.key]}</span>}
+                        </div>
+                    ))}
+                </div>
+                <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 sticky bottom-0 bg-white dark:bg-slate-900 z-10">
+                    <button onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
+                    <button
+                        onClick={handleSubmit}
+                        disabled={isSaving}
+                        className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                        {isSaving ? 'Saving...' : 'Save Changes'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const DataManagerView = ({
+    tables,
+    onCreateRow,
+    onUpdateRow,
+    onDeleteRow,
+    onBulkUpload,
+    showToast
+}: {
+    tables: DataTable[];
+    onCreateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
+    onUpdateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
+    onDeleteRow: (tableId: string, row: Record<string, any>) => Promise<void>;
+    onBulkUpload: (tableId: string, rows: Record<string, any>[]) => Promise<{ added: number; skipped: number }>;
+    showToast: (msg: string, type: 'success' | 'error') => void;
+}) => {
+    const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
+    const [search, setSearch] = useState('');
+    const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
+    const [page, setPage] = useState(1);
+    const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
+
+    const activeTable = useMemo(() => tables.find(table => table.id === activeTableId) ?? tables[0], [activeTableId, tables]);
+
+    useEffect(() => {
+        setPage(1);
+    }, [activeTableId, search]);
+
+    const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    const filteredRows = useMemo(() => {
+        if (!activeTable) return [];
+        if (!search.trim()) return activeTable.rows;
+        const query = search.trim().toLowerCase();
+        return activeTable.rows.filter(row =>
+            activeTable.fields.some(field => String(row[field.key] ?? '').toLowerCase().includes(query))
+        );
+    }, [activeTable, search]);
+
+    const sortedRows = useMemo(() => {
+        if (!sortConfig) return filteredRows;
+        const sorted = [...filteredRows].sort((a, b) => {
+            const aValue = a[sortConfig.key];
+            const bValue = b[sortConfig.key];
+            if (aValue === bValue) return 0;
+            if (aValue === null || aValue === undefined) return 1;
+            if (bValue === null || bValue === undefined) return -1;
+            if (typeof aValue === 'number' && typeof bValue === 'number') {
+                return aValue - bValue;
+            }
+            return String(aValue).localeCompare(String(bValue));
+        });
+        return sortConfig.direction === 'asc' ? sorted : sorted.reverse();
+    }, [filteredRows, sortConfig]);
+
+    const pageSize = 8;
+    const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+    const paginatedRows = sortedRows.slice((page - 1) * pageSize, page * pageSize);
+
+    const handleSort = (key: string) => {
+        setSortConfig(prev => {
+            if (prev?.key === key) {
+                return { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' };
+            }
+            return { key, direction: 'asc' };
+        });
+    };
+
+    const buildDefaultRow = () =>
+        activeTable?.fields.reduce((acc, field) => {
+            acc[field.key] = field.defaultValue ?? '';
+            return acc;
+        }, {} as Record<string, any>) ?? {};
+
+    const handleSaveRow = async (values: Record<string, any>) => {
+        if (!activeTable) return;
+        setIsSaving(true);
+        try {
+            if (modalState?.mode === 'create') {
+                await onCreateRow(activeTable.id, values);
+                showToast(`${activeTable.name} record added`, 'success');
+            } else {
+                await onUpdateRow(activeTable.id, values);
+                showToast(`${activeTable.name} record updated`, 'success');
+            }
+            setModalState(null);
+        } catch (err: any) {
+            showToast(err?.message || 'Unable to save record', 'error');
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleDelete = async (row: Record<string, any>) => {
+        if (!activeTable) return;
+        const confirmed = window.confirm(`Delete this ${activeTable.name} record? This action cannot be undone.`);
+        if (!confirmed) return;
+        try {
+            await onDeleteRow(activeTable.id, row);
+            showToast(`${activeTable.name} record deleted`, 'success');
+        } catch (err: any) {
+            showToast(err?.message || 'Unable to delete record', 'error');
+        }
+    };
+
+    const parseCsvText = (text: string) => {
+        const rows: string[][] = [];
+        let current = '';
+        let row: string[] = [];
+        let inQuotes = false;
+
+        for (let i = 0; i < text.length; i += 1) {
+            const char = text[i];
+            const nextChar = text[i + 1];
+
+            if (char === '"') {
+                if (inQuotes && nextChar === '"') {
+                    current += '"';
+                    i += 1;
+                } else {
+                    inQuotes = !inQuotes;
+                }
+                continue;
+            }
+
+            if (char === ',' && !inQuotes) {
+                row.push(current);
+                current = '';
+                continue;
+            }
+
+            if ((char === '\n' || char === '\r') && !inQuotes) {
+                if (char === '\r' && nextChar === '\n') {
+                    i += 1;
+                }
+                row.push(current);
+                if (row.some(cell => cell.trim() !== '')) {
+                    rows.push(row);
+                }
+                row = [];
+                current = '';
+                continue;
+            }
+
+            current += char;
+        }
+
+        if (current.length > 0 || row.length > 0) {
+            row.push(current);
+            if (row.some(cell => cell.trim() !== '')) {
+                rows.push(row);
+            }
+        }
+
+        return rows;
+    };
+
+    const parseSpreadsheet = async (file: File, fields: DataField[]) => {
+        const text = await file.text();
+        const rows = parseCsvText(text);
+        if (!rows.length) return [];
+        const headers = rows[0].map(header => header.trim());
+        const dataRows = rows.slice(1);
+        const mappedRows = dataRows.map(row => {
+            const mapped: Record<string, any> = {};
+            row.forEach((value, index) => {
+                const header = headers[index];
+                const match = fields.find(field =>
+                    normalizeKey(field.key) === normalizeKey(header) ||
+                    normalizeKey(field.label) === normalizeKey(header)
+                );
+                if (match) {
+                    mapped[match.key] = value;
+                }
+            });
+            return mapped;
+        }).filter(row => Object.keys(row).length > 0);
+        return mappedRows;
+    };
+
+    const handleBulkFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        if (!activeTable) return;
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const extension = file.name.split('.').pop()?.toLowerCase();
+        if (extension && extension !== 'csv') {
+            showToast('Please export Excel files as CSV before uploading.', 'error');
+            event.target.value = '';
+            return;
+        }
+        setIsUploading(true);
+        try {
+            const rows = await parseSpreadsheet(file, activeTable.fields);
+            if (!rows.length) {
+                showToast('No rows detected in the upload.', 'error');
+                return;
+            }
+            const result = await onBulkUpload(activeTable.id, rows);
+            showToast(`Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.`, 'success');
+        } catch (err: any) {
+            showToast(err?.message || 'Bulk upload failed', 'error');
+        } finally {
+            setIsUploading(false);
+            event.target.value = '';
+        }
+    };
+
+    const handleDownloadTemplate = () => {
+        if (!activeTable) return;
+        const headers = activeTable.fields.map(field => `"${field.label}"`);
+        const csvContent = `${headers.join(',')}\n`;
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `${activeTable.name.replace(/\s+/g, '_')}_template.csv`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    };
+
+    if (!activeTable) {
+        return <div className="text-slate-400">No data tables available.</div>;
+    }
+
+    return (
+        <div className="space-y-6">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Data Administration</h3>
+                    <p className="text-sm text-slate-500">Manage core tables, apply edits, and import structured datasets.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    {tables.map(table => (
+                        <button
+                            key={table.id}
+                            onClick={() => setActiveTableId(table.id)}
+                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${activeTableId === table.id ? 'bg-slate-900 text-white shadow-lg' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400'}`}
+                        >
+                            {table.name}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
+                <div className="xl:col-span-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+                        <div>
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-white">{activeTable.name}</h4>
+                            <p className="text-xs text-slate-500">{activeTable.description}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <button onClick={() => setModalState({ mode: 'create', row: buildDefaultRow() })} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/20 transition-all">
+                                + Add Record
+                            </button>
+                            {activeTable.allowBulkUpload && (
+                                <label className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-all ${isUploading ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-white dark:bg-slate-900 text-slate-600 border-slate-200 dark:border-slate-700 hover:border-emerald-400'}`}>
+                                    {isUploading ? 'Uploading...' : 'Bulk Upload (CSV)'}
+                                    <input type="file" className="hidden" accept=".csv" onChange={handleBulkFile} />
+                                </label>
+                            )}
+                            <button onClick={handleDownloadTemplate} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-200 rounded-xl text-xs font-bold">
+                                Download Template
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
+                        <div className="relative flex-1">
+                            <input
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search records..."
+                                className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                            />
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
+                            <span className="font-semibold text-slate-900 dark:text-white">{sortedRows.length}</span> rows
+                        </div>
+                    </div>
+
+                    <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+                        <table className="min-w-full text-left">
+                            <thead className="bg-slate-50 dark:bg-slate-900/60 text-xs uppercase tracking-wider text-slate-500">
+                                <tr>
+                                    {activeTable.fields.map(field => (
+                                        <th key={field.key} className="px-4 py-3 font-bold cursor-pointer" onClick={() => handleSort(field.key)}>
+                                            <div className="flex items-center gap-1">
+                                                {field.label}
+                                                {sortConfig?.key === field.key && (
+                                                    <span className="text-[10px]">{sortConfig.direction === 'asc' ? '▲' : '▼'}</span>
+                                                )}
+                                            </div>
+                                        </th>
+                                    ))}
+                                    <th className="px-4 py-3 font-bold text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                {paginatedRows.map((row, idx) => (
+                                    <tr key={row.id ?? idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+                                        {activeTable.fields.map(field => (
+                                            <td key={field.key} className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
+                                                {String(row[field.key] ?? '-')}
+                                            </td>
+                                        ))}
+                                        <td className="px-4 py-3 text-right">
+                                            <div className="flex items-center justify-end gap-2">
+                                                <button
+                                                    onClick={() => setModalState({ mode: 'edit', row })}
+                                                    className="px-3 py-1.5 text-xs font-bold text-slate-600 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-lg"
+                                                >
+                                                    Edit
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDelete(row)}
+                                                    className="px-3 py-1.5 text-xs font-bold text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg"
+                                                >
+                                                    Delete
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                                {!paginatedRows.length && (
+                                    <tr>
+                                        <td colSpan={activeTable.fields.length + 1} className="px-4 py-8 text-center text-sm text-slate-400">
+                                            No records match your filters.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 text-xs text-slate-500">
+                        <span>Page {page} of {totalPages}</span>
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={() => setPage(prev => Math.max(1, prev - 1))}
+                                disabled={page === 1}
+                                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+                            >
+                                Previous
+                            </button>
+                            <button
+                                onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
+                                disabled={page === totalPages}
+                                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+                            >
+                                Next
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 space-y-4 shadow-sm">
+                    <div>
+                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">Table Insights</h4>
+                        <p className="text-xs text-slate-500">Operational summary for the selected dataset.</p>
+                    </div>
+                    <div className="space-y-3">
+                        <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
+                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Total Records</p>
+                            <p className="text-2xl font-bold text-slate-900 dark:text-white">{activeTable.rows.length}</p>
+                        </div>
+                        <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
+                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Visible Results</p>
+                            <p className="text-2xl font-bold text-slate-900 dark:text-white">{filteredRows.length}</p>
+                        </div>
+                        <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
+                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Bulk Import</p>
+                            <p className="text-sm text-slate-500">Upload CSVs directly or export Excel sheets as CSV before import.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {modalState && (
+                <DataRowModal
+                    title={modalState.mode === 'create' ? `Add ${activeTable.name}` : `Edit ${activeTable.name}`}
+                    fields={activeTable.fields}
+                    initialValues={modalState.row}
+                    onClose={() => setModalState(null)}
+                    onSave={handleSaveRow}
+                    isSaving={isSaving}
+                />
+            )}
+        </div>
+    );
+};
+
 const BrandingView = ({ localConfig, handleUpdateLocal, handleApplyPreset }: any) => (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 h-full">
         {/* Editor */}
@@ -649,7 +1221,25 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
 
 const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) => {
     const { config, updateConfig } = useConfig();
-    const { users, loading, error, refetch, createUser, updateUser } = useUsers();
+    const { users, loading, error, refetch, createUser, updateUser, deleteUser } = useUsers();
+    const {
+        properties,
+        loading: propertiesLoading,
+        error: propertiesError,
+        refetch: refetchProperties,
+        createProperty,
+        updateProperty,
+        deleteProperty
+    } = useProperties();
+    const {
+        transactions,
+        loading: transactionsLoading,
+        error: transactionsError,
+        refetch: refetchTransactions,
+        createTransaction,
+        updateTransaction,
+        deleteTransaction
+    } = useTransactions();
 
     // Access Control
     const isSuperAdmin = currentUser.role === 'SuperAdmin';
@@ -732,6 +1322,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
     }, [currentUser]); // Removed config dependency from here
 
+    const dataLoading = loading || propertiesLoading || transactionsLoading;
+    const dataError = error || propertiesError || transactionsError;
+
     const handleUpdateLocal = (changes: Partial<BrandConfig>) => {
         const updated = { ...localConfig, ...changes };
         setLocalConfig(updated);
@@ -811,6 +1404,349 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         setEditingPartner(null);
     };
 
+    const dataTables = useMemo<DataTable[]>(() => ([
+        {
+            id: 'users',
+            name: 'Users',
+            description: 'System users with roles, access status, and contact details.',
+            fields: USER_TABLE_FIELDS,
+            rows: users,
+            allowBulkUpload: true
+        },
+        {
+            id: 'partners',
+            name: 'Agencies',
+            description: 'Partner agencies and white-label customer records.',
+            fields: PARTNER_TABLE_FIELDS,
+            rows: partners,
+            allowBulkUpload: true
+        },
+        {
+            id: 'properties',
+            name: 'Properties',
+            description: 'Property inventory, metadata, and linked transaction snapshots.',
+            fields: PROPERTY_TABLE_FIELDS,
+            rows: properties,
+            allowBulkUpload: true
+        },
+        {
+            id: 'transactions',
+            name: 'Transactions',
+            description: 'Transaction history records tied to individual properties.',
+            fields: TRANSACTION_TABLE_FIELDS,
+            rows: transactions,
+            allowBulkUpload: true
+        }
+    ]), [partners, properties, transactions, users]);
+
+    const normalizeUserRole = (value: string | undefined): User['role'] => {
+        if (value === 'SuperAdmin' || value === 'Builder/Client' || value === 'Agent') {
+            return value;
+        }
+        return 'Agent';
+    };
+
+    const normalizeUserStatus = (value: string | undefined): User['status'] => {
+        return value === 'Inactive' ? 'Inactive' : 'Active';
+    };
+
+    const normalizePartnerStatus = (value: string | undefined): Partner['status'] => {
+        return value === 'Live' ? 'Live' : 'Draft';
+    };
+
+    const normalizeTransactionStatus = (value: string | undefined) => {
+        if (value === 'Pending' || value === 'Sold' || value === 'Expired') {
+            return value;
+        }
+        return 'Active';
+    };
+
+    const handleDataCreate = async (tableId: string, row: Record<string, any>) => {
+        if (tableId === 'users') {
+            const payload: User = {
+                id: row.id ?? '',
+                username: row.email ?? '',
+                name: row.name ?? '',
+                email: row.email ?? '',
+                role: normalizeUserRole(row.role),
+                status: normalizeUserStatus(row.status),
+                lastActive: new Date().toISOString(),
+                phone: row.phone ?? '',
+                company: row.company ?? '',
+                professionalRole: row.professionalRole ?? 'Agent',
+                title: row.title ?? '',
+                location: row.location ?? '',
+                licenseNumber: row.licenseNumber ?? '',
+                licenseExpiry: row.licenseExpiry ?? null,
+                notes: row.notes ?? ''
+            };
+            await createUser(payload);
+            return;
+        }
+
+        if (tableId === 'partners') {
+            const slugBase = String(row.companyName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+            const newPartner: Partner = {
+                id: row.id ?? Math.random().toString(36).slice(2),
+                slug: row.slug ?? (slugBase || `partner-${Date.now()}`),
+                companyName: row.companyName ?? '',
+                contactName: row.contactName ?? '',
+                email: row.email ?? '',
+                domain: row.domain ?? '',
+                status: normalizePartnerStatus(row.status),
+                website: row.website ?? '',
+                phone: row.phone ?? '',
+                description: row.description ?? '',
+                notes: row.notes ?? ''
+            };
+            setPartners(prev => [...prev, newPartner]);
+        }
+
+        if (tableId === 'properties') {
+            await createProperty({
+                community: row.community ?? '',
+                address: row.address ?? '',
+                propertyBuilder: row.propertyBuilder ?? '',
+                buildingType: row.buildingType ?? '',
+                propertyStyle: row.propertyStyle ?? '',
+                beds: row.beds ?? null,
+                baths: row.baths ?? null,
+                size: row.size ?? null,
+                status: normalizeTransactionStatus(row.status),
+                listPrice: row.listPrice ?? null,
+                soldPrice: row.soldPrice ?? null,
+                soldDate: row.soldDate ?? null,
+                dom: row.dom ?? null,
+                mlsNumber: row.mlsNumber ?? '',
+                mlsSource: row.mlsSource ?? ''
+            });
+            return;
+        }
+
+        if (tableId === 'transactions') {
+            if (!row.propertyId) {
+                throw new Error('Property ID is required for transactions.');
+            }
+            await createTransaction({
+                propertyId: row.propertyId,
+                status: normalizeTransactionStatus(row.status),
+                dom: row.dom ?? null,
+                mlsNumber: row.mlsNumber ?? '',
+                mlsSource: row.mlsSource ?? '',
+                listPrice: row.listPrice ?? null,
+                soldPrice: row.soldPrice ?? null,
+                soldDate: row.soldDate ?? null
+            });
+            await refetchProperties();
+        }
+    };
+
+    const handleDataUpdate = async (tableId: string, row: Record<string, any>) => {
+        if (tableId === 'users') {
+            const existing = users.find(u => u.id === row.id);
+            if (!existing) throw new Error('User not found');
+            const payload: User = {
+                ...existing,
+                ...row,
+                username: row.email ?? existing.email,
+                role: normalizeUserRole(row.role ?? existing.role),
+                status: normalizeUserStatus(row.status ?? existing.status)
+            };
+            await updateUser(payload);
+            return;
+        }
+
+        if (tableId === 'partners') {
+            setPartners(prev =>
+                prev.map(partner =>
+                    partner.id === row.id
+                        ? { ...partner, ...row, status: normalizePartnerStatus(row.status ?? partner.status) }
+                        : partner
+                )
+            );
+        }
+
+        if (tableId === 'properties') {
+            await updateProperty(row.id, {
+                community: row.community ?? '',
+                address: row.address ?? '',
+                propertyBuilder: row.propertyBuilder ?? '',
+                buildingType: row.buildingType ?? '',
+                propertyStyle: row.propertyStyle ?? '',
+                beds: row.beds ?? null,
+                baths: row.baths ?? null,
+                size: row.size ?? null,
+                status: normalizeTransactionStatus(row.status),
+                listPrice: row.listPrice ?? null,
+                soldPrice: row.soldPrice ?? null,
+                soldDate: row.soldDate ?? null,
+                dom: row.dom ?? null,
+                mlsNumber: row.mlsNumber ?? '',
+                mlsSource: row.mlsSource ?? ''
+            });
+            return;
+        }
+
+        if (tableId === 'transactions') {
+            if (!row.propertyId) {
+                throw new Error('Property ID is required for transactions.');
+            }
+            await updateTransaction(row.id, {
+                propertyId: row.propertyId,
+                status: normalizeTransactionStatus(row.status),
+                dom: row.dom ?? null,
+                mlsNumber: row.mlsNumber ?? '',
+                mlsSource: row.mlsSource ?? '',
+                listPrice: row.listPrice ?? null,
+                soldPrice: row.soldPrice ?? null,
+                soldDate: row.soldDate ?? null
+            });
+            await refetchProperties();
+        }
+    };
+
+    const handleDataDelete = async (tableId: string, row: Record<string, any>) => {
+        if (tableId === 'users') {
+            if (!row.id) throw new Error('Missing user id');
+            await deleteUser(row.id);
+            return;
+        }
+
+        if (tableId === 'partners') {
+            setPartners(prev => prev.filter(partner => partner.id !== row.id));
+        }
+
+        if (tableId === 'properties') {
+            await deleteProperty(row.id);
+            await refetchTransactions();
+            return;
+        }
+
+        if (tableId === 'transactions') {
+            await deleteTransaction(row.id);
+            await refetchProperties();
+        }
+    };
+
+    const handleBulkUpload = async (tableId: string, rows: Record<string, any>[]) => {
+        let added = 0;
+        let skipped = 0;
+
+        if (tableId === 'users') {
+            for (const row of rows) {
+                if (!row.email || !row.name) {
+                    skipped += 1;
+                    continue;
+                }
+                const payload: User = {
+                    id: row.id ?? '',
+                    username: row.email,
+                    name: row.name,
+                    email: row.email,
+                    role: normalizeUserRole(row.role),
+                    status: normalizeUserStatus(row.status),
+                    lastActive: new Date().toISOString(),
+                    phone: row.phone ?? '',
+                    company: row.company ?? '',
+                    professionalRole: row.professionalRole ?? 'Agent',
+                    title: row.title ?? '',
+                    location: row.location ?? '',
+                    licenseNumber: row.licenseNumber ?? '',
+                    licenseExpiry: row.licenseExpiry ?? null,
+                    notes: row.notes ?? ''
+                };
+                await createUser(payload);
+                added += 1;
+            }
+        }
+
+        if (tableId === 'partners') {
+            const newPartners: Partner[] = [];
+            rows.forEach(row => {
+                if (!row.companyName || !row.email) {
+                    skipped += 1;
+                    return;
+                }
+                const slugBase = String(row.companyName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+                newPartners.push({
+                    id: row.id ?? Math.random().toString(36).slice(2),
+                    slug: row.slug ?? (slugBase || `partner-${Date.now()}`),
+                    companyName: row.companyName,
+                    contactName: row.contactName ?? '',
+                    email: row.email,
+                    domain: row.domain ?? '',
+                    status: normalizePartnerStatus(row.status),
+                    website: row.website ?? '',
+                    phone: row.phone ?? '',
+                    description: row.description ?? '',
+                    notes: row.notes ?? ''
+                });
+            });
+            if (newPartners.length) {
+                setPartners(prev => [...prev, ...newPartners]);
+                added = newPartners.length;
+            }
+        }
+
+        if (tableId === 'properties') {
+            let addedProperties = 0;
+            for (const row of rows) {
+                if (!row.community || !row.address) {
+                    skipped += 1;
+                    continue;
+                }
+                await createProperty({
+                    community: row.community,
+                    address: row.address,
+                    propertyBuilder: row.propertyBuilder ?? '',
+                    buildingType: row.buildingType ?? '',
+                    propertyStyle: row.propertyStyle ?? '',
+                    beds: row.beds ?? null,
+                    baths: row.baths ?? null,
+                    size: row.size ?? null,
+                    status: normalizeTransactionStatus(row.status),
+                    listPrice: row.listPrice ?? null,
+                    soldPrice: row.soldPrice ?? null,
+                    soldDate: row.soldDate ?? null,
+                    dom: row.dom ?? null,
+                    mlsNumber: row.mlsNumber ?? '',
+                    mlsSource: row.mlsSource ?? ''
+                });
+                addedProperties += 1;
+            }
+            if (addedProperties) {
+                added = addedProperties;
+            }
+        }
+
+        if (tableId === 'transactions') {
+            let addedTransactions = 0;
+            for (const row of rows) {
+                if (!row.propertyId) {
+                    skipped += 1;
+                    continue;
+                }
+                await createTransaction({
+                    propertyId: row.propertyId,
+                    status: normalizeTransactionStatus(row.status),
+                    dom: row.dom ?? null,
+                    mlsNumber: row.mlsNumber ?? '',
+                    mlsSource: row.mlsSource ?? '',
+                    listPrice: row.listPrice ?? null,
+                    soldPrice: row.soldPrice ?? null,
+                    soldDate: row.soldDate ?? null
+                });
+                addedTransactions += 1;
+            }
+            if (addedTransactions) {
+                added = addedTransactions;
+                await refetchProperties();
+            }
+        }
+
+        return { added, skipped };
+    };
+
     return (
         <div className="fixed inset-0 z-[9999] bg-slate-950 flex font-sans text-slate-200">
             {/* Notifications */}
@@ -849,6 +1785,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
                                 <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
+                                <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
                             </>
                         )}
                         
@@ -885,11 +1822,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
             {/* Main Content */}
             <main className="flex-1 overflow-hidden flex flex-col bg-slate-50 dark:bg-slate-950 relative">
-                  {error && (
+                  {dataError && (
                     <div className="mx-8 mt-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 flex items-center justify-between">
-                      <span>{error}</span>
+                      <span>{dataError}</span>
                       <button
-                        onClick={refetch}
+                        onClick={() => {
+                            refetch();
+                            refetchProperties();
+                            refetchTransactions();
+                        }}
                         className="ml-4 text-xs font-semibold text-red-700 underline hover:text-red-900"
                       >
                         Retry
@@ -941,7 +1882,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
                     {/* Restricted Tabs */}
                     {activeTab === 'ACCESS' && isSuperAdmin && (
-                      loading ? (
+                      dataLoading ? (
                         <div className="text-slate-400">Loading users…</div>
                       ) : (
                         <AccessView
@@ -952,6 +1893,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                       )
                     )}
                     {activeTab === 'PARTNERS' && isSuperAdmin && <PartnersView partners={partners} users={users} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} />}
+                    {activeTab === 'DATA' && isSuperAdmin && (
+                        <DataManagerView
+                            tables={dataTables}
+                            onCreateRow={handleDataCreate}
+                            onUpdateRow={handleDataUpdate}
+                            onDeleteRow={handleDataDelete}
+                            onBulkUpload={handleBulkUpload}
+                            showToast={showToast}
+                        />
+                    )}
                     
                     {/* Personal Settings (For everyone inside admin panel, but mostly for non-superadmins who have limited tabs) */}
                     {activeTab === 'MY_SETTINGS' && (
