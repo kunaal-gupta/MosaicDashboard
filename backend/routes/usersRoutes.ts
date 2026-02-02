@@ -12,7 +12,6 @@ router.get('/', async (_req, res) => {
 });
 
 
-
 /* CREATE USER */
 router.post('/', upload.single('profilePhoto'), async (req, res) => {
   try {
@@ -21,21 +20,37 @@ router.post('/', upload.single('profilePhoto'), async (req, res) => {
       : null;
 
     const user = await UserService.create({
-      ...req.body,
+      email: req.body.email,
+      fullName: req.body.fullName || req.body.name,
+      phone: req.body.phone || null,
+      company: req.body.company || null,
+      role: req.body.role,
+      professionalRole: req.body.professionalRole || null,
+      status: req.body.status || 'Active',
+      title: req.body.title || null,
+      location: req.body.location || null,
+      licenseNumber: req.body.licenseNumber || 'N/A',
+      licenseExpiry: req.body.licenseExpiry || null,
+      notes: req.body.notes || null,
       profilePhoto: profilePhotoUrl,
     });
 
-    res.status(201).json(user);
+    return res.status(201).json(user);
+
   } catch (err: any) {
-    if (err.message === 'Email already exists') {
-      return res.status(409).json({
-        code: 'EMAIL_EXISTS',
-        message: 'A user with this email already exists.',
-      });
-    }
-    res.status(500).json({ message: 'Internal server error' });
+    console.error('❌ CREATE USER ERROR');
+    console.error('Message:', err.message);
+    console.error('Body:', req.body);
+    console.error('File:', req.file);
+
+    // 👇 return useful error to frontend
+    return res.status(400).json({
+      error: 'CREATE_USER_FAILED',
+      message: err.message || 'Failed to create user',
+    });
   }
 });
+
 
 /* UPDATE USER */
 router.put('/:id', upload.single('profilePhoto'), async (req, res) => {

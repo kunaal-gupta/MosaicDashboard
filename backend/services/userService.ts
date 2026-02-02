@@ -44,9 +44,11 @@ export const UserService = {
   },
 
 async create(payload: any): Promise<UserDTO> {
+
+
   const user = await UserRepo.create({
     email: payload.email,
-    fullName: payload.name,
+    fullName: payload.fullName,
     phoneNumber: payload.phone ?? null,
     company: payload.company ?? null,
     accessRole: payload.role,
