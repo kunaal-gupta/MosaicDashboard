@@ -1,4 +1,5 @@
 import { pool } from '../db.js';
+import {User} from "../../types.js";
 
 export interface DBUser {
   userid: string;
@@ -20,6 +21,25 @@ export interface DBUser {
   profile_photo: string;
 }
 
+
+async function generateNextUserId(client: any): Promise<string> {
+  const result = await client.query(`
+    SELECT userid
+    FROM users
+    ORDER BY userid DESC
+    LIMIT 1
+  `);
+
+  if (result.rows.length === 0) {
+    return 'U0000001';
+  }
+
+  const lastId = result.rows[0].userid; // e.g. U0000042
+  const nextNumber = parseInt(lastId.substring(1), 10) + 1;
+
+  return `U${nextNumber.toString().padStart(7, '0')}`;
+}
+
 export const UserRepo = {
   async getAll(): Promise<DBUser[]> {
     const { rows } = await pool.query(
@@ -27,6 +47,8 @@ export const UserRepo = {
     );
     return rows;
   },
+
+
 
   async getUserById(userid: string): Promise<DBUser | null> {
     const { rows } = await pool.query(
@@ -36,39 +58,63 @@ export const UserRepo = {
     return rows[0] ?? null;
   },
 
-  async create(data: Partial<DBUser>): Promise<DBUser> {
-    const { rows } = await pool.query(
+async create(user: User) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const userid = await generateNextUserId(client);
+
+    const { rows } = await client.query(
       `
       INSERT INTO users (
-        email, full_name, phone_number,
-        company, access_role, professional_role,
-        status, job_title, location, license_number,
-        license_expiry, internal_notes, profile_photo)
+        userid,
+        email,
+        full_name,
+        phone_number,
+        company,
+        access_role,
+        professional_role,
+        status,
+        job_title,
+        location,
+        license_number,
+        license_expiry,
+        profile_photo,
+        internal_notes
+      )
       VALUES (
-        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14
       )
       RETURNING *
       `,
       [
-        data.email,
-        data.full_name,
-        data.phone_number,
-        data.company,
-        data.access_role,
-        data.professional_role,
-        data.status ?? 'Active',
-        data.job_title,
-        data.location,
-        data.license_number,
-        data.license_expiry,
-        data.internal_notes,
-        data.profile_photo, // ✅ ADD
-
+        userid,
+        user.email,
+        user.fullName,
+        user.phoneNumber,
+        user.company,
+        user.accessRole,
+        user.professionalRole,
+        user.status,
+        user.jobTitle,
+        user.location,
+        user.licenseNumber,
+        user.licenseExpiry,
+        user.profilePhoto,
+        user.internalNotes
       ]
     );
 
+    await client.query('COMMIT');
     return rows[0];
-  },
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+},
 
   async update(userid: string, data: Partial<DBUser>): Promise<DBUser> {
     const { rows } = await pool.query(

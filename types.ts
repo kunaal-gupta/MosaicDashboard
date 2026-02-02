@@ -161,6 +161,10 @@ export interface BrandConfig {
 }
 
 export interface User {
+    jobTitle: string;
+    accessRole: string;
+    fullName: string;
+    phoneNumber: string;
   id: string;
   username: string;
   partnerId?: string;
@@ -177,7 +181,8 @@ export interface User {
   licenseNumber?: string;
   licenseExpiry?: string | null;
   profilePhoto?: string | File | null;
-  notes?: string;
+  internalNotes?: string;
+
 
 }
 

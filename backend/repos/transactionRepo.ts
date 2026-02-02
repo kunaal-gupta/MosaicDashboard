@@ -1,5 +1,9 @@
 import { pool } from '../db.js';
 
+const toNullableTimestamp = (v?: string | null) =>
+  v && v.trim() !== '' ? v : null;
+
+
 export type DBTransaction = {
   transaction_id: string;
   property_id: string;
@@ -11,6 +15,7 @@ export type DBTransaction = {
   sold_price: number | null;
   sold_date: string | null;
 };
+
 
 export const TransactionRepo = {
   async getAll() {
@@ -87,6 +92,8 @@ export const TransactionRepo = {
   },
 
   async create(payload: DBTransaction) {
+    const cleanSoldDate = toNullableTimestamp(payload.sold_date);
+
     const { rows } = await pool.query(
       `
       INSERT INTO transactions (
@@ -121,7 +128,7 @@ export const TransactionRepo = {
         payload.mls_source,
         payload.list_price,
         payload.sold_price,
-        payload.sold_date
+        cleanSoldDate
       ]
     );
     return rows[0];
