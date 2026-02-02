@@ -110,7 +110,10 @@ export const useInventoryData = () => {
 
           Object.entries(normalizedAll).forEach(([community, items]) => {
             inventoryOnly[community] = items.filter(
-              (item) => (item.status === "Active" || item.status === "Pending") && item.isOurInventory == true
+              (item) =>
+                item.isOurInventory === true &&
+                item.status !== "Sold" &&
+                item.status !== "Expired"
             );
           });
 

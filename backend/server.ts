@@ -9,6 +9,8 @@ import initDb from './initDB.js';
 import authRoutes from './routes/authRoutes.js';
 import inventoryRoutes from './routes/inventoryRoutes.js';
 import userRoutes from './routes/usersRoutes.js';
+import propertiesRoutes from './routes/propertiesRoutes.js';
+import transactionsRoutes from './routes/transactionsRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
 
 const startServer = async () => {
@@ -49,6 +51,8 @@ const startServer = async () => {
     app.use('/api/auth', authRoutes);
     app.use('/api/inventory', inventoryRoutes);
     app.use('/api/users', userRoutes);
+    app.use('/api/properties', propertiesRoutes);
+    app.use('/api/transactions', transactionsRoutes);
 
 
     const PORT = Number(process.env.PORT || 3001);

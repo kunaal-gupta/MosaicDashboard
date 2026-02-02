@@ -32,13 +32,26 @@ export const useUsers = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const normalizeProfilePhoto = (photo?: string | null) => {
+    if (!photo) return null;
+    if (photo.startsWith('http://') || photo.startsWith('https://')) {
+      return photo;
+    }
+    return `${window.location.origin}${photo}`;
+  };
+
+  const normalizeUser = (user: User) => ({
+    ...user,
+    profilePhoto: normalizeProfilePhoto(user.profilePhoto)
+  });
+
   const fetchUsers = async () => {
     try {
       setLoading(true);
       const res = await fetch(BASE_URL);
       if (!res.ok) throw new Error('Failed to fetch users');
       const data = await res.json();
-      setUsers(data);
+      setUsers(data.map((user: User) => normalizeUser(user)));
       setError(null);
     } catch (err: any) {
       setError(err.message ?? 'Unexpected error');
@@ -56,8 +69,11 @@ const createUser = async (payload: User) => {
 
   Object.entries(payload).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
+      if (key === 'id') return;
       if (value instanceof File) {
         formData.append(key, value);
+      } else if (key === 'profilePhoto' && value === '') {
+        return;
       } else {
         formData.append(key, String(value));
       }
@@ -72,8 +88,9 @@ const createUser = async (payload: User) => {
   const data = await res.json();
   if (!res.ok) throw data;
 
-  setUsers(prev => [data, ...prev]);
-  return data;
+  const normalized = normalizeUser(data);
+  setUsers(prev => [normalized, ...prev]);
+  return normalized;
 };
 
 
@@ -82,8 +99,11 @@ const createUser = async (payload: User) => {
 
   Object.entries(payload).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
+      if (key === 'id') return;
       if (value instanceof File) {
         formData.append(key, value);
+      } else if (key === 'profilePhoto' && value === '') {
+        return;
       } else {
         formData.append(key, String(value));
       }
@@ -99,12 +119,25 @@ const createUser = async (payload: User) => {
   if (!res.ok) throw data;
 
   setUsers(prev =>
-    prev.map(u => (u.id === data.id ? data : u))
+    prev.map(u => (u.id === data.id ? normalizeUser(data) : u))
   );
 
-  return data;
+  return normalizeUser(data);
 };
 
 
-  return { users, loading, error, refetch: fetchUsers, createUser, updateUser };
+const deleteUser = async (id: string) => {
+  const res = await fetch(`${BASE_URL}/${id}`, {
+    method: 'DELETE',
+  });
+
+  if (!res.ok) {
+    const data = await res.json();
+    throw data;
+  }
+
+  setUsers(prev => prev.filter(u => u.id !== id));
+};
+
+  return { users, loading, error, refetch: fetchUsers, createUser, updateUser, deleteUser };
 };
