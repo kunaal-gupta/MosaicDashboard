@@ -1,17 +1,6 @@
 import { TransactionRepo } from '../repos/transactionRepo.js';
 import { PropertyRepo } from '../repos/propertyRepo.js';
 
-const buildTransactionId = () =>
-  `T${Math.floor(1000000 + Math.random() * 9000000)}`;
-
-const normalizeTimestamp = (value: any): string | null => {
-  if (value === null || value === undefined) return null;
-  if (typeof value === 'string' && value.trim() === '') return null;
-  return value;
-};
-
-
-
 const mapPayload = (payload: any) => ({
   property_id: payload.propertyId,
   status: payload.status ?? 'Active',
@@ -20,10 +9,7 @@ const mapPayload = (payload: any) => ({
   mls_source: payload.mlsSource ?? null,
   list_price: payload.listPrice ?? null,
   sold_price: payload.soldPrice ?? null,
-sold_date:
-  payload.status?.toLowerCase() === 'sold'
-    ? normalizeTimestamp(payload.soldDate)
-    : null
+  sold_date: payload.soldDate ?? null
 });
 
 export const TransactionService = {
@@ -40,7 +26,7 @@ export const TransactionService = {
       throw new Error('Property not found');
     }
     let transactionId = payload.transactionId
-      ? String(payload.transactionId).trim()
+      ? String(payload.transactionId).trim().toUpperCase()
       : null;
     if (transactionId) {
       const exists = await TransactionRepo.exists(transactionId);
@@ -48,7 +34,7 @@ export const TransactionService = {
         throw new Error('Transaction ID already exists');
       }
     } else {
-      transactionId = buildTransactionId();
+      transactionId = await TransactionRepo.getNextId();
     }
     return TransactionRepo.create({
       transaction_id: transactionId,
@@ -56,38 +42,31 @@ export const TransactionService = {
     });
   },
 
-async createFromExisting(id: string, payload: any) {
-  const existing = await TransactionRepo.getById(id);
-  if (!existing) {
-    throw new Error('Transaction not found');
-  }
-
-  const propertyId = payload.propertyId ?? existing.property_id;
-  const propertyExists = await PropertyRepo.exists(propertyId);
-  if (!propertyExists) {
-    throw new Error('Property not found');
-  }
-
-  const transactionId = buildTransactionId();
-
-  return TransactionRepo.create({
-    transaction_id: transactionId,
-    ...mapPayload({
-      propertyId,
-      status: payload.status ?? existing.status,
-      dom: payload.dom ?? existing.dom,
-      mlsNumber: payload.mlsNumber ?? existing.mls_number,
-      mlsSource: payload.mlsSource ?? existing.mls_source,
-      listPrice: payload.listPrice ?? existing.list_price,
-      soldPrice: payload.soldPrice ?? existing.sold_price,
-      soldDate: normalizeTimestamp(
-        payload.soldDate !== undefined
-          ? payload.soldDate
-          : existing.sold_date
-      )
-    })
-  });
-},
+  async createFromExisting(id: string, payload: any) {
+    const existing = await TransactionRepo.getById(id);
+    if (!existing) {
+      throw new Error('Transaction not found');
+    }
+    const propertyId = payload.propertyId ?? existing.property_id;
+    const propertyExists = await PropertyRepo.exists(propertyId);
+    if (!propertyExists) {
+      throw new Error('Property not found');
+    }
+    const transactionId = await TransactionRepo.getNextId();
+    return TransactionRepo.create({
+      transaction_id: transactionId,
+      ...mapPayload({
+        propertyId,
+        status: payload.status ?? existing.status,
+        dom: payload.dom ?? existing.dom,
+        mlsNumber: payload.mlsNumber ?? existing.mls_number,
+        mlsSource: payload.mlsSource ?? existing.mls_source,
+        listPrice: payload.listPrice ?? existing.list_price,
+        soldPrice: payload.soldPrice ?? existing.sold_price,
+        soldDate: payload.soldDate ?? existing.sold_date
+      })
+    });
+  },
 
   async delete(id: string) {
     await TransactionRepo.delete(id);
