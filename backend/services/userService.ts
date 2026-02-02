@@ -43,52 +43,41 @@ export const UserService = {
     return users.map(mapDBUser);
   },
 
-  async create(payload: any): Promise<UserDTO> {
-  try {
+async create(payload: any): Promise<UserDTO> {
+  const user = await UserRepo.create({
+    email: payload.email,
+    fullName: payload.name,
+    phoneNumber: payload.phone ?? null,
+    company: payload.company ?? null,
+    accessRole: payload.role,
+    professionalRole: payload.professionalRole ?? null,
+    status: payload.status ?? 'Active',
+    jobTitle: payload.title ?? null,
+    location: payload.location ?? null,
+    licenseNumber: payload.licenseNumber,
+    licenseExpiry: payload.licenseExpiry ?? null,
+    internalNotes: payload.notes ?? null,
+    profilePhoto: payload.profilePhoto ?? null,
+  });
 
-    const user = await UserRepo.create({
-      email: payload.email,
-      full_name: payload.name,
-      phone_number: payload.phone,
-      company: payload.company,
-      access_role: payload.role,
-      professional_role: payload.professionalRole,
-      job_title: payload.title,
-      location: payload.location,
-      license_number: payload.licenseNumber,
-      license_expiry: payload.licenseExpiry || null,
-      internal_notes: payload.notes,
-      profile_photo: payload.profilePhoto, // ✅ ADD
-
-    });
-
-    return mapDBUser(user);
-  } catch (err: any) {
-    console.error('CREATE USER ERROR:', err);
-
-    if (err.code === '23505') {
-      throw new Error('Email already exists');
-    }
-
-    throw err;
-  }
+  return mapDBUser(user);
 },
 
 
 async update(id: string, payload: any): Promise<UserDTO> {
   const user = await UserRepo.update(id, {
     full_name: payload.name,
-    phone_number: payload.phone,
-    company: payload.company,
+    phone_number: payload.phone ?? null,
+    company: payload.company ?? null,
     access_role: payload.role,
-    professional_role: payload.professionalRole,
+    professional_role: payload.professionalRole ?? null,
     status: payload.status,
-    job_title: payload.title,
-    location: payload.location,
+    job_title: payload.title ?? null,
+    location: payload.location ?? null,
     license_number: payload.licenseNumber,
-    license_expiry: payload.licenseExpiry || null,
-    internal_notes: payload.notes,
-    ...(payload.profilePhoto && { profile_photo: payload.profilePhoto }), // ✅ ADD
+    license_expiry: payload.licenseExpiry ?? null,
+    internal_notes: payload.notes ?? null,
+    profile_photo: payload.profilePhoto ?? null,
   });
 
   return mapDBUser(user);

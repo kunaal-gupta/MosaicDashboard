@@ -1,5 +1,5 @@
 import { pool } from '../db.js';
-import {User} from "../../types.js";
+import {CreateUserInput} from "../types/user.types.js";
 
 export interface DBUser {
   userid: string;
@@ -58,7 +58,7 @@ export const UserRepo = {
     return rows[0] ?? null;
   },
 
-async create(user: User) {
+async create(user: CreateUserInput) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');

@@ -1,7 +1,23 @@
 import { pool } from '../db.js';
 
-const toNullableTimestamp = (v?: string | null) =>
-  v && v.trim() !== '' ? v : null;
+const toNullableTimestamp = (v?: unknown): string | null => {
+  if (v === null || v === undefined) return null;
+
+  // Already a Date object
+  if (v instanceof Date) {
+    return isNaN(v.getTime()) ? null : v.toISOString();
+  }
+
+  // String input
+  if (typeof v === 'string') {
+    const trimmed = v.trim();
+    return trimmed === '' ? null : trimmed;
+  }
+
+  // Anything else (number, object, etc.)
+  return null;
+};
+
 
 
 export type DBTransaction = {
