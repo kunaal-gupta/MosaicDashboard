@@ -549,7 +549,7 @@ const googleMapsUrl =
         {/* Garage Type moved to main row */}
         <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
         <td className="p-4 font-semibold text-slate-900 dark:text-white">
-          ${item.listPrice.toLocaleString()}
+          ${item.listPrice?.toLocaleString()}
         </td>
         <td className="p-4">
           <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -1082,7 +1082,7 @@ if (maxPrice !== '') {
         Year Built: ${item.yearBuilt ?? '—'}`,
 
           // ✅ Price
-          `$${item.listPrice.toLocaleString()}`,
+          `$${item.listPrice?.toLocaleString()}`,
 
           // ✅ Possession
           item.possession ?? '—'
