@@ -136,6 +136,7 @@ export interface AgentProfile {
   phone: string;
   email: string;
   imageUrl: string;
+  companyBanner?: string;
   licenseNumber?: string;
 }
 
@@ -174,6 +175,7 @@ export interface CreateUserInput {
   licenseExpiry?: string | null;
   internalNotes?: string | null;
   profilePhoto?: string | null;
+  companyBanner?: string | null;
 }
 
 export interface User {
@@ -197,6 +199,7 @@ export interface User {
   licenseNumber?: string;
   licenseExpiry?: string | null;
   profilePhoto?: string | File | null;
+  companyBanner?: string | File | null;
   internalNotes?: string;
 
 

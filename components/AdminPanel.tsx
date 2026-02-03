@@ -120,6 +120,7 @@ const USER_TABLE_FIELDS: DataField[] = [
     { key: 'company', label: 'Company', placeholder: 'Company' },
     { key: 'phone', label: 'Phone', placeholder: '+1 (555) 555-5555' },
     { key: 'profilePhoto', label: 'Profile Photo', type: 'file' },
+    { key: 'companyBanner', label: 'Company Banner', type: 'file' },
 ];
 
 const PARTNER_TABLE_FIELDS: DataField[] = [
@@ -256,6 +257,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
         licenseNumber: '',
         licenseExpiry: '',
         profilePhoto: '',
+        companyBanner: '',
         notes: ''
     });
 
@@ -311,6 +313,16 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
   }
 };
 
+    const handleBannerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (file) {
+        setFormData(prev => ({
+          ...prev,
+          companyBanner: file,
+        }));
+      }
+    };
+
     return (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
             <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in max-h-[90vh] overflow-y-auto custom-scrollbar">
@@ -348,6 +360,30 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         <div className="flex-1 space-y-4">
                             <InputField label="Full Name" value={formData.name} onChange={v => setFormData({...formData, name: v})} error={errors.name} />
                             <InputField label="Email Address (Login Username)" value={formData.email} onChange={v => setFormData({...formData, email: v})} error={errors.email} />
+                        </div>
+                    </div>
+                    <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Company Banner Logo</label>
+                        <div className="flex items-center gap-4">
+                            <div className="h-16 w-40 rounded-xl overflow-hidden border border-dashed border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                                {formData.companyBanner ? (
+                                    <img
+                                      src={
+                                        formData.companyBanner instanceof File
+                                          ? URL.createObjectURL(formData.companyBanner)
+                                          : formData.companyBanner || '/avatar-placeholder.png'
+                                      }
+                                      alt="Company banner"
+                                      className="w-full h-full object-contain"
+                                    />
+                                ) : (
+                                    <span className="text-[10px] font-bold uppercase text-slate-400">Upload</span>
+                                )}
+                            </div>
+                            <label className="inline-flex items-center px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                                Change
+                                <input type="file" className="hidden" accept="image/*" onChange={handleBannerUpload} />
+                            </label>
                         </div>
                     </div>
 
@@ -1637,7 +1673,22 @@ const BrandingView = ({ localConfig, handleUpdateLocal, handleApplyPreset }: any
             <div className="flex-1 overflow-y-auto p-8 relative flex flex-col items-center justify-center gap-8">
                     <div className="absolute inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: `radial-gradient(${localConfig.primaryColor} 1px, transparent 1px)`, backgroundSize: '20px 20px' }}></div>
                     <div className="w-full max-w-sm bg-white dark:bg-slate-900 shadow-2xl overflow-hidden transition-all duration-300" style={{ borderRadius: localConfig.borderRadius }}>
-                    <div className="h-32 relative" style={{ backgroundColor: localConfig.secondaryColor }}><div className="absolute inset-0 opacity-20" style={{ background: `linear-gradient(135deg, ${localConfig.accentColor}, ${localConfig.primaryColor})` }}></div><div className="absolute -bottom-10 left-1/2 -translate-x-1/2 w-24 h-24 border-4 border-white dark:border-slate-900 bg-slate-200 overflow-hidden shadow-lg rounded-full"><img src={localConfig.agent.imageUrl} className="w-full h-full object-cover" /></div></div>
+                    <div className="h-32 relative" style={{ backgroundColor: localConfig.secondaryColor }}>
+                        <div className="absolute inset-0 opacity-20" style={{ background: `linear-gradient(135deg, ${localConfig.accentColor}, ${localConfig.primaryColor})` }}></div>
+                        {(localConfig.agent.companyBanner || localConfig.logoUrl) && (
+                            <div className="absolute top-3 left-3 bg-white/80 dark:bg-slate-900/70 backdrop-blur-sm rounded-lg px-2.5 py-1.5 shadow-lg border border-white/40 dark:border-slate-800">
+                                <img
+                                    src={
+                                        localConfig.agent.companyBanner instanceof File
+                                            ? URL.createObjectURL(localConfig.agent.companyBanner)
+                                            : localConfig.agent.companyBanner || localConfig.logoUrl
+                                    }
+                                    className="h-5 w-auto object-contain"
+                                />
+                            </div>
+                        )}
+                        <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 w-24 h-24 border-4 border-white dark:border-slate-900 bg-slate-200 overflow-hidden shadow-lg rounded-full"><img src={localConfig.agent.imageUrl} className="w-full h-full object-cover" /></div>
+                    </div>
                     <div className="pt-12 px-6 pb-8 text-center"><h3 className="font-bold text-2xl mb-1 text-slate-900 dark:text-white" style={{ fontFamily: localConfig.fontHeading }}>{localConfig.agent.name}</h3><p className="text-xs uppercase tracking-widest mb-6 font-bold" style={{ fontFamily: localConfig.fontBody, color: localConfig.primaryColor }}>{localConfig.agent.title}</p><button className="w-full py-3 text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all" style={{ background: localConfig.primaryColor, borderRadius: localConfig.borderRadius, fontFamily: localConfig.fontBody }}>Contact Agent</button></div>
                     </div>
                     <div className="w-full max-w-sm bg-white dark:bg-slate-900 p-4 shadow-lg flex items-center justify-between" style={{ borderRadius: localConfig.borderRadius }}><div className="flex items-center gap-3"><div className="w-8 h-8 rounded bg-slate-200" style={{ backgroundColor: localConfig.primaryColor }}></div><span className="font-bold" style={{ fontFamily: localConfig.fontHeading }}>{localConfig.companyName}</span></div><div className="w-20 h-2 rounded-full bg-slate-100"><div className="h-full w-2/3 rounded-full" style={{ backgroundColor: localConfig.accentColor }}></div></div></div>
@@ -1663,6 +1714,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
         if (field === 'email') agentUpdate.email = value;
         if (field === 'licenseNumber') agentUpdate.licenseNumber = value;
         if (field === 'profilePhoto') agentUpdate.imageUrl = value;
+        if (field === 'companyBanner') agentUpdate.companyBanner = value;
 
         // Update localConfig only (for preview), do NOT push to global context to avoid re-renders
         if (Object.keys(agentUpdate).length > 0) {
@@ -1674,6 +1726,13 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
       const file = e.target.files?.[0];
       if (file) {
         updateField('profilePhoto', file); // ✅ File, NOT Base64
+      }
+    };
+
+    const handleBannerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (file) {
+        updateField('companyBanner', file);
       }
     };
 
@@ -1701,6 +1760,30 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                     <div className="flex-1 space-y-4">
                         <InputField label="Full Name" value={profileUser.name} onChange={(v) => updateField('name', v)} />
                         <InputField label="Email Address (Login Username)" value={profileUser.email} onChange={(v) => updateField('email', v)} />
+                    </div>
+                </div>
+                <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Company Banner Logo</label>
+                    <div className="flex items-center gap-4">
+                        <div className="h-16 w-48 rounded-xl overflow-hidden border border-dashed border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                            {profileUser.companyBanner ? (
+                                <img
+                                  src={
+                                    profileUser.companyBanner instanceof File
+                                      ? URL.createObjectURL(profileUser.companyBanner)
+                                      : profileUser.companyBanner
+                                  }
+                                  alt="Company banner"
+                                  className="w-full h-full object-contain"
+                                />
+                            ) : (
+                                <span className="text-[10px] font-bold uppercase text-slate-400">Upload</span>
+                            )}
+                        </div>
+                        <label className="inline-flex items-center px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                            Change
+                            <input type="file" className="hidden" accept="image/*" onChange={handleBannerUpload} />
+                        </label>
                     </div>
                 </div>
 
@@ -1789,6 +1872,21 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
         {/* Preview Card */}
         <div className="flex items-center justify-center bg-slate-50 dark:bg-slate-900/50 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 h-fit self-start sticky top-8">
             <div className="bg-white dark:bg-slate-900 shadow-xl rounded-2xl p-6 w-full max-w-sm text-center border border-slate-100 dark:border-slate-800">
+                <div className="relative h-16 rounded-xl overflow-hidden bg-slate-900 mb-6 border border-slate-100 dark:border-slate-800">
+                    <div className="absolute inset-0 bg-brand-gradient opacity-80"></div>
+                    {(profileUser.companyBanner || localConfig.logoUrl) && (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                            <img
+                                src={
+                                  profileUser.companyBanner instanceof File
+                                    ? URL.createObjectURL(profileUser.companyBanner)
+                                    : profileUser.companyBanner || localConfig.logoUrl
+                                }
+                                className="h-6 w-auto object-contain"
+                            />
+                        </div>
+                    )}
+                </div>
                 <div className="w-24 h-24 rounded-full mx-auto mb-4 overflow-hidden border-4 border-slate-50 dark:border-slate-800 shadow-inner">
                     <img src={profileUser.profilePhoto || localConfig.agent.imageUrl} className="w-full h-full object-cover" />
                 </div>
@@ -1839,11 +1937,45 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
       }
     };
 
+    const handleBannerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (file) {
+        setFormData(prev => ({
+          ...prev,
+          companyBanner: file,
+        }));
+      }
+    };
+
     return (
         <div className="max-w-3xl mx-auto h-full overflow-y-auto custom-scrollbar pb-32">
              <div className="mb-8"><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">My Settings</h3><p className="text-sm text-slate-500">Manage your personal account details.</p></div>
             <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-700 space-y-8 shadow-sm">
                 <div className="flex items-center gap-6 pb-8 border-b border-slate-100 dark:border-slate-800"><div className="relative group w-24 h-24 flex-shrink-0"><label className="block w-full h-full rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 relative cursor-pointer group hover:border-emerald-500 transition-colors">{formData.profilePhoto ? <img src={formData.profilePhoto} alt="Profile" className="w-full h-full object-cover" /> : <div className="flex flex-col items-center justify-center h-full text-slate-400"><span className="text-[9px] font-bold uppercase">Upload</span></div>}<div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><span className="text-white text-xs font-bold">Change</span></div><input type="file" className="hidden" accept="image/*" onChange={handlePhotoUpload} /></label></div><div><h4 className="font-bold text-slate-900 dark:text-white text-lg">{formData.name}</h4><p className="text-sm text-slate-500">{formData.email}</p><p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-1 uppercase tracking-wide">{formData.role}</p></div></div>
+                <div className="flex items-center gap-6 pb-8 border-b border-slate-100 dark:border-slate-800">
+                    <div className="h-16 w-48 rounded-xl overflow-hidden border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                        {formData.companyBanner ? (
+                            <img
+                              src={
+                                formData.companyBanner instanceof File
+                                  ? URL.createObjectURL(formData.companyBanner)
+                                  : formData.companyBanner
+                              }
+                              alt="Company banner"
+                              className="w-full h-full object-contain"
+                            />
+                        ) : (
+                            <span className="text-[9px] font-bold uppercase text-slate-400">Upload</span>
+                        )}
+                    </div>
+                    <div>
+                        <h4 className="font-bold text-slate-900 dark:text-white text-lg">Company Banner Logo</h4>
+                        <label className="inline-flex items-center mt-2 px-4 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                            Change
+                            <input type="file" className="hidden" accept="image/*" onChange={handleBannerUpload} />
+                        </label>
+                    </div>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6"><InputField label="Full Name" value={formData.name} onChange={v => setFormData({...formData, name: v})} /><InputField label="Phone Number" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} /><InputField label="Company" value={formData.company || ''} onChange={v => setFormData({...formData, company: v})} /><div className="opacity-50 pointer-events-none"><InputField label="Email (Username) - Contact Admin to Change" value={formData.email} onChange={() => {}} /></div></div>
                 <div className="flex justify-end pt-4"><button onClick={handleSave} className="px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all">Update Profile</button></div>
             </div>
@@ -1946,6 +2078,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 phone: currentUser.phone || '',
                 email: currentUser.email,
                 imageUrl: currentUser.profilePhoto || config.agent.imageUrl,
+                companyBanner: currentUser.companyBanner || config.agent.companyBanner || '',
                 licenseNumber: currentUser.licenseNumber || ''
             };
 
@@ -2602,6 +2735,3 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     );
 };
 export default AdminPanel
-
-
-

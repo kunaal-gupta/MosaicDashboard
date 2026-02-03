@@ -30,6 +30,7 @@ const initDb = async () => {
           license_number    TEXT       ,
           license_expiry    DATE,
           profile_photo     TEXT,
+          company_banner    TEXT,
           internal_notes    TEXT CHECK (char_length(internal_notes) <= 500),
           last_active       TIMESTAMP,
           created_at        TIMESTAMP            DEFAULT now(),

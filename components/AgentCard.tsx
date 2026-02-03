@@ -5,6 +5,7 @@ export const AgentCard: React.FC = () => {
   const { config } = useConfig();
   const agent = config.agent;
   const imageUrl = agent.imageUrl || '../../assets/User.jpg';
+  const bannerLogoUrl = agent.companyBanner || config.logoUrl;
 
 
   return (
@@ -12,6 +13,15 @@ export const AgentCard: React.FC = () => {
       {/* Decorative Header Background */}
       <div className="absolute top-0 left-0 w-full h-36 bg-slate-900 dark:bg-slate-950 overflow-hidden">
         <div className="absolute inset-0 bg-brand-gradient opacity-80"></div>
+        {bannerLogoUrl && (
+          <div className="absolute top-4 left-4 z-10 bg-white/80 dark:bg-slate-900/70 backdrop-blur-sm rounded-xl px-3 py-2 shadow-lg border border-white/40 dark:border-slate-800">
+            <img
+              src={bannerLogoUrl}
+              alt={`${agent.company} logo`}
+              className="h-6 w-auto object-contain"
+            />
+          </div>
+        )}
         {/* Abstract Pattern */}
         <svg className="absolute top-0 right-0 text-white/10 w-64 h-64 transform translate-x-1/2 -translate-y-1/2" fill="currentColor" viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="50" />

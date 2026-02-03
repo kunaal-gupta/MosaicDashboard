@@ -13,10 +13,19 @@ router.get('/', async (_req, res) => {
 
 
 /* CREATE USER */
-router.post('/', upload.single('profilePhoto'), async (req, res) => {
+router.post('/', upload.fields([
+  { name: 'profilePhoto', maxCount: 1 },
+  { name: 'companyBanner', maxCount: 1 }
+]), async (req, res) => {
   try {
-    const profilePhotoUrl = req.file
-      ? `/uploads/users/${req.file.filename}`
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
+    const profilePhotoFile = files?.profilePhoto?.[0];
+    const companyBannerFile = files?.companyBanner?.[0];
+    const profilePhotoUrl = profilePhotoFile
+      ? `/uploads/users/${profilePhotoFile.filename}`
+      : null;
+    const companyBannerUrl = companyBannerFile
+      ? `/uploads/users/${companyBannerFile.filename}`
       : null;
 
     const user = await UserService.create({
@@ -33,6 +42,7 @@ router.post('/', upload.single('profilePhoto'), async (req, res) => {
       licenseExpiry: req.body.licenseExpiry || null,
       notes: req.body.notes || null,
       profilePhoto: profilePhotoUrl,
+      companyBanner: companyBannerUrl,
     });
 
     return res.status(201).json(user);
@@ -41,7 +51,7 @@ router.post('/', upload.single('profilePhoto'), async (req, res) => {
     console.error('❌ CREATE USER ERROR');
     console.error('Message:', err.message);
     console.error('Body:', req.body);
-    console.error('File:', req.file);
+    console.error('Files:', req.files);
 
     // 👇 return useful error to frontend
     return res.status(400).json({
@@ -53,16 +63,26 @@ router.post('/', upload.single('profilePhoto'), async (req, res) => {
 
 
 /* UPDATE USER */
-router.put('/:id', upload.single('profilePhoto'), async (req, res) => {
+router.put('/:id', upload.fields([
+  { name: 'profilePhoto', maxCount: 1 },
+  { name: 'companyBanner', maxCount: 1 }
+]), async (req, res) => {
   try {
-    const profilePhotoUrl = req.file
-      ? `/uploads/users/${req.file.filename}`
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
+    const profilePhotoFile = files?.profilePhoto?.[0];
+    const companyBannerFile = files?.companyBanner?.[0];
+    const profilePhotoUrl = profilePhotoFile
+      ? `/uploads/users/${profilePhotoFile.filename}`
+      : undefined;
+    const companyBannerUrl = companyBannerFile
+      ? `/uploads/users/${companyBannerFile.filename}`
       : undefined;
 
     const user = await UserService.update(String(req.params.id), {
 
       ...req.body,
       profilePhoto: profilePhotoUrl,
+      companyBanner: companyBannerUrl,
     });
 
     res.json(user);
