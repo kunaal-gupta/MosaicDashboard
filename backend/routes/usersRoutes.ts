@@ -13,14 +13,11 @@ router.get('/', async (_req, res) => {
 
 
 /* CREATE USER */
-router.post('/', upload.fields([
-  { name: 'profilePhoto', maxCount: 1 },
-  { name: 'companyBanner', maxCount: 1 }
-]), async (req, res) => {
+router.post('/', upload.any(), async (req, res) => {
   try {
-    const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
-    const profilePhotoFile = files?.profilePhoto?.[0];
-    const companyBannerFile = files?.companyBanner?.[0];
+    const files = req.files as Express.Multer.File[] | undefined;
+    const profilePhotoFile = files?.find((file) => file.fieldname === 'profilePhoto');
+    const companyBannerFile = files?.find((file) => file.fieldname === 'companyBanner');
     const profilePhotoUrl = profilePhotoFile
       ? `/uploads/users/${profilePhotoFile.filename}`
       : null;
@@ -63,14 +60,11 @@ router.post('/', upload.fields([
 
 
 /* UPDATE USER */
-router.put('/:id', upload.fields([
-  { name: 'profilePhoto', maxCount: 1 },
-  { name: 'companyBanner', maxCount: 1 }
-]), async (req, res) => {
+router.put('/:id', upload.any(), async (req, res) => {
   try {
-    const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
-    const profilePhotoFile = files?.profilePhoto?.[0];
-    const companyBannerFile = files?.companyBanner?.[0];
+    const files = req.files as Express.Multer.File[] | undefined;
+    const profilePhotoFile = files?.find((file) => file.fieldname === 'profilePhoto');
+    const companyBannerFile = files?.find((file) => file.fieldname === 'companyBanner');
     const profilePhotoUrl = profilePhotoFile
       ? `/uploads/users/${profilePhotoFile.filename}`
       : undefined;
