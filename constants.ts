@@ -11,7 +11,8 @@ export const AGENT_DATA = {
   phone: "",
   email: "",
   licenseNumber: "",
-  imageUrl: fallbackAgentImg
+  imageUrl: fallbackAgentImg,
+  companyBanner: ""
 };
 
 

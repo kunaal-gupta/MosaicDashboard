@@ -13,9 +13,9 @@ const buildFormData = (payload: any) => {
     if (key === 'id' || key === 'imageUrl') return;
 
     // ✅ only append File for profilePhoto
-    if (key === 'profilePhoto') {
+    if (key === 'profilePhoto' || key === 'companyBanner') {
       if (value instanceof File) {
-        fd.append('profilePhoto', value);
+        fd.append(key, value);
       }
       return;
     }
@@ -42,7 +42,8 @@ export const useUsers = () => {
 
   const normalizeUser = (user: User) => ({
     ...user,
-    profilePhoto: normalizeProfilePhoto(user.profilePhoto)
+    profilePhoto: normalizeProfilePhoto(user.profilePhoto),
+    companyBanner: normalizeProfilePhoto(user.companyBanner)
   });
 
   const fetchUsers = async () => {
@@ -74,6 +75,8 @@ const createUser = async (payload: User) => {
         formData.append(key, value);
       } else if (key === 'profilePhoto' && value === '') {
         return;
+      } else if (key === 'companyBanner' && value === '') {
+        return;
       } else {
         formData.append(key, String(value));
       }
@@ -103,6 +106,8 @@ const createUser = async (payload: User) => {
       if (value instanceof File) {
         formData.append(key, value);
       } else if (key === 'profilePhoto' && value === '') {
+        return;
+      } else if (key === 'companyBanner' && value === '') {
         return;
       } else {
         formData.append(key, String(value));

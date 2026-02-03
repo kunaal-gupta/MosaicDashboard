@@ -19,6 +19,7 @@ export interface DBUser {
   created_at: string;
   updated_at: string;
   profile_photo: string;
+  company_banner?: string;
 }
 
 
@@ -81,10 +82,11 @@ async create(user: CreateUserInput) {
         license_number,
         license_expiry,
         profile_photo,
+        company_banner,
         internal_notes
       )
       VALUES (
-        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15
       )
       RETURNING *
       `,
@@ -102,6 +104,7 @@ async create(user: CreateUserInput) {
         user.licenseNumber,
         user.licenseExpiry,
         user.profilePhoto,
+        user.companyBanner,
         user.internalNotes
       ]
     );
@@ -133,8 +136,9 @@ async create(user: CreateUserInput) {
           license_expiry = $10,
           internal_notes = $11,
           profile_photo = COALESCE($12, profile_photo),
+          company_banner = COALESCE($13, company_banner),
           updated_at = now()
-        WHERE userid = $13
+        WHERE userid = $14
         RETURNING *
 
       `,
@@ -151,7 +155,7 @@ async create(user: CreateUserInput) {
         data.license_expiry,
         data.internal_notes,
         data.profile_photo ?? null, // ✅ ADD
-
+        data.company_banner ?? null,
         userid,
       ]
     );

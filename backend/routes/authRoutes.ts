@@ -118,6 +118,7 @@ router.post('/verify-otp', async (req, res) => {
       company: user.company,
       licenseNumber: user.license_number,
       profilePhoto: user.profile_photo,
+      companyBanner: user.company_banner,
     },
   });
 });
@@ -143,6 +144,7 @@ router.get('/me', async (req, res) => {
       company: user.company,
       licenseNumber: user.license_number,
       profilePhoto: user.profile_photo,
+      companyBanner: user.company_banner,
     });
   } catch {
     res.status(401).json(null);
