@@ -14,4 +14,5 @@ export interface CreateUserInput {
   licenseExpiry?: string | null;
   internalNotes?: string | null;
   profilePhoto?: string | null;
+  companyBanner?: string | null;
 }

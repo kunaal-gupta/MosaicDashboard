@@ -8,6 +8,7 @@ export interface UserDTO {
   phone?: string;
   company?: string;
   profilePhoto?: string;
+  companyBanner?: string;
   role: string;
   professionalRole?: string;
   status: string;
@@ -26,6 +27,7 @@ const mapDBUser = (u: DBUser): UserDTO => ({
   phone: u.phone_number,
   company: u.company,
   profilePhoto: u.profile_photo, // ✅ ADD
+  companyBanner: u.company_banner,
   role: u.access_role,
   professionalRole: u.professional_role,
   status: u.status,
@@ -60,6 +62,7 @@ async create(payload: any): Promise<UserDTO> {
     licenseExpiry: payload.licenseExpiry ?? null,
     internalNotes: payload.notes ?? null,
     profilePhoto: payload.profilePhoto ?? null,
+    companyBanner: payload.companyBanner ?? null,
   });
 
   return mapDBUser(user);
@@ -80,6 +83,7 @@ async update(id: string, payload: any): Promise<UserDTO> {
     license_expiry: payload.licenseExpiry ?? null,
     internal_notes: payload.notes ?? null,
     profile_photo: payload.profilePhoto ?? null,
+    company_banner: payload.companyBanner ?? null,
   });
 
   return mapDBUser(user);

@@ -130,6 +130,7 @@ const Dashboard: React.FC = () => {
               ? currentUser.profilePhoto
               : currentUser.profilePhoto
             : AGENT_DATA.imageUrl,
+          companyBanner: currentUser.companyBanner || AGENT_DATA.companyBanner || "",
           licenseNumber: currentUser.licenseNumber || ""
         }
       });

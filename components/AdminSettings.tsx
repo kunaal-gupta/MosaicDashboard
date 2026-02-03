@@ -12,6 +12,7 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ isOpen, onClose })
     const [localConfig, setLocalConfig] = useState(config);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const agentPhotoRef = useRef<HTMLInputElement>(null);
+    const agentBannerRef = useRef<HTMLInputElement>(null);
 
     if (!isOpen) return null;
 
@@ -39,6 +40,20 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ isOpen, onClose })
                 setLocalConfig(prev => ({ 
                     ...prev, 
                     agent: { ...prev.agent, imageUrl: reader.result as string } 
+                }));
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    const handleAgentBannerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setLocalConfig(prev => ({
+                    ...prev,
+                    agent: { ...prev.agent, companyBanner: reader.result as string }
                 }));
             };
             reader.readAsDataURL(file);
@@ -151,6 +166,25 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ isOpen, onClose })
                                         Change Photo
                                     </button>
                                     <input ref={agentPhotoRef} type="file" accept="image/*" className="hidden" onChange={handleAgentPhotoUpload} />
+                                </div>
+                            </div>
+                            <div className="md:col-span-2">
+                                <label className="block text-xs font-semibold text-slate-500 mb-2">Company Banner Logo</label>
+                                <div className="flex items-center gap-4">
+                                    <div className="w-24 h-12 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center">
+                                        {localConfig.agent.companyBanner ? (
+                                            <img src={localConfig.agent.companyBanner} className="w-full h-full object-contain" />
+                                        ) : (
+                                            <span className="text-[10px] text-slate-400">No Logo</span>
+                                        )}
+                                    </div>
+                                    <button
+                                        onClick={() => agentBannerRef.current?.click()}
+                                        className="text-sm text-emerald-600 hover:underline"
+                                    >
+                                        Change Logo
+                                    </button>
+                                    <input ref={agentBannerRef} type="file" accept="image/*" className="hidden" onChange={handleAgentBannerUpload} />
                                 </div>
                             </div>
                          </div>
