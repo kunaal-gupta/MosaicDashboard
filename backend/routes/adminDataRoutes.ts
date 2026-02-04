@@ -2,7 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import { pool } from '../db.js';
 import { parseCSV } from '../util/csvParser.js';
-import { requireAuth, requireSuperAdmin } from '../middleware/auth.ts';
+import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 import { buildInsertQuery, buildUpdateQuery } from '../util/sqlBuilder.js';
 
 const router = express.Router();
@@ -66,7 +66,9 @@ router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
 router.put('/:table/:id', requireAuth, requireSuperAdmin, async (req, res) => {
   try {
     const table = req.params.table as AdminTable;
-    const { id } = req.params;
+const id = Array.isArray(req.params.id)
+  ? req.params.id[0]
+  : req.params.id;
     const { query, values } = buildUpdateQuery(table, id, req.body);
     const result = await pool.query(query, values);
     res.json(result.rows[0]);
