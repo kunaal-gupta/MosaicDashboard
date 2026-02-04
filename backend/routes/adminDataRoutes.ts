@@ -2,7 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import { pool } from '../db.js';
 import { parseCSV } from '../util/csvParser.js';
-import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
+import { requireAuth, requireSuperAdmin } from '../middleware/auth.ts';
 import { buildInsertQuery, buildUpdateQuery } from '../util/sqlBuilder.js';
 
 const router = express.Router();
