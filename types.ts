@@ -209,7 +209,6 @@ export interface Partner {
   id: string;
   slug: string;
   companyName: string;
-  contactName: string;
   email: string;
   domain: string;
   status: 'Live' | 'Draft';
