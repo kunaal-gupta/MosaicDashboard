@@ -43,6 +43,7 @@ const initDb = async () => {
         agency_id TEXT PRIMARY KEY,
 
         company_name TEXT NOT NULL,
+        email TEXT,
         website TEXT,
         company_phone TEXT,
 
@@ -51,7 +52,8 @@ const initDb = async () => {
         status TEXT DEFAULT 'Live',
         internal_notes TEXT,
 
-        created_at TIMESTAMP DEFAULT now()
+        created_at TIMESTAMP DEFAULT now(),
+        updated_at TIMESTAMP DEFAULT now()
       );
     `);
 
