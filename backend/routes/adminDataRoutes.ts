@@ -2,7 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import { pool } from '../db.js';
 import { parseCSV } from '../util/csvParser.js';
-import { requireSuperAdmin } from '../middleware/auth.js';
+import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 import { buildInsertQuery, buildUpdateQuery } from '../util/sqlBuilder.js';
 
 const router = express.Router();
@@ -33,7 +33,7 @@ const getErrorCode = (err: unknown) =>
     : undefined;
 
 /* ---------- READ ALL ---------- */
-router.get('/:table', requireSuperAdmin, async (req, res) => {
+router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
   const table = req.params.table as AdminTable;
 
   if (!ALLOWED_TABLES.includes(table)) {
@@ -48,7 +48,7 @@ router.get('/:table', requireSuperAdmin, async (req, res) => {
 });
 
 /* ---------- INSERT ONE ---------- */
-router.post('/:table', requireSuperAdmin, async (req, res) => {
+router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
   try {
     const table = req.params.table as AdminTable;
     const { query, values } = buildInsertQuery(table, req.body);
@@ -63,7 +63,7 @@ router.post('/:table', requireSuperAdmin, async (req, res) => {
 });
 
 /* ---------- UPDATE ---------- */
-router.put('/:table/:id', requireSuperAdmin, async (req, res) => {
+router.put('/:table/:id', requireAuth, requireSuperAdmin, async (req, res) => {
   try {
     const table = req.params.table as AdminTable;
     const { id } = req.params;
@@ -76,7 +76,7 @@ router.put('/:table/:id', requireSuperAdmin, async (req, res) => {
 });
 
 /* ---------- DELETE ---------- */
-router.delete('/:table/:id', requireSuperAdmin, async (req, res) => {
+router.delete('/:table/:id', requireAuth, requireSuperAdmin, async (req, res) => {
   const table = req.params.table as AdminTable;
   const { id } = req.params;
 
@@ -93,6 +93,7 @@ router.delete('/:table/:id', requireSuperAdmin, async (req, res) => {
 /* ---------- BULK UPLOAD ---------- */
 router.post(
   '/:table/bulk',
+  requireAuth,
   requireSuperAdmin,
   upload.single('file'),
   async (req, res) => {
