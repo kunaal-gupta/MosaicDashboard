@@ -10,28 +10,54 @@ export const AgentCard: React.FC = () => {
 
   return (
     <div className="relative group bg-white dark:bg-slate-900 rounded-[2rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-slate-800 overflow-hidden transition-all duration-500 hover:-translate-y-1">
-      {/* Decorative Header Background */}
-      <div className="absolute top-0 left-0 w-full h-36 bg-slate-900 dark:bg-slate-950 overflow-hidden">
-        <div className="absolute inset-0 bg-brand-gradient opacity-80"></div>
-        {bannerLogoUrl && (
-          <div className="absolute top-4 left-4 z-10 bg-white/80 dark:bg-slate-900/70 backdrop-blur-sm rounded-xl px-3 py-2 shadow-lg border border-white/40 dark:border-slate-800">
-            <img
-              src={bannerLogoUrl}
-              alt={`${agent.company} logo`}
-              className="h-6 w-auto object-contain"
-            />
-          </div>
-        )}
-        {/* Abstract Pattern */}
-        <svg className="absolute top-0 right-0 text-white/10 w-64 h-64 transform translate-x-1/2 -translate-y-1/2" fill="currentColor" viewBox="0 0 100 100">
-            <circle cx="50" cy="50" r="50" />
-        </svg>
-      </div>
+
+        {/* Decorative Header Background */}
+    <div className="absolute top-0 left-0 w-full h-36 overflow-hidden">
+
+      {/* Base Gradient */}
+      {/*<div className="absolute inset-0 bg-brand-gradient opacity-90" />*/}
+
+      {/* FULL-WIDTH COMPANY LOGO */}
+      {bannerLogoUrl && (
+        <img
+          src={bannerLogoUrl}
+          alt={`${agent.company} banner logo`}
+            className="
+              absolute inset-0
+              w-full h-full
+              object-contain
+              opacity-100
+              pointer-events-none
+              select-none
+            "
+
+        />
+      )}
+
+      {/* Optional soft vignette for contrast */}
+      {/*<div className="absolute inset-0 bg-black/10" />*/}
+
+      {/* Abstract Shape (keep if you like) */}
+      <svg
+        className="absolute top-0 right-0 w-64 h-64 text-white/10 translate-x-1/3 -translate-y-1/3"
+        viewBox="0 0 100 100"
+        fill="currentColor"
+      >
+        <circle cx="50" cy="50" r="50" />
+      </svg>
+
+
+    </div>
+
 
       <div className="relative z-10 px-6 pt-6 pb-8 flex flex-col items-center">
         {/* Profile Image with Unique Shape */}
-        <div className="relative mt-8 mb-6">
-          <div className="w-32 h-32 rounded-3xl rotate-3 overflow-hidden border-4 border-white dark:border-slate-800 shadow-2xl transition-transform duration-500 group-hover:rotate-0 bg-slate-200">
+        <div className="relative mt-32 mb-6">
+            <div className="w-32 h-32 rounded-3xl rotate-3 overflow-hidden
+              border-4 border-white dark:border-slate-800
+              shadow-[0_20px_40px_-10px_rgba(0,0,0,0.45)]
+              bg-slate-200
+            ">
             <img
               src={imageUrl}
               alt={agent.name}
@@ -50,7 +76,7 @@ export const AgentCard: React.FC = () => {
              </div>
           </div>
         </div>
-        
+
         {/* Name & Title */}
         <div className="text-center w-full">
             <h2 className="text-2xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">{agent.name}</h2>
@@ -59,7 +85,7 @@ export const AgentCard: React.FC = () => {
                 <p className="font-bold text-xs uppercase tracking-widest text-brand-primary mt-1">{agent.title}</p>
                 <span className="h-px w-8 bg-slate-200 dark:bg-slate-700"></span>
             </div>
-            
+
             <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 text-sm bg-slate-50 dark:bg-slate-800/50 py-2 px-4 rounded-full inline-flex mx-auto border border-slate-100 dark:border-slate-800">
                     <svg className="w-4 h-4 text-brand-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
@@ -77,7 +103,7 @@ export const AgentCard: React.FC = () => {
 
         {/* Action Grid */}
         <div className="grid grid-cols-2 gap-3 w-full mt-8">
-          <a 
+          <a
             href={`tel:${agent.phone}`}
             className="group/btn flex flex-col items-center justify-center p-4 rounded-2xl bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 hover:border-brand-accent dark:hover:border-brand-accent/50 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-300"
           >
@@ -88,7 +114,7 @@ export const AgentCard: React.FC = () => {
             <span className="text-[10px] text-slate-400 mt-0.5">{agent.phone}</span>
           </a>
 
-          <a 
+          <a
             href={`mailto:${agent.email}`}
             className="group/btn flex flex-col items-center justify-center p-4 rounded-2xl bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 hover:border-brand-primary dark:hover:border-brand-primary/50 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-300"
           >
