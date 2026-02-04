@@ -6,6 +6,7 @@ import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
+import { fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 
 interface AdminPanelProps {
   user: User;
@@ -67,7 +68,7 @@ const FONT_OPTIONS = [
 
 const INITIAL_PARTNERS: Partner[] = [
     {
-        id: '1', slug: 'apex-homes', companyName: 'Apdex Homes', contactName: 'David Miller', email: 'info@apexhomes.com', domain: 'apex.mozaic.ca', status: 'Live',
+        id: '1', slug: 'apex-homes', companyName: 'Apdex Homes', email: 'info@apexhomes.com', domain: 'apex.mozaic.ca', status: 'Live',
         website: 'https://apexhomes.com', address: '123 Builder Way', city: 'Edmonton', province: 'AB', phone: '780-555-1234', description: 'Premier home builder in Edmonton specializing in modern single-family homes.',
         brandConfig: {
             companyName: 'Apex Homes', logoUrl: null, primaryColor: '#2563eb', secondaryColor: '#1e293b', accentColor: '#f97316',
@@ -75,7 +76,7 @@ const INITIAL_PARTNERS: Partner[] = [
         }
     },
     {
-        id: '2', slug: 'landmark-legacy', companyName: 'Landmark Legacy', contactName: 'Sarah Smith', email: 'hello@landmark.ca', domain: 'landmark.mozaic.ca', status: 'Draft',
+        id: '2', slug: 'landmark-legacy', companyName: 'Landmark Legacy', email: 'hello@landmark.ca', domain: 'landmark.mozaic.ca', status: 'Draft',
         website: 'https://landmarklegacy.ca', address: '456 Legacy Drive', city: 'Calgary', province: 'AB', phone: '403-555-9988', description: 'Building legacy homes for future generations.',
     },
 ];
@@ -126,7 +127,6 @@ const USER_TABLE_FIELDS: DataField[] = [
 const PARTNER_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'ID', readOnly: true },
     { key: 'companyName', label: 'Company', required: true, placeholder: 'Partner name' },
-    { key: 'contactName', label: 'Contact Name', placeholder: 'Primary contact' },
     { key: 'email', label: 'Email', type: 'email', required: true },
     { key: 'status', label: 'Status', type: 'select', options: ['Live', 'Draft'], required: true, defaultValue: 'Draft' },
     { key: 'domain', label: 'Domain', placeholder: 'partner.mozaic.ca' },
@@ -471,11 +471,10 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
 
 // ... (PartnerModal, AccessView, PartnersView, BrandingView - No Logic Changes, just keeping existing structure)
 
-const PartnerModal = ({ partner, users, onClose, onSave }: { partner: Partner | null, users: User[], onClose: () => void, onSave: (p: Partner) => void }) => {
+const PartnerModal = ({ partner, onClose, onSave }: { partner: Partner | null, onClose: () => void, onSave: (p: Partner) => void }) => {
     // ... (PartnerModal implementation same as before)
-    const [formData, setFormData] = useState<Partner>(partner || { id: Math.random().toString(36).substr(2, 9), slug: '', companyName: '', website: '', phone: '', domain: '', contactName: '', email: '', status: 'Draft', notes: '' });
+    const [formData, setFormData] = useState<Partner>(partner || { id: Math.random().toString(36).substr(2, 9), slug: '', companyName: '', website: '', phone: '', domain: '', email: '', status: 'Draft', notes: '' });
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const handleUserChange = (e: React.ChangeEvent<HTMLSelectElement>) => { const selectedUser = users.find(u => u.email === e.target.value); if (selectedUser) setFormData({ ...formData, contactName: selectedUser.name, email: selectedUser.email }); };
     const validate = () => { const newErrors: Record<string, string> = {}; if (!formData.companyName.trim()) newErrors.companyName = "Required"; if (!formData.email.trim()) newErrors.email = "Required"; setErrors(newErrors); return Object.keys(newErrors).length === 0; };
     const handleSave = () => { if (validate()) onSave(formData); };
     return (
@@ -486,11 +485,7 @@ const PartnerModal = ({ partner, users, onClose, onSave }: { partner: Partner | 
                     <InputField label="Company Name" value={formData.companyName} onChange={v => setFormData({...formData, companyName: v})} error={errors.companyName} />
                     <div className="grid grid-cols-2 gap-4"><InputField label="Website (Optional)" value={formData.website || ''} onChange={v => setFormData({...formData, website: v})} placeholder="https://" /><InputField label="Company Phone" value={formData.phone || ''} onChange={v => setFormData({...formData, phone: v})} /></div>
                     <InputField label="Custom Domain / Subdomain" value={formData.domain} onChange={v => setFormData({...formData, domain: v})} placeholder="e.g., apex.mozaic.ca" />
-                    <div>
-                        <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors.email ? 'text-red-500' : 'text-slate-500'}`}>Point of Contact (POC)</label>
-                        <select value={formData.email} onChange={handleUserChange} className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 ${errors.email ? 'border-red-300 focus:border-red-500' : 'border-slate-200 dark:border-slate-700'}`}><option value="">Select a user...</option>{users.map(u => (<option key={u.id} value={u.email}>{u.name} ({u.email})</option>))}</select>
-                        {errors.email && <span className="text-[10px] text-red-500 font-bold mt-1 block">{errors.email}</span>}
-                    </div>
+                    <InputField label="Agency Email" value={formData.email} onChange={v => setFormData({ ...formData, email: v })} error={errors.email} placeholder="agency@company.com" />
                     <div><label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Status</label><select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"><option value="Live">Live</option><option value="Draft">Draft</option></select></div>
                     <div><label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Internal Notes (Optional)</label><textarea rows={3} value={formData.notes || ''} onChange={(e) => setFormData({...formData, notes: e.target.value})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500 resize-none" /></div>
                 </div>
@@ -512,7 +507,7 @@ const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User)
     </div>
 );
 
-const PartnersView = ({ partners, users, onEdit, onAdd }: { partners: Partner[], users: User[], onEdit: (p: Partner) => void, onAdd: () => void }) => (
+const PartnersView = ({ partners, onEdit, onAdd, onDelete }: { partners: Partner[], onEdit: (p: Partner) => void, onAdd: () => void, onDelete: (p: Partner) => void }) => (
     <div className="space-y-6">
         <div className="flex justify-between items-center"><div><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Partner Agencies</h3><p className="text-sm text-slate-500">Manage white-label partners and configurations.</p></div><button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>Add Partner</button></div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -521,10 +516,15 @@ const PartnersView = ({ partners, users, onEdit, onAdd }: { partners: Partner[],
                     <div className="flex justify-between items-start mb-4"><div className="w-12 h-12 bg-slate-100 dark:bg-slate-800 rounded-xl flex items-center justify-center text-lg font-bold text-slate-400 border border-slate-200 dark:border-slate-700">{p.companyName.charAt(0)}</div><span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${p.status === 'Live' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/50' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/50'}`}>{p.status}</span></div>
                     <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">{p.companyName}</h4><p className="text-xs text-slate-500 mb-4">{p.domain}</p>
                     <div className="mt-auto space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-2 text-xs text-slate-500"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>{p.contactName}</div>
                         <div className="flex items-center gap-2 text-xs text-slate-500"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>{p.email}</div>
+                        {p.phone && (
+                            <div className="flex items-center gap-2 text-xs text-slate-500"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5h2l3 7-1.5 1.5a16 16 0 006.5 6.5L15 18l7 3v2a2 2 0 01-2 2C9.82 25 1 16.18 1 6a2 2 0 012-2z" /></svg>{p.phone}</div>
+                        )}
                     </div>
-                    <div className="flex gap-2 mt-6"><button onClick={() => onEdit(p)} className="flex-1 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700">Edit</button></div>
+                    <div className="flex gap-2 mt-6">
+                        <button onClick={() => onEdit(p)} className="flex-1 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700">Edit</button>
+                        <button onClick={() => onDelete(p)} className="px-3 py-2 text-xs font-bold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20">Delete</button>
+                    </div>
                 </div>
             ))}
              <button onClick={onAdd} className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 p-6 flex flex-col items-center justify-center text-slate-400 hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-all group h-[280px]">
@@ -2040,7 +2040,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
 
     // Initial Data
-    const [partners, setPartners] = useState<Partner[]>(INITIAL_PARTNERS);
+    const [partners, setPartners] = useState<Partner[]>([]);
 
     // Modal States
     const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -2161,14 +2161,50 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     };
 
 
-    const handleSavePartner = (p: Partner) => {
-        if (editingPartner) {
-            setPartners(partners.map(partner => partner.id === p.id ? p : partner));
-        } else {
-            setPartners([...partners, p]);
+    const handleSavePartner = async (p: Partner) => {
+        const slugBase = slugify(p.companyName ?? '');
+        const partnerPayload: Partner = {
+            ...p,
+            id: p.id || Math.random().toString(36).slice(2),
+            slug: p.slug || (slugBase || `partner-${Date.now()}`),
+            status: normalizePartnerStatus(p.status)
+        };
+
+        try {
+            if (editingPartner) {
+                const payload = buildAgencyPayload(partnerPayload, false);
+                const updated = assertAdminResponse(await updateAdminRow('agencies', partnerPayload.id, payload));
+                const normalized = mapAgencyToPartner(updated);
+                setPartners(prev => prev.map(partner => partner.id === normalized.id ? normalized : partner));
+                showToast('Agency updated successfully', 'success');
+            } else {
+                const payload = buildAgencyPayload(partnerPayload, true);
+                const created = assertAdminResponse(await insertRow('agencies', payload));
+                const normalized = mapAgencyToPartner(created);
+                setPartners(prev => [normalized, ...prev]);
+                showToast('Agency created successfully', 'success');
+            }
+            setIsPartnerModalOpen(false);
+            setEditingPartner(null);
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to save agency', 'error');
         }
-        setIsPartnerModalOpen(false);
-        setEditingPartner(null);
+    };
+
+    const handleDeletePartner = async (partner: Partner) => {
+        const confirmed = window.confirm(`Delete ${partner.companyName}? This action cannot be undone.`);
+        if (!confirmed) return;
+        try {
+            const response = await deleteAdminRow('agencies', partner.id);
+            if (!response.ok) {
+                const payload = await response.json().catch(() => ({}));
+                throw new Error(payload?.error || 'Failed to delete agency');
+            }
+            setPartners(prev => prev.filter(item => item.id !== partner.id));
+            showToast('Agency deleted successfully', 'success');
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to delete agency', 'error');
+        }
     };
 
     const propertyAnalyticsRows = properties;
@@ -2256,6 +2292,63 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         return Number.isNaN(parsed) ? null : parsed;
     };
 
+    const slugify = (value: string) =>
+        value
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '');
+
+    const mapAgencyToPartner = (agency: Record<string, any>): Partner => {
+        const companyName = agency.company_name ?? agency.companyName ?? '';
+        const slugBase = slugify(companyName);
+        return {
+            id: agency.agency_id ?? agency.id ?? Math.random().toString(36).slice(2),
+            slug: agency.slug ?? (slugBase || `partner-${Date.now()}`),
+            companyName,
+            email: agency.email ?? '',
+            domain: agency.custom_domain ?? agency.domain ?? '',
+            status: normalizePartnerStatus(agency.status),
+            website: agency.website ?? '',
+            phone: agency.company_phone ?? agency.phone ?? '',
+            notes: agency.internal_notes ?? agency.notes ?? ''
+        };
+    };
+
+    const buildAgencyPayload = (partner: Partner, includeId: boolean) => ({
+        ...(includeId ? { agency_id: partner.id } : {}),
+        company_name: partner.companyName,
+        email: partner.email ?? null,
+        website: partner.website ?? null,
+        company_phone: partner.phone ?? null,
+        custom_domain: partner.domain ?? null,
+        status: normalizePartnerStatus(partner.status),
+        internal_notes: partner.notes ?? null
+    });
+
+    const assertAdminResponse = (response: any) => {
+        if (response?.error) {
+            throw new Error(response.error);
+        }
+        return response;
+    };
+
+    const loadAgencies = async () => {
+        try {
+            const data = assertAdminResponse(await fetchTable('agencies'));
+            setPartners(data.map(mapAgencyToPartner));
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to load partner agencies', 'error');
+            if (!partners.length) {
+                setPartners(INITIAL_PARTNERS);
+            }
+        }
+    };
+
+    useEffect(() => {
+        if (!isSuperAdmin) return;
+        loadAgencies();
+    }, [isSuperAdmin]);
+
     const isPropertiesTable = (tableId: string) => tableId.startsWith('properties');
 
     const buildPropertyPayload = (row: Record<string, any>, tableId?: string) => {
@@ -2319,12 +2412,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (tableId === 'partners') {
-            const slugBase = String(row.companyName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+            const slugBase = slugify(String(row.companyName ?? ''));
             const newPartner: Partner = {
                 id: row.id ?? Math.random().toString(36).slice(2),
                 slug: row.slug ?? (slugBase || `partner-${Date.now()}`),
                 companyName: row.companyName ?? '',
-                contactName: row.contactName ?? '',
                 email: row.email ?? '',
                 domain: row.domain ?? '',
                 status: normalizePartnerStatus(row.status),
@@ -2333,7 +2425,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 description: row.description ?? '',
                 notes: row.notes ?? ''
             };
-            setPartners(prev => [...prev, newPartner]);
+            const payload = buildAgencyPayload(newPartner, true);
+            const created = assertAdminResponse(await insertRow('agencies', payload));
+            const normalized = mapAgencyToPartner(created);
+            setPartners(prev => [normalized, ...prev]);
+            return;
         }
 
         if (isPropertiesTable(tableId)) {
@@ -2379,13 +2475,22 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (tableId === 'partners') {
+            const existing = partners.find(partner => partner.id === row.id);
+            if (!existing) throw new Error('Agency not found');
+            const updatedPartner: Partner = {
+                ...existing,
+                ...row,
+                status: normalizePartnerStatus(row.status ?? existing.status)
+            };
+            const payload = buildAgencyPayload(updatedPartner, false);
+            const updated = assertAdminResponse(await updateAdminRow('agencies', updatedPartner.id, payload));
+            const normalized = mapAgencyToPartner(updated);
             setPartners(prev =>
                 prev.map(partner =>
-                    partner.id === row.id
-                        ? { ...partner, ...row, status: normalizePartnerStatus(row.status ?? partner.status) }
-                        : partner
+                    partner.id === normalized.id ? normalized : partner
                 )
             );
+            return;
         }
 
         if (isPropertiesTable(tableId)) {
@@ -2422,7 +2527,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (tableId === 'partners') {
+            if (!row.id) throw new Error('Missing agency id');
+            const response = await deleteAdminRow('agencies', row.id);
+            if (!response.ok) {
+                const payload = await response.json().catch(() => ({}));
+                throw new Error(payload?.error || 'Failed to delete agency');
+            }
             setPartners(prev => prev.filter(partner => partner.id !== row.id));
+            return;
         }
 
         if (isPropertiesTable(tableId)) {
@@ -2493,31 +2605,30 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
 
         if (tableId === 'partners') {
-            const newPartners: Partner[] = [];
-            rows.forEach(row => {
-                if (!row.companyName || !row.email) {
-                    skipped += 1;
-                    return;
+            const results = await processInBatches(
+                rows.filter(row => row.companyName && row.email),
+                10,
+                async row => {
+                    const slugBase = slugify(String(row.companyName ?? ''));
+                    const newPartner: Partner = {
+                        id: row.id ?? Math.random().toString(36).slice(2),
+                        slug: row.slug ?? (slugBase || `partner-${Date.now()}`),
+                        companyName: row.companyName,
+                        email: row.email,
+                        domain: row.domain ?? '',
+                        status: normalizePartnerStatus(row.status),
+                        website: row.website ?? '',
+                        phone: row.phone ?? '',
+                        description: row.description ?? '',
+                        notes: row.notes ?? ''
+                    };
+                    const payload = buildAgencyPayload(newPartner, true);
+                    const created = assertAdminResponse(await insertRow('agencies', payload));
+                    setPartners(prev => [mapAgencyToPartner(created), ...prev]);
                 }
-                const slugBase = String(row.companyName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-                newPartners.push({
-                    id: row.id ?? Math.random().toString(36).slice(2),
-                    slug: row.slug ?? (slugBase || `partner-${Date.now()}`),
-                    companyName: row.companyName,
-                    contactName: row.contactName ?? '',
-                    email: row.email,
-                    domain: row.domain ?? '',
-                    status: normalizePartnerStatus(row.status),
-                    website: row.website ?? '',
-                    phone: row.phone ?? '',
-                    description: row.description ?? '',
-                    notes: row.notes ?? ''
-                });
-            });
-            if (newPartners.length) {
-                setPartners(prev => [...prev, ...newPartners]);
-                added = newPartners.length;
-            }
+            );
+            added += results.addedCount;
+            skipped += results.skippedCount + rows.filter(row => !row.companyName || !row.email).length;
         }
 
         if (isPropertiesTable(tableId)) {
@@ -2577,7 +2688,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
             {/* Modals */}
             {isUserModalOpen && <UserModal user={editingUser} partners={partners} onClose={() => setIsUserModalOpen(false)} onSave={handleSaveUser} />}
-            {isPartnerModalOpen && <PartnerModal partner={editingPartner} users={users} onClose={() => setIsPartnerModalOpen(false)} onSave={handleSavePartner} />}
+            {isPartnerModalOpen && <PartnerModal partner={editingPartner} onClose={() => setIsPartnerModalOpen(false)} onSave={handleSavePartner} />}
 
             {/* Sidebar */}
             <aside className="w-72 bg-slate-900 flex flex-col border-r border-slate-800 flex-shrink-0 relative">
@@ -2710,7 +2821,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                         />
                       )
                     )}
-                    {activeTab === 'PARTNERS' && isSuperAdmin && <PartnersView partners={partners} users={users} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} />}
+                    {activeTab === 'PARTNERS' && isSuperAdmin && <PartnersView partners={partners} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} onDelete={handleDeletePartner} />}
                     {activeTab === 'DATA' && isSuperAdmin && (
                         <DataManagerView
                             tables={dataTables}
