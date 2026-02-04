@@ -118,9 +118,7 @@ const Dashboard: React.FC = () => {
         agent: {
           name: currentUser.name,
           title:
-            currentUser.title ||
-            currentUser.professionalRole ||
-            "Licensed Realtor",
+            currentUser.jobTitle,
           company: currentUser.company || "",
           location: currentUser.location || "",
           phone: currentUser.phone || "",
