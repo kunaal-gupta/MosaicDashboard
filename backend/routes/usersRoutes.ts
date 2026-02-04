@@ -80,9 +80,15 @@ router.put('/:id', upload.any(), async (req, res) => {
     });
 
     res.json(user);
-  } catch {
-    res.status(500).json({ message: 'Internal server error' });
-  }
+  } catch (err: any) {
+  console.error('❌ UPDATE USER ERROR:', err);
+  res.status(500).json({
+    message: 'Internal server error',
+    error: err.message,
+    stack: err.stack
+  });
+}
+
 });
 
 /* DELETE USER */
