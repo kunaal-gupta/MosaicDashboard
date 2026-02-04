@@ -126,7 +126,7 @@ const USER_TABLE_FIELDS: DataField[] = [
 const PARTNER_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'ID', readOnly: true },
     { key: 'companyName', label: 'Company', required: true, placeholder: 'Partner name' },
-    { key: 'contactName', label: 'Contact Name', placeholder: 'Primary contact' },
+    // { key: 'contactName', label: 'Contact Name', placeholder: 'Primary contact' },
     { key: 'email', label: 'Email', type: 'email', required: true },
     { key: 'status', label: 'Status', type: 'select', options: ['Live', 'Draft'], required: true, defaultValue: 'Draft' },
     { key: 'domain', label: 'Domain', placeholder: 'partner.mozaic.ca' },

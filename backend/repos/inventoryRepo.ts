@@ -4,15 +4,15 @@ export const fetchActiveInventory = async () => {
   const { rows } = await pool.query(`
     SELECT
       p.property_id                 AS "id",
-    
+
       p.property_builder            AS "propertyBuilder",
       p.property_class              AS "propertyClass",
       p.building_type               AS "buildingType",
       p.property_style              AS "propertyStyle",
-    
+
       p.community                   AS "community",
       p.address                     AS "address",
-    
+
       p.year_built                  AS "yearBuilt",
       p.beds                        AS "beds",
       p.baths                       AS "baths",
@@ -20,14 +20,14 @@ export const fetchActiveInventory = async () => {
       p.floors                      AS "floors",
       p.den_level                   AS "denLevel",
       p.zero_lot_line               AS "zeroLotLine",
-    
+
       p.basement                    AS "basement",
       p.basement_dev                AS "basementDevelopment",
       p.separate_entrance           AS "separateEntrance",
-    
+
       p.garage_type                 AS "garageType",
       p.landscaped                  AS "landscaped",
-    
+
       p.occupancy                   AS "occupancy",
       p.condo_fees                  AS "condoFees",
       p.possession                  AS "possession",
@@ -38,13 +38,14 @@ export const fetchActiveInventory = async () => {
       p.floor_plan_url              AS "floorPlanUrl",
       p.added_date                  AS "addedDate",
       p.is_our_inventory            AS "isOurInventory",
+
       t.dom                         AS "dom",
       t.status                      AS "status",
       t.list_price                  AS "listPrice",
       t.sold_price                  AS "soldPrice",
       t.updated_on                  AS "lastTransactionUpdate",
-      t.sold_date                  AS "soldDate"
-    
+      t.sold_date                   AS "soldDate"
+
     FROM properties p
     LEFT JOIN LATERAL (
       SELECT
@@ -58,8 +59,11 @@ export const fetchActiveInventory = async () => {
       WHERE property_id = p.property_id
       ORDER BY updated_on DESC
       LIMIT 1
-    ) t ON true;
+    ) t ON true
 
+    WHERE
+      t.sold_date IS NULL
+      OR t.sold_date >= CURRENT_DATE - INTERVAL '90 days'
   `);
 
   return rows;
