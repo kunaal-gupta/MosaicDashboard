@@ -65,6 +65,38 @@ export const COMMUNITIES = [
 
 ];
 
+export const COMMUNITY_CLUSTER_MAP: Record<string, string> = {
+  keswick: 'Keswick',
+  glenridding_heights: 'Glenridding',
+  glenridding_ravines: 'Glenridding',
+  stillwater: 'Stillwater & Edgemont',
+  edgemont: 'Stillwater & Edgemont',
+  river_edge: 'Stillwater & Edgemont',
+  upland: 'Stillwater & Edgemont',
+  rosenthal: 'Rosenthal & Secord',
+  secord: 'Rosenthal & Secord',
+  kinglet: 'Kinglet',
+  trumpeter: 'Kinglet',
+  starling: 'Kinglet',
+  hawksridge: 'Kinglet',
+  alces: 'Alces',
+  meltwater: 'Alces',
+  mattson: 'Mattson',
+  orchards: 'Mattson',
+  walker: 'Mattson',
+  erin_ridge: 'St Albert North',
+  nouveau: 'St Albert North',
+  jensen_lakes: 'St Albert North',
+  cherot: 'St Albert South',
+  riverside: 'St Albert South',
+  cambrian: 'Sherwood Park',
+  hearthstone: 'Sherwood Park',
+  hillshire: 'Sherwood Park'
+};
+
+export const getCommunityClusterName = (communityId: string): string =>
+  COMMUNITY_CLUSTER_MAP[communityId] ?? 'Unclustered';
+
 
 export const TERMS_TEXT = [
   "All deposits must be made electronically (Due on condition day).",

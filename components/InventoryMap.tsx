@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Community } from '../types';
+import { getCommunityClusterName } from '../constants';
 
 declare const L: any;
 interface InventoryMapProps {
@@ -110,11 +111,52 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
   initializeMarkers(mapInstanceRef.current);
 }, [communities]);
 
+  const clusteredCommunities = useMemo(() => {
+    const grouped = new Map<string, Community[]>();
+    communities
+      .filter((community) => community.inventoryCount)
+      .forEach((community) => {
+        const clusterName = getCommunityClusterName(community.id);
+        if (!grouped.has(clusterName)) grouped.set(clusterName, []);
+        grouped.get(clusterName)!.push(community);
+      });
+
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([clusterName, members]) => ({
+        clusterName,
+        members: members.sort((a, b) => a.name.localeCompare(b.name))
+      }));
+  }, [communities]);
+
 
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden group rounded-[2rem]">
       <style>{MAP_STYLES}</style>
       <div ref={mapContainerRef} className="absolute inset-0 z-0" style={{ zIndex: 0 }} />
+
+      <div className="absolute top-4 left-4 right-4 z-[1000] max-h-[38%] overflow-y-auto rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-xl backdrop-blur-md dark:border-slate-700/60 dark:bg-slate-900/85">
+        <div className="space-y-3">
+          {clusteredCommunities.map(({ clusterName, members }) => (
+            <div key={clusterName}>
+              <h4 className="mb-2 text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                {clusterName}
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {members.map((community) => (
+                  <button
+                    key={community.id}
+                    onClick={() => onSelectCommunity(community)}
+                    className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    {community.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
       
       <div className="absolute bottom-6 left-6 z-[1000]">
         <div className="bg-white/90 backdrop-blur-md shadow-lg shadow-slate-200/50 rounded-full border border-white/50 px-5 py-3 flex items-center gap-3">
