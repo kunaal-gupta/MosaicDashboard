@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import {COMMUNITIES } from '../constants';
+import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, InventoryItem, SalesItem} from '../types';
 import {Bath, BedDouble, Ruler} from "lucide-react";
 import { useInventoryData } from "../components/api/useData";
@@ -419,7 +419,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                             >
                                 <div className="flex justify-between items-start mb-1">
                                     <span className="text-[10px] font-bold uppercase tracking-widest text-pink-600 dark:text-pink-400 mb-2 block">
-                                        {item.community}
+                                        {getCommunityClusterName(item.communityId)} • {item.community}
                                     </span>
                                     <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border bg-slate-900 text-white border-slate-800">
                                         SOLD
