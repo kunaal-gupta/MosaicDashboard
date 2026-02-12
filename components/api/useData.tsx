@@ -157,33 +157,41 @@ export const useInventoryData = () => {
     });
   }, [inventoryData]);
 
-  const communitiesWithAnalytics = useMemo(() => {
-      return COMMUNITIES
-        .map((c) => {
-          const soldItems = (analyticsData[c.name] ?? []).filter(
-            (i) =>
-              i.status === 'Sold' &&
-              typeof i.soldPrice === 'number' &&
-              !Number.isNaN(i.soldPrice)
-          );
+const communitiesWithAnalytics = useMemo(() => {
+  return COMMUNITIES
+    .map((c) => {
+      const items = analyticsData[c.name] ?? [];
 
-          const soldCount = soldItems.length;
-          if (soldCount === 0) return null;
+      const soldItems = items.filter(
+        (i) =>
+          i.status === 'Sold' &&
+          typeof i.soldPrice === 'number' &&
+          !Number.isNaN(i.soldPrice)
+      );
 
-          const avgSoldPrice =
-            soldItems.reduce((sum, i) => sum + i.soldPrice!, 0) / soldCount;
+      const soldCount = soldItems.length;
+      const totalCount = items.length;
 
-          return {
-            id: c.id,
-            name: c.name,
-            lat: c.lat,
-            lng: c.lng,
-            soldCount,
-            avgSoldPrice: formatPrice(avgSoldPrice),
-          };
-        })
-        .filter(Boolean);
-    }, [analyticsData]);
+      if (totalCount === 0) return null;
+
+      const avgSoldPrice =
+        soldCount > 0
+          ? soldItems.reduce((sum, i) => sum + i.soldPrice!, 0) / soldCount
+          : 0;
+
+      return {
+        id: c.id,
+        name: c.name,
+        lat: c.lat,
+        lng: c.lng,
+        soldCount,
+        totalCount,
+        avgSoldPrice: soldCount > 0 ? formatPrice(avgSoldPrice) : null,
+      };
+    })
+    .filter(Boolean);
+}, [analyticsData]);
+
 
 
  return {

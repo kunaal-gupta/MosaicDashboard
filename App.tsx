@@ -150,7 +150,7 @@ const Dashboard: React.FC = () => {
             .filter(c => c.inventoryCount > 0)
             .map(c => ({ ...c, count: c.inventoryCount }))
         : communitiesWithAnalytics
-            .map(c => ({ ...c, count: c.soldCount }))
+            .map(c => ({ ...c, count: c.soldCount, total: c.totalCount }))
 
         .filter(c => c.count > 0);
 
@@ -419,76 +419,89 @@ const Dashboard: React.FC = () => {
                             border border-slate-200/70 dark:border-slate-700/60
                             overflow-hidden flex flex-col min-h-[600px]">
 
-  {/* Header */}
-  <div className="px-7 py-5 border-b border-slate-200/60 dark:border-slate-700/60
-                  flex justify-between items-center gap-4">
+                      {/* Header */}
+                      <div className="px-7 py-5 border-b border-slate-200/60 dark:border-slate-700/60
+                                      flex justify-between items-center gap-4">
 
-    <span className="inline-flex items-center gap-2
-                     bg-emerald-50 dark:bg-emerald-900/30
-                     text-emerald-700 dark:text-emerald-400
-                     text-xs font-extrabold tracking-wide
-                     px-4 py-1.5 rounded-full">
-      {filteredCommunities.length}
-      <span className="opacity-70">Communities</span>
-    </span>
+                        <span className="inline-flex items-center gap-2
+                                         bg-emerald-50 dark:bg-emerald-900/30
+                                         text-emerald-700 dark:text-emerald-400
+                                         text-xs font-extrabold tracking-wide
+                                         px-4 py-1.5 rounded-full">
+                          {filteredCommunities.length}
+                          <span className="opacity-70">Communities</span>
+                        </span>
 
-    <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3">
 
-      <select
-        value={sortBy}
-        onChange={e => setSortBy(e.target.value)}
-        className="px-4 py-2.5 rounded-xl text-sm font-semibold
-                   bg-slate-100/70 white:bg-slate-800/70
-                   border border-slate-200 dark:border-slate-700
-                   focus:ring-2 focus:ring-emerald-400/40 outline-none transition"
-      >
-        <option value="name">Name</option>
-        <option value="count">Units</option>
-      </select>
-    </div>
-  </div>
+                          <select
+                            value={sortBy}
+                            onChange={e => setSortBy(e.target.value)}
+                            className="px-4 py-2.5 rounded-xl text-sm font-semibold
+                                       bg-slate-100/70 white:bg-slate-800/70
+                                       border border-slate-200 dark:border-slate-700
+                                       focus:ring-2 focus:ring-emerald-400/40 outline-none transition"
+                          >
+                            <option value="name">Name</option>
+                            <option value="count">Units</option>
+                          </select>
+                        </div>
+                      </div>
 
-  {/* List */}
-  <div className="flex-1 overflow-y-auto px-6 py-6
-                  bg-slate-50/50 dark:bg-slate-900/40
-                  space-y-4">
+                      {/* List */}
+                      <div className="flex-1 overflow-y-auto px-6 py-6
+                                      bg-slate-50/50 dark:bg-slate-900/40
+                                      space-y-4">
 
-    {filteredCommunities.map((c) => (
-      <div
-        key={c.id}
-        onClick={() => handleSelectCommunity(c)}
-        className="group relative p-5 rounded-2xl
-                   bg-white dark:bg-slate-800/80
-                   border border-slate-200/70 dark:border-slate-700/60
-                   hover:border-emerald-400
-                   hover:shadow-lg hover:-translate-y-[1px]
-                   transition-all cursor-pointer flex justify-between items-center"
-      >
-        {/* Accent bar */}
-        <div className="absolute left-0 top-4 bottom-4 w-1 rounded-full
-                        bg-emerald-400 opacity-0 group-hover:opacity-100 transition" />
+                        {filteredCommunities.map((c) => (
+                          <div
+                            key={c.id}
+                            onClick={() => handleSelectCommunity(c)}
+                            className="group relative p-5 rounded-2xl
+                                       bg-white dark:bg-slate-800/80
+                                       border border-slate-200/70 dark:border-slate-700/60
+                                       hover:border-emerald-400
+                                       hover:shadow-lg hover:-translate-y-[1px]
+                                       transition-all cursor-pointer flex justify-between items-center"
+                          >
+                            {/* Accent bar */}
+                            <div className="absolute left-0 top-4 bottom-4 w-1 rounded-full
+                                            bg-emerald-400 opacity-0 group-hover:opacity-100 transition" />
 
-        <div className="pl-2">
-          <h4 className="font-bold text-lg text-slate-900 dark:text-white leading-tight">
-            {c.name}
-          </h4>
-        </div>
+                            <div className="pl-2">
+                              <h4 className="font-bold text-lg text-slate-900 dark:text-white leading-tight">
+                                {c.name}
+                              </h4>
+                            </div>
 
-        <div className="text-right">
-          <p className="text-[10px] font-bold uppercase tracking-wider
-                        text-slate-400">
-            {dashboardType === 'INVENTORY'
-              ? 'Available Units'
-              : 'Total Sold'}
-          </p>
-          <p className="font-black text-2xl text-slate-900 dark:text-white">
-            {c.count}
-          </p>
-        </div>
-      </div>
-    ))}
-  </div>
-</div>
+                           <div className="text-right">
+                              <p
+                                className="text-[10px] font-bold uppercase tracking-wider
+                                           text-slate-400"
+                              >
+                                {dashboardType === 'INVENTORY'
+                                  ? 'Available Units'
+                                  : 'Sold / Total Units'}
+                              </p>
+
+                              <p className="font-black text-2xl text-slate-900 dark:text-white">
+                                {dashboardType === 'INVENTORY' ? (
+                                  c.count
+                                ) : (
+                                  <>
+                                    {c.count}
+                                    <span className="text-base  text-slate-500 dark:text-slate-500">
+                                      {" "} / {c.totalCount}
+                                    </span>
+                                  </>
+                                )}
+                              </p>
+                            </div>
+
+                          </div>
+                        ))}
+                      </div>
+                    </div>
 
                      )}
                   </div>
