@@ -1317,10 +1317,15 @@ if (maxPrice !== '') {
                 <div>
                     <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Market Snapshot</h3>
                     <div className="flex items-baseline gap-2 mb-1">
-                        <span className="text-4xl font-semibold font-serif text-slate-900 dark:text-white">{stats.active}</span>
-                        <span className="text-sm text-emerald-600 font-medium">Active</span>
+                        <span className="text-sm text-emerald-600 font-medium">Active: </span>
+                        <span className="text-1xl font-semibold font-serif text-slate-900 dark:text-white">{stats.active}</span>
                     </div>
-                    <p className="text-xs text-slate-400 mb-6">out of {stats.total} total listings</p>
+                    <div className="flex items-baseline gap-2 mb-1">
+                        <span className="text-sm text-emerald-600 font-medium">Pending: </span>
+                        <span className="text-1xl font-semibold font-serif text-slate-900 dark:text-white">{stats.pending}</span>
+                    </div>
+                    <br/>
+                    <p className="text-xs text-slate-400 mb-4">out of {stats.total} total listings</p>
                 </div>
                 <div className="pt-4 border-t border-slate-100 dark:border-slate-700">
                     <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Average List Price</p>
