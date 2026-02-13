@@ -1496,10 +1496,19 @@ const handleDownloadPDF = async () => {
                 <div>
                     <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Historical Record</h3>
                     <div className="flex items-baseline gap-2 mb-1">
-                        <span className="text-4xl font-semibold font-serif text-slate-900 dark:text-white">{stats.sold}</span>
-                        <span className="text-sm text-emerald-600 font-medium">Sold</span>
+                        <span className="text-sm text-emerald-600 font-medium">Sold: </span>
+                        <span className="text-1xl font-semibold font-serif text-slate-900 dark:text-white">{stats.sold}</span>
                     </div>
-                    <p className="text-xs text-slate-400 mb-6">out of {stats.total} total listings</p>
+                    <div className="flex items-baseline gap-2 mb-1">
+                        <span className="text-sm text-emerald-600 font-medium">Active: </span>
+                        <span className="text-1xl font-semibold font-serif text-slate-900 dark:text-white">{stats.active}</span>
+                    </div>
+                     <div className="flex items-baseline gap-2 mb-1">
+                        <span className="text-sm text-emerald-600 font-medium">Pending: </span>
+                        <span className="text-1xl font-semibold font-serif text-slate-900 dark:text-white">{stats.pending}</span>
+                    </div>
+                    <br/>
+                    <p className="text-xs text-slate-400 mb-3">out of {stats.total} total listings</p>
 
                 </div>
                 <div className="pt-4 border-t border-slate-100 dark:border-slate-700">
