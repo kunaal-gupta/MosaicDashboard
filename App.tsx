@@ -13,7 +13,7 @@ import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
-import { AGENT_DATA, getCommunityClusterName } from './constants';
+import { AGENT_DATA, COMMUNITIES, getCommunityClusterName } from './constants';
 import { useInventoryData } from "./components/api/useData";
 
 const Dashboard: React.FC = () => {
@@ -201,22 +201,35 @@ const Dashboard: React.FC = () => {
             .map((community) => ({ ...community, count: community.soldCount, total: community.totalCount }))
     ), [dashboardType, communitiesWithInventory, communitiesWithAnalytics]);
 
+    const selectedClusterCommunityNames = useMemo(() => {
+      if (!selectedClusterName) return new Set<string>();
+
+      return new Set(
+        COMMUNITIES
+          .filter((community) => getCommunityClusterName(community.id) === selectedClusterName)
+          .map((community) => community.name)
+      );
+    }, [selectedClusterName]);
+
     const selectedClusterMembers = useMemo(() => {
       if (!selectedClusterName) return [];
 
-      return dashboardCommunities.filter((community) => getCommunityClusterName(community.id) === selectedClusterName);
-    }, [dashboardCommunities, selectedClusterName]);
+      return dashboardCommunities.filter((community) => selectedClusterCommunityNames.has(community.name));
+    }, [dashboardCommunities, selectedClusterName, selectedClusterCommunityNames]);
 
     const selectedClusterProperties = useMemo<(InventoryItem | SalesItem)[]>(() => {
-      if (!selectedClusterName || selectedClusterMembers.length === 0) return [];
+      if (!selectedClusterName || selectedClusterCommunityNames.size === 0) return [];
 
-      const selectedCommunityNames = new Set(selectedClusterMembers.map((community) => community.name));
       const sourceData = dashboardType === 'INVENTORY' ? inventoryData : analyticsData;
+      const clusterToken = selectedClusterName.toLowerCase();
 
       return Object.entries(sourceData)
-        .filter(([communityName]) => selectedCommunityNames.has(communityName))
+        .filter(([communityName]) => {
+          const key = communityName.toLowerCase();
+          return selectedClusterCommunityNames.has(communityName) || key.includes(clusterToken);
+        })
         .flatMap(([, properties]) => properties);
-    }, [selectedClusterName, selectedClusterMembers, dashboardType, inventoryData, analyticsData]);
+    }, [selectedClusterName, selectedClusterCommunityNames, dashboardType, inventoryData, analyticsData]);
 
     const detailInventoryData = useMemo(() => {
       if (!selectedCommunity) return [];
@@ -229,7 +242,12 @@ const Dashboard: React.FC = () => {
     }, [selectedCommunity, selectedClusterName, selectedClusterProperties, analyticsData]);
 
     const handleSelectCluster = (clusterName: string) => {
-      const members = dashboardCommunities.filter((community) => getCommunityClusterName(community.id) === clusterName);
+      const clusterCommunityNames = new Set(
+        COMMUNITIES
+          .filter((community) => getCommunityClusterName(community.id) === clusterName)
+          .map((community) => community.name)
+      );
+      const members = dashboardCommunities.filter((community) => clusterCommunityNames.has(community.name));
       const seed = members[0];
 
       if (!seed) return;
