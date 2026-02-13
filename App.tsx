@@ -540,16 +540,6 @@ const Dashboard: React.FC = () => {
         />
       </svg>
 
-      <input
-        type="text"
-        placeholder={
-          dashboardType === 'INVENTORY'
-            ? "Search communities, models, or builders..."
-            : "Search historical sold records..."
-        }
-        className="w-full bg-transparent border-none outline-none text-white placeholder-slate-500 h-10"
-        onClick={() => setViewMode(ViewMode.SEARCH)}
-      />
     </div>
 
     <div className="flex items-center gap-2">
