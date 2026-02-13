@@ -13,7 +13,7 @@ import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
-import { AGENT_DATA } from './constants';
+import { AGENT_DATA, getCommunityClusterName } from './constants';
 import { useInventoryData } from "./components/api/useData";
 
 const Dashboard: React.FC = () => {
@@ -172,6 +172,23 @@ const Dashboard: React.FC = () => {
       dashboardType,
       analyticsData
     ]);
+
+    const clusteredListCommunities = useMemo(() => {
+      const grouped = new Map<string, (Community & { count: number; total?: number })[]>();
+
+      filteredCommunities.forEach((community) => {
+        const clusterName = getCommunityClusterName(community.id);
+        if (!grouped.has(clusterName)) grouped.set(clusterName, []);
+        grouped.get(clusterName)!.push(community);
+      });
+
+      return Array.from(grouped.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([clusterName, members]) => ({
+          clusterName,
+          members
+        }));
+    }, [filteredCommunities]);
 
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
@@ -453,51 +470,61 @@ const Dashboard: React.FC = () => {
                                       bg-slate-50/50 dark:bg-slate-900/40
                                       space-y-4">
 
-                        {filteredCommunities.map((c) => (
-                          <div
-                            key={c.id}
-                            onClick={() => handleSelectCommunity(c)}
-                            className="group relative p-5 rounded-2xl
+                        {clusteredListCommunities.map(({ clusterName, members }) => (
+                          <div key={clusterName} className="space-y-3">
+                            <h4 className="px-1 text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                              {clusterName}
+                            </h4>
+                            {members.map((c) => (
+                              <div
+                                key={c.id}
+                                onClick={() => handleSelectCommunity(c)}
+                                className="group relative p-5 rounded-2xl
                                        bg-white dark:bg-slate-800/80
                                        border border-slate-200/70 dark:border-slate-700/60
                                        hover:border-emerald-400
                                        hover:shadow-lg hover:-translate-y-[1px]
                                        transition-all cursor-pointer flex justify-between items-center"
-                          >
-                            {/* Accent bar */}
-                            <div className="absolute left-0 top-4 bottom-4 w-1 rounded-full
+                              >
+                                {/* Accent bar */}
+                                <div className="absolute left-0 top-4 bottom-4 w-1 rounded-full
                                             bg-emerald-400 opacity-0 group-hover:opacity-100 transition" />
 
-                            <div className="pl-2">
-                              <h4 className="font-bold text-lg text-slate-900 dark:text-white leading-tight">
-                                {c.name}
-                              </h4>
-                            </div>
+                                <div className="pl-2">
+                                  <h4 className="font-bold text-lg text-slate-900 dark:text-white leading-tight">
+                                    {c.name}
+                                  </h4>
+                                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    {clusterName}
+                                  </p>
+                                </div>
 
-                           <div className="text-right">
-                              <p
-                                className="text-[10px] font-bold uppercase tracking-wider
+                               <div className="text-right">
+                                  <p
+                                    className="text-[10px] font-bold uppercase tracking-wider
                                            text-slate-400"
-                              >
-                                {dashboardType === 'INVENTORY'
-                                  ? 'Available Units'
-                                  : 'Sold / Total Units'}
-                              </p>
+                                  >
+                                    {dashboardType === 'INVENTORY'
+                                      ? 'Available Units'
+                                      : 'Sold / Total Units'}
+                                  </p>
 
-                              <p className="font-black text-2xl text-slate-900 dark:text-white">
-                                {dashboardType === 'INVENTORY' ? (
-                                  c.count
-                                ) : (
-                                  <>
-                                    {c.count}
-                                    <span className="text-base  text-slate-500 dark:text-slate-500">
-                                      {" "} / {c.totalCount}
-                                    </span>
-                                  </>
-                                )}
-                              </p>
-                            </div>
+                                  <p className="font-black text-2xl text-slate-900 dark:text-white">
+                                    {dashboardType === 'INVENTORY' ? (
+                                      c.count
+                                    ) : (
+                                      <>
+                                        {c.count}
+                                        <span className="text-base  text-slate-500 dark:text-slate-500">
+                                          {" "} / {c.totalCount}
+                                        </span>
+                                      </>
+                                    )}
+                                  </p>
+                                </div>
 
+                              </div>
+                            ))}
                           </div>
                         ))}
                       </div>
