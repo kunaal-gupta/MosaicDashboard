@@ -30,6 +30,7 @@ const Dashboard: React.FC = () => {
   const [sortBy, setSortBy] = useState<string>('name');
   
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
+  const [selectedClusterName, setSelectedClusterName] = useState<string | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
@@ -190,8 +191,33 @@ const Dashboard: React.FC = () => {
         }));
     }, [filteredCommunities]);
 
+    const selectedClusterMembers = useMemo(() => {
+      if (!selectedClusterName) return [];
+
+      return clusteredListCommunities.find((cluster) => cluster.clusterName === selectedClusterName)?.members ?? [];
+    }, [clusteredListCommunities, selectedClusterName]);
+
+    const selectedClusterProperties = useMemo<(InventoryItem | SalesItem)[]>(() => {
+      if (!selectedClusterName || selectedClusterMembers.length === 0) return [];
+
+      const selectedCommunityNames = new Set(selectedClusterMembers.map((community) => community.name));
+      const sourceData = dashboardType === 'INVENTORY' ? inventoryData : analyticsData;
+
+      return Object.entries(sourceData)
+        .filter(([communityName]) => selectedCommunityNames.has(communityName))
+        .flatMap(([, properties]) => properties);
+    }, [selectedClusterName, selectedClusterMembers, dashboardType, inventoryData, analyticsData]);
+
+    const handleSelectCluster = (clusterName: string) => {
+      setSelectedCommunity(null);
+      setSelectedPropertyId(undefined);
+      setSelectedClusterName(clusterName);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
+    setSelectedClusterName(null);
     setSelectedCommunity(community);
     setSelectedPropertyId(propertyId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -280,11 +306,73 @@ const Dashboard: React.FC = () => {
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={setDashboardType}
-            onNavigate={m => { if(m === 'HOME'){ setCurrentView('LANDING'); setViewMode(ViewMode.MAP); setSelectedCommunity(null); } else if(m === 'SEARCH'){ setViewMode(ViewMode.SEARCH); setSelectedCommunity(null); } }}
+            onNavigate={m => { if(m === 'HOME'){ setCurrentView('LANDING'); setViewMode(ViewMode.MAP); setSelectedCommunity(null); setSelectedClusterName(null); } else if(m === 'SEARCH'){ setViewMode(ViewMode.SEARCH); setSelectedCommunity(null); setSelectedClusterName(null); } }}
         />
         <main className="flex-grow w-full relative">
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
+          ) : selectedClusterName ? (
+            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
+              <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                      Cluster Detail
+                    </p>
+                    <h2 className="text-2xl font-bold font-serif text-slate-900 dark:text-white">{selectedClusterName}</h2>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                      {selectedClusterMembers.length} communities • {selectedClusterProperties.length} properties combined
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setSelectedClusterName(null)}
+                    className="px-4 py-2 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-400 hover:text-emerald-700 transition"
+                  >
+                    Back to List
+                  </button>
+                </div>
+
+                <div className="px-6 py-4 border-b border-slate-200/70 dark:border-slate-700/70 flex flex-wrap gap-2">
+                  {selectedClusterMembers.map((community) => (
+                    <button
+                      key={community.id}
+                      onClick={() => handleSelectCommunity(community)}
+                      className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      {community.name}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="max-h-[620px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/60">
+                  {selectedClusterProperties.map((property) => (
+                    <div key={property.id} className="px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">{property.community}</p>
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white">{property.address}</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {property.beds ?? '-'} Beds • {property.baths ?? '-'} Baths • {property.size ?? '-'} Sq Ft
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                          {dashboardType === 'INVENTORY' ? 'List Price' : 'Sold Price'}
+                        </p>
+                        <p className="text-xl font-black text-slate-900 dark:text-white">
+                          ${(dashboardType === 'INVENTORY' ? property.listPrice : property.soldPrice)?.toLocaleString?.() ?? '-'}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+
+                  {selectedClusterProperties.length === 0 && (
+                    <div className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+                      No properties found for this cluster.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
           ) : selectedCommunity ? (
             dashboardType === 'INVENTORY' ?
                 <InventoryDetail
@@ -472,9 +560,17 @@ const Dashboard: React.FC = () => {
 
                         {clusteredListCommunities.map(({ clusterName, members }) => (
                           <div key={clusterName} className="space-y-3">
-                            <h4 className="px-1 text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-300">
-                              {clusterName}
-                            </h4>
+                            <div className="px-1 flex items-center justify-between gap-2">
+                              <h4 className="text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                                {clusterName}
+                              </h4>
+                              <button
+                                onClick={() => handleSelectCluster(clusterName)}
+                                className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+                              >
+                                View Cluster ({members.length})
+                              </button>
+                            </div>
                             {members.map((c) => (
                               <div
                                 key={c.id}
