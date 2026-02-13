@@ -56,8 +56,11 @@ export const SalesMap: React.FC<SalesMapProps> = ({
         className: 'custom-sales-marker',
         html: `
           <div class="relative group cursor-pointer">
-            <div class="w-12 h-12 rounded-full bg-pink-600 text-white flex items-center justify-center shadow-xl border-[3px] border-white font-bold text-sm">
-              ${community.soldCount}
+            <div class="relative w-12 h-12 rounded-2xl bg-pink-600 text-white flex items-center justify-center shadow-[0_10px_24px_rgba(219,39,119,0.45)] border-[3px] border-white transition-transform duration-200 group-hover:scale-110 group-hover:-translate-y-1">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
+                <path d="M12 3.172 4 10.222V21h6v-6h4v6h6V10.222l-8-7.05ZM11 19v-6h2v6h-2Z" />
+              </svg>
+              <span class="absolute -right-2 -top-2 min-w-[20px] h-5 px-1 rounded-full bg-white text-pink-700 text-[10px] font-black leading-5 text-center border border-pink-100">${community.soldCount}</span>
             </div>
           </div>
         `,

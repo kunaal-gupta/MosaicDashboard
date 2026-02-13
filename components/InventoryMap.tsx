@@ -51,11 +51,12 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
 
       const markerHtml = `
         <div class="relative group cursor-pointer">
-          <div class="w-10 h-10 rounded-full bg-[#3b82f6] text-white flex items-center justify-center shadow-[0_10px_20px_rgba(37,99,235,0.4)] border-[3px] border-white font-bold text-sm z-20 relative transition-transform duration-200 group-hover:scale-110 group-hover:bg-[#2563eb] group-hover:-translate-y-2">
-            ${community.inventoryCount}
+          <div class="relative w-12 h-12 rounded-2xl bg-[#2563eb] text-white flex items-center justify-center shadow-[0_10px_24px_rgba(37,99,235,0.45)] border-[3px] border-white transition-transform duration-200 group-hover:scale-110 group-hover:-translate-y-1">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
+              <path d="M12 3.172 4 10.222V21h6v-6h4v6h6V10.222l-8-7.05ZM11 19v-6h2v6h-2Z" />
+            </svg>
+            <span class="absolute -right-2 -top-2 min-w-[20px] h-5 px-1 rounded-full bg-white text-[#1d4ed8] text-[10px] font-black leading-5 text-center border border-[#dbeafe]">${community.inventoryCount}</span>
           </div>
-          <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 w-8 h-2 bg-black/30 blur-md rounded-full transition-all duration-200 group-hover:w-6 group-hover:opacity-70"></div>
-          <div class="absolute -top-2 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] border-t-white opacity-0 group-hover:opacity-100 transition-opacity duration-200 transform -translate-y-1"></div>
         </div>
       `;
 
@@ -114,7 +115,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
 
       <div className="absolute bottom-6 left-6 z-[1000]">
         <div className="bg-white/90 backdrop-blur-md shadow-lg shadow-slate-200/50 rounded-full border border-white/50 px-5 py-3 flex items-center gap-3">
-          <div className="w-3 h-3 rounded-full bg-[#3b82f6] border border-white shadow-sm"></div>
+          <div className="w-5 h-5 rounded-md bg-[#2563eb] text-white flex items-center justify-center shadow-sm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3"><path d="M12 3.172 4 10.222V21h6v-6h4v6h6V10.222l-8-7.05ZM11 19v-6h2v6h-2Z" /></svg></div>
           <span className="text-[10px] font-bold text-slate-700 uppercase tracking-widest">Active Community</span>
         </div>
       </div>
