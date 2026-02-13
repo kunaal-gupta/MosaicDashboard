@@ -191,11 +191,21 @@ const Dashboard: React.FC = () => {
         }));
     }, [filteredCommunities]);
 
+    const dashboardCommunities = useMemo<(Community & { count: number; total?: number })[]>(() => (
+      dashboardType === 'INVENTORY'
+        ? communitiesWithInventory
+            .filter((community) => community.inventoryCount > 0)
+            .map((community) => ({ ...community, count: community.inventoryCount }))
+        : communitiesWithAnalytics
+            .filter((community) => community.soldCount > 0)
+            .map((community) => ({ ...community, count: community.soldCount, total: community.totalCount }))
+    ), [dashboardType, communitiesWithInventory, communitiesWithAnalytics]);
+
     const selectedClusterMembers = useMemo(() => {
       if (!selectedClusterName) return [];
 
-      return clusteredListCommunities.find((cluster) => cluster.clusterName === selectedClusterName)?.members ?? [];
-    }, [clusteredListCommunities, selectedClusterName]);
+      return dashboardCommunities.filter((community) => getCommunityClusterName(community.id) === selectedClusterName);
+    }, [dashboardCommunities, selectedClusterName]);
 
     const selectedClusterProperties = useMemo<(InventoryItem | SalesItem)[]>(() => {
       if (!selectedClusterName || selectedClusterMembers.length === 0) return [];
@@ -219,7 +229,7 @@ const Dashboard: React.FC = () => {
     }, [selectedCommunity, selectedClusterName, selectedClusterProperties, analyticsData]);
 
     const handleSelectCluster = (clusterName: string) => {
-      const members = clusteredListCommunities.find((cluster) => cluster.clusterName === clusterName)?.members ?? [];
+      const members = dashboardCommunities.filter((community) => getCommunityClusterName(community.id) === clusterName);
       const seed = members[0];
 
       if (!seed) return;
