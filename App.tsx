@@ -109,6 +109,7 @@ const Dashboard: React.FC = () => {
 
 
     const agentSyncedRef = useRef(false);
+    const dashboardContentRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
       if (!currentUser || agentSyncedRef.current) return;
@@ -144,6 +145,23 @@ const Dashboard: React.FC = () => {
     };
 
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
+
+  const handleSearchByCommunity = () => {
+    setSelectedCommunity(null);
+    setSelectedClusterName(null);
+    setViewMode(ViewMode.LIST);
+
+    requestAnimationFrame(() => {
+      dashboardContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleSearchByProperty = () => {
+    setSelectedCommunity(null);
+    setSelectedClusterName(null);
+    setViewMode(ViewMode.SEARCH);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
     const filteredCommunities = useMemo(() => {
       let result = dashboardType === 'INVENTORY'
@@ -534,23 +552,31 @@ const Dashboard: React.FC = () => {
       />
     </div>
 
-    <button
-      onClick={() => setViewMode(ViewMode.SEARCH)}
-      className={`${
-        dashboardType === 'INVENTORY'
-          ? 'bg-white text-slate-950'
-          : 'bg-[#ccff00] text-slate-950'
-      } px-8 py-3 rounded-xl font-bold hover:opacity-90 transition-all`}
-    >
-      Explore
-    </button>
+    <div className="flex items-center gap-2">
+      <button
+        onClick={handleSearchByCommunity}
+        className={`${
+          dashboardType === 'INVENTORY'
+            ? 'bg-white text-slate-950'
+            : 'bg-[#ccff00] text-slate-950'
+        } px-4 py-3 rounded-xl text-sm font-bold hover:opacity-90 transition-all whitespace-nowrap`}
+      >
+        Search by Community
+      </button>
+      <button
+        onClick={handleSearchByProperty}
+        className="bg-slate-900/60 text-white border border-white/20 px-4 py-3 rounded-xl text-sm font-bold hover:bg-slate-900/80 transition-all whitespace-nowrap"
+      >
+        Search by Property
+      </button>
+    </div>
   </div>
 
 </div>
 
               </div>
 
-              <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 -mt-12 relative z-20">
+              <div ref={dashboardContentRef} className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 -mt-12 relative z-20">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                   <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24 h-fit animate-slide-up delay-200"><AgentCard /><Terms /></div>
                   <div className="lg:col-span-8 space-y-6 animate-slide-up delay-300">
