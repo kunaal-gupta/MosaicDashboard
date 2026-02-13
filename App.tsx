@@ -13,7 +13,7 @@ import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
-import { AGENT_DATA } from './constants';
+import { AGENT_DATA, COMMUNITIES, getCommunityClusterName } from './constants';
 import { useInventoryData } from "./components/api/useData";
 
 const Dashboard: React.FC = () => {
@@ -30,6 +30,7 @@ const Dashboard: React.FC = () => {
   const [sortBy, setSortBy] = useState<string>('name');
   
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
+  const [selectedClusterName, setSelectedClusterName] = useState<string | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
@@ -108,6 +109,7 @@ const Dashboard: React.FC = () => {
 
 
     const agentSyncedRef = useRef(false);
+    const dashboardContentRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
       if (!currentUser || agentSyncedRef.current) return;
@@ -144,6 +146,23 @@ const Dashboard: React.FC = () => {
 
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
+  const handleSearchByCommunity = () => {
+    setSelectedCommunity(null);
+    setSelectedClusterName(null);
+    setViewMode(ViewMode.LIST);
+
+    requestAnimationFrame(() => {
+      dashboardContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleSearchByProperty = () => {
+    setSelectedCommunity(null);
+    setSelectedClusterName(null);
+    setViewMode(ViewMode.SEARCH);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
     const filteredCommunities = useMemo(() => {
       let result = dashboardType === 'INVENTORY'
         ? communitiesWithInventory
@@ -173,8 +192,99 @@ const Dashboard: React.FC = () => {
       analyticsData
     ]);
 
+    const clusteredListCommunities = useMemo(() => {
+      const grouped = new Map<string, (Community & { count: number; total?: number })[]>();
+
+      filteredCommunities.forEach((community) => {
+        const clusterName = getCommunityClusterName(community.id);
+        if (!grouped.has(clusterName)) grouped.set(clusterName, []);
+        grouped.get(clusterName)!.push(community);
+      });
+
+      return Array.from(grouped.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([clusterName, members]) => ({
+          clusterName,
+          members
+        }));
+    }, [filteredCommunities]);
+
+    const dashboardCommunities = useMemo<(Community & { count: number; total?: number })[]>(() => (
+      dashboardType === 'INVENTORY'
+        ? communitiesWithInventory
+            .filter((community) => community.inventoryCount > 0)
+            .map((community) => ({ ...community, count: community.inventoryCount }))
+        : communitiesWithAnalytics
+            .filter((community) => community.soldCount > 0)
+            .map((community) => ({ ...community, count: community.soldCount, total: community.totalCount }))
+    ), [dashboardType, communitiesWithInventory, communitiesWithAnalytics]);
+
+    const selectedClusterCommunityNames = useMemo(() => {
+      if (!selectedClusterName) return new Set<string>();
+
+      return new Set(
+        COMMUNITIES
+          .filter((community) => getCommunityClusterName(community.id) === selectedClusterName)
+          .map((community) => community.name)
+      );
+    }, [selectedClusterName]);
+
+    const selectedClusterMembers = useMemo(() => {
+      if (!selectedClusterName) return [];
+
+      return dashboardCommunities.filter((community) => selectedClusterCommunityNames.has(community.name));
+    }, [dashboardCommunities, selectedClusterName, selectedClusterCommunityNames]);
+
+    const selectedClusterProperties = useMemo<(InventoryItem | SalesItem)[]>(() => {
+      if (!selectedClusterName || selectedClusterCommunityNames.size === 0) return [];
+
+      const sourceData = dashboardType === 'INVENTORY' ? inventoryData : analyticsData;
+      const clusterToken = selectedClusterName.toLowerCase();
+
+      return Object.entries(sourceData)
+        .filter(([communityName]) => {
+          const key = communityName.toLowerCase();
+          return selectedClusterCommunityNames.has(communityName) || key.includes(clusterToken);
+        })
+        .flatMap(([, properties]) => properties);
+    }, [selectedClusterName, selectedClusterCommunityNames, dashboardType, inventoryData, analyticsData]);
+
+    const detailInventoryData = useMemo(() => {
+      if (!selectedCommunity) return [];
+      return selectedClusterName ? selectedClusterProperties as InventoryItem[] : (inventoryData[selectedCommunity.name] || []);
+    }, [selectedCommunity, selectedClusterName, selectedClusterProperties, inventoryData]);
+
+    const detailSalesData = useMemo(() => {
+      if (!selectedCommunity) return [];
+      return selectedClusterName ? selectedClusterProperties as SalesItem[] : (analyticsData[selectedCommunity.name] || []);
+    }, [selectedCommunity, selectedClusterName, selectedClusterProperties, analyticsData]);
+
+    const handleSelectCluster = (clusterName: string) => {
+      const clusterCommunityNames = new Set(
+        COMMUNITIES
+          .filter((community) => getCommunityClusterName(community.id) === clusterName)
+          .map((community) => community.name)
+      );
+      const members = dashboardCommunities.filter((community) => clusterCommunityNames.has(community.name));
+      const seed = members[0];
+
+      if (!seed) return;
+
+      setSelectedPropertyId(undefined);
+      setSelectedClusterName(clusterName);
+      setSelectedCommunity({
+        ...seed,
+        id: `cluster-${clusterName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` ,
+        name: `${clusterName} Cluster`,
+        inventoryCount: members.reduce((sum, member) => sum + (member.inventoryCount || 0), 0),
+        soldCount: members.reduce((sum, member) => sum + (member.soldCount || 0), 0)
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
+    setSelectedClusterName(null);
     setSelectedCommunity(community);
     setSelectedPropertyId(propertyId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -263,7 +373,7 @@ const Dashboard: React.FC = () => {
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={setDashboardType}
-            onNavigate={m => { if(m === 'HOME'){ setCurrentView('LANDING'); setViewMode(ViewMode.MAP); setSelectedCommunity(null); } else if(m === 'SEARCH'){ setViewMode(ViewMode.SEARCH); setSelectedCommunity(null); } }}
+            onNavigate={m => { if(m === 'HOME'){ setCurrentView('LANDING'); setViewMode(ViewMode.MAP); setSelectedCommunity(null); setSelectedClusterName(null); } else if(m === 'SEARCH'){ setViewMode(ViewMode.SEARCH); setSelectedCommunity(null); setSelectedClusterName(null); } }}
         />
         <main className="flex-grow w-full relative">
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
@@ -272,12 +382,12 @@ const Dashboard: React.FC = () => {
             dashboardType === 'INVENTORY' ?
                 <InventoryDetail
                     community={selectedCommunity}
-                    onBack={() => setSelectedCommunity(null)}
-                    inventoryData={inventoryData[selectedCommunity.name] || []}
+                    onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); }}
+                    inventoryData={detailInventoryData}
                     initialExpandedPropertyId={selectedPropertyId} /> :
                 <SalesDetail community={selectedCommunity}
-                     onBack={() => setSelectedCommunity(null)}
-                     salesData={analyticsData[selectedCommunity.name] || []} />
+                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); }}
+                     salesData={detailSalesData} />
           ) : (
             <>
               {/* Specialized Hero Content */}
@@ -380,23 +490,31 @@ const Dashboard: React.FC = () => {
       />
     </div>
 
-    <button
-      onClick={() => setViewMode(ViewMode.SEARCH)}
-      className={`${
-        dashboardType === 'INVENTORY'
-          ? 'bg-white text-slate-950'
-          : 'bg-[#ccff00] text-slate-950'
-      } px-8 py-3 rounded-xl font-bold hover:opacity-90 transition-all`}
-    >
-      Explore
-    </button>
+    <div className="flex items-center gap-2">
+      <button
+        onClick={handleSearchByCommunity}
+        className={`${
+          dashboardType === 'INVENTORY'
+            ? 'bg-white text-slate-950'
+            : 'bg-[#ccff00] text-slate-950'
+        } px-4 py-3 rounded-xl text-sm font-bold hover:opacity-90 transition-all whitespace-nowrap`}
+      >
+        Search by Community
+      </button>
+      <button
+        onClick={handleSearchByProperty}
+        className="bg-slate-900/60 text-white border border-white/20 px-4 py-3 rounded-xl text-sm font-bold hover:bg-slate-900/80 transition-all whitespace-nowrap"
+      >
+        Search by Property
+      </button>
+    </div>
   </div>
 
 </div>
 
               </div>
 
-              <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 -mt-12 relative z-20">
+              <div ref={dashboardContentRef} className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 -mt-12 relative z-20">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                   <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24 h-fit animate-slide-up delay-200"><AgentCard /><Terms /></div>
                   <div className="lg:col-span-8 space-y-6 animate-slide-up delay-300">
@@ -453,51 +571,69 @@ const Dashboard: React.FC = () => {
                                       bg-slate-50/50 dark:bg-slate-900/40
                                       space-y-4">
 
-                        {filteredCommunities.map((c) => (
-                          <div
-                            key={c.id}
-                            onClick={() => handleSelectCommunity(c)}
-                            className="group relative p-5 rounded-2xl
+                        {clusteredListCommunities.map(({ clusterName, members }) => (
+                          <div key={clusterName} className="space-y-3">
+                            <div className="px-1 flex items-center justify-between gap-2">
+                              <h4 className="text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                                {clusterName}
+                              </h4>
+                              <button
+                                onClick={() => handleSelectCluster(clusterName)}
+                                className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+                              >
+                                View Cluster ({members.length})
+                              </button>
+                            </div>
+                            {members.map((c) => (
+                              <div
+                                key={c.id}
+                                onClick={() => handleSelectCommunity(c)}
+                                className="group relative p-5 rounded-2xl
                                        bg-white dark:bg-slate-800/80
                                        border border-slate-200/70 dark:border-slate-700/60
                                        hover:border-emerald-400
                                        hover:shadow-lg hover:-translate-y-[1px]
                                        transition-all cursor-pointer flex justify-between items-center"
-                          >
-                            {/* Accent bar */}
-                            <div className="absolute left-0 top-4 bottom-4 w-1 rounded-full
+                              >
+                                {/* Accent bar */}
+                                <div className="absolute left-0 top-4 bottom-4 w-1 rounded-full
                                             bg-emerald-400 opacity-0 group-hover:opacity-100 transition" />
 
-                            <div className="pl-2">
-                              <h4 className="font-bold text-lg text-slate-900 dark:text-white leading-tight">
-                                {c.name}
-                              </h4>
-                            </div>
+                                <div className="pl-2">
+                                  <h4 className="font-bold text-lg text-slate-900 dark:text-white leading-tight">
+                                    {c.name}
+                                  </h4>
+                                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                    {clusterName}
+                                  </p>
+                                </div>
 
-                           <div className="text-right">
-                              <p
-                                className="text-[10px] font-bold uppercase tracking-wider
+                               <div className="text-right">
+                                  <p
+                                    className="text-[10px] font-bold uppercase tracking-wider
                                            text-slate-400"
-                              >
-                                {dashboardType === 'INVENTORY'
-                                  ? 'Available Units'
-                                  : 'Sold / Total Units'}
-                              </p>
+                                  >
+                                    {dashboardType === 'INVENTORY'
+                                      ? 'Available Units'
+                                      : 'Sold / Total Units'}
+                                  </p>
 
-                              <p className="font-black text-2xl text-slate-900 dark:text-white">
-                                {dashboardType === 'INVENTORY' ? (
-                                  c.count
-                                ) : (
-                                  <>
-                                    {c.count}
-                                    <span className="text-base  text-slate-500 dark:text-slate-500">
-                                      {" "} / {c.totalCount}
-                                    </span>
-                                  </>
-                                )}
-                              </p>
-                            </div>
+                                  <p className="font-black text-2xl text-slate-900 dark:text-white">
+                                    {dashboardType === 'INVENTORY' ? (
+                                      c.count
+                                    ) : (
+                                      <>
+                                        {c.count}
+                                        <span className="text-base  text-slate-500 dark:text-slate-500">
+                                          {" "} / {c.totalCount}
+                                        </span>
+                                      </>
+                                    )}
+                                  </p>
+                                </div>
 
+                              </div>
+                            ))}
                           </div>
                         ))}
                       </div>
