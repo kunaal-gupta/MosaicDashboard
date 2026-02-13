@@ -208,10 +208,31 @@ const Dashboard: React.FC = () => {
         .flatMap(([, properties]) => properties);
     }, [selectedClusterName, selectedClusterMembers, dashboardType, inventoryData, analyticsData]);
 
+    const detailInventoryData = useMemo(() => {
+      if (!selectedCommunity) return [];
+      return selectedClusterName ? selectedClusterProperties as InventoryItem[] : (inventoryData[selectedCommunity.name] || []);
+    }, [selectedCommunity, selectedClusterName, selectedClusterProperties, inventoryData]);
+
+    const detailSalesData = useMemo(() => {
+      if (!selectedCommunity) return [];
+      return selectedClusterName ? selectedClusterProperties as SalesItem[] : (analyticsData[selectedCommunity.name] || []);
+    }, [selectedCommunity, selectedClusterName, selectedClusterProperties, analyticsData]);
+
     const handleSelectCluster = (clusterName: string) => {
-      setSelectedCommunity(null);
+      const members = clusteredListCommunities.find((cluster) => cluster.clusterName === clusterName)?.members ?? [];
+      const seed = members[0];
+
+      if (!seed) return;
+
       setSelectedPropertyId(undefined);
       setSelectedClusterName(clusterName);
+      setSelectedCommunity({
+        ...seed,
+        id: `cluster-${clusterName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` ,
+        name: `${clusterName} Cluster`,
+        inventoryCount: members.reduce((sum, member) => sum + (member.inventoryCount || 0), 0),
+        soldCount: members.reduce((sum, member) => sum + (member.soldCount || 0), 0)
+      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
@@ -377,12 +398,12 @@ const Dashboard: React.FC = () => {
             dashboardType === 'INVENTORY' ?
                 <InventoryDetail
                     community={selectedCommunity}
-                    onBack={() => setSelectedCommunity(null)}
-                    inventoryData={inventoryData[selectedCommunity.name] || []}
+                    onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); }}
+                    inventoryData={detailInventoryData}
                     initialExpandedPropertyId={selectedPropertyId} /> :
                 <SalesDetail community={selectedCommunity}
-                     onBack={() => setSelectedCommunity(null)}
-                     salesData={analyticsData[selectedCommunity.name] || []} />
+                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); }}
+                     salesData={detailSalesData} />
           ) : (
             <>
               {/* Specialized Hero Content */}
