@@ -8,9 +8,10 @@ interface FavoritesViewProps {
   favorites: FavoriteRecord[];
   user: User;
   onToggleFavorite: (propertyId: string, dashboardType: 'INVENTORY' | 'ANALYTICS') => void;
+  onOpenDetailedListView: (dashboardType: 'INVENTORY' | 'ANALYTICS') => void;
 }
 
-export const FavoritesView: React.FC<FavoritesViewProps> = ({ favorites, user, onToggleFavorite }) => {
+export const FavoritesView: React.FC<FavoritesViewProps> = ({ favorites, user, onToggleFavorite, onOpenDetailedListView }) => {
   const [adminOverview, setAdminOverview] = useState<FavoritesAdminUser[]>([]);
 
   useEffect(() => {
@@ -34,7 +35,16 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ favorites, user, o
 
       {(['INVENTORY', 'ANALYTICS'] as const).map((section) => (
         <section key={section} className="space-y-3">
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white">{section === 'INVENTORY' ? 'Inventory Favorites' : 'Analytics Favorites'}</h3>
+          <div className="flex flex-wrap justify-between items-center gap-3">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white">{section === 'INVENTORY' ? 'Inventory Favorites' : 'Analytics Favorites'}</h3>
+            <button
+              onClick={() => onOpenDetailedListView(section)}
+              disabled={groupedFavorites[section].length === 0}
+              className="rounded-xl bg-emerald-600 text-white px-4 py-2 text-sm font-semibold shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Open Detailed List View
+            </button>
+          </div>
           <div className="grid md:grid-cols-2 gap-4">
             {groupedFavorites[section].map((item) => (
               <div key={`${item.dashboardType}-${item.propertyId}`} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
