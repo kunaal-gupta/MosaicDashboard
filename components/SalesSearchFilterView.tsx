@@ -380,7 +380,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                       Loading Market Intelligence
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                      Analyzing sold records…
+                      Analyzing records…
                     </p>
                   </div>
                 </div>
@@ -391,7 +391,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
             <div className="w-full lg:w-[420px] flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10">
                 <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20">
                      <div className="flex justify-between items-center gap-3">
-                        <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Sold Records</h2>
+                        <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Analytics</h2>
                         <span className="text-xs font-medium bg-pink-100 dark:bg-pink-900 text-pink-700 dark:text-pink-300 px-2 py-0.5 rounded-full">{filtered.length} results</span>
                      </div>
                      <button
@@ -455,7 +455,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                         {filtered.length === 0 && (
                             <div className="flex flex-col items-center justify-center py-16 text-slate-400">
                                 <svg className="w-12 h-12 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-                                <p className="text-sm">No sold records found matching your criteria.</p>
+                                <p className="text-sm">No records found matching your criteria.</p>
                             </div>
                         )}
                     </div>

@@ -186,32 +186,6 @@ const StatusPieChart = ({ data }: { data: { label: string; value: number; color:
   );
 };
 
-// --- Animated Bar Chart ---
-const BarChart = ({ data }: { data: { label: string; value: number }[] }) => {
-  const max = Math.max(...data.map(d => d.value));
-  return (
-    <div className="space-y-3 w-full">
-      {data.map((item, index) => (
-        <div key={index} className="flex items-center text-xs group animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
-            <span
-              className=" min-w-[140px] max-w-[180px] text-slate-500 dark:text-slate-400 font-medium pr-3 whitespace-normal leading-tight group-hover:text-emerald-600 transition-colors">
-              {item.label}
-            </span>
-          <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-emerald-500 dark:bg-emerald-400 rounded-full transition-all duration-1000 ease-out group-hover:bg-emerald-600 relative overflow-hidden"
-              style={{ width: `${(item.value / max) * 100}%`, animation: 'widthGrow 1s ease-out forwards' }}
-            >
-                <div className="absolute inset-0 bg-white/20 skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
-            </div>
-          </div>
-          <span className="w-8 text-right font-semibold text-slate-700 dark:text-slate-200 group-hover:scale-110 transition-transform">{item.value}</span>
-        </div>
-      ))}
-    </div>
-  );
-};
-
 // --- Responsive Price Histogram ---
 const PriceHistogram = ({ data }: { data: number[] }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -724,7 +698,7 @@ interface SortConfig {
   direction: 'asc' | 'desc';
 }
 
-    const normalizeGarageType = (g?: string) => {
+const normalizeGarageType = (g?: string) => {
       if (!g) return 'No Garage';
 
       const v = g.toLowerCase();
@@ -1239,6 +1213,7 @@ if (maxPrice !== '') {
 
                     </select>
                 </div>
+
 
                 {/* Home Type */}
                 <div className="space-y-1">
