@@ -235,12 +235,6 @@ const Dashboard: React.FC = () => {
       );
     }, [selectedClusterName]);
 
-    const selectedClusterMembers = useMemo(() => {
-      if (!selectedClusterName) return [];
-
-      return dashboardCommunities.filter((community) => selectedClusterCommunityNames.has(community.name));
-    }, [dashboardCommunities, selectedClusterName, selectedClusterCommunityNames]);
-
     const selectedClusterProperties = useMemo<(InventoryItem | SalesItem)[]>(() => {
       if (!selectedClusterName || selectedClusterCommunityNames.size === 0) return [];
 
@@ -437,68 +431,6 @@ const Dashboard: React.FC = () => {
                 onOpenFilteredList={handleOpenFilteredSalesList}
               />
             )
-          ) : selectedClusterName ? (
-            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
-              <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                      Cluster Detail
-                    </p>
-                    <h2 className="text-2xl font-bold font-serif text-slate-900 dark:text-white">{selectedClusterName}</h2>
-                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                      {selectedClusterMembers.length} communities • {selectedClusterProperties.length} properties combined
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setSelectedClusterName(null)}
-                    className="px-4 py-2 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-400 hover:text-emerald-700 transition"
-                  >
-                    Back to List
-                  </button>
-                </div>
-
-                <div className="px-6 py-4 border-b border-slate-200/70 dark:border-slate-700/70 flex flex-wrap gap-2">
-                  {selectedClusterMembers.map((community) => (
-                    <button
-                      key={community.id}
-                      onClick={() => handleSelectCommunity(community)}
-                      className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                    >
-                      {community.name}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="max-h-[620px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/60">
-                  {selectedClusterProperties.map((property) => (
-                    <div key={property.id} className="px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">{property.community}</p>
-                        <h3 className="text-base font-bold text-slate-900 dark:text-white">{property.address}</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {property.beds ?? '-'} Beds • {property.baths ?? '-'} Baths • {property.size ?? '-'} Sq Ft
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                          {dashboardType === 'INVENTORY' ? 'List Price' : 'Sold Price'}
-                        </p>
-                        <p className="text-xl font-black text-slate-900 dark:text-white">
-                          ${(dashboardType === 'INVENTORY' ? property.listPrice : property.soldPrice)?.toLocaleString?.() ?? '-'}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-
-                  {selectedClusterProperties.length === 0 && (
-                    <div className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
-                      No properties found for this cluster.
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
           ) : selectedCommunity ? (
             dashboardType === 'INVENTORY' ?
                 <InventoryDetail
