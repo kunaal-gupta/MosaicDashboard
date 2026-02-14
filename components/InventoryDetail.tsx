@@ -12,7 +12,7 @@ interface InventoryDetailProps {
 }
 
 // --- Custom Dual Range Slider Component ---
-  const DualRangeSlider = ({ min, max, step = 1, value, onChange, formatLabel }: {
+const DualRangeSlider = ({ min, max, step = 1, value, onChange, formatLabel }: {
   min: number,
   max: number,
   step?: number,
@@ -92,6 +92,99 @@ interface InventoryDetailProps {
           <span>{formatLabel(minVal)}</span>
           <span>{formatLabel(maxVal)}</span>
        </div>
+    </div>
+  );
+};
+
+const MultiSelectDropdown = ({
+  label,
+  placeholder,
+  options,
+  values,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  options: string[];
+  values: string[];
+  onChange: (vals: string[]) => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const toggle = (opt: string) => {
+    onChange(values.includes(opt) ? values.filter((v) => v !== opt) : [...values, opt]);
+  };
+
+  const remove = (opt: string) => {
+    onChange(values.filter((v) => v !== opt));
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{label}</label>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="mt-1 w-full min-h-10 px-3 py-2 flex flex-wrap items-center gap-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
+      >
+        {values.length === 0 && <span className="text-slate-400">{placeholder}</span>}
+
+        {values.map((v) => (
+          <span
+            key={v}
+            className="flex items-center gap-1 bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-white px-2 py-0.5 rounded-full text-xs font-semibold"
+          >
+            {v}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                remove(v);
+              }}
+              className="hover:text-emerald-500"
+            >
+              ×
+            </button>
+          </span>
+        ))}
+
+        <span className="ml-auto flex-shrink-0 text-slate-400">
+          <svg className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </span>
+      </button>
+
+      {open && (
+        <div className="absolute z-50 mt-2 w-full max-h-56 overflow-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl">
+          {options.map((opt) => (
+            <label
+              key={opt}
+              className="flex items-center gap-3 px-4 py-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <input
+                type="checkbox"
+                checked={values.includes(opt)}
+                onChange={() => toggle(opt)}
+                className="accent-emerald-500"
+              />
+              <span className="truncate">{opt}</span>
+            </label>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -723,9 +816,9 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
     // State for Filters
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [typeFilter, setTypeFilter] = useState('All');
-  const [garageFilter, setGarageFilter] = useState('All'); // Added Garage Filter
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [typeFilter, setTypeFilter] = useState<string[]>([]);
+  const [garageFilter, setGarageFilter] = useState<string[]>([]);
   const [sqftRange, setSqftRange] = useState<[number, number]>([450, 4000]); // Added Sqft Slider Range
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -734,6 +827,21 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
   // State for Sorting
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
+
+  const statusOptions = useMemo(
+    () => [...new Set(inventoryData.map((item) => item.status).filter(Boolean))],
+    [inventoryData]
+  );
+
+  const homeTypeOptions = useMemo(
+    () => [...new Set(inventoryData.map((item) => item.buildingType).filter(Boolean))],
+    [inventoryData]
+  );
+
+  const garageTypeOptions = useMemo(
+    () => [...new Set(inventoryData.map((item) => normalizeGarageType(item.garageType)))],
+    [inventoryData]
+  );
 
   // --- Filtering & Sorting Logic ---
   const filteredInventory = useMemo(() => {
@@ -750,63 +858,19 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     }
 
     // 2. Status Filter
-    if (statusFilter !== 'All') {
-        result = result.filter(item => item.status === statusFilter);
+    if (statusFilter.length) {
+        result = result.filter(item => statusFilter.includes(item.status));
     }
 
     // 3. Type Filter
-    if (typeFilter !== 'All') {
-        result = result.filter(item => item.buildingType.includes(typeFilter));
+    if (typeFilter.length) {
+        result = result.filter(item => typeFilter.includes(item.buildingType));
     }
 
     // 4. Garage Filter
-    const normalizeGarageType = (raw?: string | null): 'single' | 'double' | 'none' => {
-      if (!raw) return 'none';
-
-      const g = raw.toLowerCase();
-
-      if (
-        g.includes('no garage') ||
-        g.includes('none') ||
-        g.includes('surface')
-      ) {
-        return 'none';
-      }
-
-      if (
-        g.includes('double')
-      ) {
-        return 'double';
-      }
-
-      if (
-        g.includes('single')
-      ) {
-        return 'single';
-      }
-
-      return 'none';
-    };
-
-    if (garageFilter !== 'All') {
-  result = result.filter(item => {
-    const normalized = normalizeGarageType(item.garageType);
-
-    switch (garageFilter) {
-      case 'Single':
-        return normalized === 'single';
-
-      case 'Double':
-        return normalized === 'double';
-
-      case 'No Garage':
-        return normalized === 'none';
-
-      default:
-        return true;
+    if (garageFilter.length) {
+      result = result.filter(item => garageFilter.includes(normalizeGarageType(item.garageType)));
     }
-  });
-}
     // 5. Sqft Range Filter
     result = result.filter(item => item.size >= sqftRange[0] && item.size <= sqftRange[1]);
 
@@ -1200,51 +1264,32 @@ if (maxPrice !== '') {
                 </div>
 
                 {/* Status */}
-                <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Status</label>
-                    <select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
-                    >
-                        <option value="All">All Statuses</option>
-                        <option value="Active">Active</option>
-                        <option value="Pending">Pending</option>
-
-                    </select>
-                </div>
+                <MultiSelectDropdown
+                  label="Status"
+                  placeholder="All Statuses"
+                  options={statusOptions}
+                  values={statusFilter}
+                  onChange={setStatusFilter}
+                />
 
 
                 {/* Home Type */}
-                <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Home Type</label>
-                    <select
-                        value={typeFilter}
-                        onChange={(e) => setTypeFilter(e.target.value)}
-                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
-                    >
-                        <option value="All">All Types</option>
-                        <option value="Single Family">Single Family</option>
-                        <option value="Duplex">Duplex</option>
-                        <option value="Townhouse">Townhouse</option>
-                        <option value="Condo">Condo</option>
-                    </select>
-                </div>
+                <MultiSelectDropdown
+                  label="Home Type"
+                  placeholder="All Types"
+                  options={homeTypeOptions}
+                  values={typeFilter}
+                  onChange={setTypeFilter}
+                />
 
                 {/* Garage Type Filter */}
-                <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Garage Type</label>
-                    <select
-                        value={garageFilter}
-                        onChange={(e) => setGarageFilter(e.target.value)}
-                        className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
-                    >
-                        <option value="All">All Garage Types</option>
-                        <option value="Double">Double Garage</option>
-                        <option value="Single">Single Garage</option>
-                        <option value="No Garage">No Garage</option>
-                    </select>
-                </div>
+                <MultiSelectDropdown
+                  label="Garage Type"
+                  placeholder="All Garage Types"
+                  options={garageTypeOptions}
+                  values={garageFilter}
+                  onChange={setGarageFilter}
+                />
 
                 {/* Sq Ft Range Slider */}
                 <div className="space-y-1 md:col-span-2 lg:col-span-1">
