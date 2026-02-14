@@ -8,6 +8,7 @@ import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
 import { fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
+import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 
 interface AdminPanelProps {
   user: User;
@@ -2057,6 +2058,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     // Initial Data
     const [partners, setPartners] = useState<Partner[]>([]);
     const [reportDownloadLogs, setReportDownloadLogs] = useState<Record<string, any>[]>([]);
+    const [favoritesByUsers, setFavoritesByUsers] = useState<FavoritesAdminUser[]>([]);
 
     // Modal States
     const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -2393,10 +2395,20 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
     };
 
+    const loadFavoritesByUsers = async () => {
+        try {
+            const data = await fetchFavoritesAdminOverview();
+            setFavoritesByUsers(Array.isArray(data) ? data : []);
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to load user favorites', 'error');
+        }
+    };
+
     useEffect(() => {
         if (!isSuperAdmin) return;
         loadAgencies();
         loadReportDownloadLogs();
+        loadFavoritesByUsers();
     }, [isSuperAdmin]);
 
     const isPropertiesTable = (tableId: string) => tableId.startsWith('properties');
@@ -2849,20 +2861,54 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
                 <div className="flex-1 overflow-y-auto p-8 min-h-0 custom-scrollbar">
                     {activeTab === 'DASHBOARD' && (
-                        <div className="flex flex-col items-center justify-center h-full text-center space-y-4 animate-fade-in">
-                             <div className="w-24 h-24 bg-white dark:bg-slate-900 rounded-3xl shadow-xl flex items-center justify-center text-emerald-500 mb-4 animate-scale-in border border-slate-100 dark:border-slate-800">
-                                <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                        <div className="space-y-6 animate-fade-in">
+                             <div className="flex flex-col items-center justify-center text-center space-y-4">
+                                 <div className="w-24 h-24 bg-white dark:bg-slate-900 rounded-3xl shadow-xl flex items-center justify-center text-emerald-500 mb-2 animate-scale-in border border-slate-100 dark:border-slate-800">
+                                    <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                                 </div>
+                                 <h2 className="text-3xl font-bold font-serif text-slate-900 dark:text-white">Dashboard Overview</h2>
+                                 <p className="text-slate-500 max-w-lg mx-auto">
+                                    {isSuperAdmin
+                                        ? "Welcome to the enhanced configuration suite. Select a module from the left to customize your white-labeled environment."
+                                        : "Manage your profile and account settings."}
+                                 </p>
+                                 {isSuperAdmin ? (
+                                     <button onClick={() => setActiveTab('BRANDING')} className="mt-2 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">Customize Visuals</button>
+                                 ) : (
+                                     <button onClick={() => setActiveTab('MY_SETTINGS')} className="mt-2 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">My Settings</button>
+                                 )}
                              </div>
-                             <h2 className="text-3xl font-bold font-serif text-slate-900 dark:text-white">Dashboard Overview</h2>
-                             <p className="text-slate-500 max-w-lg mx-auto">
-                                {isSuperAdmin
-                                    ? "Welcome to the enhanced configuration suite. Select a module from the left to customize your white-labeled environment."
-                                    : "Manage your profile and account settings."}
-                             </p>
-                             {isSuperAdmin ? (
-                                 <button onClick={() => setActiveTab('BRANDING')} className="mt-4 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">Customize Visuals</button>
-                             ) : (
-                                 <button onClick={() => setActiveTab('MY_SETTINGS')} className="mt-4 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">My Settings</button>
+
+                             {isSuperAdmin && (
+                                <div className="max-w-5xl mx-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
+                                    <div className="flex items-center justify-between mb-4">
+                                        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Users & Their Favorite Properties</h3>
+                                        <span className="text-xs font-semibold px-2 py-1 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">{favoritesByUsers.length} users</span>
+                                    </div>
+                                    <div className="space-y-3 max-h-[420px] overflow-auto pr-1 custom-scrollbar">
+                                        {favoritesByUsers.map((entry) => (
+                                            <div key={entry.userId} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                                                <div className="flex items-start justify-between gap-4">
+                                                    <div>
+                                                        <p className="font-bold text-slate-900 dark:text-white">{entry.userName}</p>
+                                                        <p className="text-xs text-slate-500 dark:text-slate-400">{entry.userEmail} • {entry.userRole}</p>
+                                                    </div>
+                                                    <span className="text-sm font-semibold text-emerald-600">{entry.favorites.length} favorites</span>
+                                                </div>
+                                                <ul className="mt-2 text-sm text-slate-700 dark:text-slate-300 space-y-1">
+                                                    {entry.favorites.map((fav) => (
+                                                        <li key={`${entry.userId}-${fav.dashboardType}-${fav.propertyId}`}>
+                                                            {fav.address} ({fav.community}) • {fav.dashboardType}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        ))}
+                                        {favoritesByUsers.length === 0 && (
+                                            <p className="text-sm text-slate-500 dark:text-slate-400">No favorite properties found yet.</p>
+                                        )}
+                                    </div>
+                                </div>
                              )}
                         </div>
                     )}

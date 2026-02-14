@@ -427,7 +427,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                                             title="Add to favorites"
                                         >
                                             <Heart
-                                                className={`w-4 h-4 ${favoriteKeySet?.has(`ANALYTICS:${item.id}`) ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`}
+                                                className={`w-4 h-4 text-rose-500 ${favoriteKeySet?.has(`ANALYTICS:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`}
                                             />
                                         </button>
                                         <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border bg-slate-900 text-white border-slate-800">
