@@ -149,6 +149,31 @@ const initDb = async () => {
       );
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.report_download_logs
+      (
+          log_id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          downloaded_at   TIMESTAMP NOT NULL DEFAULT now(),
+          downloaded_by   TEXT NOT NULL REFERENCES public.users(userid) ON DELETE CASCADE,
+          report_type     TEXT NOT NULL,
+          file_name       TEXT NOT NULL,
+          community       TEXT,
+          property_count  INT NOT NULL DEFAULT 0,
+          property_ids    TEXT[] NOT NULL DEFAULT '{}',
+          details         JSONB NOT NULL DEFAULT '{}'::jsonb
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_report_download_logs_downloaded_at
+      ON public.report_download_logs(downloaded_at DESC);
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_report_download_logs_downloaded_by
+      ON public.report_download_logs(downloaded_by);
+    `);
+
 
   } finally {
     client.release();
