@@ -142,7 +142,7 @@ const IconDoor = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void }> = ({ onSelectCommunity }) => {
+export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void; onOpenFilteredList?: (properties: SalesItem[]) => void }> = ({ onSelectCommunity, onOpenFilteredList }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -402,9 +402,18 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
 
             <div className="w-full lg:w-[420px] flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10">
-                <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900 sticky top-0 z-20">
-                     <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Sold Records</h2>
-                     <span className="text-xs font-medium bg-pink-100 dark:bg-pink-900 text-pink-700 dark:text-pink-300 px-2 py-0.5 rounded-full">{filtered.length} results</span>
+                <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20">
+                     <div className="flex justify-between items-center gap-3">
+                        <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Sold Records</h2>
+                        <span className="text-xs font-medium bg-pink-100 dark:bg-pink-900 text-pink-700 dark:text-pink-300 px-2 py-0.5 rounded-full">{filtered.length} results</span>
+                     </div>
+                     <button
+                        onClick={() => onOpenFilteredList?.(filtered as SalesItem[])}
+                        disabled={filtered.length === 0}
+                        className="mt-3 w-full rounded-xl bg-pink-600 text-white px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-50"
+                     >
+                        Open Detailed List View
+                     </button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto custom-scrollbar p-4 bg-slate-50 dark:bg-slate-900/50">
