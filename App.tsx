@@ -469,10 +469,14 @@ const Dashboard: React.FC = () => {
                     community={selectedCommunity}
                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
                     inventoryData={detailInventoryData}
-                    initialExpandedPropertyId={selectedPropertyId} /> :
+                    initialExpandedPropertyId={selectedPropertyId}
+                    favoriteKeySet={favoriteKeySet}
+                    onToggleFavorite={toggleFavorite} /> :
                 <SalesDetail community={selectedCommunity}
                      onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
-                     salesData={detailSalesData} />
+                     salesData={detailSalesData}
+                     favoriteKeySet={favoriteKeySet}
+                     onToggleFavorite={toggleFavorite} />
           ) : (
             <>
               {/* Specialized Hero Content */}
