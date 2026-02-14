@@ -261,11 +261,46 @@ const Dashboard: React.FC = () => {
       return selectedClusterName ? selectedClusterProperties as InventoryItem[] : (inventoryData[selectedCommunity.name] || []);
     }, [selectedCommunity, selectedClusterName, selectedClusterProperties, inventoryData, searchDetailInventoryData]);
 
-    const detailSalesData = useMemo(() => {
+  const detailSalesData = useMemo(() => {
       if (!selectedCommunity) return [];
       if (searchDetailSalesData) return searchDetailSalesData;
       return selectedClusterName ? selectedClusterProperties as SalesItem[] : (analyticsData[selectedCommunity.name] || []);
-    }, [selectedCommunity, selectedClusterName, selectedClusterProperties, analyticsData, searchDetailSalesData]);
+  }, [selectedCommunity, selectedClusterName, selectedClusterProperties, analyticsData, searchDetailSalesData]);
+
+  const inventoryById = useMemo(() => {
+    const map = new Map<string, InventoryItem>();
+    Object.values(inventoryData).flat().forEach((item) => map.set(item.id, item));
+    return map;
+  }, [inventoryData]);
+
+  const analyticsById = useMemo(() => {
+    const map = new Map<string, SalesItem>();
+    Object.values(analyticsData).flat().forEach((item) => map.set(item.id, item));
+    return map;
+  }, [analyticsData]);
+
+  const handleOpenFavoriteDetailedList = (targetDashboardType: 'INVENTORY' | 'ANALYTICS') => {
+    const scopedFavorites = favorites.filter((item) => item.dashboardType === targetDashboardType);
+
+    if (targetDashboardType === 'INVENTORY') {
+      const properties = scopedFavorites
+        .map((item) => inventoryById.get(item.propertyId))
+        .filter((item): item is InventoryItem => Boolean(item));
+
+      setDashboardType('INVENTORY');
+      setNavigationMode('SEARCH');
+      handleOpenFilteredInventoryList(properties);
+      return;
+    }
+
+    const properties = scopedFavorites
+      .map((item) => analyticsById.get(item.propertyId))
+      .filter((item): item is SalesItem => Boolean(item));
+
+    setDashboardType('ANALYTICS');
+    setNavigationMode('SEARCH');
+    handleOpenFilteredSalesList(properties);
+  };
 
     const handleSelectCluster = (clusterName: string) => {
       const clusterCommunityNames = new Set(
@@ -445,7 +480,12 @@ const Dashboard: React.FC = () => {
         />
         <main className="flex-grow w-full relative">
           {navigationMode === 'FAVORITES' ? (
-            <FavoritesView favorites={favorites} user={currentUser} onToggleFavorite={toggleFavorite} />
+            <FavoritesView
+              favorites={favorites}
+              user={currentUser}
+              onToggleFavorite={toggleFavorite}
+              onOpenDetailedListView={handleOpenFavoriteDetailedList}
+            />
           ) : viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             dashboardType === 'INVENTORY' ? (
               <SearchFilterView
