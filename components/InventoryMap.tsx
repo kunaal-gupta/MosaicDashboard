@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { GoogleMap, InfoWindowF, MarkerF, useJsApiLoader } from '@react-google-maps/api';
+import { GoogleMap, InfoWindowF, MarkerF } from '@react-google-maps/api';
+import { useGoogleMapsLoader } from './useGoogleMapsLoader';
 import { Community } from '../types';
 
 interface InventoryMapProps {
@@ -12,10 +13,7 @@ const mapContainerStyle = { width: '100%', height: '100%' };
 
 export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, communities }) => {
   const [hoveredCommunityId, setHoveredCommunityId] = useState<string | null>(null);
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script-inventory',
-    googleMapsApiKey: (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY || ''
-  });
+  const { isLoaded } = useGoogleMapsLoader();
 
   const activeCommunities = useMemo(
     () => communities.filter((community) => (community.inventoryCount || 0) > 0),

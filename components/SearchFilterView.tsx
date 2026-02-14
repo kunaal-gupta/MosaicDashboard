@@ -4,7 +4,8 @@ import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import { InventoryItem, Community } from '../types';
 import { useInventoryData } from "../components/api/useData";
 import {BedDouble, Bath, Ruler, Layers} from 'lucide-react';
-import { DrawingManager, GoogleMap, MarkerF, useJsApiLoader } from '@react-google-maps/api';
+import { DrawingManager, GoogleMap, MarkerF } from '@react-google-maps/api';
+import { useGoogleMapsLoader } from './useGoogleMapsLoader';
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
@@ -315,11 +316,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [garageFilter, setGarageFilter] = useState<string>('Any');
   const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
   const { inventoryData } = useInventoryData();
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script-inventory-search',
-    googleMapsApiKey: (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY || '',
-    libraries: ['drawing'] as any
-  });
+  const { isLoaded } = useGoogleMapsLoader();
 
   const [isLoading, setIsLoading] = useState(true);
 

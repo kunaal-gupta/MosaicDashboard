@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { GoogleMap, InfoWindowF, MarkerF, useJsApiLoader } from '@react-google-maps/api';
+import { GoogleMap, InfoWindowF, MarkerF } from '@react-google-maps/api';
+import { useGoogleMapsLoader } from './useGoogleMapsLoader';
 import { Community } from '../types';
 
 interface SalesMapProps {
@@ -12,10 +13,7 @@ const mapContainerStyle = { width: '100%', height: '100%' };
 
 export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity, communities }) => {
   const [hoveredCommunityId, setHoveredCommunityId] = useState<string | null>(null);
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script-sales',
-    googleMapsApiKey: (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY || ''
-  });
+  const { isLoaded } = useGoogleMapsLoader();
 
   const soldCommunities = useMemo(
     () => communities.filter((community) => (community.soldCount || 0) > 0),

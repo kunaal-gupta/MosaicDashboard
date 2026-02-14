@@ -3,7 +3,8 @@ import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
 import {Bath, BedDouble, Ruler} from "lucide-react";
 import { useInventoryData } from "../components/api/useData";
-import { DrawingManager, GoogleMap, MarkerF, useJsApiLoader } from '@react-google-maps/api';
+import { DrawingManager, GoogleMap, MarkerF } from '@react-google-maps/api';
+import { useGoogleMapsLoader } from './useGoogleMapsLoader';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -157,11 +158,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
     const { analyticsData } = useInventoryData();
     const [isLoading, setIsLoading] = useState(true);
-    const { isLoaded } = useJsApiLoader({
-      id: 'google-map-script-sales-search',
-      googleMapsApiKey: (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY || '',
-      libraries: ['drawing'] as any
-    });
+    const { isLoaded } = useGoogleMapsLoader();
 
     const allSales: ExtendedSalesItem[] = useMemo(() => {
     const items: ExtendedSalesItem[] = [];
