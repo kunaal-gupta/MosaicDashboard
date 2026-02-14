@@ -7,6 +7,7 @@ import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
 import { fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { fetchReportDownloads } from './api/reportDownloads';
 
 interface AdminPanelProps {
   user: User;
@@ -179,6 +180,20 @@ const TRANSACTION_TABLE_FIELDS: DataField[] = [
     { key: 'soldPrice', label: 'Sold Price', type: 'number' },
     { key: 'soldDate', label: 'Sold Date', type: 'date' },
     { key: 'updatedOn', label: 'Updated On', readOnly: true },
+];
+
+
+const REPORT_DOWNLOAD_LOG_FIELDS: DataField[] = [
+    { key: 'downloadedAt', label: 'Downloaded At', readOnly: true },
+    { key: 'userName', label: 'User', readOnly: true },
+    { key: 'userEmail', label: 'Email', readOnly: true },
+    { key: 'userRole', label: 'Role', readOnly: true },
+    { key: 'reportType', label: 'Report Type', readOnly: true },
+    { key: 'community', label: 'Community', readOnly: true },
+    { key: 'fileName', label: 'File Name', readOnly: true },
+    { key: 'propertyCount', label: 'Properties', readOnly: true },
+    { key: 'propertyIds', label: 'Property IDs', readOnly: true },
+    { key: 'details', label: 'Details', readOnly: true }
 ];
 
 // --- Shared Components ---
@@ -2041,6 +2056,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
     // Initial Data
     const [partners, setPartners] = useState<Partner[]>([]);
+    const [reportDownloadLogs, setReportDownloadLogs] = useState<Record<string, any>[]>([]);
 
     // Modal States
     const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -2255,8 +2271,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             fields: TRANSACTION_TABLE_FIELDS,
             rows: transactions,
             allowBulkUpload: true
+        },
+        {
+            id: 'report-download-logs',
+            name: 'PDF Download Logs',
+            description: 'Tracks which user downloaded which report, time, and filter/property details.',
+            fields: REPORT_DOWNLOAD_LOG_FIELDS,
+            rows: reportDownloadLogs,
+            allowBulkUpload: false
         }
-    ]), [partners, propertyAnalyticsRows, propertyInventoryRows, transactions, users]);
+    ]), [partners, propertyAnalyticsRows, propertyInventoryRows, reportDownloadLogs, transactions, users]);
 
     const normalizeUserRole = (value: string | undefined): User['role'] => {
         if (value === 'SuperAdmin' || value === 'Builder/Client' || value === 'Agent') {
@@ -2344,9 +2368,35 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
     };
 
+
+    const loadReportDownloadLogs = async () => {
+        try {
+            const data = await fetchReportDownloads();
+            const normalized = Array.isArray(data)
+                ? data.map((item: any) => ({
+                    id: item.log_id,
+                    downloadedAt: item.downloaded_at ? new Date(item.downloaded_at).toLocaleString() : '—',
+                    userName: item.user_name ?? 'Unknown',
+                    userEmail: item.user_email ?? '—',
+                    userRole: item.user_role ?? '—',
+                    reportType: item.report_type ?? '—',
+                    community: item.community ?? '—',
+                    fileName: item.file_name ?? '—',
+                    propertyCount: item.property_count ?? 0,
+                    propertyIds: Array.isArray(item.property_ids) ? item.property_ids.join(', ') : '—',
+                    details: item.details ? JSON.stringify(item.details) : '{}'
+                }))
+                : [];
+            setReportDownloadLogs(normalized);
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to load report download logs', 'error');
+        }
+    };
+
     useEffect(() => {
         if (!isSuperAdmin) return;
         loadAgencies();
+        loadReportDownloadLogs();
     }, [isSuperAdmin]);
 
     const isPropertiesTable = (tableId: string) => tableId.startsWith('properties');
@@ -2389,6 +2439,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     };
 
     const handleDataCreate = async (tableId: string, row: Record<string, any>) => {
+        if (tableId === 'report-download-logs') {
+            throw new Error('PDF download logs are read-only.');
+        }
+
         if (tableId === 'users') {
             const payload: User = {
                 id: row.id ?? '',
@@ -2460,6 +2514,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     };
 
     const handleDataUpdate = async (tableId: string, row: Record<string, any>) => {
+        if (tableId === 'report-download-logs') {
+            throw new Error('PDF download logs are read-only.');
+        }
+
         if (tableId === 'users') {
             const existing = users.find(u => u.id === row.id);
             if (!existing) throw new Error('User not found');
@@ -2520,6 +2578,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     };
 
     const handleDataDelete = async (tableId: string, row: Record<string, any>) => {
+        if (tableId === 'report-download-logs') {
+            throw new Error('PDF download logs are read-only.');
+        }
+
         if (tableId === 'users') {
             if (!row.id) throw new Error('Missing user id');
             await deleteUser(row.id);
@@ -2571,6 +2633,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     };
 
     const handleBulkUpload = async (tableId: string, rows: Record<string, any>[]) => {
+        if (tableId === 'report-download-logs') {
+            throw new Error('PDF download logs are read-only.');
+        }
+
         let added = 0;
         let skipped = 0;
 

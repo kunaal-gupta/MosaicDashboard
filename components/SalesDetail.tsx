@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Community, SalesItem } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { trackReportDownload } from "./api/reportDownloads";
 import radarLogo from '../assets/Radar.png';
 
 interface SalesDetailProps {
@@ -1160,7 +1161,34 @@ const handleDownloadPDF = async () => {
     /* =========================
        SAVE
     ========================= */
-    doc.save(`RADARR_Market_Report_${community.name.replace(/\s+/g, '_')}.pdf`);
+    const fileName = `RADARR_Market_Report_${community.name.replace(/\s+/g, '_')}.pdf`;
+    doc.save(fileName);
+
+    trackReportDownload({
+      reportType: 'sales',
+      fileName,
+      community: community.name,
+      propertyCount: filteredSales.length,
+      propertyIds: filteredSales.map(item => item.id),
+      filters: {
+        searchTerm,
+        statusFilter,
+        propertyTypeFilter,
+        garageTypeFilter,
+        priceRange,
+        domRange,
+        bedRange,
+        bathRange,
+        areaRange,
+        dateRange,
+        minBeds
+      },
+      metadata: {
+        generatedAt: new Date().toISOString()
+      }
+    }).catch(() => {
+      // Don't block user downloads when activity logging fails.
+    });
   } finally {
     setIsGeneratingPdf(false);
   }

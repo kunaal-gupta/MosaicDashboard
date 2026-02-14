@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Community, InventoryItem } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { trackReportDownload } from "./api/reportDownloads";
 
 interface InventoryDetailProps {
   community: Community;
@@ -1172,7 +1173,30 @@ if (maxPrice !== '') {
           }
         });
 
-        doc.save(`${community.name}_Inventory_Report.pdf`);
+        const fileName = `${community.name}_Inventory_Report.pdf`;
+        doc.save(fileName);
+
+        trackReportDownload({
+          reportType: 'inventory',
+          fileName,
+          community: community.name,
+          propertyCount: filteredInventory.length,
+          propertyIds: filteredInventory.map(item => item.id),
+          filters: {
+            searchTerm,
+            statusFilter,
+            typeFilter,
+            garageFilter,
+            sqftRange,
+            minPrice,
+            maxPrice
+          },
+          metadata: {
+            generatedAt: new Date().toISOString()
+          }
+        }).catch(() => {
+          // Don't block user downloads when activity logging fails.
+        });
     } catch (error) {
         console.error("PDF Generation failed:", error);
         alert("Failed to generate PDF. Please try again.");

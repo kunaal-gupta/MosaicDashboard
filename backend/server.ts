@@ -12,6 +12,7 @@ import userRoutes from './routes/usersRoutes.js';
 import propertiesRoutes from './routes/propertiesRoutes.js';
 import transactionsRoutes from './routes/transactionsRoutes.js';
 import adminDataRoutes from './routes/adminDataRoutes.js';
+import reportDownloadRoutes from './routes/reportDownloadRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
 
 const startServer = async () => {
@@ -55,6 +56,7 @@ const startServer = async () => {
     app.use('/api/properties', propertiesRoutes);
     app.use('/api/transactions', transactionsRoutes);
     app.use('/api/admin-data', adminDataRoutes);
+    app.use('/api/report-downloads', reportDownloadRoutes);
 
 
     const PORT = Number(process.env.PORT || 3001);
