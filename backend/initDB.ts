@@ -165,6 +165,23 @@ const initDb = async () => {
     `);
 
     await client.query(`
+      CREATE TABLE IF NOT EXISTS public.user_favorites
+      (
+          favorite_id      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id          TEXT NOT NULL REFERENCES public.users(userid) ON DELETE CASCADE,
+          property_id      TEXT NOT NULL REFERENCES public.properties(property_id) ON DELETE CASCADE,
+          dashboard_type   TEXT NOT NULL CHECK (dashboard_type IN ('INVENTORY', 'ANALYTICS')),
+          created_at       TIMESTAMP NOT NULL DEFAULT now(),
+          UNIQUE (user_id, property_id, dashboard_type)
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_user_favorites_user_id
+      ON public.user_favorites(user_id);
+    `);
+
+    await client.query(`
       CREATE INDEX IF NOT EXISTS idx_report_download_logs_downloaded_at
       ON public.report_download_logs(downloaded_at DESC);
     `);
