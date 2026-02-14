@@ -12,7 +12,52 @@ const MAP_STYLES = `
   .leaflet-pane { z-index: 10; }
   .leaflet-top, .leaflet-bottom { z-index: 50; }
   .custom-sales-marker { background: transparent; border: none; }
+  .sales-cluster-marker {
+    background: radial-gradient(circle at 35% 25%, #fda4af 0%, #e11d48 50%, #be123c 100%);
+    color: #ffffff;
+    border-radius: 999px;
+    border: 3px solid rgba(255,255,255,0.95);
+    box-shadow: 0 12px 28px rgba(225, 29, 72, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    transform-origin: center;
+    transition: transform 0.25s ease;
+  }
+  .sales-cluster-marker:hover { transform: scale(1.08); }
 `;
+
+const getSalesTone = (soldCount: number) => {
+  if (soldCount >= 35) {
+    return {
+      markerBg: 'linear-gradient(145deg,#be123c,#9f1239)',
+      badgeBg: '#ffe4e6',
+      badgeText: '#9f1239',
+      shadow: '0 14px 34px rgba(159,18,57,0.45)',
+      size: 56
+    };
+  }
+
+  if (soldCount >= 18) {
+    return {
+      markerBg: 'linear-gradient(145deg,#e11d48,#be123c)',
+      badgeBg: '#fff1f2',
+      badgeText: '#be123c',
+      shadow: '0 12px 30px rgba(225,29,72,0.4)',
+      size: 50
+    };
+  }
+
+  return {
+    markerBg: 'linear-gradient(145deg,#fb7185,#e11d48)',
+    badgeBg: '#fff7ed',
+    badgeText: '#be123c',
+    shadow: '0 10px 24px rgba(244,63,94,0.35)',
+    size: 44
+  };
+};
 
 export const SalesMap: React.FC<SalesMapProps> = ({
   onSelectCommunity,
@@ -20,7 +65,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
-  const markersRef = useRef<any[]>([]);
+  const markerClusterRef = useRef<any>(null);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
@@ -46,29 +91,51 @@ export const SalesMap: React.FC<SalesMapProps> = ({
   useEffect(() => {
     if (!mapInstanceRef.current) return;
 
-    markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current = [];
+    if (markerClusterRef.current) {
+      markerClusterRef.current.clearLayers();
+      markerClusterRef.current.remove();
+    }
+
+    const markerCluster = L.markerClusterGroup({
+      showCoverageOnHover: false,
+      maxClusterRadius: 60,
+      spiderfyOnMaxZoom: true,
+      animate: true,
+      animateAddingMarkers: true,
+      iconCreateFunction: (cluster: any) => {
+        const count = cluster.getChildCount();
+        const size = count > 100 ? 60 : count > 35 ? 54 : 48;
+
+        return L.divIcon({
+          html: `<div class="sales-cluster-marker" style="width:${size}px;height:${size}px;font-size:${count > 99 ? 14 : 15}px;">${count}</div>`,
+          className: 'custom-sales-marker',
+          iconSize: [size, size]
+        });
+      }
+    });
 
     communities.forEach((community) => {
       if (!community.soldCount) return;
 
+      const tone = getSalesTone(community.soldCount);
+
       const icon = L.divIcon({
         className: 'custom-sales-marker',
         html: `
-          <div class="relative group cursor-pointer">
-            <div class="relative w-12 h-12 rounded-2xl bg-pink-600 text-white flex items-center justify-center shadow-[0_10px_24px_rgba(219,39,119,0.45)] border-[3px] border-white transition-transform duration-200 group-hover:scale-110 group-hover:-translate-y-1">
+          <div class="relative group cursor-pointer" style="width:${tone.size}px;height:${tone.size}px;">
+            <div class="relative rounded-[18px] text-white flex items-center justify-center border-[3px] border-white transition-transform duration-200 group-hover:scale-110 group-hover:-translate-y-1" style="width:${tone.size}px;height:${tone.size}px;background:${tone.markerBg};box-shadow:${tone.shadow};">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
                 <path d="M12 3.172 4 10.222V21h6v-6h4v6h6V10.222l-8-7.05ZM11 19v-6h2v6h-2Z" />
               </svg>
-              <span class="absolute -right-2 -top-2 min-w-[20px] h-5 px-1 rounded-full bg-white text-pink-700 text-[10px] font-black leading-5 text-center border border-pink-100">${community.soldCount}</span>
+              <span class="absolute -right-2 -top-2 min-w-[22px] h-6 px-1 rounded-full text-[10px] font-black leading-6 text-center border" style="background:${tone.badgeBg};color:${tone.badgeText};border-color:rgba(253,164,175,0.9);">${community.soldCount}</span>
             </div>
           </div>
         `,
-        iconSize: [48, 48],
-        iconAnchor: [24, 48]
+        iconSize: [tone.size, tone.size],
+        iconAnchor: [tone.size / 2, tone.size]
       });
 
-      const marker = L.marker([community.lat, community.lng], { icon }).addTo(mapInstanceRef.current);
+      const marker = L.marker([community.lat, community.lng], { icon });
 
       marker.bindTooltip(
         `
@@ -92,14 +159,23 @@ export const SalesMap: React.FC<SalesMapProps> = ({
       );
 
       marker.on('click', () => onSelectCommunity(community));
-      markersRef.current.push(marker);
+      markerCluster.addLayer(marker);
     });
+
+    markerClusterRef.current = markerCluster;
+    mapInstanceRef.current.addLayer(markerCluster);
   }, [communities]);
 
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden rounded-[2rem]">
       <style>{MAP_STYLES}</style>
       <div ref={mapContainerRef} className="absolute inset-0 z-0" />
+      <div className="absolute bottom-6 left-6 z-[1000]">
+        <div className="bg-white/90 backdrop-blur-md shadow-lg shadow-slate-200/50 rounded-full border border-white/50 px-5 py-3 flex items-center gap-3">
+          <div className="w-5 h-5 rounded-md bg-rose-600 text-white flex items-center justify-center shadow-sm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3"><path d="M12 3.172 4 10.222V21h6v-6h4v6h6V10.222l-8-7.05ZM11 19v-6h2v6h-2Z" /></svg></div>
+          <span className="text-[10px] font-bold text-slate-700 uppercase tracking-widest">Sales clusters auto-expand as you zoom in</span>
+        </div>
+      </div>
     </div>
   );
 };
