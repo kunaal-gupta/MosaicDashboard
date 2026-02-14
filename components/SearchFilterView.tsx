@@ -9,6 +9,7 @@ declare const L: any;
 interface SearchFilterViewProps {
   isDarkMode: boolean;
   onSelectCommunity?: (community: Community, propertyId?: string) => void;
+  onOpenFilteredList?: (properties: InventoryItem[]) => void;
 }
 
 // Extension to InventoryItem to include location for map placement
@@ -293,7 +294,7 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity }) => {
+export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
   const drawnItemsRef = useRef<any>(null);
@@ -650,9 +651,18 @@ useEffect(() => {
 
         <div className="w-full lg:w-[420px] flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10">
             {/* Header */}
-            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900 sticky top-0 z-20">
-                 <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Properties Found</h2>
-                 <span className="text-xs font-medium bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">{filteredInventory.length} results</span>
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20">
+                 <div className="flex justify-between items-center gap-3">
+                    <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Properties Found</h2>
+                    <span className="text-xs font-medium bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">{filteredInventory.length} results</span>
+                 </div>
+                 <button
+                    onClick={() => onOpenFilteredList?.(filteredInventory)}
+                    disabled={filteredInventory.length === 0}
+                    className="mt-3 w-full rounded-xl bg-emerald-600 text-white px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                 >
+                    Open Detailed List View
+                 </button>
             </div>
 
             {/* List */}

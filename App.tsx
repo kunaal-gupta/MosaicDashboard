@@ -32,6 +32,8 @@ const Dashboard: React.FC = () => {
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedClusterName, setSelectedClusterName] = useState<string | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
+  const [searchDetailInventoryData, setSearchDetailInventoryData] = useState<InventoryItem[] | null>(null);
+  const [searchDetailSalesData, setSearchDetailSalesData] = useState<SalesItem[] | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
   // console.log('Inventory Data:', inventoryData);
@@ -149,6 +151,8 @@ const Dashboard: React.FC = () => {
   const handleSearchByCommunity = () => {
     setSelectedCommunity(null);
     setSelectedClusterName(null);
+    setSearchDetailInventoryData(null);
+    setSearchDetailSalesData(null);
     setViewMode(ViewMode.LIST);
 
     requestAnimationFrame(() => {
@@ -159,6 +163,8 @@ const Dashboard: React.FC = () => {
   const handleSearchByProperty = () => {
     setSelectedCommunity(null);
     setSelectedClusterName(null);
+    setSearchDetailInventoryData(null);
+    setSearchDetailSalesData(null);
     setViewMode(ViewMode.SEARCH);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -251,13 +257,15 @@ const Dashboard: React.FC = () => {
 
     const detailInventoryData = useMemo(() => {
       if (!selectedCommunity) return [];
+      if (searchDetailInventoryData) return searchDetailInventoryData;
       return selectedClusterName ? selectedClusterProperties as InventoryItem[] : (inventoryData[selectedCommunity.name] || []);
-    }, [selectedCommunity, selectedClusterName, selectedClusterProperties, inventoryData]);
+    }, [selectedCommunity, selectedClusterName, selectedClusterProperties, inventoryData, searchDetailInventoryData]);
 
     const detailSalesData = useMemo(() => {
       if (!selectedCommunity) return [];
+      if (searchDetailSalesData) return searchDetailSalesData;
       return selectedClusterName ? selectedClusterProperties as SalesItem[] : (analyticsData[selectedCommunity.name] || []);
-    }, [selectedCommunity, selectedClusterName, selectedClusterProperties, analyticsData]);
+    }, [selectedCommunity, selectedClusterName, selectedClusterProperties, analyticsData, searchDetailSalesData]);
 
     const handleSelectCluster = (clusterName: string) => {
       const clusterCommunityNames = new Set(
@@ -271,6 +279,8 @@ const Dashboard: React.FC = () => {
       if (!seed) return;
 
       setSelectedPropertyId(undefined);
+      setSearchDetailInventoryData(null);
+      setSearchDetailSalesData(null);
       setSelectedClusterName(clusterName);
       setSelectedCommunity({
         ...seed,
@@ -284,9 +294,47 @@ const Dashboard: React.FC = () => {
 
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
+    setSearchDetailInventoryData(null);
+    setSearchDetailSalesData(null);
     setSelectedClusterName(null);
     setSelectedCommunity(community);
     setSelectedPropertyId(propertyId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+
+
+  const handleOpenFilteredInventoryList = (properties: InventoryItem[]) => {
+    setSelectedClusterName(null);
+    setSelectedPropertyId(undefined);
+    setSearchDetailSalesData(null);
+    setSearchDetailInventoryData(properties);
+    setSelectedCommunity({
+      id: 'filtered-inventory-results',
+      name: 'Filtered Inventory Results',
+      inventoryCount: properties.length,
+      soldCount: 0,
+      lat: 0,
+      lng: 0,
+      type: 'Single Family'
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenFilteredSalesList = (properties: SalesItem[]) => {
+    setSelectedClusterName(null);
+    setSelectedPropertyId(undefined);
+    setSearchDetailInventoryData(null);
+    setSearchDetailSalesData(properties);
+    setSelectedCommunity({
+      id: 'filtered-sales-results',
+      name: 'Filtered Sold Results',
+      inventoryCount: 0,
+      soldCount: properties.length,
+      lat: 0,
+      lng: 0,
+      type: 'Single Family'
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -373,11 +421,22 @@ const Dashboard: React.FC = () => {
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={setDashboardType}
-            onNavigate={m => { if(m === 'HOME'){ setCurrentView('LANDING'); setViewMode(ViewMode.MAP); setSelectedCommunity(null); setSelectedClusterName(null); } else if(m === 'SEARCH'){ setViewMode(ViewMode.SEARCH); setSelectedCommunity(null); setSelectedClusterName(null); } }}
+            onNavigate={m => { if(m === 'HOME'){ setCurrentView('LANDING'); setViewMode(ViewMode.MAP); setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); } else if(m === 'SEARCH'){ setViewMode(ViewMode.SEARCH); setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); } }}
         />
         <main className="flex-grow w-full relative">
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
+            dashboardType === 'INVENTORY' ? (
+              <SearchFilterView
+                isDarkMode={isDarkMode}
+                onSelectCommunity={handleSelectCommunity}
+                onOpenFilteredList={handleOpenFilteredInventoryList}
+              />
+            ) : (
+              <SalesSearchFilterView
+                onSelectCommunity={handleSelectCommunity}
+                onOpenFilteredList={handleOpenFilteredSalesList}
+              />
+            )
           ) : selectedClusterName ? (
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
               <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -444,11 +503,11 @@ const Dashboard: React.FC = () => {
             dashboardType === 'INVENTORY' ?
                 <InventoryDetail
                     community={selectedCommunity}
-                    onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); }}
+                    onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
                     inventoryData={detailInventoryData}
                     initialExpandedPropertyId={selectedPropertyId} /> :
                 <SalesDetail community={selectedCommunity}
-                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); }}
+                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
                      salesData={detailSalesData} />
           ) : (
             <>
