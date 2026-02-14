@@ -287,6 +287,10 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         </div>
     );
 
+    const markerMapRef = useRef<Map<string, any>>(new Map());
+    const markerClusterRef = useRef<any>(null);
+    const markerVisibleRef = useRef<Map<string, boolean>>(new Map());
+
     useEffect(() => {
         if (!mapContainerRef.current) return;
         const map = L.map(mapContainerRef.current, { center: [53.50, -113.55], zoom: 10, zoomControl: false });
@@ -295,6 +299,25 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         const drawnItems = new L.FeatureGroup();
         map.addLayer(drawnItems);
         drawnItemsRef.current = drawnItems;
+
+        const markerCluster = L.markerClusterGroup({
+          showCoverageOnHover: false,
+          maxClusterRadius: 56,
+          spiderfyOnMaxZoom: true,
+          animate: true,
+          animateAddingMarkers: true,
+          iconCreateFunction: (cluster: any) => {
+            const count = cluster.getChildCount();
+            const size = count > 100 ? 62 : count > 35 ? 54 : 46;
+            return L.divIcon({
+              html: `<div style="width:${size}px;height:${size}px;border-radius:999px;background:radial-gradient(circle at 35% 25%, #fda4af 0%, #ec4899 55%, #be185d 100%);color:white;border:3px solid rgba(255,255,255,0.95);box-shadow:0 12px 26px rgba(190,24,93,0.42);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${count > 99 ? 14 : 15}px;">${count}</div>`,
+              className: 'custom-map-marker',
+              iconSize: [size, size]
+            });
+          }
+        });
+        map.addLayer(markerCluster);
+        markerClusterRef.current = markerCluster;
 
         const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
         L.tileLayer(tileUrl, { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(map);
@@ -327,37 +350,51 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         setMapInstance(map);
         const resizeObserver = new ResizeObserver(() => map.invalidateSize());
         resizeObserver.observe(mapContainerRef.current);
-        return () => { resizeObserver.disconnect(); map.remove(); };
+        return () => {
+          markerCluster.clearLayers();
+          resizeObserver.disconnect();
+          map.remove();
+        };
     }, []);
 
-    const markerMapRef = useRef<Map<string, any>>(new Map());
-
     useEffect(() => {
-      if (!mapInstance) return;
+      if (!mapInstance || !markerClusterRef.current) return;
 
       allSales.forEach(item => {
         if (markerMapRef.current.has(item.id)) return;
 
+        const size = item.salePrice && item.salePrice >= 600000 ? 22 : 18;
+
         const icon = L.divIcon({
           className: 'custom-dot-marker',
-          html: `<div style="background:#ec4899;width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 2px 5px rgba(0,0,0,0.3);"></div>`,
-          iconSize: [14, 14],
-          iconAnchor: [7, 7],
+          html: `<div style="background:linear-gradient(145deg,#ec4899,#be185d);width:${size}px;height:${size}px;border-radius:999px;border:3px solid rgba(255,255,255,0.95);box-shadow:0 8px 18px rgba(157,23,77,0.35);"></div>`,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
         });
 
-        const marker = L.marker([item.lat, item.lng], { icon })
-          .bindPopup(/* same popup HTML */)
-          .addTo(mapInstance);
+        const marker = L.marker([item.lat, item.lng], { icon }).bindPopup(/* same popup HTML */);
 
         markerMapRef.current.set(item.id, marker);
+        markerVisibleRef.current.set(item.id, false);
       });
     }, [mapInstance, allSales]);
 
     useEffect(() => {
+      if (!markerClusterRef.current) return;
+
       const visibleIds = new Set(filtered.map(i => i.id));
 
       markerMapRef.current.forEach((marker, id) => {
-        marker.setOpacity(visibleIds.has(id) ? 1 : 0);
+        const isVisible = markerVisibleRef.current.get(id) ?? false;
+        const shouldBeVisible = visibleIds.has(id);
+
+        if (shouldBeVisible && !isVisible) {
+          markerClusterRef.current.addLayer(marker);
+          markerVisibleRef.current.set(id, true);
+        } else if (!shouldBeVisible && isVisible) {
+          markerClusterRef.current.removeLayer(marker);
+          markerVisibleRef.current.set(id, false);
+        }
       });
     }, [filtered]);
 
@@ -464,6 +501,9 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
             <div className="hidden lg:block flex-1 relative bg-slate-100 dark:bg-slate-900">
                 <div ref={mapContainerRef} className="absolute inset-0 z-0" />
+                <div className="absolute bottom-4 left-4 z-[500] bg-white/90 backdrop-blur-md border border-white/70 rounded-full px-4 py-2 shadow-lg shadow-pink-100/60">
+                  <span className="text-[10px] uppercase tracking-widest font-bold text-slate-700">Clustered market map · zoom in for sale-level detail</span>
+                </div>
                 <div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">
                     <div className="flex items-center gap-3">
                         <div className="w-2.5 h-2.5 rounded-full bg-pink-600 shadow-sm"></div>

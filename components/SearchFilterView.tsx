@@ -480,6 +480,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     ]);
 
   // --- Map Logic ---
+  const markerMapRef = useRef<Map<string, any>>(new Map());
+  const markerClusterRef = useRef<any>(null);
+  const markerVisibleRef = useRef<Map<string, boolean>>(new Map());
+
   useEffect(() => {
     if (!mapContainerRef.current) return;
     const map = L.map(mapContainerRef.current, { center: [53.50, -113.55], zoom: 10, zoomControl: false });
@@ -489,8 +493,27 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     map.addLayer(drawnItems);
     drawnItemsRef.current = drawnItems;
 
-        const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-        L.tileLayer(tileUrl, { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(map);
+    const markerCluster = L.markerClusterGroup({
+      showCoverageOnHover: false,
+      maxClusterRadius: 56,
+      spiderfyOnMaxZoom: true,
+      animate: true,
+      animateAddingMarkers: true,
+      iconCreateFunction: (cluster: any) => {
+        const count = cluster.getChildCount();
+        const size = count > 100 ? 62 : count > 35 ? 54 : 46;
+        return L.divIcon({
+          html: `<div style="width:${size}px;height:${size}px;border-radius:999px;background:radial-gradient(circle at 35% 25%, #86efac 0%, #10b981 55%, #059669 100%);color:white;border:3px solid rgba(255,255,255,0.95);box-shadow:0 12px 26px rgba(5,150,105,0.42);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${count > 99 ? 14 : 15}px;">${count}</div>`,
+          className: 'custom-map-marker',
+          iconSize: [size, size]
+        });
+      }
+    });
+    map.addLayer(markerCluster);
+    markerClusterRef.current = markerCluster;
+
+    const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+    L.tileLayer(tileUrl, { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(map);
 
     (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
       const community = COMMUNITIES.find(c => c.id === communityId);
@@ -498,7 +521,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         onSelectCommunity(community, propertyId);
       }
     };
-
 
     const drawStyles = { color: '#059669', weight: 6, opacity: 1, fillColor: '#10b981', fillOpacity: 0.5, dashArray: '' };
     const drawControl = new L.Control.Draw({
@@ -524,58 +546,59 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     const resizeObserver = new ResizeObserver(() => { map.invalidateSize(); });
     resizeObserver.observe(mapContainerRef.current);
 
-    return () => { resizeObserver.disconnect(); map.remove(); };
+    return () => {
+      markerCluster.clearLayers();
+      resizeObserver.disconnect();
+      map.remove();
+    };
   }, []);
 
-const markerMapRef = useRef<Map<string, any>>(new Map());
+  useEffect(() => {
+    if (!mapInstance || !markerClusterRef.current) return;
 
-useEffect(() => {
-  if (!mapInstance) return;
+    allInventory.forEach(item => {
+      if (markerMapRef.current.has(item.id)) return;
 
-  const visibleIds = new Set(filteredInventory.map(i => i.id));
+      const isHighValue = (item.listPrice ?? 0) >= 700000;
+      const color =
+        item.status === 'Active'
+          ? (isHighValue ? '#047857' : '#10b981')
+          : item.status === 'Pending'
+          ? '#f59e0b'
+          : '#64748b';
+      const size = isHighValue ? 22 : 18;
 
-  markerMapRef.current.forEach((marker, id) => {
-    marker.setOpacity(visibleIds.has(id) ? 1 : 0);
-  });
-}, [filteredInventory, mapInstance]);
+      const icon = L.divIcon({
+        className: 'custom-dot-marker',
+        html: `<div style="background:${color};width:${size}px;height:${size}px;border-radius:999px;border:3px solid rgba(255,255,255,0.95);box-shadow:0 8px 18px rgba(15,23,42,0.28);"></div>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+      });
 
-
-useEffect(() => {
-  if (!mapInstance) return;
-
-  allInventory.forEach(item => {
-    if (markerMapRef.current.has(item.id)) return;
-
-    const color =
-      item.status === 'Active'
-        ? '#10b981'
-        : item.status === 'Pending'
-        ? '#f59e0b'
-        : '#64748b';
-
-    const icon = L.divIcon({
-      className: 'custom-dot-marker',
-      html: `
-        <div style="
-          background-color:${color};
-          width:14px;
-          height:14px;
-          border-radius:50%;
-          border:2px solid white;
-          box-shadow:0 2px 5px rgba(0,0,0,0.3);
-        "></div>
-      `,
-      iconSize: [14, 14],
-      iconAnchor: [7, 7],
+      const marker = L.marker([item.lat, item.lng], { icon }).bindPopup(/* popup html */);
+      markerMapRef.current.set(item.id, marker);
+      markerVisibleRef.current.set(item.id, false);
     });
+  }, [mapInstance, allInventory, isDarkMode]);
 
-    const marker = L.marker([item.lat, item.lng], { icon })
-      .bindPopup(/* popup html */)
-      .addTo(mapInstance);
+  useEffect(() => {
+    if (!markerClusterRef.current) return;
 
-    markerMapRef.current.set(item.id, marker);
-  });
-}, [mapInstance, allInventory, isDarkMode]);
+    const visibleIds = new Set(filteredInventory.map(i => i.id));
+
+    markerMapRef.current.forEach((marker, id) => {
+      const isVisible = markerVisibleRef.current.get(id) ?? false;
+      const shouldBeVisible = visibleIds.has(id);
+
+      if (shouldBeVisible && !isVisible) {
+        markerClusterRef.current.addLayer(marker);
+        markerVisibleRef.current.set(id, true);
+      } else if (!shouldBeVisible && isVisible) {
+        markerClusterRef.current.removeLayer(marker);
+        markerVisibleRef.current.set(id, false);
+      }
+    });
+  }, [filteredInventory]);
 
   // --- Render Helpers ---
   const toggleType = (type: string) => {
@@ -729,6 +752,10 @@ useEffect(() => {
         {/* RIGHT PANEL: Map */}
         <div className="hidden lg:block flex-1 relative bg-slate-100 dark:bg-slate-900">
             <div ref={mapContainerRef} className="absolute inset-0 z-0" />
+
+            <div className="absolute bottom-4 left-4 z-[500] bg-white/90 backdrop-blur-md border border-white/70 rounded-full px-4 py-2 shadow-lg shadow-emerald-100/60">
+              <span className="text-[10px] uppercase tracking-widest font-bold text-slate-700">Clustered map view · zoom in for property-level detail</span>
+            </div>
 
              {/* Legend Overlay */}
              <div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">
