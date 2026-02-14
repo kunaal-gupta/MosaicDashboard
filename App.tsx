@@ -13,6 +13,8 @@ import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
+import { useFavorites } from './components/api/useFavorites';
+import { FavoritesView } from './components/FavoritesView';
 import { AGENT_DATA, COMMUNITIES, getCommunityClusterName } from './constants';
 import { useInventoryData } from "./components/api/useData";
 
@@ -23,6 +25,7 @@ const Dashboard: React.FC = () => {
   const [authChecked, setAuthChecked] = useState(false);
 
   const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
+  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES'>('HOME');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
@@ -35,6 +38,7 @@ const Dashboard: React.FC = () => {
   const [searchDetailInventoryData, setSearchDetailInventoryData] = useState<InventoryItem[] | null>(null);
   const [searchDetailSalesData, setSearchDetailSalesData] = useState<SalesItem[] | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
+  const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
   // console.log('Inventory Data:', inventoryData);
   // console.log('Analytics Data:', analyticsData);
@@ -149,6 +153,7 @@ const Dashboard: React.FC = () => {
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
   const handleSearchByCommunity = () => {
+    setNavigationMode('SEARCH');
     setSelectedCommunity(null);
     setSelectedClusterName(null);
     setSearchDetailInventoryData(null);
@@ -161,6 +166,7 @@ const Dashboard: React.FC = () => {
   };
 
   const handleSearchByProperty = () => {
+    setNavigationMode('SEARCH');
     setSelectedCommunity(null);
     setSelectedClusterName(null);
     setSearchDetailInventoryData(null);
@@ -415,20 +421,46 @@ const Dashboard: React.FC = () => {
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={setDashboardType}
-            onNavigate={m => { if(m === 'HOME'){ setCurrentView('LANDING'); setViewMode(ViewMode.MAP); setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); } else if(m === 'SEARCH'){ setViewMode(ViewMode.SEARCH); setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); } }}
+            onNavigate={m => {
+              if(m === 'HOME'){
+                setNavigationMode('HOME');
+                setCurrentView('LANDING');
+                setViewMode(ViewMode.MAP);
+                setSelectedCommunity(null);
+                setSelectedClusterName(null);
+                setSearchDetailInventoryData(null);
+                setSearchDetailSalesData(null);
+              } else if(m === 'SEARCH'){
+                setNavigationMode('SEARCH');
+                setViewMode(ViewMode.SEARCH);
+                setSelectedCommunity(null);
+                setSelectedClusterName(null);
+                setSearchDetailInventoryData(null);
+                setSearchDetailSalesData(null);
+              } else if(m === 'FAVORITES') {
+                setNavigationMode('FAVORITES');
+                setSelectedCommunity(null);
+              }
+            }}
         />
         <main className="flex-grow w-full relative">
-          {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
+          {navigationMode === 'FAVORITES' ? (
+            <FavoritesView favorites={favorites} user={currentUser} onToggleFavorite={toggleFavorite} />
+          ) : viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             dashboardType === 'INVENTORY' ? (
               <SearchFilterView
                 isDarkMode={isDarkMode}
                 onSelectCommunity={handleSelectCommunity}
                 onOpenFilteredList={handleOpenFilteredInventoryList}
+                favoriteKeySet={favoriteKeySet}
+                onToggleFavorite={toggleFavorite}
               />
             ) : (
               <SalesSearchFilterView
                 onSelectCommunity={handleSelectCommunity}
                 onOpenFilteredList={handleOpenFilteredSalesList}
+                favoriteKeySet={favoriteKeySet}
+                onToggleFavorite={toggleFavorite}
               />
             )
           ) : selectedCommunity ? (
@@ -437,10 +469,14 @@ const Dashboard: React.FC = () => {
                     community={selectedCommunity}
                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
                     inventoryData={detailInventoryData}
-                    initialExpandedPropertyId={selectedPropertyId} /> :
+                    initialExpandedPropertyId={selectedPropertyId}
+                    favoriteKeySet={favoriteKeySet}
+                    onToggleFavorite={toggleFavorite} /> :
                 <SalesDetail community={selectedCommunity}
                      onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
-                     salesData={detailSalesData} />
+                     salesData={detailSalesData}
+                     favoriteKeySet={favoriteKeySet}
+                     onToggleFavorite={toggleFavorite} />
           ) : (
             <>
               {/* Specialized Hero Content */}

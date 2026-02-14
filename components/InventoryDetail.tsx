@@ -10,6 +10,8 @@ interface InventoryDetailProps {
   onBack: () => void;
   initialExpandedPropertyId?: string;
   inventoryData: InventoryItem[]; // Changed: specific filtered data passed as prop
+  favoriteKeySet?: Set<string>;
+  onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void;
 }
 
 // --- Custom Dual Range Slider Component ---
@@ -191,7 +193,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import {BedDouble, Bath, Ruler, Layers} from 'lucide-react';
+import {BedDouble, Bath, Heart, Ruler, Layers} from 'lucide-react';
 import {isInternalThread} from "node:worker_threads";
 
 const BedIcon = () => (
@@ -559,7 +561,7 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
 const ceilToHalf = (value: number) => Math.ceil(value * 2) / 2;
 
 // --- Collapsible Row with Animations ---
-const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean }> = ({ item, index, context, defaultOpen = false }) => {
+const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void }> = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [viewFloorPlan, setViewFloorPlan] = useState(false);
   const rowRef = useRef<HTMLTableRowElement>(null);
@@ -609,8 +611,22 @@ const googleMapsUrl =
           </span>
         </td>
         <td className="p-4">
-          <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{item.propertyBuilder}</div>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">{item.propertyBuilder}</div>
+            </div>
+            <button
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleFavorite?.(item.id, 'INVENTORY');
+              }}
+              className="p-1.5 rounded-full hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors"
+              title="Add to favorites"
+            >
+              <Heart className={`w-4 h-4 text-rose-500 ${favoriteKeySet?.has(`INVENTORY:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`} />
+            </button>
+          </div>
         </td>
         <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle}</td>
         <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
@@ -809,7 +825,7 @@ const normalizeGarageType = (g?: string) => {
     };
 
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, favoriteKeySet, onToggleFavorite }) => {
 
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10; // change to 20 / 50 if you want
@@ -1464,6 +1480,8 @@ if (maxPrice !== '') {
                                     index={idx}
                                     context={`${community.name}, AB`}
                                     defaultOpen={initialExpandedPropertyId === item.id}
+                                    favoriteKeySet={favoriteKeySet}
+                                    onToggleFavorite={onToggleFavorite}
                                 />
                             ))
                         ) : (

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
-import {Bath, BedDouble, Ruler} from "lucide-react";
+import {Bath, BedDouble, Heart, Ruler} from "lucide-react";
 import { useInventoryData } from "../components/api/useData";
 
 const BedIcon = () => (
@@ -142,7 +142,7 @@ const IconDoor = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void; onOpenFilteredList?: (properties: SalesItem[]) => void }> = ({ onSelectCommunity, onOpenFilteredList }) => {
+export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void; onOpenFilteredList?: (properties: SalesItem[]) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void }> = ({ onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -417,9 +417,23 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                                     <span className="text-[10px] font-bold uppercase tracking-widest text-pink-600 dark:text-pink-400 mb-2 block">
                                         {getCommunityClusterName(item.communityId)} • {item.community}
                                     </span>
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border bg-slate-900 text-white border-slate-800">
-                                        SOLD
-                                    </span>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                onToggleFavorite?.(item.id, 'ANALYTICS');
+                                            }}
+                                            className="p-1.5 rounded-full hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors"
+                                            title="Add to favorites"
+                                        >
+                                            <Heart
+                                                className={`w-4 h-4 text-rose-500 ${favoriteKeySet?.has(`ANALYTICS:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`}
+                                            />
+                                        </button>
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border bg-slate-900 text-white border-slate-800">
+                                            SOLD
+                                        </span>
+                                    </div>
                                 </div>
                                 
                                 <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-pink-600 transition-colors">

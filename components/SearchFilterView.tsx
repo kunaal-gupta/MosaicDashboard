@@ -3,13 +3,15 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import { InventoryItem, Community } from '../types';
 import { useInventoryData } from "../components/api/useData";
-import {BedDouble, Bath, Ruler, Layers} from 'lucide-react';
+import {BedDouble, Bath, Heart, Ruler, Layers} from 'lucide-react';
 declare const L: any;
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
   onSelectCommunity?: (community: Community, propertyId?: string) => void;
   onOpenFilteredList?: (properties: InventoryItem[]) => void;
+  favoriteKeySet?: Set<string>;
+  onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void;
 }
 
 // Extension to InventoryItem to include location for map placement
@@ -294,7 +296,7 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList }) => {
+export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
   const drawnItemsRef = useRef<any>(null);
@@ -680,9 +682,23 @@ useEffect(() => {
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
                                     {getCommunityClusterName(item.communityId)} • {COMMUNITIES.find(c => c.id === item.communityId)?.name}
                                 </span>
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${item.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/30' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/30'}`}>
-                                    {item.status}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            onToggleFavorite?.(item.id, 'INVENTORY');
+                                        }}
+                                        className="p-1.5 rounded-full hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors"
+                                        title="Add to favorites"
+                                    >
+                                        <Heart
+                                            className={`w-4 h-4 text-rose-500 ${favoriteKeySet?.has(`INVENTORY:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`}
+                                        />
+                                    </button>
+                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${item.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/30' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/30'}`}>
+                                        {item.status}
+                                    </span>
+                                </div>
                             </div>
 
                             <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
