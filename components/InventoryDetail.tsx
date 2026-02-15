@@ -1071,7 +1071,7 @@ if (maxPrice !== '') {
     setIsGeneratingPdf(true);
 
     try {
-        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
         const pageWidth = doc.internal.pageSize.getWidth();
         const margin = 14;
         const generatedAt = new Date();
@@ -1132,9 +1132,9 @@ if (maxPrice !== '') {
 
         // --- Summary Stats ---
         doc.setFillColor(248, 250, 252);
-        doc.rect(14, 54, 269, 20, "F");
+        doc.rect(margin, 54, pageWidth - margin * 2, 20, "F");
         doc.setDrawColor(226, 232, 240);
-        doc.rect(14, 54, 269, 20, "S");
+        doc.rect(margin, 54, pageWidth - margin * 2, 20, "S");
 
         doc.setFontSize(10);
         doc.text("TOTAL INVENTORY", 20, 67);
@@ -1152,6 +1152,105 @@ if (maxPrice !== '') {
         doc.text("AVG PRICE", 145, 67);
         doc.setFont("helvetica", "bold");
         doc.text(`$${stats.avgPrice.toLocaleString()}`, 170, 67);
+
+        const drawDonutChart = (
+          centerX: number,
+          centerY: number,
+          radius: number,
+          data: { label: string; value: number; color: string }[],
+          title: string
+        ) => {
+          const total = data.reduce((sum, item) => sum + item.value, 0);
+          doc.setTextColor(30, 41, 59);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(8);
+          doc.text(title, centerX - radius, centerY - radius - 4);
+
+          if (!total) {
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7);
+            doc.text('No data', centerX - 7, centerY + 2);
+            return;
+          }
+
+          let startAngle = -Math.PI / 2;
+          data.forEach((slice) => {
+            const angle = (slice.value / total) * Math.PI * 2;
+            const segments = Math.max(6, Math.ceil((angle * 180) / (Math.PI * 8)));
+            const points: [number, number][] = [[centerX, centerY]];
+            for (let i = 0; i <= segments; i += 1) {
+              const theta = startAngle + (angle * i) / segments;
+              points.push([
+                centerX + radius * Math.cos(theta),
+                centerY + radius * Math.sin(theta),
+              ]);
+            }
+            doc.setFillColor(slice.color);
+            doc.setDrawColor(255, 255, 255);
+            doc.setLineWidth(0.4);
+            doc.lines(
+              points.slice(1).map(([x, y], idx) => [x - points[idx][0], y - points[idx][1]]),
+              points[0][0],
+              points[0][1],
+              [1, 1],
+              'FD',
+              false
+            );
+            startAngle += angle;
+          });
+
+          doc.setFillColor(255, 255, 255);
+          doc.circle(centerX, centerY, radius * 0.55, 'F');
+          doc.setTextColor(30, 41, 59);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(8);
+          doc.text(String(total), centerX, centerY + 1, { align: 'center' });
+        };
+
+        const chartRowTop = 84;
+        const panelHeight = 56;
+        doc.setFillColor(255, 255, 255);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(margin, chartRowTop - 6, pageWidth - margin * 2, panelHeight, 2, 2, 'FD');
+
+        const chartCenters = [margin + 28, margin + 88, margin + 148];
+        drawDonutChart(chartCenters[0], chartRowTop + 20, 14, stats.statusData, 'STATUS MIX');
+        drawDonutChart(chartCenters[1], chartRowTop + 20, 14, stats.typeData, 'TYPE MIX');
+        drawDonutChart(chartCenters[2], chartRowTop + 20, 14, stats.garageTypeData, 'GARAGE MIX');
+
+        const histogramX = margin + 188;
+        const histogramY = chartRowTop + 2;
+        const histogramWidth = pageWidth - margin - histogramX - 10;
+        const histogramHeight = 38;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.setTextColor(30, 41, 59);
+        doc.text('PRICE DISTRIBUTION', histogramX, histogramY);
+
+        const histogramBins = 6;
+        const minP = stats.prices.length ? Math.min(...stats.prices) : 0;
+        const maxP = stats.prices.length ? Math.max(...stats.prices) : 0;
+        const span = Math.max(1, maxP - minP);
+        const bins = new Array(histogramBins).fill(0);
+        stats.prices.forEach((price) => {
+          const idx = Math.min(histogramBins - 1, Math.floor(((price - minP) / span) * histogramBins));
+          bins[idx] += 1;
+        });
+        const maxBin = Math.max(1, ...bins);
+        const barGap = 2;
+        const barWidth = (histogramWidth - barGap * (histogramBins - 1)) / histogramBins;
+        bins.forEach((count, i) => {
+          const barHeight = (count / maxBin) * histogramHeight;
+          const x = histogramX + i * (barWidth + barGap);
+          const y = histogramY + 4 + (histogramHeight - barHeight);
+          doc.setFillColor(56, 189, 248);
+          doc.rect(x, y, barWidth, barHeight, 'F');
+        });
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(100);
+        doc.text(`$${minP.toLocaleString()}`, histogramX, histogramY + histogramHeight + 9);
+        doc.text(`$${maxP.toLocaleString()}`, histogramX + histogramWidth, histogramY + histogramHeight + 9, { align: 'right' });
 
         // --- Table ---
         const tableColumn = [
@@ -1189,7 +1288,7 @@ if (maxPrice !== '') {
 
 
         autoTable(doc, {
-          startY: 80,
+          startY: chartRowTop + panelHeight + 2,
           head: [tableColumn],
           body: tableRows,
           margin: { left: 14, right: 14 },
@@ -1207,9 +1306,9 @@ if (maxPrice !== '') {
               fillColor: [30, 41, 59],
               textColor: 255,
               fontStyle: 'bold',
-              fontSize: 6.4,
+              fontSize: 7.4,
               cellPadding: 4,
-              overflow: 'ellipsize',
+              overflow: 'linebreak',
               lineWidth: 0.4,
           },
           alternateRowStyles: {
@@ -1217,18 +1316,18 @@ if (maxPrice !== '') {
           },
             columnStyles: {
               0: { cellWidth: 16 },
-              1: { cellWidth: 38 },
-              2: { cellWidth: 19 },
-              3: { cellWidth: 19 },
-              4: { cellWidth: 20 },
-              5: { cellWidth: 25 },
-              6: { cellWidth: 21, fontStyle: 'bold' },
-              7: { cellWidth: 11 },
-              8: { cellWidth: 11 },
-              9: { cellWidth: 13 },
-              10: { cellWidth: 14 },
-              11: { cellWidth: 22 },
-              12: { cellWidth: 20 }
+              1: { cellWidth: 44 },
+              2: { cellWidth: 22 },
+              3: { cellWidth: 21 },
+              4: { cellWidth: 22 },
+              5: { cellWidth: 30 },
+              6: { cellWidth: 24, fontStyle: 'bold' },
+              7: { cellWidth: 12 },
+              8: { cellWidth: 12 },
+              9: { cellWidth: 15 },
+              10: { cellWidth: 17 },
+              11: { cellWidth: 24 },
+              12: { cellWidth: 24 }
             },
 
           didParseCell: function(data: any) {
