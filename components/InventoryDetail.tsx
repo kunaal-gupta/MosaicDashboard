@@ -1089,7 +1089,7 @@ if (maxPrice !== '') {
         doc.setFillColor(30, 41, 59);
         doc.rect(0, 0, pageWidth, 28, "F");
 
-        const logoWidth = 24;
+        const logoWidth = 40;
         const imgProps = doc.getImageProperties(radarLogo);
         const logoHeight = (imgProps.height * logoWidth) / imgProps.width;
         doc.addImage(
@@ -1105,10 +1105,8 @@ if (maxPrice !== '') {
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
         doc.text("Radar", margin + 28, 13);
-        doc.setFontSize(9);
+        doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
-        doc.text("Market Intelligence", margin + 28, 18);
-        doc.setFontSize(8);
         doc.text("Inventory Report", margin + 28, 23);
 
         doc.setFont("helvetica", "bold");
