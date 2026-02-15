@@ -72,7 +72,7 @@ const firstName = user?.name?.trim().split(' ')[0] || 'there';
                                 Analyze sold data, track market trends, and review historical performance.
                             </p>
                             <div className="mt-auto flex items-center text-sm font-bold text-brand-accent uppercase tracking-widest group-hover:gap-4 gap-2 transition-all">
-                                Access Sales Data <span className="text-lg">→</span>
+                                Access Analytics Data <span className="text-lg">→</span>
                             </div>
                         </div>
                     </button>
