@@ -408,16 +408,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                       <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">{item.propertyBuilder}</div>
                     </div>
-                    <button
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onToggleFavorite?.(item.id, 'ANALYTICS');
-                      }}
-                      className="p-1.5 rounded-full hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors"
-                      title="Add to favorites"
-                    >
-                      <Heart className={`w-4 h-4 text-rose-500 ${favoriteKeySet?.has(`ANALYTICS:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`} />
-                    </button>
+
                   </div>
                 </td>
 
@@ -440,19 +431,45 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                 </td>
 
                 <td className="p-4">
-                  <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
-                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                  <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-400">
+
+                    {/* Left Section */}
+                    <div className="flex items-center gap-4">
+                      <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
                         <BedIcon /> {ceilToHalf(item.beds)}
-                    </span>
-                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                      </span>
+
+                      <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
                         <BathIcon /> {ceilToHalf(item.baths)}
-                    </span>
-                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                      </span>
+
+                      <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
                         <AreaIcon /> {item.size}
-                    </span>
+                      </span>
+                    </div>
+
+                    {/* Right Section - Heart */}
+                    <button
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onToggleFavorite?.(item.id, 'INVENTORY');
+                      }}
+                      className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"
+                      title="Add to favorites"
+                    >
+                      <Heart
+                        strokeWidth={1.5}
+                        className={`w-5 h-5 transition-all duration-200 ${
+                          favoriteKeySet?.has(`INVENTORY:${item.id}`)
+                            ? 'text-rose-500 fill-rose-500 scale-110'
+                            : 'text-slate-400 fill-transparent hover:text-rose-400'
+                        }`}
+                      />
+                    </button>
 
                   </div>
                 </td>
+
             </tr>
 
             {isOpen && (

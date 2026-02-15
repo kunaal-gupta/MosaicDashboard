@@ -630,45 +630,45 @@ const googleMapsUrl =
           ${item.listPrice?.toLocaleString()}
         </td>
         <td className="p-4">
-<div className="flex items-center justify-between">
+        <div className="flex items-center justify-between">
 
-  {/* Left side stats */}
-  <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
-    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-      <BedIcon /> {ceilToHalf(item.beds)}
-    </span>
+          {/* Left side stats */}
+          <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+              <BedIcon /> {ceilToHalf(item.beds)}
+            </span>
 
-    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-      <BathIcon /> {ceilToHalf(item.baths)}
-    </span>
+            <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+              <BathIcon /> {ceilToHalf(item.baths)}
+            </span>
 
-    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-      <AreaIcon /> {item.size}
-    </span>
+            <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+              <AreaIcon /> {item.size}
+            </span>
 
-  </div>
+          </div>
 
-  {/* Right side heart */}
-  <button
-    onClick={(event) => {
-      event.stopPropagation();
-      onToggleFavorite?.(item.id, 'INVENTORY');
-    }}
-    className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"
-    title="Add to favorites"
-  >
-<Heart
-  strokeWidth={1.5}
-  className={`w-5 h-5 transition-all duration-200 ${
-    favoriteKeySet?.has(`INVENTORY:${item.id}`)
-      ? 'text-rose-500 fill-rose-500 scale-110'
-      : 'text-slate-400 fill-transparent hover:text-rose-400'
-  }`}
-/>
+          {/* Right side heart */}
+          <button
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleFavorite?.(item.id, 'INVENTORY');
+            }}
+            className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"
+            title="Add to favorites"
+          >
+        <Heart
+          strokeWidth={1.5}
+          className={`w-5 h-5 transition-all duration-200 ${
+            favoriteKeySet?.has(`INVENTORY:${item.id}`)
+              ? 'text-rose-500 fill-rose-500 scale-110'
+              : 'text-slate-400 fill-transparent hover:text-rose-400'
+          }`}
+        />
 
-  </button>
+          </button>
 
-</div>
+        </div>
 
         </td>
       </tr>
