@@ -1127,7 +1127,7 @@ if (maxPrice !== '') {
         doc.setFontSize(12);
         doc.text(`COMMUNITY: ${community.name.toUpperCase()}`, 14, 46);
 
-        doc.setFontSize(10);
+        // Community
         doc.setFont("helvetica", "normal");
         doc.text(`Generated on: ${generatedAt.toLocaleDateString()}`, 14, 52);
 
@@ -1150,10 +1150,19 @@ if (maxPrice !== '') {
 
         doc.setTextColor(33, 33, 33);
         doc.setFont("helvetica", "normal");
-        doc.text("AVG PRICE", 145, 67);
+        doc.text("PENDING", 145, 67);
         doc.setFont("helvetica", "bold");
-        doc.text(`$${stats.avgPrice.toLocaleString()}`, 170, 67);
+        doc.text(stats.pending.toString(), 170, 67);
 
+        doc.setTextColor(33, 33, 33);
+        doc.setFont("helvetica", "normal");
+        doc.text("AVG PRICE", 200, 67);
+        doc.setFont("helvetica", "bold");
+        doc.text(`$${stats.avgPrice.toLocaleString()}`, 230, 67);
+
+        // =============================
+        // Donut Chart Drawer
+        // =============================
         const drawDonutChart = (
           centerX: number,
           centerY: number,
@@ -1162,46 +1171,61 @@ if (maxPrice !== '') {
           title: string
         ) => {
           const total = data.reduce((sum, item) => sum + item.value, 0);
+
+          // ---- Title ----
           doc.setTextColor(30, 41, 59);
           doc.setFont("helvetica", "bold");
-          doc.setFontSize(8);
-          doc.text(title, centerX - radius, centerY - radius - 4);
+          doc.setFontSize(9);
+          doc.text(title, centerX, centerY - radius - 8, { align: "center" });
 
           if (!total) {
             doc.setFont("helvetica", "normal");
-            doc.setFontSize(7);
-            doc.text('No data', centerX - 7, centerY + 2);
+            doc.setFontSize(8);
+            doc.text("No data", centerX, centerY + 2, { align: "center" });
             return;
           }
 
+          // ---- Draw Slices ----
           let startAngle = -Math.PI / 2;
+
           data.forEach((slice) => {
             const angle = (slice.value / total) * Math.PI * 2;
-            const segments = Math.max(6, Math.ceil((angle * 180) / (Math.PI * 8)));
+            const segments = Math.max(10, Math.ceil((angle * 180) / (Math.PI * 6)));
+
             const points: [number, number][] = [[centerX, centerY]];
-            for (let i = 0; i <= segments; i += 1) {
+
+            for (let i = 0; i <= segments; i++) {
               const theta = startAngle + (angle * i) / segments;
               points.push([
                 centerX + radius * Math.cos(theta),
                 centerY + radius * Math.sin(theta),
               ]);
             }
+
             doc.setFillColor(slice.color);
             doc.setDrawColor(255, 255, 255);
-            doc.setLineWidth(0.4);
+            doc.setLineWidth(0.6);
+
             doc.lines(
-              points.slice(1).map(([x, y], idx) => [x - points[idx][0], y - points[idx][1]]),
+              points.slice(1).map(([x, y], idx) => [
+                x - points[idx][0],
+                y - points[idx][1],
+              ]),
               points[0][0],
               points[0][1],
               [1, 1],
-              'FD',
+              "FD",
               false
             );
+
             startAngle += angle;
           });
 
+          // ---- Inner Circle (Thicker Donut) ----
           doc.setFillColor(255, 255, 255);
-          doc.circle(centerX, centerY, radius * 0.55, 'F');
+          doc.circle(centerX, centerY, radius * 0.45, "F");
+
+          // ---- Total in Center ----
           doc.setTextColor(30, 41, 59);
           doc.setFont("helvetica", "bold");
           doc.setFontSize(8);
@@ -1220,53 +1244,58 @@ if (maxPrice !== '') {
           });
         };
 
+        // =============================
+        // Chart Panel Layout
+        // =============================
+
         const chartRowTop = 84;
-        const panelHeight = 66;
+        const panelHeight = 90; // Increased for zoomed charts
+
         doc.setFillColor(255, 255, 255);
         doc.setDrawColor(226, 232, 240);
-        doc.roundedRect(margin, chartRowTop - 6, pageWidth - margin * 2, panelHeight, 2, 2, 'FD');
+        doc.roundedRect(
+          margin,
+          chartRowTop - 8,
+          pageWidth - margin * 2,
+          panelHeight,
+          3,
+          3,
+          "FD"
+        );
 
-        const chartCenters = [margin + 28, margin + 88, margin + 148];
-        drawDonutChart(chartCenters[0], chartRowTop + 20, 14, stats.statusData, 'STATUS MIX');
-        drawDonutChart(chartCenters[1], chartRowTop + 20, 14, stats.typeData, 'TYPE MIX');
-        drawDonutChart(chartCenters[2], chartRowTop + 20, 14, stats.garageTypeData, 'GARAGE MIX');
+        // ---- Dynamic Even Spacing ----
+        const numberOfCharts = 3;
+        const availableWidth = pageWidth - margin * 2;
+        const spacing = availableWidth / (numberOfCharts + 1);
 
-        const histogramX = margin + 188;
-        const histogramY = chartRowTop + 2;
-        const histogramWidth = pageWidth - margin - histogramX - 10;
-        const histogramHeight = 38;
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8);
-        doc.setTextColor(30, 41, 59);
-        doc.text('PRICE DISTRIBUTION (LIST PRICE)', histogramX, histogramY);
+        const chartCenters = Array.from({ length: numberOfCharts }, (_, i) =>
+          margin + spacing * (i + 1)
+        );
 
-        const histogramBins = 6;
-        const minP = stats.prices.length ? Math.min(...stats.prices) : 0;
-        const maxP = stats.prices.length ? Math.max(...stats.prices) : 0;
-        const span = Math.max(1, maxP - minP);
-        const bins = new Array(histogramBins).fill(0);
-        stats.prices.forEach((price) => {
-          const idx = Math.min(histogramBins - 1, Math.floor(((price - minP) / span) * histogramBins));
-          bins[idx] += 1;
-        });
-        const maxBin = Math.max(1, ...bins);
-        const barGap = 2;
-        const barWidth = (histogramWidth - barGap * (histogramBins - 1)) / histogramBins;
-        bins.forEach((count, i) => {
-          const barHeight = (count / maxBin) * histogramHeight;
-          const x = histogramX + i * (barWidth + barGap);
-          const y = histogramY + 4 + (histogramHeight - barHeight);
-          doc.setFillColor(56, 189, 248);
-          doc.rect(x, y, barWidth, barHeight, 'F');
-        });
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7);
-        doc.setTextColor(100);
-        doc.setFillColor(56, 189, 248);
-        doc.rect(histogramX, histogramY + histogramHeight + 1, 3, 3, 'F');
-        doc.text('Listings per price range', histogramX + 5, histogramY + histogramHeight + 4);
-        doc.text(`$${minP.toLocaleString()}`, histogramX, histogramY + histogramHeight + 9);
-        doc.text(`$${maxP.toLocaleString()}`, histogramX + histogramWidth, histogramY + histogramHeight + 9, { align: 'right' });
+        // ---- Draw Charts (Zoomed In) ----
+        drawDonutChart(
+          chartCenters[0],
+          chartRowTop + 32,
+          18,
+          stats.statusData,
+          "Inventory Status"
+        );
+
+        drawDonutChart(
+          chartCenters[1],
+          chartRowTop + 32,
+          18,
+          stats.typeData,
+          "Property Types"
+        );
+
+        drawDonutChart(
+          chartCenters[2],
+          chartRowTop + 32,
+          18,
+          stats.garageTypeData,
+          "Garage Types"
+        );
 
         // --- Table ---
         const tableColumn = [
@@ -1276,9 +1305,9 @@ if (maxPrice !== '') {
           'TYPE',
           'GARAGE',
           'BUILDER NAME',
-          'LIST PRICE',
-          'BEDS',
-          'BATHS',
+          'PRICE',
+          'BED',
+          'BATH',
           'SQFT',
           'YEAR BUILT',
           'BASEMENT',
@@ -1331,18 +1360,18 @@ if (maxPrice !== '') {
               fillColor: [248, 250, 252]
           },
             columnStyles: {
-              0: { cellWidth: 20 },
+              0: { cellWidth: 18 },
               1: { cellWidth: 44 },
               2: { cellWidth: 38 },
-              3: { cellWidth: 21 },
+              3: { cellWidth: 38 },
               4: { cellWidth: 28 },
               5: { cellWidth: 34 },
-              6: { cellWidth: 23, fontStyle: 'bold' },
-              7: { cellWidth: 18 },
-              8: { cellWidth: 18 },
+              6: { cellWidth: 20, fontStyle: 'bold' },
+              7: { cellWidth: 16 },
+              8: { cellWidth: 16 },
               9: { cellWidth: 15 },
               10: { cellWidth: 17 },
-              11: { cellWidth: 24 },
+              11: { cellWidth: 22 },
               12: { cellWidth: 26 }
             },
 
@@ -1367,7 +1396,7 @@ if (maxPrice !== '') {
           doc.setFontSize(7);
           doc.setTextColor(100);
           doc.text(
-            'Disclaimer: Prices, availability, specifications, and other details may change over time. Please contact RADARR Support for current information.',
+            'Disclaimer: Prices, availability, specifications, and other details may change over time. Please validate it with Radar Support for any changes.',
             pageWidth / 2,
             pageHeight - 8,
             { align: 'center', maxWidth: pageWidth - margin * 2 }
