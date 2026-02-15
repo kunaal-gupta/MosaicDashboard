@@ -76,30 +76,6 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ favorites, user, o
         </section>
       ))}
 
-      {user.role === 'SuperAdmin' && (
-        <section className="space-y-3">
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white">Users & Their Favorite Properties</h3>
-          <div className="space-y-3">
-            {adminOverview.map((entry) => (
-              <div key={entry.userId} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
-                <div className="flex justify-between">
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-white">{entry.userName}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{entry.userEmail} • {entry.userRole}</p>
-                  </div>
-                  <span className="text-sm font-semibold text-emerald-600">{entry.favorites.length} favorites</span>
-                </div>
-                <ul className="mt-3 space-y-1 text-sm text-slate-700 dark:text-slate-300">
-                  {entry.favorites.map((fav) => (
-                    <li key={`${entry.userId}-${fav.dashboardType}-${fav.propertyId}`}>{fav.address} ({fav.community}) • {fav.dashboardType}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            {adminOverview.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">No user favorites available.</p>}
-          </div>
-        </section>
-      )}
     </div>
   );
 };

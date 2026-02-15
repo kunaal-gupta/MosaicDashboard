@@ -1043,37 +1043,54 @@ const handleDownloadPDF = async () => {
     doc.text(`Downloaded: ${generatedTimestamp}`, pageWidth - margin, 21, { align: 'right' });
 
     const clusterName = getCommunityClusterName(community.id);
-    doc.setTextColor(33, 33, 33);
-    doc.setFontSize(14);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`CLUSTER: ${clusterName.toUpperCase()}`, 14, 40);
-    doc.setFontSize(12);
-    doc.text(`COMMUNITY: ${community.name.toUpperCase()}`, 14, 46);
+
+    // Cluster
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42); // darker slate instead of plain black
+    doc.text(`Cluster: ${clusterName}`, 14, 40);
+
+    // Community
+    doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Generated on: ${generatedAt.toLocaleDateString()}`, 14, 52);
+    doc.setTextColor(71, 85, 105); // softer secondary tone
+    doc.text(`Community: ${community.name}`, 14, 47);
 
     doc.setFillColor(248, 250, 252);
     doc.rect(margin, 54, pageWidth - margin * 2, 20, 'F');
     doc.setDrawColor(226, 232, 240);
     doc.rect(margin, 54, pageWidth - margin * 2, 20, 'S');
-
     doc.setFontSize(10);
-    doc.text('TOTAL SALES', 20, 67);
-    doc.setFont('helvetica', 'bold');
-    doc.text(stats.sold.toString(), 60, 67);
 
-    doc.setFont('helvetica', 'normal');
-    doc.text('AVG SOLD', 90, 67);
-    doc.setTextColor(16, 185, 129);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`$${stats.avgSold.toLocaleString()}`, 115, 67);
+    const yLabel = 63;
+    const yValue = 68;
 
-    doc.setTextColor(33, 33, 33);
-    doc.setFont('helvetica', 'normal');
-    doc.text('AVG DOM', 175, 67);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`${stats.avgDom} days`, 198, 67);
+    const numberOfStats = 5;
+    const availableWidth = pageWidth - margin * 2;
+    const spacing = availableWidth / numberOfStats;
+
+    const centers = Array.from({ length: numberOfStats }, (_, i) =>
+      margin + spacing * i + spacing / 2
+    );
+
+    const drawStat = (label, value, x, valueColor = [33, 33, 33]) => {
+      // Label (bold)
+      doc.setTextColor(33, 33, 33);
+      doc.setFont('helvetica', 'bold');
+      doc.text(label, x, yLabel, { align: 'center' });
+
+      // Value (normal)
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...valueColor);
+      doc.text(value, x, yValue, { align: 'center' });
+    };
+
+    drawStat('SOLD', stats.sold.toString(), centers[0]);
+    drawStat('ACTIVE', stats.active.toString(), centers[1], [16, 185, 129]);
+    drawStat('PENDING', `${stats.pending} days`, centers[2]);
+    drawStat('AVG SOLD PRICE', `$${stats.avgSold.toLocaleString()}`, centers[3]);
+    drawStat('AVG DOM', `${stats.avgDom} days`, centers[4]);
+
 
     const drawDonutChart = (
       centerX: number,
