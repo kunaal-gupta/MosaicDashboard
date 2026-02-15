@@ -1127,7 +1127,6 @@ if (maxPrice !== '') {
 
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
-        doc.text(`${community.type} | Sherwood Park`, 14, 45);
         doc.text(`Generated on: ${generatedAt.toLocaleDateString()}`, 14, 50);
 
         // --- Summary Stats ---
@@ -1315,19 +1314,19 @@ if (maxPrice !== '') {
               fillColor: [248, 250, 252]
           },
             columnStyles: {
-              0: { cellWidth: 16 },
+              0: { cellWidth: 20 },
               1: { cellWidth: 44 },
-              2: { cellWidth: 22 },
+              2: { cellWidth: 38 },
               3: { cellWidth: 21 },
-              4: { cellWidth: 22 },
-              5: { cellWidth: 30 },
-              6: { cellWidth: 24, fontStyle: 'bold' },
-              7: { cellWidth: 12 },
-              8: { cellWidth: 12 },
+              4: { cellWidth: 28 },
+              5: { cellWidth: 34 },
+              6: { cellWidth: 23, fontStyle: 'bold' },
+              7: { cellWidth: 18 },
+              8: { cellWidth: 18 },
               9: { cellWidth: 15 },
               10: { cellWidth: 17 },
               11: { cellWidth: 24 },
-              12: { cellWidth: 24 }
+              12: { cellWidth: 26 }
             },
 
           didParseCell: function(data: any) {
