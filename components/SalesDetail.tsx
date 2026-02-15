@@ -1,14 +1,16 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Community, SalesItem } from '../types';
+import { Community, SalesItem, User } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { trackReportDownload } from "./api/reportDownloads";
 import radarLogo from '../assets/Radar.png';
+import { getCommunityClusterName } from '../constants';
 
 interface SalesDetailProps {
   community: Community;
   onBack: () => void;
   salesData: SalesItem[];
+  currentUser?: User | null;
   favoriteKeySet?: Set<string>;
   onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void;
 }
@@ -758,7 +760,7 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
 };
 
 
-export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, favoriteKeySet, onToggleFavorite }) => {
+export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000000]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
@@ -939,6 +941,14 @@ const sortedSales = useMemo(() => {
     const expired = filteredSales.filter(i => i.status === 'Expired').length;
     const sold = filteredSales.filter(i => i.status === 'Sold').length;
 
+
+    const statusData = [
+      { label: 'Sold', value: sold, color: '#10b981' },
+      { label: 'Active', value: active, color: '#3b82f6' },
+      { label: 'Pending', value: pending, color: '#f59e0b' },
+      { label: 'Expired', value: expired, color: '#ec4899' },
+    ].filter(item => item.value > 0);
+
     const COLOR_PALETTE = [
       '#ec4899', // pink
       '#3b82f6', // blue
@@ -989,138 +999,204 @@ const sortedSales = useMemo(() => {
         label: s.address
     })).filter(d => d.y > 0);
 
-    return { total, active, sold, expired, pending, avgSold, avgDom, typeData,   garageTypeData,     simpleTypeData, scatterData, prices };
+    return { total, active, sold, expired, pending, avgSold, avgDom, statusData, typeData, garageTypeData, simpleTypeData, scatterData, prices };
   }, [filteredSales]);
 
 const handleDownloadPDF = async () => {
   try {
     setIsGeneratingPdf(true);
 
-    const doc = new jsPDF({
-      orientation: 'landscape',
-      unit: 'mm',
-      format: 'a4',
-    });
-
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
     const margin = 14;
-
-    /* =========================
-       COLORS
-    ========================= */
-    const primaryPink: [number, number, number] = [236, 72, 153];
-    const darkSlate: [number, number, number] = [30, 41, 59];
-    const borderGray: [number, number, number] = [226, 232, 240];
-    const softGray: [number, number, number] = [248, 250, 252];
-
-    const formattedDate = new Date().toLocaleDateString('en-CA', {
+    const generatedAt = new Date();
+    const generatedTimestamp = generatedAt.toLocaleString('en-CA', {
       year: 'numeric',
       month: 'short',
       day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
     });
+    const userName = currentUser?.name || 'Unknown User';
+    const userTitle = currentUser?.jobTitle || currentUser?.title || currentUser?.professionalRole || currentUser?.role || 'Agent';
 
-    /* =========================
-       HEADER
-    ========================= */
-    // Accent bar
-    const headerHeight = 32;
+    doc.setFillColor(30, 41, 59);
+    doc.rect(0, 0, pageWidth, 28, 'F');
 
-    // Accent bar
-    doc.setFillColor(...primaryPink);
-    doc.rect(0, 0, pageWidth, headerHeight, 'F');
-
-    // Logo
-    const logoWidth = 32;
+    const logoWidth = 50;
     const imgProps = doc.getImageProperties(radarLogo);
     const logoHeight = (imgProps.height * logoWidth) / imgProps.width;
-    doc.addImage(
-      radarLogo,
-      'PNG',
-      margin,
-      (headerHeight - logoHeight) / 2,
-      logoWidth,
-      logoHeight
-    );
+    doc.addImage(radarLogo, 'PNG', margin, (28 - logoHeight) / 2, logoWidth, logoHeight);
 
-    // Header text (WHITE)
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
-    doc.text('Radar', margin + 42, 20);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.text('Market Intelligence Report', margin + 42, 26);
-
-    doc.setFontSize(9);
-    doc.text(`Generated: ${formattedDate}`, pageWidth - margin, 18, { align: 'right' });
+    doc.text('ANALYTICS REPORT', pageWidth / 2, 16, { align: 'center' });
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11);
-    doc.text(community.name.toUpperCase(), pageWidth - margin, 26, { align: 'right' });
+    doc.setFontSize(9);
+    doc.text(userName, pageWidth - margin, 11, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text(userTitle, pageWidth - margin, 16, { align: 'right' });
+    doc.text(`Downloaded: ${generatedTimestamp}`, pageWidth - margin, 21, { align: 'right' });
 
-    // Reset color
-    doc.setTextColor(...darkSlate);
+    const clusterName = getCommunityClusterName(community.id);
+    doc.setTextColor(33, 33, 33);
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`CLUSTER: ${clusterName.toUpperCase()}`, 14, 40);
+    doc.setFontSize(12);
+    doc.text(`COMMUNITY: ${community.name.toUpperCase()}`, 14, 46);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Generated on: ${generatedAt.toLocaleDateString()}`, 14, 52);
 
-    /* =========================
-       KPI CARDS
-    ========================= */
-    const cardWidth = (pageWidth - margin * 2 - 10) / 3;
-    const cardY = 32;
-    const cardHeight = 22;
+    doc.setFillColor(248, 250, 252);
+    doc.rect(margin, 54, pageWidth - margin * 2, 20, 'F');
+    doc.setDrawColor(226, 232, 240);
+    doc.rect(margin, 54, pageWidth - margin * 2, 20, 'S');
 
-    const drawKpiCard = (x: number, label: string, value: string) => {
-      doc.setFillColor(255, 255, 255);
-      doc.setDrawColor(...borderGray);
-      doc.roundedRect(x, cardY, cardWidth, cardHeight, 2, 2, 'FD');
+    doc.setFontSize(10);
+    doc.text('TOTAL SALES', 20, 67);
+    doc.setFont('helvetica', 'bold');
+    doc.text(stats.sold.toString(), 60, 67);
 
-      doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    doc.text('AVG SOLD', 90, 67);
+    doc.setTextColor(16, 185, 129);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`$${stats.avgSold.toLocaleString()}`, 115, 67);
+
+    doc.setTextColor(33, 33, 33);
+    doc.setFont('helvetica', 'normal');
+    doc.text('AVG DOM', 175, 67);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`${stats.avgDom} days`, 198, 67);
+
+    const drawDonutChart = (
+      centerX: number,
+      centerY: number,
+      radius: number,
+      data: { label: string; value: number; color: string }[],
+      title: string
+    ) => {
+      const total = data.reduce((sum, item) => sum + item.value, 0);
+      doc.setTextColor(30, 41, 59);
       doc.setFont('helvetica', 'bold');
-      doc.setTextColor(120);
-      doc.text(label.toUpperCase(), x + 6, cardY + 7);
+      doc.setFontSize(8);
+      doc.text(title, centerX - radius, centerY - radius - 4);
 
-      doc.setFontSize(14);
-      doc.setTextColor(...darkSlate);
-      doc.text(value, x + 6, cardY + 17);
+      if (!total) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.text('No data', centerX - 7, centerY + 2);
+        return;
+      }
+
+      let startAngle = -Math.PI / 2;
+      data.forEach((slice) => {
+        const angle = (slice.value / total) * Math.PI * 2;
+        const segments = Math.max(6, Math.ceil((angle * 180) / (Math.PI * 8)));
+        const points: [number, number][] = [[centerX, centerY]];
+        for (let i = 0; i <= segments; i += 1) {
+          const theta = startAngle + (angle * i) / segments;
+          points.push([
+            centerX + radius * Math.cos(theta),
+            centerY + radius * Math.sin(theta),
+          ]);
+        }
+        doc.setFillColor(slice.color);
+        doc.setDrawColor(255, 255, 255);
+        doc.setLineWidth(0.4);
+        doc.lines(
+          points.slice(1).map(([x, y], idx) => [x - points[idx][0], y - points[idx][1]]),
+          points[0][0],
+          points[0][1],
+          [1, 1],
+          'FD',
+          false
+        );
+        startAngle += angle;
+      });
+
+      doc.setFillColor(255, 255, 255);
+      doc.circle(centerX, centerY, radius * 0.55, 'F');
+      doc.setTextColor(30, 41, 59);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.text(String(total), centerX, centerY + 1, { align: 'center' });
+
+      const legendStartY = centerY + radius + 4;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6);
+      data.slice(0, 3).forEach((slice, idx) => {
+        const legendY = legendStartY + idx * 4;
+        doc.setFillColor(slice.color);
+        doc.rect(centerX - radius, legendY - 2, 2.8, 2.8, 'F');
+        doc.setTextColor(71, 85, 105);
+        doc.text(`${slice.label}: ${slice.value}`, centerX - radius + 4, legendY);
+      });
     };
 
-    drawKpiCard(margin, 'Total Sold', `${stats.sold}`);
-    drawKpiCard(
-      margin + cardWidth + 5,
-      'Average Sale Price',
-      `$${stats.avgSold.toLocaleString()}`
-    );
-    drawKpiCard(
-      margin + (cardWidth + 5) * 2,
-      'Average DOM',
-      `${stats.avgDom} days`
-    );
+    const chartRowTop = 84;
+    const panelHeight = 66;
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(margin, chartRowTop - 6, pageWidth - margin * 2, panelHeight, 2, 2, 'FD');
 
-    /* =========================
-       DATA TABLE
-    ========================= */
+    const chartCenters = [margin + 28, margin + 88, margin + 148];
+    drawDonutChart(chartCenters[0], chartRowTop + 20, 14, stats.statusData, 'STATUS MIX');
+    drawDonutChart(chartCenters[1], chartRowTop + 20, 14, stats.typeData, 'TYPE MIX');
+    drawDonutChart(chartCenters[2], chartRowTop + 20, 14, stats.garageTypeData, 'GARAGE MIX');
+
+    const histogramX = margin + 188;
+    const histogramY = chartRowTop + 2;
+    const histogramWidth = pageWidth - margin - histogramX - 10;
+    const histogramHeight = 38;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(30, 41, 59);
+    doc.text('SOLD PRICE DISTRIBUTION', histogramX, histogramY);
+
+    const histogramBins = 6;
+    const minP = stats.prices.length ? Math.min(...stats.prices) : 0;
+    const maxP = stats.prices.length ? Math.max(...stats.prices) : 0;
+    const span = Math.max(1, maxP - minP);
+    const bins = new Array(histogramBins).fill(0);
+    stats.prices.forEach((price) => {
+      const idx = Math.min(histogramBins - 1, Math.floor(((price - minP) / span) * histogramBins));
+      bins[idx] += 1;
+    });
+    const maxBin = Math.max(1, ...bins);
+    const barGap = 2;
+    const barWidth = (histogramWidth - barGap * (histogramBins - 1)) / histogramBins;
+    bins.forEach((count, i) => {
+      const barHeight = (count / maxBin) * histogramHeight;
+      const x = histogramX + i * (barWidth + barGap);
+      const y = histogramY + 4 + (histogramHeight - barHeight);
+      doc.setFillColor(56, 189, 248);
+      doc.rect(x, y, barWidth, barHeight, 'F');
+    });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(100);
+    doc.setFillColor(56, 189, 248);
+    doc.rect(histogramX, histogramY + histogramHeight + 1, 3, 3, 'F');
+    doc.text('Sales per price range', histogramX + 5, histogramY + histogramHeight + 4);
+    doc.text(`$${minP.toLocaleString()}`, histogramX, histogramY + histogramHeight + 9);
+    doc.text(`$${maxP.toLocaleString()}`, histogramX + histogramWidth, histogramY + histogramHeight + 9, { align: 'right' });
+
     autoTable(doc, {
-      startY: 62,
-      margin: { left: margin, right: margin },
+      startY: chartRowTop + panelHeight + 2,
+      margin: { left: margin, right: margin, bottom: 18 },
       theme: 'grid',
-
       head: [[
-        'STATUS',
-        'ADDRESS',
-        'SOLD DATE',
-        'SOLD PRICE',
-        'LIST PRICE',
-        'DOM',
-        'BEDS',
-        'BATHS',
-        'SQFT',
-        'TYPE',
-        'GARAGE',
+        'STATUS', 'ADDRESS', 'SOLD DATE', 'SOLD PRICE', 'LIST PRICE', 'DOM', 'BEDS', 'BATHS', 'SQFT', 'TYPE', 'GARAGE',
       ]],
-
       body: filteredSales.map(s => ([
-        { content: s.status, styles: { fontStyle: 'bold', textColor: primaryPink } },
+        { content: s.status, styles: { fontStyle: 'bold', textColor: [16,185,129] } },
         { content: s.address, styles: { fontStyle: 'bold' } },
         s.soldDateLabel ?? '—',
         `$${Number(s.soldPrice).toLocaleString()}`,
@@ -1132,51 +1208,57 @@ const handleDownloadPDF = async () => {
         s.buildingType,
         normalizeGarageType(s.garageType),
       ])),
-
       styles: {
         fontSize: 8,
         textColor: [50, 50, 50],
         cellPadding: 3,
         valign: 'middle',
-        lineColor: borderGray,
+        lineColor: [226,232,240],
         lineWidth: 0.25,
       },
-
       headStyles: {
-        fillColor: darkSlate,
+        fillColor: [30,41,59],
         textColor: 255,
         fontStyle: 'bold',
         fontSize: 7,
         cellPadding: 4,
         lineWidth: 0.4,
       },
-
-      alternateRowStyles: {
-        fillColor: softGray,
-      },
-
+      alternateRowStyles: { fillColor: [248,250,252] },
       columnStyles: {
         0: { cellWidth: 16 },
         1: { cellWidth: 46 },
         3: { fontStyle: 'bold' },
       },
-
-      didDrawPage: () => {
-        doc.setFontSize(8);
-        doc.setTextColor(150);
-        doc.setFont('helvetica', 'italic');
-        doc.text(
-          `Radar Real Estate Analytics — Confidential • Page ${doc.internal.getNumberOfPages()}`,
-          pageWidth / 2,
-          pageHeight - 8,
-          { align: 'center' }
-        );
-      },
+      didParseCell: function(data: any) {
+        if (data.section === 'body' && data.column.index === 0) {
+          const status = typeof data.cell.raw === 'object' ? data.cell.raw.content : data.cell.raw;
+          if (status === 'Sold') data.cell.styles.textColor = [16, 185, 129];
+          else if (status === 'Pending') data.cell.styles.textColor = [245, 158, 11];
+          else data.cell.styles.textColor = [236, 72, 153];
+        }
+      }
     });
 
-    /* =========================
-       SAVE
-    ========================= */
+    const totalPages = doc.getNumberOfPages();
+    for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
+      doc.setPage(pageNumber);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(100);
+      doc.text(
+        'Disclaimer: Prices, availability, specifications, and other details may change over time. Please contact RADARR Support for current information.',
+        pageWidth / 2,
+        pageHeight - 8,
+        { align: 'center', maxWidth: pageWidth - margin * 2 }
+      );
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Page ${pageNumber} of ${totalPages}`, pageWidth - margin, pageHeight - 4, { align: 'right' });
+    }
+
     const fileName = `RADARR_Market_Report_${community.name.replace(/\s+/g, '_')}.pdf`;
     doc.save(fileName);
 
