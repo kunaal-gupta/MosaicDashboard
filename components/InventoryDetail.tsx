@@ -1127,9 +1127,13 @@ if (maxPrice !== '') {
         doc.setFontSize(12);
         doc.text(`COMMUNITY: ${community.name.toUpperCase()}`, 14, 46);
 
-        doc.setFontSize(10);
+        // Community
         doc.setFont("helvetica", "normal");
-        doc.text(`Generated on: ${generatedAt.toLocaleDateString()}`, 14, 52);
+        doc.setFontSize(10);
+        doc.setTextColor(71, 85, 105); // softer secondary tone
+        doc.text(`Community: ${community.name}`, 14, 47);
+
+
 
         // --- Summary Stats ---
         doc.setFillColor(248, 250, 252);
@@ -1150,10 +1154,19 @@ if (maxPrice !== '') {
 
         doc.setTextColor(33, 33, 33);
         doc.setFont("helvetica", "normal");
-        doc.text("AVG PRICE", 145, 67);
+        doc.text("PENDING", 145, 67);
         doc.setFont("helvetica", "bold");
-        doc.text(`$${stats.avgPrice.toLocaleString()}`, 170, 67);
+        doc.text(stats.pending.toString(), 170, 67);
 
+        doc.setTextColor(33, 33, 33);
+        doc.setFont("helvetica", "normal");
+        doc.text("AVG PRICE", 200, 67);
+        doc.setFont("helvetica", "bold");
+        doc.text(`$${stats.avgPrice.toLocaleString()}`, 230, 67);
+
+        // =============================
+        // Donut Chart Drawer
+        // =============================
         const drawDonutChart = (
           centerX: number,
           centerY: number,
@@ -1162,74 +1175,110 @@ if (maxPrice !== '') {
           title: string
         ) => {
           const total = data.reduce((sum, item) => sum + item.value, 0);
+
+          // ---- Title ----
           doc.setTextColor(30, 41, 59);
           doc.setFont("helvetica", "bold");
-          doc.setFontSize(8);
-          doc.text(title, centerX - radius, centerY - radius - 4);
+          doc.setFontSize(9);
+          doc.text(title, centerX, centerY - radius - 8, { align: "center" });
 
           if (!total) {
             doc.setFont("helvetica", "normal");
-            doc.setFontSize(7);
-            doc.text('No data', centerX - 7, centerY + 2);
+            doc.setFontSize(8);
+            doc.text("No data", centerX, centerY + 2, { align: "center" });
             return;
           }
 
+          // ---- Draw Slices ----
           let startAngle = -Math.PI / 2;
+
           data.forEach((slice) => {
             const angle = (slice.value / total) * Math.PI * 2;
-            const segments = Math.max(6, Math.ceil((angle * 180) / (Math.PI * 8)));
+            const segments = Math.max(10, Math.ceil((angle * 180) / (Math.PI * 6)));
+
             const points: [number, number][] = [[centerX, centerY]];
-            for (let i = 0; i <= segments; i += 1) {
+
+            for (let i = 0; i <= segments; i++) {
               const theta = startAngle + (angle * i) / segments;
               points.push([
                 centerX + radius * Math.cos(theta),
                 centerY + radius * Math.sin(theta),
               ]);
             }
+
             doc.setFillColor(slice.color);
             doc.setDrawColor(255, 255, 255);
-            doc.setLineWidth(0.4);
+            doc.setLineWidth(0.6);
+
             doc.lines(
-              points.slice(1).map(([x, y], idx) => [x - points[idx][0], y - points[idx][1]]),
+              points.slice(1).map(([x, y], idx) => [
+                x - points[idx][0],
+                y - points[idx][1],
+              ]),
               points[0][0],
               points[0][1],
               [1, 1],
-              'FD',
+              "FD",
               false
             );
+
             startAngle += angle;
           });
 
+          // ---- Inner Circle (Thicker Donut) ----
           doc.setFillColor(255, 255, 255);
-          doc.circle(centerX, centerY, radius * 0.55, 'F');
+          doc.circle(centerX, centerY, radius * 0.45, "F");
+
+          // ---- Total in Center ----
           doc.setTextColor(30, 41, 59);
           doc.setFont("helvetica", "bold");
-          doc.setFontSize(8);
-          doc.text(String(total), centerX, centerY + 1, { align: 'center' });
+          doc.setFontSize(10);
+          doc.text(String(total), centerX, centerY + 2, { align: "center" });
 
-          const legendStartY = centerY + radius + 4;
+          // ---- Legend ----
+          const legendStartY = centerY + radius + 8;
+
           doc.setFont("helvetica", "normal");
-          doc.setFontSize(6);
+          doc.setFontSize(7);
+
           data.slice(0, 3).forEach((slice, idx) => {
-            const legendY = legendStartY + idx * 4;
-            const legendLabel = `${slice.label}: ${slice.value}`;
+            const legendY = legendStartY + idx * 5;
+
             doc.setFillColor(slice.color);
-            doc.rect(centerX - radius, legendY - 2, 2.8, 2.8, 'F');
+            doc.rect(centerX - radius + 2, legendY - 3, 3.5, 3.5, "F");
+
             doc.setTextColor(71, 85, 105);
-            doc.text(legendLabel, centerX - radius + 4, legendY);
+            doc.text(
+              `${slice.label}: ${slice.value}`,
+              centerX - radius + 8,
+              legendY
+            );
           });
         };
 
+        // =============================
+        // Chart Panel Layout
+        // =============================
+
         const chartRowTop = 84;
-        const panelHeight = 66;
+        const panelHeight = 90; // Increased for zoomed charts
+
         doc.setFillColor(255, 255, 255);
         doc.setDrawColor(226, 232, 240);
-        doc.roundedRect(margin, chartRowTop - 6, pageWidth - margin * 2, panelHeight, 2, 2, 'FD');
+        doc.roundedRect(
+          margin,
+          chartRowTop - 8,
+          pageWidth - margin * 2,
+          panelHeight,
+          3,
+          3,
+          "FD"
+        );
 
-        const chartCenters = [margin + 28, margin + 88, margin + 148];
-        drawDonutChart(chartCenters[0], chartRowTop + 20, 14, stats.statusData, 'STATUS MIX');
-        drawDonutChart(chartCenters[1], chartRowTop + 20, 14, stats.typeData, 'TYPE MIX');
-        drawDonutChart(chartCenters[2], chartRowTop + 20, 14, stats.garageTypeData, 'GARAGE MIX');
+        // ---- Dynamic Even Spacing ----
+        const numberOfCharts = 3;
+        const availableWidth = pageWidth - margin * 2;
+        const spacing = availableWidth / (numberOfCharts + 1);
 
         const histogramX = margin + 188;
         const histogramY = chartRowTop + 2;
@@ -1276,9 +1325,9 @@ if (maxPrice !== '') {
           'TYPE',
           'GARAGE',
           'BUILDER NAME',
-          'LIST PRICE',
-          'BEDS',
-          'BATHS',
+          'PRICE',
+          'BED',
+          'BATH',
           'SQFT',
           'YEAR BUILT',
           'BASEMENT',
@@ -1331,18 +1380,18 @@ if (maxPrice !== '') {
               fillColor: [248, 250, 252]
           },
             columnStyles: {
-              0: { cellWidth: 20 },
+              0: { cellWidth: 18 },
               1: { cellWidth: 44 },
               2: { cellWidth: 38 },
-              3: { cellWidth: 21 },
+              3: { cellWidth: 38 },
               4: { cellWidth: 28 },
               5: { cellWidth: 34 },
-              6: { cellWidth: 23, fontStyle: 'bold' },
-              7: { cellWidth: 18 },
-              8: { cellWidth: 18 },
+              6: { cellWidth: 20, fontStyle: 'bold' },
+              7: { cellWidth: 16 },
+              8: { cellWidth: 16 },
               9: { cellWidth: 15 },
               10: { cellWidth: 17 },
-              11: { cellWidth: 24 },
+              11: { cellWidth: 22 },
               12: { cellWidth: 26 }
             },
 
