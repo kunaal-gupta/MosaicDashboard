@@ -1116,48 +1116,31 @@ if (maxPrice !== '') {
 
         // --- Table ---
         const tableColumn = [
-            "Status",
-            "Address Details",
-            "Property Style",
-            "Features",
-            "Interior",
-            "Garage",
-            "Site Specs",
-            "Price",
-            "Possession"
+          'STATUS',
+          'ADDRESS',
+          'STYLE',
+          'TYPE',
+          'GARAGE',
+          'BUILDER NAME',
+          'LIST PRICE',
+          'BEDS',
+          'BATHS',
+          'SQFT',
+          'YEAR BUILT',
         ];
 
         const tableRows = filteredInventory.map(item => [
-          item.status,
-
-          `${item.address}
-        Builder: ${item.propertyBuilder ?? '-'}`,
-
-          `${item.propertyStyle}
-        ${item.buildingType}`,
-
-          `${item.beds} Bed | ${item.baths} Bath
-        ${item.size} SqFt`,
-
-          // ✅ Interior (NOT garage)
-          [
-            item.basement ?? '—',
-            item.basementDevelopment ?? null
-          ].filter(Boolean).join(' / ') || '—',
-
-          // ✅ Garage
-          item.garageType ?? 'No Garage',
-
-          // ✅ Site Specs
-          `Side Entry: ${item.separateEntrance ? 'Yes' : 'No'}
-        Landscaped: ${item.landscaped ?? '—'}
-        Year Built: ${item.yearBuilt ?? '—'}`,
-
-          // ✅ Price
-          `$${item.listPrice?.toLocaleString()}`,
-
-          // ✅ Possession
-          item.possession ?? '—'
+          { content: item.status ?? '—', styles: { fontStyle: 'bold', textColor: [16, 185, 129] } },
+          { content: item.address ?? '—', styles: { fontStyle: 'bold' } },
+          item.propertyStyle ?? '—',
+          item.buildingType ?? '—',
+          normalizeGarageType(item.garageType),
+          item.propertyBuilder ?? '—',
+          `$${Number(item.listPrice || 0).toLocaleString()}`,
+          item.beds ?? '—',
+          item.baths ?? '—',
+          item.size ? Number(item.size).toLocaleString() : '—',
+          item.yearBuilt ?? '—',
         ]);
 
 
@@ -1166,41 +1149,50 @@ if (maxPrice !== '') {
           startY: 80,
           head: [tableColumn],
           body: tableRows,
+          margin: { left: 14, right: 14 },
           theme: 'grid',
-          headStyles: {
-              fillColor: [16, 185, 129],
-              fontSize: 9,
-              fontStyle: 'bold',
-              halign: 'left'
+          styles: {
+            fontSize: 8,
+            textColor: [50, 50, 50],
+            cellPadding: 3,
+            valign: 'middle',
+            lineColor: [226, 232, 240],
+            lineWidth: 0.25,
           },
-          bodyStyles: {
-              fontSize: 8,
-              textColor: [50, 50, 50],
-              cellPadding: 3,
-              valign: 'middle'
+          headStyles: {
+              fillColor: [30, 41, 59],
+              textColor: 255,
+              fontStyle: 'bold',
+              fontSize: 7,
+              cellPadding: 4,
+              lineWidth: 0.4,
           },
           alternateRowStyles: {
               fillColor: [248, 250, 252]
           },
             columnStyles: {
-              0: { cellWidth: 18, fontStyle: 'bold' }, // Status
-              1: { cellWidth: 48 },                    // Address
-              2: { cellWidth: 34 },                    // Style
-              3: { cellWidth: 32 },                    // Features
-              4: { cellWidth: 30 },                    // Interior
-              5: { cellWidth: 26 },                    // Garage
-              6: { cellWidth: 40 },                    // Site Specs
-              7: { cellWidth: 26, halign: 'right', fontStyle: 'bold' }, // Price
-              8: { cellWidth: 26 }                     // Possession
+              0: { cellWidth: 16 },
+              1: { cellWidth: 44 },
+              2: { cellWidth: 24 },
+              3: { cellWidth: 22 },
+              4: { cellWidth: 24 },
+              5: { cellWidth: 30 },
+              6: { cellWidth: 22, fontStyle: 'bold' },
+              7: { cellWidth: 11 },
+              8: { cellWidth: 11 },
+              9: { cellWidth: 14 },
+              10: { cellWidth: 16 }
             },
 
           didParseCell: function(data: any) {
               if (data.section === 'body' && data.column.index === 0) {
-                  const status = data.cell.raw;
+                  const status = typeof data.cell.raw === 'object' ? data.cell.raw.content : data.cell.raw;
                   if (status === 'Active') {
                       data.cell.styles.textColor = [16, 185, 129];
                   } else if (status === 'Pending') {
                       data.cell.styles.textColor = [245, 158, 11];
+                  } else {
+                      data.cell.styles.textColor = [236, 72, 153];
                   }
               }
           }
