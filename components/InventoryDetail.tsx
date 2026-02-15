@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { trackReportDownload } from "./api/reportDownloads";
 import radarLogo from '../assets/Radar.png';
+import { getCommunityClusterName } from '../constants';
 
 interface InventoryDetailProps {
   community: Community;
@@ -1115,14 +1116,19 @@ if (maxPrice !== '') {
         doc.text(`Downloaded: ${generatedTimestamp}`, pageWidth - margin, 21, { align: 'right' });
 
         // --- Community Info ---
+        const clusterName = getCommunityClusterName(community.id);
+
         doc.setTextColor(33, 33, 33);
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text(community.name.toUpperCase(), 14, 40);
+        doc.text(`CLUSTER: ${clusterName.toUpperCase()}`, 14, 40);
+
+        doc.setFontSize(12);
+        doc.text(`COMMUNITY: ${community.name.toUpperCase()}`, 14, 46);
 
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
-        doc.text(`Generated on: ${generatedAt.toLocaleDateString()}`, 14, 50);
+        doc.text(`Generated on: ${generatedAt.toLocaleDateString()}`, 14, 52);
 
         // --- Summary Stats ---
         doc.setFillColor(248, 250, 252);
@@ -1199,10 +1205,22 @@ if (maxPrice !== '') {
           doc.setFont("helvetica", "bold");
           doc.setFontSize(8);
           doc.text(String(total), centerX, centerY + 1, { align: 'center' });
+
+          const legendStartY = centerY + radius + 4;
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(6);
+          data.slice(0, 3).forEach((slice, idx) => {
+            const legendY = legendStartY + idx * 4;
+            const legendLabel = `${slice.label}: ${slice.value}`;
+            doc.setFillColor(slice.color);
+            doc.rect(centerX - radius, legendY - 2, 2.8, 2.8, 'F');
+            doc.setTextColor(71, 85, 105);
+            doc.text(legendLabel, centerX - radius + 4, legendY);
+          });
         };
 
         const chartRowTop = 84;
-        const panelHeight = 56;
+        const panelHeight = 66;
         doc.setFillColor(255, 255, 255);
         doc.setDrawColor(226, 232, 240);
         doc.roundedRect(margin, chartRowTop - 6, pageWidth - margin * 2, panelHeight, 2, 2, 'FD');
@@ -1219,7 +1237,7 @@ if (maxPrice !== '') {
         doc.setFont("helvetica", "bold");
         doc.setFontSize(8);
         doc.setTextColor(30, 41, 59);
-        doc.text('PRICE DISTRIBUTION', histogramX, histogramY);
+        doc.text('PRICE DISTRIBUTION (LIST PRICE)', histogramX, histogramY);
 
         const histogramBins = 6;
         const minP = stats.prices.length ? Math.min(...stats.prices) : 0;
@@ -1243,6 +1261,9 @@ if (maxPrice !== '') {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(7);
         doc.setTextColor(100);
+        doc.setFillColor(56, 189, 248);
+        doc.rect(histogramX, histogramY + histogramHeight + 1, 3, 3, 'F');
+        doc.text('Listings per price range', histogramX + 5, histogramY + histogramHeight + 4);
         doc.text(`$${minP.toLocaleString()}`, histogramX, histogramY + histogramHeight + 9);
         doc.text(`$${maxP.toLocaleString()}`, histogramX + histogramWidth, histogramY + histogramHeight + 9, { align: 'right' });
 
