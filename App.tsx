@@ -509,6 +509,7 @@ const Dashboard: React.FC = () => {
                     community={selectedCommunity}
                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
                     inventoryData={detailInventoryData}
+                    currentUser={currentUser}
                     initialExpandedPropertyId={selectedPropertyId}
                     favoriteKeySet={favoriteKeySet}
                     onToggleFavorite={toggleFavorite} /> :

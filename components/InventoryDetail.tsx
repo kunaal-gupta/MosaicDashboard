@@ -1,15 +1,17 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Community, InventoryItem } from '../types';
+import { Community, InventoryItem, User } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { trackReportDownload } from "./api/reportDownloads";
+import radarLogo from '../assets/Radar.png';
 
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
   initialExpandedPropertyId?: string;
   inventoryData: InventoryItem[]; // Changed: specific filtered data passed as prop
+  currentUser?: User | null;
   favoriteKeySet?: Set<string>;
   onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void;
 }
@@ -842,7 +844,7 @@ const normalizeGarageType = (g?: string) => {
     };
 
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, favoriteKeySet, onToggleFavorite }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite }) => {
 
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10; // change to 20 / 50 if you want
@@ -1069,95 +1071,119 @@ if (maxPrice !== '') {
     setIsGeneratingPdf(true);
 
     try {
-        const doc = new jsPDF({ orientation: 'landscape' });
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const margin = 14;
+        const generatedAt = new Date();
+        const generatedTimestamp = generatedAt.toLocaleString('en-CA', {
+          year: 'numeric',
+          month: 'short',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        const userName = currentUser?.name || 'Unknown User';
+        const userTitle = currentUser?.jobTitle || currentUser?.title || currentUser?.professionalRole || currentUser?.role || 'Agent';
 
         // --- Header Section ---
-        doc.setFillColor(16, 185, 129); // Emerald 500
-        doc.rect(0, 0, 297, 20, "F");
+        doc.setFillColor(30, 41, 59);
+        doc.rect(0, 0, pageWidth, 28, "F");
+
+        const logoWidth = 24;
+        const imgProps = doc.getImageProperties(radarLogo);
+        const logoHeight = (imgProps.height * logoWidth) / imgProps.width;
+        doc.addImage(
+          radarLogo,
+          'PNG',
+          margin,
+          (28 - logoHeight) / 2,
+          logoWidth,
+          logoHeight
+        );
 
         doc.setTextColor(255, 255, 255);
-        doc.setFontSize(18);
+        doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text("MOZAIC INVENTORY REPORT", 14, 13);
+        doc.text("Radar", margin + 28, 13);
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "normal");
+        doc.text("Market Intelligence", margin + 28, 18);
+        doc.setFontSize(8);
+        doc.text("Inventory Report", margin + 28, 23);
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
+        doc.text(userName, pageWidth - margin, 11, { align: 'right' });
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.text(userTitle, pageWidth - margin, 16, { align: 'right' });
+        doc.text(`Downloaded: ${generatedTimestamp}`, pageWidth - margin, 21, { align: 'right' });
 
         // --- Community Info ---
         doc.setTextColor(33, 33, 33);
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text(community.name.toUpperCase(), 14, 35);
+        doc.text(community.name.toUpperCase(), 14, 40);
 
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
-        doc.text(`${community.type} | Sherwood Park`, 14, 40);
-        doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 45);
+        doc.text(`${community.type} | Sherwood Park`, 14, 45);
+        doc.text(`Generated on: ${generatedAt.toLocaleDateString()}`, 14, 50);
 
         // --- Summary Stats ---
         doc.setFillColor(248, 250, 252);
-        doc.rect(14, 50, 269, 20, "F");
+        doc.rect(14, 54, 269, 20, "F");
         doc.setDrawColor(226, 232, 240);
-        doc.rect(14, 50, 269, 20, "S");
+        doc.rect(14, 54, 269, 20, "S");
 
         doc.setFontSize(10);
-        doc.text("TOTAL INVENTORY", 20, 63);
+        doc.text("TOTAL INVENTORY", 20, 67);
         doc.setFont("helvetica", "bold");
-        doc.text(stats.total.toString(), 60, 63);
+        doc.text(stats.total.toString(), 60, 67);
 
         doc.setFont("helvetica", "normal");
-        doc.text("ACTIVE", 90, 63);
+        doc.text("ACTIVE", 90, 67);
         doc.setTextColor(16, 185, 129);
         doc.setFont("helvetica", "bold");
-        doc.text(stats.active.toString(), 115, 63);
+        doc.text(stats.active.toString(), 115, 67);
 
         doc.setTextColor(33, 33, 33);
         doc.setFont("helvetica", "normal");
-        doc.text("AVG PRICE", 145, 63);
+        doc.text("AVG PRICE", 145, 67);
         doc.setFont("helvetica", "bold");
-        doc.text(`$${stats.avgPrice.toLocaleString()}`, 170, 63);
+        doc.text(`$${stats.avgPrice.toLocaleString()}`, 170, 67);
 
         // --- Table ---
         const tableColumn = [
-            "Status",
-            "Address Details",
-            "Property Style",
-            "Features",
-            "Interior",
-            "Garage",
-            "Site Specs",
-            "Price",
-            "Possession"
+          'STATUS',
+          'ADDRESS',
+          'STYLE',
+          'TYPE',
+          'GARAGE',
+          'BUILDER NAME',
+          'LIST PRICE',
+          'BEDS',
+          'BATHS',
+          'SQFT',
+          'YEAR BUILT',
+          'BASEMENT',
+          'POSSESSION',
         ];
 
         const tableRows = filteredInventory.map(item => [
-          item.status,
-
-          `${item.address}
-        Builder: ${item.propertyBuilder ?? '-'}`,
-
-          `${item.propertyStyle}
-        ${item.buildingType}`,
-
-          `${item.beds} Bed | ${item.baths} Bath
-        ${item.size} SqFt`,
-
-          // ✅ Interior (NOT garage)
-          [
-            item.basement ?? '—',
-            item.basementDevelopment ?? null
-          ].filter(Boolean).join(' / ') || '—',
-
-          // ✅ Garage
-          item.garageType ?? 'No Garage',
-
-          // ✅ Site Specs
-          `Side Entry: ${item.separateEntrance ? 'Yes' : 'No'}
-        Landscaped: ${item.landscaped ?? '—'}
-        Year Built: ${item.yearBuilt ?? '—'}`,
-
-          // ✅ Price
-          `$${item.listPrice?.toLocaleString()}`,
-
-          // ✅ Possession
-          item.possession ?? '—'
+          { content: item.status ?? '—', styles: { fontStyle: 'bold', textColor: [16, 185, 129] } },
+          { content: item.address ?? '—', styles: { fontStyle: 'bold' } },
+          item.propertyStyle ?? '—',
+          item.buildingType ?? '—',
+          normalizeGarageType(item.garageType),
+          item.propertyBuilder ?? '—',
+          `$${Number(item.listPrice || 0).toLocaleString()}`,
+          item.beds ?? '—',
+          item.baths ?? '—',
+          item.size ? Number(item.size).toLocaleString() : '—',
+          item.yearBuilt ?? '—',
+          [item.basement ?? null, item.basementDevelopment ?? null].filter(Boolean).join(' / ') || '—',
+          item.possession ?? '—',
         ]);
 
 
@@ -1166,41 +1192,54 @@ if (maxPrice !== '') {
           startY: 80,
           head: [tableColumn],
           body: tableRows,
+          margin: { left: 14, right: 14 },
           theme: 'grid',
-          headStyles: {
-              fillColor: [16, 185, 129],
-              fontSize: 9,
-              fontStyle: 'bold',
-              halign: 'left'
+          styles: {
+            fontSize: 8,
+            textColor: [50, 50, 50],
+            cellPadding: 3,
+            valign: 'middle',
+            overflow: 'ellipsize',
+            lineColor: [226, 232, 240],
+            lineWidth: 0.25,
           },
-          bodyStyles: {
-              fontSize: 8,
-              textColor: [50, 50, 50],
-              cellPadding: 3,
-              valign: 'middle'
+          headStyles: {
+              fillColor: [30, 41, 59],
+              textColor: 255,
+              fontStyle: 'bold',
+              fontSize: 6.4,
+              cellPadding: 4,
+              overflow: 'ellipsize',
+              lineWidth: 0.4,
           },
           alternateRowStyles: {
               fillColor: [248, 250, 252]
           },
             columnStyles: {
-              0: { cellWidth: 18, fontStyle: 'bold' }, // Status
-              1: { cellWidth: 48 },                    // Address
-              2: { cellWidth: 34 },                    // Style
-              3: { cellWidth: 32 },                    // Features
-              4: { cellWidth: 30 },                    // Interior
-              5: { cellWidth: 26 },                    // Garage
-              6: { cellWidth: 40 },                    // Site Specs
-              7: { cellWidth: 26, halign: 'right', fontStyle: 'bold' }, // Price
-              8: { cellWidth: 26 }                     // Possession
+              0: { cellWidth: 16 },
+              1: { cellWidth: 38 },
+              2: { cellWidth: 19 },
+              3: { cellWidth: 19 },
+              4: { cellWidth: 20 },
+              5: { cellWidth: 25 },
+              6: { cellWidth: 21, fontStyle: 'bold' },
+              7: { cellWidth: 11 },
+              8: { cellWidth: 11 },
+              9: { cellWidth: 13 },
+              10: { cellWidth: 14 },
+              11: { cellWidth: 22 },
+              12: { cellWidth: 20 }
             },
 
           didParseCell: function(data: any) {
               if (data.section === 'body' && data.column.index === 0) {
-                  const status = data.cell.raw;
+                  const status = typeof data.cell.raw === 'object' ? data.cell.raw.content : data.cell.raw;
                   if (status === 'Active') {
                       data.cell.styles.textColor = [16, 185, 129];
                   } else if (status === 'Pending') {
                       data.cell.styles.textColor = [245, 158, 11];
+                  } else {
+                      data.cell.styles.textColor = [236, 72, 153];
                   }
               }
           }
