@@ -511,17 +511,156 @@ const PartnerModal = ({ partner, onClose, onSave }: { partner: Partner | null, o
     );
 };
 
-const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User) => void, onAdd: () => void }) => (
-    <div className="space-y-6">
-        <div className="flex justify-between items-center"><div><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">User Management</h3><p className="text-sm text-slate-500">Manage agents and administrators.</p></div><button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>Add User</button></div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
-            <table className="w-full text-left border-collapse">
-                <thead><tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400"><th className="p-4 font-bold">User</th><th className="p-4 font-bold">Access Role</th><th className="p-4 font-bold">Professional Role</th><th className="p-4 font-bold">Status</th><th className="p-4 font-bold text-right">Title</th><th className="p-4 font-bold w-12"></th></tr></thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">{users.map((u) => (<tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group"><td className="p-4"><div className="flex items-center gap-3">{u.profilePhoto ? <img src={u.profilePhoto} alt={u.name} className="w-9 h-9 rounded-full object-cover" /> : <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">{u.name.charAt(0)}</div>}<div><div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div><div className="text-xs text-slate-500">{u.company || u.email}</div></div></div></td><td className="p-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' : u.role === 'Builder/Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>{u.role}</span></td><td className="p-4 text-sm text-slate-600 dark:text-slate-300">{u.professionalRole || 'N/A'}</td><td className="p-4"><span className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400"><span className={`w-2 h-2 rounded-full ${u.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>{u.status}</span></td><td className="p-4 text-right text-sm text-slate-500">{u.title}</td><td className="p-4 text-right"><button onClick={() => onEdit(u)} className="text-slate-400 hover:text-emerald-600 transition-colors"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg></button></td></tr>))}</tbody>
-            </table>
+const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User) => void, onAdd: () => void }) => {
+    const [search, setSearch] = useState('');
+    const [roleFilter, setRoleFilter] = useState<'All' | User['role']>('All');
+    const [statusFilter, setStatusFilter] = useState<'All' | User['status']>('All');
+    const [sortBy, setSortBy] = useState<'name' | 'role' | 'status'>('name');
+
+    const summary = useMemo(() => {
+        const total = users.length;
+        const active = users.filter((u) => u.status === 'Active').length;
+        const admins = users.filter((u) => u.role === 'SuperAdmin').length;
+        return { total, active, admins };
+    }, [users]);
+
+    const visibleUsers = useMemo(() => {
+        const normalizedSearch = search.trim().toLowerCase();
+
+        return [...users]
+            .filter((u) => {
+                const matchesSearch = !normalizedSearch || [u.name, u.email, u.company, u.professionalRole, u.title]
+                    .filter(Boolean)
+                    .some((value) => String(value).toLowerCase().includes(normalizedSearch));
+                const matchesRole = roleFilter === 'All' || u.role === roleFilter;
+                const matchesStatus = statusFilter === 'All' || u.status === statusFilter;
+
+                return matchesSearch && matchesRole && matchesStatus;
+            })
+            .sort((a, b) => {
+                if (sortBy === 'name') return a.name.localeCompare(b.name);
+                if (sortBy === 'role') return a.role.localeCompare(b.role) || a.name.localeCompare(b.name);
+                if (sortBy === 'status') return a.status.localeCompare(b.status) || a.name.localeCompare(b.name);
+                return 0;
+            });
+    }, [users, search, roleFilter, statusFilter, sortBy]);
+
+    return (
+        <div className="space-y-6">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">User & Roles</h3>
+                    <p className="text-sm text-slate-500">Manage user access with quick filtering and sorting controls.</p>
+                </div>
+                <button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2 self-start lg:self-auto"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>Add User</button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
+                    <p className="text-xs uppercase tracking-wider text-slate-500">Total users</p>
+                    <p className="text-2xl font-bold text-slate-900 dark:text-white">{summary.total}</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
+                    <p className="text-xs uppercase tracking-wider text-slate-500">Active users</p>
+                    <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{summary.active}</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
+                    <p className="text-xs uppercase tracking-wider text-slate-500">Admins</p>
+                    <p className="text-2xl font-bold text-purple-600 dark:text-purple-400">{summary.admins}</p>
+                </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 space-y-4 shadow-sm">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                    <input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search name, email, company..."
+                        className="xl:col-span-2 w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <select
+                        value={roleFilter}
+                        onChange={(e) => setRoleFilter(e.target.value as 'All' | User['role'])}
+                        className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                        <option value="All">All roles</option>
+                        <option value="SuperAdmin">Super Admin</option>
+                        <option value="Agent">Agent</option>
+                        <option value="Builder/Client">Builder/Client</option>
+                    </select>
+                    <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value as 'All' | User['status'])}
+                        className="w-full px-3 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                        <option value="All">All status</option>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                    </select>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <p className="text-sm text-slate-500">Showing <span className="font-bold text-slate-700 dark:text-slate-200">{visibleUsers.length}</span> of {users.length} users</p>
+                    <div className="flex items-center gap-2 text-sm">
+                        <label className="text-slate-500">Sort by</label>
+                        <select
+                            value={sortBy}
+                            onChange={(e) => setSortBy(e.target.value as 'name' | 'role' | 'status')}
+                            className="px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                        >
+                            <option value="name">Name</option>
+                            <option value="role">Access role</option>
+                            <option value="status">Status</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div className="space-y-3">
+                    {visibleUsers.map((u) => (
+                        <div key={u.id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    {u.profilePhoto ? <img src={String(u.profilePhoto)} alt={u.name} className="w-11 h-11 rounded-full object-cover" /> : <div className="w-11 h-11 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-sm font-bold text-slate-600 dark:text-slate-300">{u.name.charAt(0)}</div>}
+                                    <div className="min-w-0">
+                                        <p className="font-bold text-slate-900 dark:text-white truncate">{u.name}</p>
+                                        <p className="text-xs text-slate-500 truncate">{u.email}</p>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 lg:gap-4 text-sm lg:flex-1">
+                                    <div>
+                                        <p className="text-[10px] uppercase tracking-wider text-slate-500">Company</p>
+                                        <p className="font-medium text-slate-700 dark:text-slate-200">{u.company || '—'}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] uppercase tracking-wider text-slate-500">Access role</p>
+                                        <p className="font-medium text-slate-700 dark:text-slate-200">{u.role}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] uppercase tracking-wider text-slate-500">Professional</p>
+                                        <p className="font-medium text-slate-700 dark:text-slate-200">{u.professionalRole || 'N/A'}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] uppercase tracking-wider text-slate-500">Status</p>
+                                        <p className={`font-medium ${u.status === 'Active' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-300'}`}>{u.status}</p>
+                                    </div>
+                                </div>
+
+                                <button onClick={() => onEdit(u)} className="self-start lg:self-auto px-3 py-2 text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-600 transition-colors">Edit</button>
+                            </div>
+                        </div>
+                    ))}
+                    {!visibleUsers.length && (
+                        <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-8 text-center text-sm text-slate-500">
+                            No users match your current filters.
+                        </div>
+                    )}
+                </div>
+            </div>
         </div>
-    </div>
-);
+    );
+};
+
 
 const PartnersView = ({ partners, onEdit, onAdd, onDelete }: { partners: Partner[], onEdit: (p: Partner) => void, onAdd: () => void, onDelete: (p: Partner) => void }) => (
     <div className="space-y-6">
