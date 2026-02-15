@@ -1075,6 +1075,7 @@ if (maxPrice !== '') {
         const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
         const pageWidth = doc.internal.pageSize.getWidth();
         const pageHeight = doc.internal.pageSize.getHeight();
+
         const margin = 14;
         const generatedAt = new Date();
         const generatedTimestamp = generatedAt.toLocaleString('en-CA', {
@@ -1119,17 +1120,19 @@ if (maxPrice !== '') {
         // --- Community Info ---
         const clusterName = getCommunityClusterName(community.id);
 
-        doc.setTextColor(33, 33, 33);
-        doc.setFontSize(14);
+        // Cluster
         doc.setFont("helvetica", "bold");
-        doc.text(`CLUSTER: ${clusterName.toUpperCase()}`, 14, 40);
-
-        doc.setFontSize(12);
-        doc.text(`COMMUNITY: ${community.name.toUpperCase()}`, 14, 46);
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42); // darker slate instead of plain black
+        doc.text(`Cluster: ${clusterName}`, 14, 40);
 
         // Community
         doc.setFont("helvetica", "normal");
-        doc.text(`Generated on: ${generatedAt.toLocaleDateString()}`, 14, 52);
+        doc.setFontSize(10);
+        doc.setTextColor(71, 85, 105); // softer secondary tone
+        doc.text(`Community: ${community.name}`, 14, 47);
+
+
 
         // --- Summary Stats ---
         doc.setFillColor(248, 250, 252);
@@ -1228,19 +1231,27 @@ if (maxPrice !== '') {
           // ---- Total in Center ----
           doc.setTextColor(30, 41, 59);
           doc.setFont("helvetica", "bold");
-          doc.setFontSize(8);
-          doc.text(String(total), centerX, centerY + 1, { align: 'center' });
+          doc.setFontSize(10);
+          doc.text(String(total), centerX, centerY + 2, { align: "center" });
 
-          const legendStartY = centerY + radius + 4;
+          // ---- Legend ----
+          const legendStartY = centerY + radius + 8;
+
           doc.setFont("helvetica", "normal");
-          doc.setFontSize(6);
+          doc.setFontSize(7);
+
           data.slice(0, 3).forEach((slice, idx) => {
-            const legendY = legendStartY + idx * 4;
-            const legendLabel = `${slice.label}: ${slice.value}`;
+            const legendY = legendStartY + idx * 5;
+
             doc.setFillColor(slice.color);
-            doc.rect(centerX - radius, legendY - 2, 2.8, 2.8, 'F');
+            doc.rect(centerX - radius + 2, legendY - 3, 3.5, 3.5, "F");
+
             doc.setTextColor(71, 85, 105);
-            doc.text(legendLabel, centerX - radius + 4, legendY);
+            doc.text(
+              `${slice.label}: ${slice.value}`,
+              centerX - radius + 8,
+              legendY
+            );
           });
         };
 
@@ -1336,7 +1347,7 @@ if (maxPrice !== '') {
           startY: chartRowTop + panelHeight + 2,
           head: [tableColumn],
           body: tableRows,
-          margin: { left: 14, right: 14, bottom: 18 },
+          margin: { left: 14, right: 14 },
           theme: 'grid',
           styles: {
             fontSize: 8,
