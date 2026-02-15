@@ -1074,6 +1074,8 @@ if (maxPrice !== '') {
     try {
         const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
         const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+
         const margin = 14;
         const generatedAt = new Date();
         const generatedTimestamp = generatedAt.toLocaleString('en-CA', {
@@ -1397,6 +1399,25 @@ if (maxPrice !== '') {
               }
           }
         });
+
+        const totalPages = doc.getNumberOfPages();
+        for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
+          doc.setPage(pageNumber);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7);
+          doc.setTextColor(100);
+          doc.text(
+            'Disclaimer: Prices, availability, specifications, and other details may change over time. Please validate it with Radar Support for any changes.',
+            pageWidth / 2,
+            pageHeight - 8,
+            { align: 'center', maxWidth: pageWidth - margin * 2 }
+          );
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8);
+          doc.setTextColor(71, 85, 105);
+          doc.text(`Page ${pageNumber} of ${totalPages}`, pageWidth - margin, pageHeight - 4, { align: 'right' });
+        }
 
         const fileName = `${community.name}_Inventory_Report.pdf`;
         doc.save(fileName);
