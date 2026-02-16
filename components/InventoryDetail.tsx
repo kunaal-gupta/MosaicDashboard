@@ -856,8 +856,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [garageFilter, setGarageFilter] = useState<string[]>([]);
-  const [minBeds, setMinBeds] = useState('');
-  const [minBaths, setMinBaths] = useState('');
+  const [minBeds, setMinBeds] = useState<number | null>(null);
+  const [minBaths, setMinBaths] = useState<number | null>(null);
   const [sqftRange, setSqftRange] = useState<[number, number]>([450, 4000]); // Added Sqft Slider Range
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -922,14 +922,12 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     }
 
     // 5. Beds / Baths Filter
-    if (minBeds !== '') {
-      const min = Number(minBeds);
-      result = result.filter((item) => item.beds !== null && item.beds >= min);
+    if (minBeds !== null) {
+      result = result.filter((item) => item.beds !== null && item.beds >= minBeds);
     }
 
-    if (minBaths !== '') {
-      const min = Number(minBaths);
-      result = result.filter((item) => item.baths !== null && item.baths >= min);
+    if (minBaths !== null) {
+      result = result.filter((item) => item.baths !== null && item.baths >= minBaths);
     }
 
     // 6. Sqft Range Filter
@@ -1587,32 +1585,50 @@ if (maxPrice !== '') {
                   onChange={setGarageFilter}
                 />
 
-                <div className="space-y-1">
+                <div className="space-y-2">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Min Beds</label>
-                    <select
-                      value={minBeds}
-                      onChange={(e) => setMinBeds(e.target.value)}
-                      className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
-                    >
-                      <option value="">Any</option>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMinBeds(null)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBeds === null ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                      >
+                        Any
+                      </button>
                       {bedOptions.map((beds) => (
-                        <option key={beds} value={beds}>{beds}+</option>
+                        <button
+                          key={beds}
+                          type="button"
+                          onClick={() => setMinBeds(beds)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBeds === beds ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                        >
+                          {beds}+
+                        </button>
                       ))}
-                    </select>
+                    </div>
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-2">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Min Baths</label>
-                    <select
-                      value={minBaths}
-                      onChange={(e) => setMinBaths(e.target.value)}
-                      className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow"
-                    >
-                      <option value="">Any</option>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMinBaths(null)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBaths === null ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                      >
+                        Any
+                      </button>
                       {bathOptions.map((baths) => (
-                        <option key={baths} value={baths}>{baths}+</option>
+                        <button
+                          key={baths}
+                          type="button"
+                          onClick={() => setMinBaths(baths)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBaths === baths ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                        >
+                          {baths}+
+                        </button>
                       ))}
-                    </select>
+                    </div>
                 </div>
 
                 {/* Sq Ft Range Slider */}
