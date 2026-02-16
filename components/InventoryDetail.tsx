@@ -998,6 +998,21 @@ if (maxPrice !== '') {
   }, [searchTerm, statusFilter, typeFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
 
     // --- Pagination Logic ---
+
+  const hasActiveFilters = useMemo(() => {
+    return (
+      searchTerm.length > 0 ||
+      statusFilter.length > 0 ||
+      typeFilter.length > 0 ||
+      garageFilter.length > 0 ||
+      bedFilter.length > 0 ||
+      bathFilter.length > 0 ||
+      sqftRange[0] > 450 || sqftRange[1] < 4000 ||
+      minPrice !== '' ||
+      maxPrice !== ''
+    );
+  }, [searchTerm, statusFilter, typeFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
+
   const totalPages = Math.ceil(filteredInventory.length / ITEMS_PER_PAGE);
 
     const paginatedInventory = useMemo(() => {
@@ -1669,6 +1684,77 @@ if (maxPrice !== '') {
       </div>
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+        {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-slate-500 font-semibold mr-2">Filters Applied:</span>
+
+            {searchTerm && (
+              <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">
+                Search: “{searchTerm}”
+              </span>
+            )}
+
+            {statusFilter.map((status) => (
+              <span key={`status-${status}`} className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium">
+                Status: {status}
+              </span>
+            ))}
+
+            {typeFilter.map((type) => (
+              <span key={`type-${type}`} className="px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-medium">
+                Type: {type}
+              </span>
+            ))}
+
+            {garageFilter.map((garage) => (
+              <span key={`garage-${garage}`} className="px-3 py-1 rounded-full bg-cyan-100 text-cyan-700 font-medium">
+                Garage: {garage}
+              </span>
+            ))}
+
+            {bedFilter.map((beds) => (
+              <span key={`beds-${beds}`} className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-medium">
+                Beds: {beds}
+              </span>
+            ))}
+
+            {bathFilter.map((baths) => (
+              <span key={`baths-${baths}`} className="px-3 py-1 rounded-full bg-violet-100 text-violet-700 font-medium">
+                Baths: {baths}
+              </span>
+            ))}
+
+            {(sqftRange[0] > 450 || sqftRange[1] < 4000) && (
+              <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-medium">
+                Sqft: {sqftRange[0]} - {sqftRange[1]}
+              </span>
+            )}
+
+            {(minPrice !== '' || maxPrice !== '') && (
+              <span className="px-3 py-1 rounded-full bg-pink-100 text-pink-700 font-medium">
+                Price: {minPrice || '0'} - {maxPrice || '∞'}
+              </span>
+            )}
+
+            <button
+              onClick={() => {
+                setSearchTerm('');
+                setStatusFilter([]);
+                setTypeFilter([]);
+                setGarageFilter([]);
+                setBedFilter([]);
+                setBathFilter([]);
+                setSqftRange([450, 4000]);
+                setMinPrice('');
+                setMaxPrice('');
+              }}
+              className="ml-auto text-emerald-600 font-bold hover:underline"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
 
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
