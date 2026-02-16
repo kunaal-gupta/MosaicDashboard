@@ -23,7 +23,7 @@ interface SalesSortConfig {
   direction: 'asc' | 'desc';
 }
 
-type DomRangePreset = 'any' | '0-30' | '30-60' | '60-90' | '1y-plus' | '1-2y' | '2y-plus';
+type DomRangePreset = '0-30' | '30-60' | '60-90' | '90-6m' | '1y' | '2y';
 
 // --- Icons ---
 import {BedDouble, Bath, Heart, Ruler, Layers} from 'lucide-react';
@@ -818,9 +818,9 @@ const allDomPresetOptions: { key: DomRangePreset; label: string; min: number; ma
   { key: '0-30', label: '0-30 Days', min: 0, max: 30 },
   { key: '30-60', label: '30-60 Days', min: 31, max: 60 },
   { key: '60-90', label: '60-90 Days', min: 61, max: 90 },
-  { key: '1y-plus', label: '1 Year+', min: 365, max: null },
-  { key: '1-2y', label: '1-2 Years', min: 365, max: 730 },
-  { key: '2y-plus', label: '2+ Years', min: 731, max: null },
+  { key: '90-6m', label: '90 Days - 6 Months', min: 91, max: 180 },
+  { key: '1y', label: 'Up to 1 Year', min: 181, max: 365 },
+  { key: '2y', label: '2 Years+', min: 366, max: null },
 ];
 
 const bedOptions = useMemo(
