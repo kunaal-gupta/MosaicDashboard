@@ -23,6 +23,8 @@ interface SalesSortConfig {
   direction: 'asc' | 'desc';
 }
 
+type DomRangePreset = 'any' | '0-30' | '30-60' | '60-90' | '1y-plus' | '1-2y' | '2y-plus';
+
 // --- Icons ---
 import {BedDouble, Bath, Heart, Ruler, Layers} from 'lucide-react';
 import {DateRangePicker} from "@/components/DateRangePicker.tsx";
@@ -783,13 +785,12 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [propertyTypeFilter, setPropertyTypeFilter] = useState<string[]>([]);
   const [garageTypeFilter, setGarageTypeFilter] = useState<string[]>([]);
-  const [domRange, setDomRange] = useState<[number, number]>([0, 365]);
-  const [bathRange, setBathRange] = useState<[number, number]>([0, 5]);
-  const [bedRange, setBedRange] = useState<[number, number]>([0, 6]);
+  const [domRangePreset, setDomRangePreset] = useState<DomRangePreset>('any');
+  const [minBaths, setMinBaths] = useState<number | null>(null);
+  const [minBeds, setMinBeds] = useState<number | null>(null);
   const [areaRange, setAreaRange] = useState<[number, number]>([0, 10000]);
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>({});
 
-  const [minBeds, setMinBeds] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [sortConfig, setSortConfig] = useState<SalesSortConfig>({ key: 'soldPrice', direction: 'desc' });
@@ -813,11 +814,25 @@ const garageTypes = useMemo(
 );
 
 
-const presets = [
-  { label: '30 Days', days: 30 },
-  { label: '90 Days', days: 90 },
+const domPresetOptions: { key: DomRangePreset; label: string }[] = [
+  { key: 'any', label: 'Any' },
+  { key: '0-30', label: '0-30' },
+  { key: '30-60', label: '30-60' },
+  { key: '60-90', label: '60-90' },
+  { key: '1y-plus', label: '1 Year+' },
+  { key: '1-2y', label: '1-2 Years' },
+  { key: '2y-plus', label: '2+ Years' },
 ];
 
+const domPresetRanges: Record<DomRangePreset, { min: number; max: number | null }> = {
+  'any': { min: 0, max: null },
+  '0-30': { min: 0, max: 30 },
+  '30-60': { min: 31, max: 60 },
+  '60-90': { min: 61, max: 90 },
+  '1y-plus': { min: 365, max: null },
+  '1-2y': { min: 365, max: 730 },
+  '2y-plus': { min: 731, max: null },
+};
 
 const filteredSales = useMemo(() => {
   return salesData.filter(s => {
@@ -863,14 +878,16 @@ const filteredSales = useMemo(() => {
     const beds = Number(s.beds) || 0;
     const baths = Number(s.baths) || 0;
 
-    if (beds < bedRange[0] || beds > bedRange[1]) return false;
-    if (baths < bathRange[0] || baths > bathRange[1]) return false;
+    if (minBeds !== null && beds < minBeds) return false;
+    if (minBaths !== null && baths < minBaths) return false;
 
      const size = Number(s.size) || 0;
     if (size < areaRange[0] || size > areaRange[1]) return false;
 
-    // ⏱ DOM
-    if (s.dom < domRange[0] || s.dom > domRange[1]) return false;
+    // ⏱ DOM preset
+    const domPreset = domPresetRanges[domRangePreset];
+    if (s.dom < domPreset.min) return false;
+    if (domPreset.max !== null && s.dom > domPreset.max) return false;
 
     return true;
   });
@@ -881,10 +898,10 @@ const filteredSales = useMemo(() => {
   propertyTypeFilter,
   garageTypeFilter,
   priceRange,
-  bedRange,
-  bathRange,
+  minBeds,
+  minBaths,
   areaRange,
-  domRange,
+  domRangePreset,
   dateRange,
 ]);
 
@@ -895,9 +912,9 @@ const hasActiveFilters = useMemo(() => {
     propertyTypeFilter.length > 0 ||
     garageTypeFilter.length > 0 ||
     priceRange[0] > 0 || priceRange[1] < 10000000 ||
-    domRange[0] > 0 || domRange[1] < 365 ||
-    bedRange[0] > 0 || bedRange[1] < 6 ||
-    bathRange[0] > 0 || bathRange[1] < 5 ||
+    domRangePreset !== 'any' ||
+    minBeds !== null ||
+    minBaths !== null ||
     areaRange[0] > 0 || areaRange[1] < 10000 ||
     dateRange.from || dateRange.to
   );
@@ -907,9 +924,9 @@ const hasActiveFilters = useMemo(() => {
   propertyTypeFilter,
   garageTypeFilter,
   priceRange,
-  domRange,
-  bedRange,
-  bathRange,
+  domRangePreset,
+  minBeds,
+  minBaths,
   areaRange,
   dateRange,
 ]);
@@ -1308,12 +1325,11 @@ const handleDownloadPDF = async () => {
         propertyTypeFilter,
         garageTypeFilter,
         priceRange,
-        domRange,
-        bedRange,
-        bathRange,
+        domRangePreset,
+        minBeds,
+        minBaths,
         areaRange,
         dateRange,
-        minBeds
       },
       metadata: {
         generatedAt: new Date().toISOString()
@@ -1526,41 +1542,66 @@ const handleDownloadPDF = async () => {
                 <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
                   Days on Market
                 </label>
-                <DualRangeSlider
-                  min={0}
-                  max={365}
-                  value={domRange}
-                  onChange={setDomRange}
-                  formatLabel={(v) => `${v} days`}
-                />
+                <div className="flex flex-wrap gap-2">
+                  {domPresetOptions.map((option) => (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => setDomRangePreset(option.key)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${domRangePreset === option.key ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Beds */}
-              <div className="md:col-span-2">
+              <div className="md:col-span-4">
                 <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
-                  Bed Range
+                  Min Beds
                 </label>
-                <DualRangeSlider
-                  min={0}
-                  max={6}
-                  value={bedRange}
-                  onChange={setBedRange}
-                  formatLabel={(v) => `${v}+`}
-                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMinBeds(null)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBeds === null ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                  >Any</button>
+                  {[1,2,3,4,5,6].map((beds) => (
+                    <button
+                      key={beds}
+                      type="button"
+                      onClick={() => setMinBeds(beds)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBeds === beds ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                    >
+                      {beds}+
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Baths */}
-              <div className="md:col-span-2">
+              <div className="md:col-span-4">
                 <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
-                  Bath Range
+                  Min Baths
                 </label>
-                <DualRangeSlider
-                  min={0}
-                  max={5}
-                  value={bathRange}
-                  onChange={setBathRange}
-                  formatLabel={(v) => `${v}+`}
-                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMinBaths(null)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBaths === null ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                  >Any</button>
+                  {[1,2,3,4,5].map((baths) => (
+                    <button
+                      key={baths}
+                      type="button"
+                      onClick={() => setMinBaths(baths)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBaths === baths ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                    >
+                      {baths}+
+                    </button>
+                  ))}
+                </div>
               </div>
 
             </div>
@@ -1629,6 +1670,24 @@ const handleDownloadPDF = async () => {
       </span>
     )}
 
+    {(minBeds !== null) && (
+      <span className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-medium">
+        Beds: {minBeds}+
+      </span>
+    )}
+
+    {(minBaths !== null) && (
+      <span className="px-3 py-1 rounded-full bg-violet-100 text-violet-700 font-medium">
+        Baths: {minBaths}+
+      </span>
+    )}
+
+    {domRangePreset !== 'any' && (
+      <span className="px-3 py-1 rounded-full bg-cyan-100 text-cyan-700 font-medium">
+        DOM: {domPresetOptions.find((o) => o.key === domRangePreset)?.label}
+      </span>
+    )}
+
     {/* Clear All */}
     <button
       onClick={() => {
@@ -1637,9 +1696,9 @@ const handleDownloadPDF = async () => {
         setPropertyTypeFilter([]);
         setGarageTypeFilter([]);
         setPriceRange([0, 10000000]);
-        setDomRange([0, 365]);
-        setBedRange([0, 6]);
-        setBathRange([0, 5]);
+        setDomRangePreset('any');
+        setMinBeds(null);
+        setMinBaths(null);
         setAreaRange([0, 10000]);
         setDateRange({});
       }}
