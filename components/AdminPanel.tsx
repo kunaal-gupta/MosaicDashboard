@@ -1124,8 +1124,7 @@ const DataManagerView = ({
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
-                <div className="xl:col-span-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm space-y-6">
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
                         <div>
                             <h4 className="text-sm font-bold text-slate-900 dark:text-white">{activeTable.name}</h4>
@@ -1147,6 +1146,21 @@ const DataManagerView = ({
                             <button onClick={handleDownloadTemplate} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-200 rounded-xl text-xs font-bold">
                                 Download Template
                             </button>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
+                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Total Records</p>
+                            <p className="text-2xl font-bold text-slate-900 dark:text-white">{activeTable.rows.length}</p>
+                        </div>
+                        <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
+                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Visible Results</p>
+                            <p className="text-2xl font-bold text-slate-900 dark:text-white">{filteredRows.length}</p>
+                        </div>
+                        <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
+                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Bulk Import</p>
+                            <p className="text-sm text-slate-500">Upload CSV or Excel files and review a validation preview before importing.</p>
                         </div>
                     </div>
 
@@ -1352,28 +1366,6 @@ const DataManagerView = ({
                         </table>
                         </div>
                     </div>
-                </div>
-
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 space-y-4 shadow-sm">
-                    <div>
-                        <h4 className="text-sm font-bold text-slate-900 dark:text-white">Table Insights</h4>
-                        <p className="text-xs text-slate-500">Operational summary for the selected dataset.</p>
-                    </div>
-                    <div className="space-y-3">
-                        <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
-                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Total Records</p>
-                            <p className="text-2xl font-bold text-slate-900 dark:text-white">{activeTable.rows.length}</p>
-                        </div>
-                        <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
-                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Visible Results</p>
-                            <p className="text-2xl font-bold text-slate-900 dark:text-white">{filteredRows.length}</p>
-                        </div>
-                        <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
-                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Bulk Import</p>
-                            <p className="text-sm text-slate-500">Upload CSV or Excel files and review a validation preview before importing.</p>
-                        </div>
-                    </div>
-                </div>
             </div>
 
             {modalState && (
@@ -2234,22 +2226,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     );
 
     const dataTables = useMemo<DataTable[]>(() => ([
-        {
-            id: 'users',
-            name: 'Users',
-            description: 'System users with roles, access status, and contact details.',
-            fields: USER_TABLE_FIELDS,
-            rows: users,
-            allowBulkUpload: true
-        },
-        {
-            id: 'partners',
-            name: 'Agencies',
-            description: 'Partner agencies and white-label customer records.',
-            fields: PARTNER_TABLE_FIELDS,
-            rows: partners,
-            allowBulkUpload: true
-        },
         {
             id: 'properties-analytics',
             name: 'Properties (Analytics)',
