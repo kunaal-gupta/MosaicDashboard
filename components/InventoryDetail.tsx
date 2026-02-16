@@ -856,6 +856,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [garageFilter, setGarageFilter] = useState<string[]>([]);
+  const [minBeds, setMinBeds] = useState<number | null>(null);
+  const [minBaths, setMinBaths] = useState<number | null>(null);
   const [sqftRange, setSqftRange] = useState<[number, number]>([450, 4000]); // Added Sqft Slider Range
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -877,6 +879,16 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
   const garageTypeOptions = useMemo(
     () => [...new Set(inventoryData.map((item) => normalizeGarageType(item.garageType)))],
+    [inventoryData]
+  );
+
+  const bedOptions = useMemo(
+    () => [...new Set(inventoryData.map((item) => item.beds).filter((beds): beds is number => beds !== null))].sort((a, b) => a - b),
+    [inventoryData]
+  );
+
+  const bathOptions = useMemo(
+    () => [...new Set(inventoryData.map((item) => item.baths).filter((baths): baths is number => baths !== null))].sort((a, b) => a - b),
     [inventoryData]
   );
 
@@ -908,11 +920,21 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     if (garageFilter.length) {
       result = result.filter(item => garageFilter.includes(normalizeGarageType(item.garageType)));
     }
-    // 5. Sqft Range Filter
+
+    // 5. Beds / Baths Filter
+    if (minBeds !== null) {
+      result = result.filter((item) => item.beds !== null && item.beds >= minBeds);
+    }
+
+    if (minBaths !== null) {
+      result = result.filter((item) => item.baths !== null && item.baths >= minBaths);
+    }
+
+    // 6. Sqft Range Filter
     result = result.filter(item => item.size >= sqftRange[0] && item.size <= sqftRange[1]);
 
 
-    // 6. Price Range Filter
+    // 7. Price Range Filter
 if (minPrice !== '') {
   const min = Number(minPrice);
   result = result.filter(item => item.listPrice >= min);
@@ -924,7 +946,7 @@ if (maxPrice !== '') {
 }
 
 
-    // 7. Sorting
+    // 8. Sorting
     if (sortConfig) {
         result = [...result].sort((a, b) => {
             let aValue: any = '';
@@ -973,7 +995,7 @@ if (maxPrice !== '') {
     }
 
     return result;
-  }, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
+  }, [searchTerm, statusFilter, typeFilter, garageFilter, minBeds, minBaths, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
 
     // --- Pagination Logic ---
   const totalPages = Math.ceil(filteredInventory.length / ITEMS_PER_PAGE);
@@ -985,7 +1007,7 @@ if (maxPrice !== '') {
 }, [filteredInventory, currentPage]);
     useEffect(() => {
   setCurrentPage(1);
-}, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice]);
+}, [searchTerm, statusFilter, typeFilter, garageFilter, minBeds, minBaths, sqftRange, minPrice, maxPrice]);
 
 
   // --- Sort Handler ---
@@ -1433,6 +1455,8 @@ if (maxPrice !== '') {
             statusFilter,
             typeFilter,
             garageFilter,
+            minBeds,
+            minBaths,
             sqftRange,
             minPrice,
             maxPrice
@@ -1560,6 +1584,52 @@ if (maxPrice !== '') {
                   values={garageFilter}
                   onChange={setGarageFilter}
                 />
+
+                <div className="space-y-2">
+                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Min Beds</label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMinBeds(null)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBeds === null ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                      >
+                        Any
+                      </button>
+                      {bedOptions.map((beds) => (
+                        <button
+                          key={beds}
+                          type="button"
+                          onClick={() => setMinBeds(beds)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBeds === beds ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                        >
+                          {beds}+
+                        </button>
+                      ))}
+                    </div>
+                </div>
+
+                <div className="space-y-2">
+                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Min Baths</label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMinBaths(null)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBaths === null ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                      >
+                        Any
+                      </button>
+                      {bathOptions.map((baths) => (
+                        <button
+                          key={baths}
+                          type="button"
+                          onClick={() => setMinBaths(baths)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBaths === baths ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                        >
+                          {baths}+
+                        </button>
+                      ))}
+                    </div>
+                </div>
 
                 {/* Sq Ft Range Slider */}
                 <div className="space-y-1 md:col-span-2 lg:col-span-1">
