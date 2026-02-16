@@ -856,8 +856,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [garageFilter, setGarageFilter] = useState<string[]>([]);
-  const [minBeds, setMinBeds] = useState<number | null>(null);
-  const [minBaths, setMinBaths] = useState<number | null>(null);
+  const [bedFilter, setBedFilter] = useState<number[]>([]);
+  const [bathFilter, setBathFilter] = useState<number[]>([]);
   const [sqftRange, setSqftRange] = useState<[number, number]>([450, 4000]); // Added Sqft Slider Range
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -922,12 +922,12 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     }
 
     // 5. Beds / Baths Filter
-    if (minBeds !== null) {
-      result = result.filter((item) => item.beds !== null && item.beds >= minBeds);
+    if (bedFilter.length) {
+      result = result.filter((item) => item.beds !== null && bedFilter.includes(item.beds));
     }
 
-    if (minBaths !== null) {
-      result = result.filter((item) => item.baths !== null && item.baths >= minBaths);
+    if (bathFilter.length) {
+      result = result.filter((item) => item.baths !== null && bathFilter.includes(item.baths));
     }
 
     // 6. Sqft Range Filter
@@ -995,7 +995,7 @@ if (maxPrice !== '') {
     }
 
     return result;
-  }, [searchTerm, statusFilter, typeFilter, garageFilter, minBeds, minBaths, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
+  }, [searchTerm, statusFilter, typeFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
 
     // --- Pagination Logic ---
   const totalPages = Math.ceil(filteredInventory.length / ITEMS_PER_PAGE);
@@ -1007,7 +1007,7 @@ if (maxPrice !== '') {
 }, [filteredInventory, currentPage]);
     useEffect(() => {
   setCurrentPage(1);
-}, [searchTerm, statusFilter, typeFilter, garageFilter, minBeds, minBaths, sqftRange, minPrice, maxPrice]);
+}, [searchTerm, statusFilter, typeFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
 
 
   // --- Sort Handler ---
@@ -1455,8 +1455,8 @@ if (maxPrice !== '') {
             statusFilter,
             typeFilter,
             garageFilter,
-            minBeds,
-            minBaths,
+            bedFilter,
+            bathFilter,
             sqftRange,
             minPrice,
             maxPrice
@@ -1586,12 +1586,12 @@ if (maxPrice !== '') {
                 />
 
                 <div className="space-y-2">
-                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Min Beds</label>
+                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Beds</label>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => setMinBeds(null)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBeds === null ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                        onClick={() => setBedFilter([])}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bedFilter.length === 0 ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
                       >
                         Any
                       </button>
@@ -1599,22 +1599,22 @@ if (maxPrice !== '') {
                         <button
                           key={beds}
                           type="button"
-                          onClick={() => setMinBeds(beds)}
-                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBeds === beds ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                          onClick={() => setBedFilter((prev) => prev.includes(beds) ? prev.filter((v) => v !== beds) : [...prev, beds])}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bedFilter.includes(beds) ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
                         >
-                          {beds}+
+                          {beds}
                         </button>
                       ))}
                     </div>
                 </div>
 
                 <div className="space-y-2">
-                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Min Baths</label>
+                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Baths</label>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => setMinBaths(null)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBaths === null ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                        onClick={() => setBathFilter([])}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bathFilter.length === 0 ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
                       >
                         Any
                       </button>
@@ -1622,10 +1622,10 @@ if (maxPrice !== '') {
                         <button
                           key={baths}
                           type="button"
-                          onClick={() => setMinBaths(baths)}
-                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBaths === baths ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                          onClick={() => setBathFilter((prev) => prev.includes(baths) ? prev.filter((v) => v !== baths) : [...prev, baths])}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bathFilter.includes(baths) ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
                         >
-                          {baths}+
+                          {baths}
                         </button>
                       ))}
                     </div>

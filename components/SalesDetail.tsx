@@ -785,9 +785,9 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [propertyTypeFilter, setPropertyTypeFilter] = useState<string[]>([]);
   const [garageTypeFilter, setGarageTypeFilter] = useState<string[]>([]);
-  const [domRangePreset, setDomRangePreset] = useState<DomRangePreset>('any');
-  const [minBaths, setMinBaths] = useState<number | null>(null);
-  const [minBeds, setMinBeds] = useState<number | null>(null);
+  const [domFilter, setDomFilter] = useState<DomRangePreset[]>([]);
+  const [bedFilter, setBedFilter] = useState<number[]>([]);
+  const [bathFilter, setBathFilter] = useState<number[]>([]);
   const [areaRange, setAreaRange] = useState<[number, number]>([0, 10000]);
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>({});
 
@@ -814,25 +814,33 @@ const garageTypes = useMemo(
 );
 
 
-const domPresetOptions: { key: DomRangePreset; label: string }[] = [
-  { key: 'any', label: 'Any' },
-  { key: '0-30', label: '0-30' },
-  { key: '30-60', label: '30-60' },
-  { key: '60-90', label: '60-90' },
-  { key: '1y-plus', label: '1 Year+' },
-  { key: '1-2y', label: '1-2 Years' },
-  { key: '2y-plus', label: '2+ Years' },
+const allDomPresetOptions: { key: DomRangePreset; label: string; min: number; max: number | null }[] = [
+  { key: '0-30', label: '0-30 Days', min: 0, max: 30 },
+  { key: '30-60', label: '30-60 Days', min: 31, max: 60 },
+  { key: '60-90', label: '60-90 Days', min: 61, max: 90 },
+  { key: '1y-plus', label: '1 Year+', min: 365, max: null },
+  { key: '1-2y', label: '1-2 Years', min: 365, max: 730 },
+  { key: '2y-plus', label: '2+ Years', min: 731, max: null },
 ];
 
-const domPresetRanges: Record<DomRangePreset, { min: number; max: number | null }> = {
-  'any': { min: 0, max: null },
-  '0-30': { min: 0, max: 30 },
-  '30-60': { min: 31, max: 60 },
-  '60-90': { min: 61, max: 90 },
-  '1y-plus': { min: 365, max: null },
-  '1-2y': { min: 365, max: 730 },
-  '2y-plus': { min: 731, max: null },
-};
+const bedOptions = useMemo(
+  () => [...new Set(salesData.map((item) => item.beds).filter((beds): beds is number => beds !== null))].sort((a, b) => a - b),
+  [salesData]
+);
+
+const bathOptions = useMemo(
+  () => [...new Set(salesData.map((item) => item.baths).filter((baths): baths is number => baths !== null))].sort((a, b) => a - b),
+  [salesData]
+);
+
+const domPresetOptions = useMemo(
+  () => allDomPresetOptions.filter((option) => salesData.some((item) => {
+    if (item.dom < option.min) return false;
+    if (option.max !== null && item.dom > option.max) return false;
+    return true;
+  })),
+  [salesData]
+);
 
 const filteredSales = useMemo(() => {
   return salesData.filter(s => {
@@ -878,16 +886,23 @@ const filteredSales = useMemo(() => {
     const beds = Number(s.beds) || 0;
     const baths = Number(s.baths) || 0;
 
-    if (minBeds !== null && beds < minBeds) return false;
-    if (minBaths !== null && baths < minBaths) return false;
+    if (bedFilter.length && !bedFilter.includes(beds)) return false;
+    if (bathFilter.length && !bathFilter.includes(baths)) return false;
 
      const size = Number(s.size) || 0;
     if (size < areaRange[0] || size > areaRange[1]) return false;
 
-    // ⏱ DOM preset
-    const domPreset = domPresetRanges[domRangePreset];
-    if (s.dom < domPreset.min) return false;
-    if (domPreset.max !== null && s.dom > domPreset.max) return false;
+    // ⏱ DOM presets (multi-select)
+    if (domFilter.length) {
+      const matchesDom = domFilter.some((presetKey) => {
+        const preset = allDomPresetOptions.find((option) => option.key === presetKey);
+        if (!preset) return false;
+        if (s.dom < preset.min) return false;
+        if (preset.max !== null && s.dom > preset.max) return false;
+        return true;
+      });
+      if (!matchesDom) return false;
+    }
 
     return true;
   });
@@ -898,10 +913,10 @@ const filteredSales = useMemo(() => {
   propertyTypeFilter,
   garageTypeFilter,
   priceRange,
-  minBeds,
-  minBaths,
+  bedFilter,
+  bathFilter,
   areaRange,
-  domRangePreset,
+  domFilter,
   dateRange,
 ]);
 
@@ -912,9 +927,9 @@ const hasActiveFilters = useMemo(() => {
     propertyTypeFilter.length > 0 ||
     garageTypeFilter.length > 0 ||
     priceRange[0] > 0 || priceRange[1] < 10000000 ||
-    domRangePreset !== 'any' ||
-    minBeds !== null ||
-    minBaths !== null ||
+    domFilter.length > 0 ||
+    bedFilter.length > 0 ||
+    bathFilter.length > 0 ||
     areaRange[0] > 0 || areaRange[1] < 10000 ||
     dateRange.from || dateRange.to
   );
@@ -924,9 +939,9 @@ const hasActiveFilters = useMemo(() => {
   propertyTypeFilter,
   garageTypeFilter,
   priceRange,
-  domRangePreset,
-  minBeds,
-  minBaths,
+  domFilter,
+  bedFilter,
+  bathFilter,
   areaRange,
   dateRange,
 ]);
@@ -1325,9 +1340,9 @@ const handleDownloadPDF = async () => {
         propertyTypeFilter,
         garageTypeFilter,
         priceRange,
-        domRangePreset,
-        minBeds,
-        minBaths,
+        domFilter,
+        bedFilter,
+        bathFilter,
         areaRange,
         dateRange,
       },
@@ -1547,8 +1562,8 @@ const handleDownloadPDF = async () => {
                     <button
                       key={option.key}
                       type="button"
-                      onClick={() => setDomRangePreset(option.key)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${domRangePreset === option.key ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                      onClick={() => setDomFilter((prev) => prev.includes(option.key) ? prev.filter((v) => v !== option.key) : [...prev, option.key])}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${domFilter.includes(option.key) ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
                     >
                       {option.label}
                     </button>
@@ -1559,22 +1574,22 @@ const handleDownloadPDF = async () => {
               {/* Beds */}
               <div className="md:col-span-4">
                 <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
-                  Min Beds
+                  Beds
                 </label>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setMinBeds(null)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBeds === null ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                    onClick={() => setBedFilter([])}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bedFilter.length === 0 ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
                   >Any</button>
-                  {[1,2,3,4,5,6].map((beds) => (
+                  {bedOptions.map((beds) => (
                     <button
                       key={beds}
                       type="button"
-                      onClick={() => setMinBeds(beds)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBeds === beds ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                      onClick={() => setBedFilter((prev) => prev.includes(beds) ? prev.filter((v) => v !== beds) : [...prev, beds])}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bedFilter.includes(beds) ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
                     >
-                      {beds}+
+                      {beds}
                     </button>
                   ))}
                 </div>
@@ -1583,22 +1598,22 @@ const handleDownloadPDF = async () => {
               {/* Baths */}
               <div className="md:col-span-4">
                 <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">
-                  Min Baths
+                  Baths
                 </label>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setMinBaths(null)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBaths === null ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                    onClick={() => setBathFilter([])}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bathFilter.length === 0 ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
                   >Any</button>
-                  {[1,2,3,4,5].map((baths) => (
+                  {bathOptions.map((baths) => (
                     <button
                       key={baths}
                       type="button"
-                      onClick={() => setMinBaths(baths)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${minBaths === baths ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                      onClick={() => setBathFilter((prev) => prev.includes(baths) ? prev.filter((v) => v !== baths) : [...prev, baths])}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bathFilter.includes(baths) ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
                     >
-                      {baths}+
+                      {baths}
                     </button>
                   ))}
                 </div>
@@ -1670,23 +1685,23 @@ const handleDownloadPDF = async () => {
       </span>
     )}
 
-    {(minBeds !== null) && (
-      <span className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-medium">
-        Beds: {minBeds}+
+    {bedFilter.map((beds) => (
+      <span key={`bed-${beds}`} className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-medium">
+        Beds: {beds}
       </span>
-    )}
+    ))}
 
-    {(minBaths !== null) && (
-      <span className="px-3 py-1 rounded-full bg-violet-100 text-violet-700 font-medium">
-        Baths: {minBaths}+
+    {bathFilter.map((baths) => (
+      <span key={`bath-${baths}`} className="px-3 py-1 rounded-full bg-violet-100 text-violet-700 font-medium">
+        Baths: {baths}
       </span>
-    )}
+    ))}
 
-    {domRangePreset !== 'any' && (
-      <span className="px-3 py-1 rounded-full bg-cyan-100 text-cyan-700 font-medium">
-        DOM: {domPresetOptions.find((o) => o.key === domRangePreset)?.label}
+    {domFilter.map((preset) => (
+      <span key={`dom-${preset}`} className="px-3 py-1 rounded-full bg-cyan-100 text-cyan-700 font-medium">
+        DOM: {domPresetOptions.find((o) => o.key === preset)?.label ?? preset}
       </span>
-    )}
+    ))}
 
     {/* Clear All */}
     <button
@@ -1696,9 +1711,9 @@ const handleDownloadPDF = async () => {
         setPropertyTypeFilter([]);
         setGarageTypeFilter([]);
         setPriceRange([0, 10000000]);
-        setDomRangePreset('any');
-        setMinBeds(null);
-        setMinBaths(null);
+        setDomFilter([]);
+        setBedFilter([]);
+        setBathFilter([]);
         setAreaRange([0, 10000]);
         setDateRange({});
       }}
