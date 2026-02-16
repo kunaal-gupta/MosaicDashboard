@@ -856,6 +856,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [garageFilter, setGarageFilter] = useState<string[]>([]);
+  const [bedFilter, setBedFilter] = useState<number[]>([]);
+  const [bathFilter, setBathFilter] = useState<number[]>([]);
   const [sqftRange, setSqftRange] = useState<[number, number]>([450, 4000]); // Added Sqft Slider Range
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -877,6 +879,16 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
   const garageTypeOptions = useMemo(
     () => [...new Set(inventoryData.map((item) => normalizeGarageType(item.garageType)))],
+    [inventoryData]
+  );
+
+  const bedOptions = useMemo(
+    () => [...new Set(inventoryData.map((item) => item.beds).filter((beds): beds is number => beds !== null))].sort((a, b) => a - b),
+    [inventoryData]
+  );
+
+  const bathOptions = useMemo(
+    () => [...new Set(inventoryData.map((item) => item.baths).filter((baths): baths is number => baths !== null))].sort((a, b) => a - b),
     [inventoryData]
   );
 
@@ -908,11 +920,21 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     if (garageFilter.length) {
       result = result.filter(item => garageFilter.includes(normalizeGarageType(item.garageType)));
     }
-    // 5. Sqft Range Filter
+
+    // 5. Beds / Baths Filter
+    if (bedFilter.length) {
+      result = result.filter((item) => item.beds !== null && bedFilter.includes(item.beds));
+    }
+
+    if (bathFilter.length) {
+      result = result.filter((item) => item.baths !== null && bathFilter.includes(item.baths));
+    }
+
+    // 6. Sqft Range Filter
     result = result.filter(item => item.size >= sqftRange[0] && item.size <= sqftRange[1]);
 
 
-    // 6. Price Range Filter
+    // 7. Price Range Filter
 if (minPrice !== '') {
   const min = Number(minPrice);
   result = result.filter(item => item.listPrice >= min);
@@ -924,7 +946,7 @@ if (maxPrice !== '') {
 }
 
 
-    // 7. Sorting
+    // 8. Sorting
     if (sortConfig) {
         result = [...result].sort((a, b) => {
             let aValue: any = '';
@@ -973,9 +995,24 @@ if (maxPrice !== '') {
     }
 
     return result;
-  }, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
+  }, [searchTerm, statusFilter, typeFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
 
     // --- Pagination Logic ---
+
+  const hasActiveFilters = useMemo(() => {
+    return (
+      searchTerm.length > 0 ||
+      statusFilter.length > 0 ||
+      typeFilter.length > 0 ||
+      garageFilter.length > 0 ||
+      bedFilter.length > 0 ||
+      bathFilter.length > 0 ||
+      sqftRange[0] > 450 || sqftRange[1] < 4000 ||
+      minPrice !== '' ||
+      maxPrice !== ''
+    );
+  }, [searchTerm, statusFilter, typeFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
+
   const totalPages = Math.ceil(filteredInventory.length / ITEMS_PER_PAGE);
 
     const paginatedInventory = useMemo(() => {
@@ -985,7 +1022,7 @@ if (maxPrice !== '') {
 }, [filteredInventory, currentPage]);
     useEffect(() => {
   setCurrentPage(1);
-}, [searchTerm, statusFilter, typeFilter, garageFilter, sqftRange, minPrice, maxPrice]);
+}, [searchTerm, statusFilter, typeFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
 
 
   // --- Sort Handler ---
@@ -1433,6 +1470,8 @@ if (maxPrice !== '') {
             statusFilter,
             typeFilter,
             garageFilter,
+            bedFilter,
+            bathFilter,
             sqftRange,
             minPrice,
             maxPrice
@@ -1561,6 +1600,52 @@ if (maxPrice !== '') {
                   onChange={setGarageFilter}
                 />
 
+                <div className="space-y-2">
+                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Beds</label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setBedFilter([])}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bedFilter.length === 0 ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                      >
+                        Any
+                      </button>
+                      {bedOptions.map((beds) => (
+                        <button
+                          key={beds}
+                          type="button"
+                          onClick={() => setBedFilter((prev) => prev.includes(beds) ? prev.filter((v) => v !== beds) : [...prev, beds])}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bedFilter.includes(beds) ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                        >
+                          {beds}
+                        </button>
+                      ))}
+                    </div>
+                </div>
+
+                <div className="space-y-2">
+                    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Baths</label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setBathFilter([])}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bathFilter.length === 0 ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                      >
+                        Any
+                      </button>
+                      {bathOptions.map((baths) => (
+                        <button
+                          key={baths}
+                          type="button"
+                          onClick={() => setBathFilter((prev) => prev.includes(baths) ? prev.filter((v) => v !== baths) : [...prev, baths])}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${bathFilter.includes(baths) ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400'}`}
+                        >
+                          {baths}
+                        </button>
+                      ))}
+                    </div>
+                </div>
+
                 {/* Sq Ft Range Slider */}
                 <div className="space-y-1 md:col-span-2 lg:col-span-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Square Footage</label>
@@ -1599,6 +1684,77 @@ if (maxPrice !== '') {
       </div>
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+        {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-slate-500 font-semibold mr-2">Filters Applied:</span>
+
+            {searchTerm && (
+              <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">
+                Search: “{searchTerm}”
+              </span>
+            )}
+
+            {statusFilter.map((status) => (
+              <span key={`status-${status}`} className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium">
+                Status: {status}
+              </span>
+            ))}
+
+            {typeFilter.map((type) => (
+              <span key={`type-${type}`} className="px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-medium">
+                Type: {type}
+              </span>
+            ))}
+
+            {garageFilter.map((garage) => (
+              <span key={`garage-${garage}`} className="px-3 py-1 rounded-full bg-cyan-100 text-cyan-700 font-medium">
+                Garage: {garage}
+              </span>
+            ))}
+
+            {bedFilter.map((beds) => (
+              <span key={`beds-${beds}`} className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-medium">
+                Beds: {beds}
+              </span>
+            ))}
+
+            {bathFilter.map((baths) => (
+              <span key={`baths-${baths}`} className="px-3 py-1 rounded-full bg-violet-100 text-violet-700 font-medium">
+                Baths: {baths}
+              </span>
+            ))}
+
+            {(sqftRange[0] > 450 || sqftRange[1] < 4000) && (
+              <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-medium">
+                Sqft: {sqftRange[0]} - {sqftRange[1]}
+              </span>
+            )}
+
+            {(minPrice !== '' || maxPrice !== '') && (
+              <span className="px-3 py-1 rounded-full bg-pink-100 text-pink-700 font-medium">
+                Price: {minPrice || '0'} - {maxPrice || '∞'}
+              </span>
+            )}
+
+            <button
+              onClick={() => {
+                setSearchTerm('');
+                setStatusFilter([]);
+                setTypeFilter([]);
+                setGarageFilter([]);
+                setBedFilter([]);
+                setBathFilter([]);
+                setSqftRange([450, 4000]);
+                setMinPrice('');
+                setMaxPrice('');
+              }}
+              className="ml-auto text-emerald-600 font-bold hover:underline"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
 
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
