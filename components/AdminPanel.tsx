@@ -1205,29 +1205,6 @@ const DataManagerView = ({
         ? bulkPreview.validRows.filter(item => selectedPreviewRows.has(item.rowNumber))
         : [];
 
-    const selectedPropertyStats = (() => {
-        if (!bulkPreview || bulkPreview.table.id !== 'properties-analytics') {
-            return null;
-        }
-        const existingPropertyKeys = new Set(
-            bulkPreview.table.rows.map(row => `${String(row.community ?? '').trim().toLowerCase()}|${String(row.blockLot ?? '').trim().toLowerCase()}`)
-        );
-        const selectedUniqueKeys = new Set<string>();
-        let predictedInserts = 0;
-        selectedValidRows.forEach(item => {
-            const key = `${String(item.row.community ?? '').trim().toLowerCase()}|${String(item.row.blockLot ?? '').trim().toLowerCase()}`;
-            if (!key || key === '|') return;
-            if (selectedUniqueKeys.has(key)) return;
-            selectedUniqueKeys.add(key);
-            if (!existingPropertyKeys.has(key)) {
-                predictedInserts += 1;
-            }
-        });
-        return {
-            predictedInserts,
-            predictedUpdates: Math.max(0, selectedValidRows.length - predictedInserts)
-        };
-    })();
 
     return (
         <div className="space-y-6">
@@ -1768,11 +1745,6 @@ const DataManagerView = ({
                         <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
                             <div className="text-xs text-slate-500">
                                 <p>Only selected valid rows will be uploaded. Deselect any rows you want to hold back.</p>
-                                {selectedPropertyStats && (
-                                    <p className="mt-1">
-                                        Based on Community + Block/Lot matching, selected rows are expected to create about {selectedPropertyStats.predictedInserts} new properties and update about {selectedPropertyStats.predictedUpdates} existing properties.
-                                    </p>
-                                )}
                             </div>
                             {bulkUploadResult && (
                                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
