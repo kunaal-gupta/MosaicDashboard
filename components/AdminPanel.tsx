@@ -993,8 +993,6 @@ const DataManagerView = ({
         });
         const addAlias = (alias: string, key: string) => map.set(normalizeKey(alias), key);
         if (tableId.startsWith('properties')) {
-            addAlias('property_id', 'id');
-            addAlias('propertyid', 'id');
             addAlias('is_inventory', 'isOurInventory');
             addAlias('isinventory', 'isOurInventory');
             addAlias('is_our_inventory', 'isOurInventory');
@@ -1163,7 +1161,7 @@ const DataManagerView = ({
                             </button>
                             {activeTable.allowBulkUpload && (
                                 <label className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-all ${isUploading ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-white dark:bg-slate-900 text-slate-600 border-slate-200 dark:border-slate-700 hover:border-emerald-400'}`}>
-                                    {isUploading ? 'Uploading...' : 'Bulk Upload (CSV/XLSX)'}
+                                    {isUploading ? 'Uploading...' : 'Bulk Upload Combined CSV/XLSX'}
                                     <input type="file" className="hidden" accept=".csv,.xlsx,.xls" onChange={handleBulkFile} />
                                 </label>
                             )}
@@ -1184,7 +1182,7 @@ const DataManagerView = ({
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
                             <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Bulk Import</p>
-                            <p className="text-sm text-slate-500">Upload CSV or Excel files and review a validation preview before importing.</p>
+                            <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields. IDs are auto-generated.</p>
                         </div>
                     </div>
 
