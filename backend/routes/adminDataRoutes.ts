@@ -219,6 +219,7 @@ router.post(
       let currentTransactionMaxId = transactionMaxIdResult.rows[0]?.max_id ?? null;
 
       let insertedProperties = 0;
+      let updatedProperties = 0;
       let insertedTransactions = 0;
       let skippedDuplicateRows = 0;
       const duplicateRowNumbers: number[] = [];
@@ -246,8 +247,6 @@ router.post(
             'Each row must include both community and block_lot values'
           );
         }
-
-        let propertyId: string | undefined;
 
         const propertyPayload = {
           property_builder: toNullableText(
@@ -314,9 +313,8 @@ router.post(
           )
         };
 
-        propertyId = getNextPrefixedId('P', currentPropertyMaxId);
-        currentPropertyMaxId = propertyId;
-        await client.query(
+        const nextPropertyId = getNextPrefixedId('P', currentPropertyMaxId);
+        const propertyUpsertResult = await client.query(
           `
             INSERT INTO properties (
               property_id,
@@ -353,10 +351,41 @@ router.post(
             ) VALUES (
               $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
               $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31
-            );
+            )
+            ON CONFLICT (community, block_lot)
+            DO UPDATE SET
+              property_builder = COALESCE(EXCLUDED.property_builder, properties.property_builder),
+              year_built = COALESCE(EXCLUDED.year_built, properties.year_built),
+              property_class = COALESCE(EXCLUDED.property_class, properties.property_class),
+              building_type = COALESCE(EXCLUDED.building_type, properties.building_type),
+              property_style = COALESCE(EXCLUDED.property_style, properties.property_style),
+              address = COALESCE(EXCLUDED.address, properties.address),
+              occupancy = COALESCE(EXCLUDED.occupancy, properties.occupancy),
+              condo_fees = COALESCE(EXCLUDED.condo_fees, properties.condo_fees),
+              c_dom = COALESCE(EXCLUDED.c_dom, properties.c_dom),
+              flooring = COALESCE(EXCLUDED.flooring, properties.flooring),
+              appliances_included = COALESCE(EXCLUDED.appliances_included, properties.appliances_included),
+              jr_high_school = COALESCE(EXCLUDED.jr_high_school, properties.jr_high_school),
+              sr_high_school = COALESCE(EXCLUDED.sr_high_school, properties.sr_high_school),
+              garage_type = COALESCE(EXCLUDED.garage_type, properties.garage_type),
+              beds = COALESCE(EXCLUDED.beds, properties.beds),
+              baths = COALESCE(EXCLUDED.baths, properties.baths),
+              size = COALESCE(EXCLUDED.size, properties.size),
+              floors = COALESCE(EXCLUDED.floors, properties.floors),
+              basement = COALESCE(EXCLUDED.basement, properties.basement),
+              basement_dev = COALESCE(EXCLUDED.basement_dev, properties.basement_dev),
+              separate_entrance = COALESCE(EXCLUDED.separate_entrance, properties.separate_entrance),
+              possession = COALESCE(EXCLUDED.possession, properties.possession),
+              landscaped = COALESCE(EXCLUDED.landscaped, properties.landscaped),
+              den_level = COALESCE(EXCLUDED.den_level, properties.den_level),
+              zero_lot_line = COALESCE(EXCLUDED.zero_lot_line, properties.zero_lot_line),
+              floor_plan_url = COALESCE(EXCLUDED.floor_plan_url, properties.floor_plan_url),
+              added_date = COALESCE(EXCLUDED.added_date, properties.added_date),
+              is_our_inventory = COALESCE(EXCLUDED.is_our_inventory, properties.is_our_inventory)
+            RETURNING property_id, (xmax = 0) AS inserted;
           `,
           [
-            propertyId,
+            nextPropertyId,
             propertyPayload.property_builder,
             propertyPayload.year_built,
             propertyPayload.property_class,
@@ -389,7 +418,15 @@ router.post(
             propertyPayload.is_our_inventory
           ]
         );
-        insertedProperties += 1;
+
+        const propertyId = propertyUpsertResult.rows[0]?.property_id as string;
+        const didInsertProperty = Boolean(propertyUpsertResult.rows[0]?.inserted);
+        if (didInsertProperty) {
+          insertedProperties += 1;
+          currentPropertyMaxId = nextPropertyId;
+        } else {
+          updatedProperties += 1;
+        }
 
         const transactionId = getNextPrefixedId('T', currentTransactionMaxId);
         currentTransactionMaxId = transactionId;
@@ -434,7 +471,7 @@ router.post(
         success: true,
         totalRows: rows.length,
         insertedProperties,
-        updatedProperties: 0,
+        updatedProperties,
         insertedTransactions,
         skippedDuplicateRows,
         duplicateRowNumbers
