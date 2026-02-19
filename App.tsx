@@ -38,8 +38,16 @@ const Dashboard: React.FC = () => {
   const [searchDetailInventoryData, setSearchDetailInventoryData] = useState<InventoryItem[] | null>(null);
   const [searchDetailSalesData, setSearchDetailSalesData] = useState<SalesItem[] | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
+  const [isRefreshingAfterAdmin, setIsRefreshingAfterAdmin] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
-  const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
+  const {
+    analyticsData,
+    inventoryData,
+    communitiesWithInventory,
+    communitiesWithAnalytics,
+    refetchInventoryData,
+    isRefreshing
+  } = useInventoryData();
   // console.log('Inventory Data:', inventoryData);
   // console.log('Analytics Data:', analyticsData);
   // console.log('Communities with Inventory:', communitiesWithInventory);
@@ -444,13 +452,25 @@ const Dashboard: React.FC = () => {
           }}
         />
     </div>;
-  if (isAdminPanelOpen) return <AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} />;
+  if (isAdminPanelOpen) return <AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={async () => {
+    setIsRefreshingAfterAdmin(true);
+    await refetchInventoryData();
+    setIsRefreshingAfterAdmin(false);
+    setIsAdminPanelOpen(false);
+  }} />;
   if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
       <LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} />
   </div>;
 
   return (
     <div className={isDarkMode ? 'dark' : ''}>
+      {(isRefreshingAfterAdmin || isRefreshing) && (
+        <div className="fixed inset-0 z-[10002] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center">
+          <div className="px-6 py-4 rounded-xl bg-slate-900 border border-slate-700 text-sm font-semibold text-slate-100">
+            Updating latest dashboard data...
+          </div>
+        </div>
+      )}
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col transition-colors duration-300">
         <Header 
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 

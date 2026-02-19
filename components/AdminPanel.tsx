@@ -6,7 +6,7 @@ import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { bulkUploadPropertyTransactions, fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 
@@ -712,7 +712,6 @@ const DataManagerView = ({
     showToast: (msg: string, type: 'success' | 'error') => void;
 }) => {
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
-    const [isTablePending, startTableTransition] = React.useTransition();
     const [search, setSearch] = useState('');
     const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
     const [filtersByTable, setFiltersByTable] = useState<Record<string, Record<string, { value?: string; min?: string; max?: string }>>>({});
@@ -735,6 +734,19 @@ const DataManagerView = ({
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
     const propertyIdPattern = /^P\d{7}$/;
     const transactionsTable = useMemo(() => tables.find(table => table.id === 'transactions'), [tables]);
+
+    const getBulkRowFingerprint = (row: Record<string, any>) => [
+        String(row.community ?? '').trim().toLowerCase(),
+        String(row.blockLot ?? '').trim().toLowerCase(),
+        String(row.status ?? '').trim().toLowerCase(),
+        String(row.dom ?? '').trim().toLowerCase(),
+        String(row.mlsNumber ?? '').trim().toLowerCase(),
+        String(row.mlsSource ?? '').trim().toLowerCase(),
+        String(row.listPrice ?? '').trim().toLowerCase(),
+        String(row.soldPrice ?? '').trim().toLowerCase(),
+        String(row.soldDate ?? '').trim().toLowerCase(),
+        String(row.updatedOn ?? '').trim().toLowerCase()
+    ].join('|');
 
     const filteredRows = useMemo(() => {
         if (!activeTable) return [];
@@ -826,6 +838,21 @@ const DataManagerView = ({
             return acc;
         }, {} as Record<string, any>) ?? {};
 
+    const isFlexibleDate = (value: any) => {
+        if (value === undefined || value === null || String(value).trim() === '') {
+            return true;
+        }
+        if (typeof value === 'number') {
+            return Number.isFinite(value);
+        }
+        const normalized = String(value).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+            return true;
+        }
+        const parsed = new Date(normalized.replace(' ', 'T'));
+        return !Number.isNaN(parsed.getTime());
+    };
+
     const validateRow = (table: DataTable, row: Record<string, any>): ValidationResult => {
         const errors: Record<string, string> = {};
         const rowErrors: string[] = [];
@@ -861,6 +888,24 @@ const DataManagerView = ({
             const propertyTable = tables.find(item => item.id === 'properties-analytics');
             if (row.propertyId && propertyTable && !propertyTable.rows.some(property => property.id === row.propertyId)) {
                 errors.propertyId = 'Property ID does not exist';
+            }
+        }
+
+        if (table.id === 'properties-analytics') {
+            if (!String(row.community ?? '').trim()) {
+                errors.community = 'Community is required';
+            }
+            if (!String(row.blockLot ?? '').trim()) {
+                errors.blockLot = 'Block/Lot is required';
+            }
+            if (!isFlexibleDate(row.addedDate)) {
+                errors.addedDate = 'Added Date must be a valid date or blank';
+            }
+            if (!isFlexibleDate(row.soldDate)) {
+                errors.soldDate = 'Sold Date must be a valid date or blank';
+            }
+            if (!isFlexibleDate(row.updatedOn)) {
+                errors.updatedOn = 'Updated On must be a valid date or blank';
             }
         }
 
@@ -998,6 +1043,15 @@ const DataManagerView = ({
             addAlias('is_inventory', 'isOurInventory');
             addAlias('isinventory', 'isOurInventory');
             addAlias('is_our_inventory', 'isOurInventory');
+            addAlias('status', 'status');
+            addAlias('dom', 'dom');
+            addAlias('doms', 'dom');
+            addAlias('mls_number', 'mlsNumber');
+            addAlias('mls_source', 'mlsSource');
+            addAlias('sold_date', 'soldDate');
+            addAlias('list_price', 'listPrice');
+            addAlias('sold_price', 'soldPrice');
+            addAlias('updated_on', 'updatedOn');
         }
         if (tableId === 'transactions') {
             addAlias('transaction_id', 'id');
@@ -1058,15 +1112,32 @@ const DataManagerView = ({
             }
             const invalidRows: { row: Record<string, any>; errors: string[]; rowNumber: number }[] = [];
             const validRows: Record<string, any>[] = [];
+            const seenRows = new Set<string>();
             rows.forEach((row, index) => {
                 const validation = validateRow(activeTable, row);
-                if (validation.isValid) {
+                const rowNumber = index + 2;
+                const duplicateErrors: string[] = [];
+                if (activeTable.id === 'properties-analytics') {
+                    const fingerprint = getBulkRowFingerprint(row);
+                    if (seenRows.has(fingerprint)) {
+                        duplicateErrors.push('Duplicate row in file (same property + transaction details).');
+                    } else {
+                        seenRows.add(fingerprint);
+                    }
+                }
+
+                const errors = [
+                    ...(validation.rowErrors.length ? validation.rowErrors : Object.values(validation.errors)),
+                    ...duplicateErrors
+                ];
+
+                if (!errors.length) {
                     validRows.push(row);
                 } else {
                     invalidRows.push({
                         row,
-                        errors: validation.rowErrors.length ? validation.rowErrors : Object.values(validation.errors),
-                        rowNumber: index + 2
+                        errors,
+                        rowNumber
                     });
                 }
             });
@@ -1115,7 +1186,7 @@ const DataManagerView = ({
                     {tables.map(table => (
                         <button
                             key={table.id}
-                            onClick={() => startTableTransition(() => setActiveTableId(table.id))}
+                            onClick={() => setActiveTableId(table.id)}
                             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${activeTableId === table.id ? 'bg-slate-900 text-white shadow-lg' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400'}`}
                         >
                             {table.name}
@@ -1129,9 +1200,6 @@ const DataManagerView = ({
                         <div>
                             <h4 className="text-sm font-bold text-slate-900 dark:text-white">{activeTable.name}</h4>
                             <p className="text-xs text-slate-500">{activeTable.description}</p>
-                            {isTablePending && (
-                                <p className="text-[10px] text-emerald-600 font-semibold mt-1">Switching table…</p>
-                            )}
                         </div>
                         <div className="flex flex-wrap gap-2">
                             <button onClick={() => setModalState({ mode: 'create', row: buildDefaultRow() })} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/20 transition-all">
@@ -2000,7 +2068,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         properties,
         loading: propertiesLoading,
         error: propertiesError,
-        refetch: refetchProperties,
+        refetch: refetchPropertiesData,
         createProperty,
         updateProperty,
         deleteProperty
@@ -2009,11 +2077,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         transactions,
         loading: transactionsLoading,
         error: transactionsError,
-        refetch: refetchTransactions,
+        refetch: refetchTransactionsData,
         createTransaction,
         updateTransaction,
         deleteTransaction
     } = useTransactions();
+
+    // Backward-compatible aliases to prevent runtime ReferenceErrors from any stale
+    // callback code paths/bundles still referring to the older names.
+    const refetchProperties = refetchPropertiesData;
+    const refetchTransactions = refetchTransactionsData;
 
     // Access Control
     const isSuperAdmin = currentUser.role === 'SuperAdmin';
@@ -2240,7 +2313,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Inventory-only properties flagged as our inventory.',
             fields: PROPERTY_TABLE_FIELDS,
             rows: propertyInventoryRows,
-            allowBulkUpload: true
+            allowBulkUpload: false
         },
         {
             id: 'transactions',
@@ -2248,7 +2321,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Transaction history records tied to individual properties.',
             fields: TRANSACTION_TABLE_FIELDS,
             rows: transactions,
-            allowBulkUpload: true
+            allowBulkUpload: false
         },
         {
             id: 'report-download-logs',
@@ -2627,6 +2700,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         let added = 0;
         let skipped = 0;
+
+        if (tableId === 'properties-analytics') {
+            const result = await bulkUploadPropertyTransactions(rows);
+            await Promise.all([refetchProperties(), refetchTransactions()]);
+            return {
+                added: result.insertedTransactions ?? 0,
+                skipped: Math.max(0, (result.totalRows ?? rows.length) - (result.insertedTransactions ?? 0))
+            };
+        }
 
         if (tableId === 'users') {
             const results = await processInBatches(
