@@ -219,7 +219,6 @@ router.post(
       let currentTransactionMaxId = transactionMaxIdResult.rows[0]?.max_id ?? null;
 
       let insertedProperties = 0;
-      let updatedProperties = 0;
       let insertedTransactions = 0;
       let skippedDuplicateRows = 0;
       const duplicateRowNumbers: number[] = [];
@@ -248,14 +247,7 @@ router.post(
           );
         }
 
-        const existingPropertyResult = await client.query(
-          `SELECT property_id FROM properties WHERE community = $1 AND block_lot = $2 LIMIT 1;`,
-          [community, blockLot]
-        );
-
-        let propertyId = existingPropertyResult.rows[0]?.property_id as
-          | string
-          | undefined;
+        let propertyId: string | undefined;
 
         const propertyPayload = {
           property_builder: toNullableText(
@@ -322,155 +314,82 @@ router.post(
           )
         };
 
-        if (propertyId) {
-          await client.query(
-            `
-              UPDATE properties SET
-                property_builder = $2,
-                year_built = $3,
-                property_class = $4,
-                building_type = $5,
-                property_style = $6,
-                block_lot = $7,
-                community = $8,
-                address = $9,
-                occupancy = $10,
-                condo_fees = $11,
-                c_dom = $12,
-                flooring = $13,
-                appliances_included = $14,
-                jr_high_school = $15,
-                sr_high_school = $16,
-                garage_type = $17,
-                beds = $18,
-                baths = $19,
-                size = $20,
-                floors = $21,
-                basement = $22,
-                basement_dev = $23,
-                separate_entrance = $24,
-                possession = $25,
-                landscaped = $26,
-                den_level = $27,
-                zero_lot_line = $28,
-                floor_plan_url = $29,
-                added_date = $30,
-                is_our_inventory = $31
-              WHERE property_id = $1;
-            `,
-            [
-              propertyId,
-              propertyPayload.property_builder,
-              propertyPayload.year_built,
-              propertyPayload.property_class,
-              propertyPayload.building_type,
-              propertyPayload.property_style,
-              propertyPayload.block_lot,
-              propertyPayload.community,
-              propertyPayload.address,
-              propertyPayload.occupancy,
-              propertyPayload.condo_fees,
-              propertyPayload.c_dom,
-              propertyPayload.flooring,
-              propertyPayload.appliances_included,
-              propertyPayload.jr_high_school,
-              propertyPayload.sr_high_school,
-              propertyPayload.garage_type,
-              propertyPayload.beds,
-              propertyPayload.baths,
-              propertyPayload.size,
-              propertyPayload.floors,
-              propertyPayload.basement,
-              propertyPayload.basement_dev,
-              propertyPayload.separate_entrance,
-              propertyPayload.possession,
-              propertyPayload.landscaped,
-              propertyPayload.den_level,
-              propertyPayload.zero_lot_line,
-              propertyPayload.floor_plan_url,
-              propertyPayload.added_date,
-              propertyPayload.is_our_inventory
-            ]
-          );
-          updatedProperties += 1;
-        } else {
-          propertyId = getNextPrefixedId('P', currentPropertyMaxId);
-          currentPropertyMaxId = propertyId;
-          await client.query(
-            `
-              INSERT INTO properties (
-                property_id,
-                property_builder,
-                year_built,
-                property_class,
-                building_type,
-                property_style,
-                block_lot,
-                community,
-                address,
-                occupancy,
-                condo_fees,
-                c_dom,
-                flooring,
-                appliances_included,
-                jr_high_school,
-                sr_high_school,
-                garage_type,
-                beds,
-                baths,
-                size,
-                floors,
-                basement,
-                basement_dev,
-                separate_entrance,
-                possession,
-                landscaped,
-                den_level,
-                zero_lot_line,
-                floor_plan_url,
-                added_date,
-                is_our_inventory
-              ) VALUES (
-                $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
-                $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31
-              );
-            `,
-            [
-              propertyId,
-              propertyPayload.property_builder,
-              propertyPayload.year_built,
-              propertyPayload.property_class,
-              propertyPayload.building_type,
-              propertyPayload.property_style,
-              propertyPayload.block_lot,
-              propertyPayload.community,
-              propertyPayload.address,
-              propertyPayload.occupancy,
-              propertyPayload.condo_fees,
-              propertyPayload.c_dom,
-              propertyPayload.flooring,
-              propertyPayload.appliances_included,
-              propertyPayload.jr_high_school,
-              propertyPayload.sr_high_school,
-              propertyPayload.garage_type,
-              propertyPayload.beds,
-              propertyPayload.baths,
-              propertyPayload.size,
-              propertyPayload.floors,
-              propertyPayload.basement,
-              propertyPayload.basement_dev,
-              propertyPayload.separate_entrance,
-              propertyPayload.possession,
-              propertyPayload.landscaped,
-              propertyPayload.den_level,
-              propertyPayload.zero_lot_line,
-              propertyPayload.floor_plan_url,
-              propertyPayload.added_date,
-              propertyPayload.is_our_inventory
-            ]
-          );
-          insertedProperties += 1;
-        }
+        propertyId = getNextPrefixedId('P', currentPropertyMaxId);
+        currentPropertyMaxId = propertyId;
+        await client.query(
+          `
+            INSERT INTO properties (
+              property_id,
+              property_builder,
+              year_built,
+              property_class,
+              building_type,
+              property_style,
+              block_lot,
+              community,
+              address,
+              occupancy,
+              condo_fees,
+              c_dom,
+              flooring,
+              appliances_included,
+              jr_high_school,
+              sr_high_school,
+              garage_type,
+              beds,
+              baths,
+              size,
+              floors,
+              basement,
+              basement_dev,
+              separate_entrance,
+              possession,
+              landscaped,
+              den_level,
+              zero_lot_line,
+              floor_plan_url,
+              added_date,
+              is_our_inventory
+            ) VALUES (
+              $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
+              $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31
+            );
+          `,
+          [
+            propertyId,
+            propertyPayload.property_builder,
+            propertyPayload.year_built,
+            propertyPayload.property_class,
+            propertyPayload.building_type,
+            propertyPayload.property_style,
+            propertyPayload.block_lot,
+            propertyPayload.community,
+            propertyPayload.address,
+            propertyPayload.occupancy,
+            propertyPayload.condo_fees,
+            propertyPayload.c_dom,
+            propertyPayload.flooring,
+            propertyPayload.appliances_included,
+            propertyPayload.jr_high_school,
+            propertyPayload.sr_high_school,
+            propertyPayload.garage_type,
+            propertyPayload.beds,
+            propertyPayload.baths,
+            propertyPayload.size,
+            propertyPayload.floors,
+            propertyPayload.basement,
+            propertyPayload.basement_dev,
+            propertyPayload.separate_entrance,
+            propertyPayload.possession,
+            propertyPayload.landscaped,
+            propertyPayload.den_level,
+            propertyPayload.zero_lot_line,
+            propertyPayload.floor_plan_url,
+            propertyPayload.added_date,
+            propertyPayload.is_our_inventory
+          ]
+        );
+        insertedProperties += 1;
 
         const transactionId = getNextPrefixedId('T', currentTransactionMaxId);
         currentTransactionMaxId = transactionId;
@@ -515,7 +434,7 @@ router.post(
         success: true,
         totalRows: rows.length,
         insertedProperties,
-        updatedProperties,
+        updatedProperties: 0,
         insertedTransactions,
         skippedDuplicateRows,
         duplicateRowNumbers
