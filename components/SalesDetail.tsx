@@ -5,6 +5,7 @@ import autoTable from "jspdf-autotable";
 import { trackReportDownload } from "./api/reportDownloads";
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
+import { AnalyticsDisclaimer } from './AnalyticsDisclaimer';
 
 interface SalesDetailProps {
   community: Community;
@@ -1408,6 +1409,7 @@ const handleDownloadPDF = async () => {
                 <div>
                     <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Analytics Records</h1>
                     <p className="text-xs text-slate-500">Market Intelligence • {community.type}</p>
+                    <AnalyticsDisclaimer className="mt-1" />
                 </div>
             </div>
             <div className="flex gap-3 w-full md:w-auto">
