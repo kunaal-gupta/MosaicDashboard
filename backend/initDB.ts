@@ -176,6 +176,38 @@ const initDb = async () => {
       );
     `);
 
+
+    await client.query(`
+      CREATE SEQUENCE IF NOT EXISTS public.property_id_seq START WITH 1 INCREMENT BY 1;
+      CREATE SEQUENCE IF NOT EXISTS public.transaction_id_seq START WITH 1 INCREMENT BY 1;
+    `);
+
+    await client.query(`
+      SELECT setval(
+        'public.property_id_seq',
+        GREATEST(
+          COALESCE((SELECT MAX(SUBSTRING(property_id FROM 2)::INT) FROM public.properties), 0),
+          COALESCE((SELECT last_value FROM public.property_id_seq), 0)
+        )
+      );
+
+      SELECT setval(
+        'public.transaction_id_seq',
+        GREATEST(
+          COALESCE((SELECT MAX(SUBSTRING(transaction_id FROM 2)::INT) FROM public.transactions), 0),
+          COALESCE((SELECT last_value FROM public.transaction_id_seq), 0)
+        )
+      );
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ALTER COLUMN property_id SET DEFAULT ('P' || LPAD(nextval('public.property_id_seq')::TEXT, 7, '0'));
+
+      ALTER TABLE public.transactions
+      ALTER COLUMN transaction_id SET DEFAULT ('T' || LPAD(nextval('public.transaction_id_seq')::TEXT, 7, '0'));
+    `);
+
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_user_favorites_user_id
       ON public.user_favorites(user_id);

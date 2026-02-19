@@ -6,7 +6,7 @@ import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { bulkUploadPropertyTransactions, fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 
@@ -826,6 +826,21 @@ const DataManagerView = ({
             return acc;
         }, {} as Record<string, any>) ?? {};
 
+    const isFlexibleDate = (value: any) => {
+        if (value === undefined || value === null || String(value).trim() === '') {
+            return true;
+        }
+        if (typeof value === 'number') {
+            return Number.isFinite(value);
+        }
+        const normalized = String(value).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+            return true;
+        }
+        const parsed = new Date(normalized.replace(' ', 'T'));
+        return !Number.isNaN(parsed.getTime());
+    };
+
     const validateRow = (table: DataTable, row: Record<string, any>): ValidationResult => {
         const errors: Record<string, string> = {};
         const rowErrors: string[] = [];
@@ -861,6 +876,24 @@ const DataManagerView = ({
             const propertyTable = tables.find(item => item.id === 'properties-analytics');
             if (row.propertyId && propertyTable && !propertyTable.rows.some(property => property.id === row.propertyId)) {
                 errors.propertyId = 'Property ID does not exist';
+            }
+        }
+
+        if (table.id === 'properties-analytics') {
+            if (!String(row.community ?? '').trim()) {
+                errors.community = 'Community is required';
+            }
+            if (!String(row.blockLot ?? '').trim()) {
+                errors.blockLot = 'Block/Lot is required';
+            }
+            if (!isFlexibleDate(row.addedDate)) {
+                errors.addedDate = 'Added Date must be a valid date or blank';
+            }
+            if (!isFlexibleDate(row.soldDate)) {
+                errors.soldDate = 'Sold Date must be a valid date or blank';
+            }
+            if (!isFlexibleDate(row.updatedOn)) {
+                errors.updatedOn = 'Updated On must be a valid date or blank';
             }
         }
 
@@ -998,6 +1031,15 @@ const DataManagerView = ({
             addAlias('is_inventory', 'isOurInventory');
             addAlias('isinventory', 'isOurInventory');
             addAlias('is_our_inventory', 'isOurInventory');
+            addAlias('status', 'status');
+            addAlias('dom', 'dom');
+            addAlias('doms', 'dom');
+            addAlias('mls_number', 'mlsNumber');
+            addAlias('mls_source', 'mlsSource');
+            addAlias('sold_date', 'soldDate');
+            addAlias('list_price', 'listPrice');
+            addAlias('sold_price', 'soldPrice');
+            addAlias('updated_on', 'updatedOn');
         }
         if (tableId === 'transactions') {
             addAlias('transaction_id', 'id');
@@ -2000,7 +2042,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         properties,
         loading: propertiesLoading,
         error: propertiesError,
-        refetch: refetchProperties,
+        refetch: refetchPropertiesData,
         createProperty,
         updateProperty,
         deleteProperty
@@ -2009,7 +2051,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         transactions,
         loading: transactionsLoading,
         error: transactionsError,
-        refetch: refetchTransactions,
+        refetch: refetchTransactionsData,
         createTransaction,
         updateTransaction,
         deleteTransaction
@@ -2240,7 +2282,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Inventory-only properties flagged as our inventory.',
             fields: PROPERTY_TABLE_FIELDS,
             rows: propertyInventoryRows,
-            allowBulkUpload: true
+            allowBulkUpload: false
         },
         {
             id: 'transactions',
@@ -2248,7 +2290,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Transaction history records tied to individual properties.',
             fields: TRANSACTION_TABLE_FIELDS,
             rows: transactions,
-            allowBulkUpload: true
+            allowBulkUpload: false
         },
         {
             id: 'report-download-logs',
@@ -2497,7 +2539,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 soldPrice: normalizeNumber(row.soldPrice),
                 soldDate: row.soldDate ?? null
             });
-            await refetchProperties();
+            await refetchPropertiesData();
         }
     };
 
@@ -2561,7 +2603,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 soldPrice: normalizeNumber(row.soldPrice),
                 soldDate: row.soldDate ?? null
             });
-            await refetchProperties();
+            await refetchPropertiesData();
         }
     };
 
@@ -2589,13 +2631,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         if (isPropertiesTable(tableId)) {
             await deleteProperty(row.id);
-            await refetchTransactions();
+            await refetchTransactionsData();
             return;
         }
 
         if (tableId === 'transactions') {
             await deleteTransaction(row.id);
-            await refetchProperties();
+            await refetchPropertiesData();
         }
     };
 
@@ -2627,6 +2669,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         let added = 0;
         let skipped = 0;
+
+        if (tableId === 'properties-analytics') {
+            const result = await bulkUploadPropertyTransactions(rows);
+            await Promise.all([refetchPropertiesData(), refetchTransactionsData()]);
+            return {
+                added: result.insertedTransactions ?? 0,
+                skipped: Math.max(0, (result.totalRows ?? rows.length) - (result.insertedTransactions ?? 0))
+            };
+        }
 
         if (tableId === 'users') {
             const results = await processInBatches(
@@ -2697,7 +2748,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             added += results.addedCount;
             skipped += results.skippedCount + (rows.length - validRows.length);
             if (results.addedCount) {
-                await refetchProperties();
+                await refetchPropertiesData();
             }
         }
 
@@ -2723,7 +2774,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             added += results.addedCount;
             skipped += results.skippedCount + (rows.length - validRows.length);
             if (results.addedCount) {
-                await refetchProperties();
+                await refetchPropertiesData();
             }
         }
 
@@ -2811,8 +2862,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                       <button
                         onClick={() => {
                             refetch();
-                            refetchProperties();
-                            refetchTransactions();
+                            refetchPropertiesData();
+                            refetchTransactionsData();
                         }}
                         className="ml-4 text-xs font-semibold text-red-700 underline hover:text-red-900"
                       >
