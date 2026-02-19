@@ -1105,6 +1105,21 @@ const DataManagerView = ({
                 event.target.value = '';
                 return;
             }
+            if (activeTable.id === 'properties-analytics') {
+                const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
+                if (!rows.length) {
+                    showToast('No rows detected in the upload.', 'error');
+                    return;
+                }
+                const result = await bulkUploadPropertyTransactions(rows);
+                await Promise.all([refetchProperties(), refetchTransactions()]);
+                showToast(
+                    `Processed ${result.totalRows} rows: ${result.insertedProperties} properties added, ${result.updatedProperties} properties updated, ${result.insertedTransactions} transactions inserted.`,
+                    'success'
+                );
+                setBulkPreview(null);
+                return;
+            }
             const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
             if (!rows.length) {
                 showToast('No rows detected in the upload.', 'error');
@@ -2571,7 +2586,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 soldPrice: normalizeNumber(row.soldPrice),
                 soldDate: row.soldDate ?? null
             });
-            await refetchProperties();
+            await refetchPropertiesData();
         }
     };
 
@@ -2635,7 +2650,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 soldPrice: normalizeNumber(row.soldPrice),
                 soldDate: row.soldDate ?? null
             });
-            await refetchProperties();
+            await refetchPropertiesData();
         }
     };
 
@@ -2663,13 +2678,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         if (isPropertiesTable(tableId)) {
             await deleteProperty(row.id);
-            await refetchTransactions();
+            await refetchTransactionsData();
             return;
         }
 
         if (tableId === 'transactions') {
             await deleteTransaction(row.id);
-            await refetchProperties();
+            await refetchPropertiesData();
         }
     };
 
@@ -2789,7 +2804,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             added += results.addedCount;
             skipped += results.skippedCount + (rows.length - validRows.length);
             if (results.addedCount) {
-                await refetchProperties();
+                await refetchPropertiesData();
             }
         }
 
@@ -2815,7 +2830,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             added += results.addedCount;
             skipped += results.skippedCount + (rows.length - validRows.length);
             if (results.addedCount) {
-                await refetchProperties();
+                await refetchPropertiesData();
             }
         }
 
@@ -2903,8 +2918,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                       <button
                         onClick={() => {
                             refetch();
-                            refetchProperties();
-                            refetchTransactions();
+                            refetchPropertiesData();
+                            refetchTransactionsData();
                         }}
                         className="ml-4 text-xs font-semibold text-red-700 underline hover:text-red-900"
                       >
