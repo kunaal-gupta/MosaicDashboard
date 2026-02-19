@@ -100,15 +100,6 @@ const hasUploadValue = (row: Record<string, any>, aliases: string[]) => {
   return value !== undefined && value !== null && String(value).trim() !== '';
 };
 
-const getNextPrefixedId = (prefix: 'P' | 'T', currentMaxId: string | null) => {
-  if (!currentMaxId) {
-    return `${prefix}0000001`;
-  }
-  const numeric = Number(currentMaxId.replace(/\D/g, ''));
-  const nextNumeric = Number.isNaN(numeric) ? 1 : numeric + 1;
-  return `${prefix}${String(nextNumeric).padStart(7, '0')}`;
-};
-
 /* ---------- READ ALL ---------- */
 router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
   const table = req.params.table as AdminTable;
@@ -186,16 +177,6 @@ router.post(
 
       await client.query('LOCK TABLE properties IN SHARE ROW EXCLUSIVE MODE');
       await client.query('LOCK TABLE transactions IN SHARE ROW EXCLUSIVE MODE');
-
-      const propertyMaxIdResult = await client.query(
-        `SELECT MAX(property_id) AS max_id FROM properties;`
-      );
-      const transactionMaxIdResult = await client.query(
-        `SELECT MAX(transaction_id) AS max_id FROM transactions;`
-      );
-
-      let currentPropertyMaxId = propertyMaxIdResult.rows[0]?.max_id ?? null;
-      let currentTransactionMaxId = transactionMaxIdResult.rows[0]?.max_id ?? null;
 
       let insertedProperties = 0;
       let updatedProperties = 0;
@@ -376,12 +357,9 @@ router.post(
           );
           updatedProperties += 1;
         } else {
-          propertyId = getNextPrefixedId('P', currentPropertyMaxId);
-          currentPropertyMaxId = propertyId;
-          await client.query(
+          const insertedPropertyResult = await client.query(
             `
               INSERT INTO properties (
-                property_id,
                 property_builder,
                 year_built,
                 property_class,
@@ -413,12 +391,12 @@ router.post(
                 added_date,
                 is_our_inventory
               ) VALUES (
-                $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
-                $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31
-              );
+                $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,
+                $16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30
+              )
+              RETURNING property_id;
             `,
             [
-              propertyId,
               propertyPayload.property_builder,
               propertyPayload.year_built,
               propertyPayload.property_class,
@@ -451,15 +429,13 @@ router.post(
               propertyPayload.is_our_inventory
             ]
           );
+          propertyId = insertedPropertyResult.rows[0].property_id;
           insertedProperties += 1;
         }
 
-        const transactionId = getNextPrefixedId('T', currentTransactionMaxId);
-        currentTransactionMaxId = transactionId;
         await client.query(
           `
             INSERT INTO transactions (
-              transaction_id,
               property_id,
               status,
               dom,
@@ -469,10 +445,9 @@ router.post(
               list_price,
               sold_price,
               updated_on
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW());
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW());
           `,
           [
-            transactionId,
             propertyId,
             toNullableText(getNormalizedValue(row, ['status'])) ?? 'Active',
             toNullableNumber(getNormalizedValue(row, ['doms', 'dom'])),

@@ -348,18 +348,5 @@ export const PropertyRepo = {
       [id]
     );
     return rows.length > 0;
-  },
-
-  async getNextId() {
-    const { rows } = await pool.query(
-      `SELECT MAX(property_id) AS max_id FROM properties;`
-    );
-    const maxId = rows[0]?.max_id as string | null;
-    if (!maxId) {
-      return 'P0000001';
-    }
-    const numeric = Number(maxId.replace(/\D/g, ''));
-    const nextNumeric = Number.isNaN(numeric) ? 1 : numeric + 1;
-    return `P${String(nextNumeric).padStart(7, '0')}`;
   }
 };

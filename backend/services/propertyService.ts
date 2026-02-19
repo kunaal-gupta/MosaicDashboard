@@ -1,5 +1,5 @@
+import { randomUUID } from 'crypto';
 import { PropertyRepo } from '../repos/propertyRepo.js';
-const propertyIdPattern = /^P\d{7}$/;
 
 const mapPropertyPayload = (payload: any) => ({
   community: payload.community,
@@ -43,17 +43,14 @@ export const PropertyService = {
     if (!payload.community || !payload.address) {
       throw new Error('Community and address are required');
     }
-    let propertyId = payload.propertyId ? String(payload.propertyId).trim().toUpperCase() : null;
+    let propertyId = payload.propertyId ? String(payload.propertyId).trim() : null;
     if (propertyId) {
-      if (!propertyIdPattern.test(propertyId)) {
-        throw new Error('Property ID must match P0000001 format');
-      }
       const exists = await PropertyRepo.exists(propertyId);
       if (exists) {
         throw new Error('Property ID already exists');
       }
     } else {
-      propertyId = await PropertyRepo.getNextId();
+      propertyId = randomUUID();
     }
     const mappedPayload = mapPropertyPayload(payload);
     if (!mappedPayload.added_date) {

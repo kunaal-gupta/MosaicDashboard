@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { TransactionRepo } from '../repos/transactionRepo.js';
 import { PropertyRepo } from '../repos/propertyRepo.js';
 
@@ -34,7 +35,7 @@ export const TransactionService = {
         throw new Error('Transaction ID already exists');
       }
     } else {
-      transactionId = await TransactionRepo.getNextId();
+      transactionId = randomUUID();
     }
     return TransactionRepo.create({
       transaction_id: transactionId,
@@ -52,7 +53,7 @@ export const TransactionService = {
     if (!propertyExists) {
       throw new Error('Property not found');
     }
-    const transactionId = await TransactionRepo.getNextId();
+    const transactionId = randomUUID();
     return TransactionRepo.create({
       transaction_id: transactionId,
       ...mapPayload({
