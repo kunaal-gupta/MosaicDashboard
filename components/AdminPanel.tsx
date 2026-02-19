@@ -2098,6 +2098,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         deleteTransaction
     } = useTransactions();
 
+    // Backward-compatible aliases to prevent runtime ReferenceErrors from any stale
+    // callback code paths/bundles still referring to the older names.
+    const refetchProperties = refetchPropertiesData;
+    const refetchTransactions = refetchTransactionsData;
+
     // Access Control
     const isSuperAdmin = currentUser.role === 'SuperAdmin';
     const isClient = currentUser.role === 'Builder/Client';
@@ -2713,7 +2718,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         if (tableId === 'properties-analytics') {
             const result = await bulkUploadPropertyTransactions(rows);
-            await Promise.all([refetchPropertiesData(), refetchTransactionsData()]);
+            await Promise.all([refetchProperties(), refetchTransactions()]);
             return {
                 added: result.insertedTransactions ?? 0,
                 skipped: Math.max(0, (result.totalRows ?? rows.length) - (result.insertedTransactions ?? 0))
