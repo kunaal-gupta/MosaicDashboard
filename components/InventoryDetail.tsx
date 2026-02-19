@@ -1470,7 +1470,7 @@ if (maxPrice !== '') {
           doc.setFontSize(7);
           doc.setTextColor(100);
           doc.text(
-            'Disclaimer: Prices, availability, specifications, and other details may change over time. Please validate it with Radar Support for any changes.',
+            'Disclaimer: Prices, availability, specifications, and other details may change over time. Please validate it with Radar Support or with your licensed real estate agent',
             pageWidth / 2,
             pageHeight - 8,
             { align: 'center', maxWidth: pageWidth - margin * 2 }

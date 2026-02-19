@@ -1213,46 +1213,10 @@ const handleDownloadPDF = async () => {
     doc.roundedRect(margin, chartRowTop - 6, pageWidth - margin * 2, panelHeight, 2, 2, 'FD');
 
     const chartCenters = [margin + 28, margin + 88, margin + 148];
-    drawDonutChart(chartCenters[0], chartRowTop + 20, 14, stats.statusData, 'STATUS MIX');
-    drawDonutChart(chartCenters[1], chartRowTop + 20, 14, stats.typeData, 'TYPE MIX');
-    drawDonutChart(chartCenters[2], chartRowTop + 20, 14, stats.garageTypeData, 'GARAGE MIX');
+    drawDonutChart(chartCenters[0], chartRowTop + 20, 14, stats.statusData, 'Property Statuses');
+    drawDonutChart(chartCenters[1], chartRowTop + 20, 14, stats.typeData, 'Property Types');
+    drawDonutChart(chartCenters[2], chartRowTop + 20, 14, stats.garageTypeData, 'Garage Types');
 
-    const histogramX = margin + 188;
-    const histogramY = chartRowTop + 2;
-    const histogramWidth = pageWidth - margin - histogramX - 10;
-    const histogramHeight = 38;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(30, 41, 59);
-    doc.text('SOLD PRICE DISTRIBUTION', histogramX, histogramY);
-
-    const histogramBins = 6;
-    const minP = stats.prices.length ? Math.min(...stats.prices) : 0;
-    const maxP = stats.prices.length ? Math.max(...stats.prices) : 0;
-    const span = Math.max(1, maxP - minP);
-    const bins = new Array(histogramBins).fill(0);
-    stats.prices.forEach((price) => {
-      const idx = Math.min(histogramBins - 1, Math.floor(((price - minP) / span) * histogramBins));
-      bins[idx] += 1;
-    });
-    const maxBin = Math.max(1, ...bins);
-    const barGap = 2;
-    const barWidth = (histogramWidth - barGap * (histogramBins - 1)) / histogramBins;
-    bins.forEach((count, i) => {
-      const barHeight = (count / maxBin) * histogramHeight;
-      const x = histogramX + i * (barWidth + barGap);
-      const y = histogramY + 4 + (histogramHeight - barHeight);
-      doc.setFillColor(56, 189, 248);
-      doc.rect(x, y, barWidth, barHeight, 'F');
-    });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(100);
-    doc.setFillColor(56, 189, 248);
-    doc.rect(histogramX, histogramY + histogramHeight + 1, 3, 3, 'F');
-    doc.text('Sales per price range', histogramX + 5, histogramY + histogramHeight + 4);
-    doc.text(`$${minP.toLocaleString()}`, histogramX, histogramY + histogramHeight + 9);
-    doc.text(`$${maxP.toLocaleString()}`, histogramX + histogramWidth, histogramY + histogramHeight + 9, { align: 'right' });
 
     autoTable(doc, {
       startY: chartRowTop + panelHeight + 2,
@@ -1292,7 +1256,7 @@ const handleDownloadPDF = async () => {
       },
       alternateRowStyles: { fillColor: [248,250,252] },
       columnStyles: {
-        0: { cellWidth: 16 },
+        0: { cellWidth: 18 },
         1: { cellWidth: 46 },
         3: { fontStyle: 'bold' },
       },
@@ -1313,7 +1277,7 @@ const handleDownloadPDF = async () => {
       doc.setFontSize(7);
       doc.setTextColor(100);
       doc.text(
-        'Disclaimer: Prices, availability, specifications, and other details may change over time. Please contact RADARR Support for current information.',
+        'Disclaimer: This dashboard displays listing activity from the past 90 days, sourced from Paragon RAE. Data is updated periodically and is subject to change',
         pageWidth / 2,
         pageHeight - 8,
         { align: 'center', maxWidth: pageWidth - margin * 2 }
