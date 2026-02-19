@@ -119,6 +119,16 @@ type BulkPreviewValidRow = {
     rowNumber: number;
 };
 
+type BulkUploadOutcome = {
+    added: number;
+    skipped: number;
+    details?: string;
+    processedRows?: number;
+    insertedProperties?: number;
+    updatedProperties?: number;
+    insertedTransactions?: number;
+};
+
 const USER_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'ID', readOnly: true },
     { key: 'name', label: 'Name', required: true, placeholder: 'Full name' },
@@ -713,7 +723,7 @@ const DataManagerView = ({
     onCreateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onUpdateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onDeleteRow: (tableId: string, row: Record<string, any>) => Promise<void>;
-    onBulkUpload: (tableId: string, rows: Record<string, any>[]) => Promise<{ added: number; skipped: number; details?: string }>;
+    onBulkUpload: (tableId: string, rows: Record<string, any>[]) => Promise<BulkUploadOutcome>;
     showToast: (msg: string, type: 'success' | 'error') => void;
 }) => {
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
@@ -732,7 +742,7 @@ const DataManagerView = ({
         uploadColumns: string[];
     } | null>(null);
     const [selectedPreviewRows, setSelectedPreviewRows] = useState<Set<number>>(new Set());
-    const [bulkUploadResult, setBulkUploadResult] = useState<{ added: number; skipped: number; details?: string } | null>(null);
+    const [bulkUploadResult, setBulkUploadResult] = useState<BulkUploadOutcome | null>(null);
     const [tableZoom, setTableZoom] = useState(1);
     const [selectedProperty, setSelectedProperty] = useState<Record<string, any> | null>(null);
     const [transactionModal, setTransactionModal] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
@@ -1194,6 +1204,30 @@ const DataManagerView = ({
     const selectedValidRows = bulkPreview
         ? bulkPreview.validRows.filter(item => selectedPreviewRows.has(item.rowNumber))
         : [];
+
+    const selectedPropertyStats = (() => {
+        if (!bulkPreview || bulkPreview.table.id !== 'properties-analytics') {
+            return null;
+        }
+        const existingPropertyKeys = new Set(
+            bulkPreview.table.rows.map(row => `${String(row.community ?? '').trim().toLowerCase()}|${String(row.blockLot ?? '').trim().toLowerCase()}`)
+        );
+        const selectedUniqueKeys = new Set<string>();
+        let predictedInserts = 0;
+        selectedValidRows.forEach(item => {
+            const key = `${String(item.row.community ?? '').trim().toLowerCase()}|${String(item.row.blockLot ?? '').trim().toLowerCase()}`;
+            if (!key || key === '|') return;
+            if (selectedUniqueKeys.has(key)) return;
+            selectedUniqueKeys.add(key);
+            if (!existingPropertyKeys.has(key)) {
+                predictedInserts += 1;
+            }
+        });
+        return {
+            predictedInserts,
+            predictedUpdates: Math.max(0, selectedValidRows.length - predictedInserts)
+        };
+    })();
 
     return (
         <div className="space-y-6">
@@ -1732,11 +1766,32 @@ const DataManagerView = ({
                             </div>
                         </div>
                         <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                            <p className="text-xs text-slate-500">Only selected valid rows will be uploaded. Deselect any rows you want to hold back.</p>
+                            <div className="text-xs text-slate-500">
+                                <p>Only selected valid rows will be uploaded. Deselect any rows you want to hold back.</p>
+                                {selectedPropertyStats && (
+                                    <p className="mt-1">
+                                        Based on Community + Block/Lot matching, selected rows are expected to create about {selectedPropertyStats.predictedInserts} new properties and update about {selectedPropertyStats.predictedUpdates} existing properties.
+                                    </p>
+                                )}
+                            </div>
                             {bulkUploadResult && (
                                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
                                     <p className="font-semibold">Upload complete</p>
-                                    <p>Success: {bulkUploadResult.added} • Skipped: {bulkUploadResult.skipped}</p>
+                                    {typeof bulkUploadResult.processedRows === 'number' && (
+                                        <p>Rows processed: {bulkUploadResult.processedRows}</p>
+                                    )}
+                                    {typeof bulkUploadResult.insertedProperties === 'number' && (
+                                        <p>Properties inserted: {bulkUploadResult.insertedProperties}</p>
+                                    )}
+                                    {typeof bulkUploadResult.updatedProperties === 'number' && (
+                                        <p>Properties updated: {bulkUploadResult.updatedProperties}</p>
+                                    )}
+                                    {typeof bulkUploadResult.insertedTransactions === 'number' && (
+                                        <p>Transactions inserted: {bulkUploadResult.insertedTransactions}</p>
+                                    )}
+                                    {(typeof bulkUploadResult.processedRows !== 'number') && (
+                                        <p>Success: {bulkUploadResult.added} • Skipped: {bulkUploadResult.skipped}</p>
+                                    )}
                                     {bulkUploadResult.details && <p className="mt-1">{bulkUploadResult.details}</p>}
                                 </div>
                             )}
@@ -1753,7 +1808,10 @@ const DataManagerView = ({
                                         setIsUploading(true);
                                         try {
                                             const result = await onBulkUpload(bulkPreview.table.id, selectedValidRows.map(item => item.row));
-                                            showToast(`Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.${result.details ? ` ${result.details}` : ''}`, 'success');
+                                            const summaryMessage = result.processedRows
+                                                ? `Processed ${result.processedRows} rows.`
+                                                : `Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.`;
+                                            showToast(`${summaryMessage}${result.details ? ` ${result.details}` : ''}`, 'success');
                                             setBulkUploadResult(result);
                                         } catch (err: any) {
                                             showToast(err?.message || err?.error || 'Bulk upload failed', 'error');
@@ -2767,12 +2825,27 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 : [];
             const duplicateRows = duplicateRowNumbers.slice(0, 10).join(', ');
 
+            const processedRows = result.totalRows ?? rows.length;
+            const insertedTransactions = result.insertedTransactions ?? 0;
+            const insertedProperties = result.insertedProperties ?? 0;
+            const updatedProperties = result.updatedProperties ?? 0;
+            const skippedDuplicates = result.skippedDuplicateRows ?? 0;
+
             return {
-                added: result.insertedTransactions ?? 0,
-                skipped: (result.skippedDuplicateRows ?? 0) + Math.max(0, (result.totalRows ?? rows.length) - (result.insertedTransactions ?? 0) - (result.skippedDuplicateRows ?? 0)),
-                details: result.skippedDuplicateRows
-                    ? `Duplicate rows skipped: ${result.skippedDuplicateRows}${duplicateRows ? ` (rows ${duplicateRows}${duplicateRowNumbers.length > 10 ? ', ...' : ''})` : ''}.`
-                    : undefined
+                added: insertedTransactions,
+                skipped: skippedDuplicates + Math.max(0, processedRows - insertedTransactions - skippedDuplicates),
+                processedRows,
+                insertedProperties,
+                updatedProperties,
+                insertedTransactions,
+                details: [
+                    `Properties inserted: ${insertedProperties}`,
+                    `Properties updated: ${updatedProperties}`,
+                    `Transactions inserted: ${insertedTransactions}`,
+                    result.skippedDuplicateRows
+                        ? `Duplicate rows skipped: ${result.skippedDuplicateRows}${duplicateRows ? ` (rows ${duplicateRows}${duplicateRowNumbers.length > 10 ? ', ...' : ''})` : ''}`
+                        : null
+                ].filter(Boolean).join(' • ')
             };
         }
 
