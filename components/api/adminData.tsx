@@ -32,15 +32,6 @@ export const deleteRow = (table: string, id: string) =>
     headers: { ...getAuthHeaders() }
   });
 
-export const bulkUpload = (table: string, file: File) => {
-  const fd = new FormData();
-  fd.append('file', file);
-  return fetch(`${BASE}/${table}/bulk`, {
-    method: 'POST',
-    headers: { ...getAuthHeaders() },
-    body: fd
-  });
-};
 
 export const bulkUploadPropertyTransactions = (rows: Record<string, any>[]) => {
   return fetch(`${BASE}/property-transactions/bulk`, {
