@@ -562,6 +562,25 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
 };
 
 const ceilToHalf = (value: number) => Math.ceil(value * 2) / 2;
+const getEmbeddableFloorPlanUrl = (url?: string | null) => {
+  if (!url) return null;
+
+  try {
+    // If already preview link, return as-is
+    if (url.includes('/preview')) return url;
+
+    // Extract file ID from Google Drive URL
+    const match = url.match(/\/file\/d\/([^/]+)/);
+    if (match && match[1]) {
+      return `https://drive.google.com/file/d/${match[1]}/preview`;
+    }
+
+    return url; // fallback (non-drive links)
+  } catch {
+    return url;
+  }
+};
+
 
 // --- Collapsible Row with Animations ---
 const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void }> = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite }) => {
@@ -713,17 +732,23 @@ const googleMapsUrl =
                 {item.landscaped ?? '—'}
               </span>
 
-                              <span className="text-slate-400">Year Built</span>
+              <span className="text-slate-400">Year Built</span>
               <span className="font-medium text-slate-100">
                 {item.yearBuilt ?? '—'}
               </span>
 
-                        <span className="text-slate-400">Basement</span>
+            <span className="text-slate-400">Basement</span>
               <span className="font-medium text-slate-100">
                 {item.basement || item.basementDevelopment
                   ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
                   : '—'}
               </span>
+
+              <span className="text-slate-400">Jr High School</span>
+              <span className="font-medium text-slate-100">{item.jrHighSchool ?? '—'}</span>
+
+              <span className="text-slate-400">Sr High School</span>
+              <span className="font-medium text-slate-100">{item.srHighSchool ?? '—'}</span>
             </div>
 
 
@@ -794,9 +819,9 @@ const googleMapsUrl =
           <div className="mt-8 pt-6 border-t border-slate-700 animate-fade-in">
             <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-800 border border-slate-700">
 
-              {item.floorPlanUrl ? (
+              {getEmbeddableFloorPlanUrl(item.floorPlanUrl) ? (
                 <iframe
-                  src={item.floorPlanUrl}
+                  src={getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? undefined}
                   className="absolute inset-0 w-full h-full"
                   allow="autoplay"
                   title={`Floor Plan - ${item.address}`}
@@ -810,6 +835,7 @@ const googleMapsUrl =
             </div>
           </div>
         )}
+
 
       </div>
     </td>
@@ -1655,8 +1681,7 @@ if (maxPrice !== '') {
                         step={100}
                         value={sqftRange}
                         onChange={setSqftRange}
-                        formatLabel={(v) => `${v} sqft`}
-                    />
+                        formatLabel={(v) => `${v.toLocaleString()} sqft`}                    />
                 </div>
 
                 {/* Price Range Filter */}
