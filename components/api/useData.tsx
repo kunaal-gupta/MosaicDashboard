@@ -1,5 +1,5 @@
 import { Community, InventoryItem } from "../../types";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { COMMUNITIES } from "../../constants";
 
 export const useInventoryData = () => {
@@ -97,33 +97,39 @@ export const useInventoryData = () => {
 
   const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>({});
   const [analyticsData, setAanalyticsData] = useState<Record<string, InventoryItem[]>>({});
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const fetchInventoryData = useCallback(async () => {
+    try {
+      setIsRefreshing(true);
+      const response = await fetch("api/inventory");
+      const data = await response.json();
+
+      const normalizedAll = normalizeInventory(data);
+      const inventoryOnly: Record<string, InventoryItem[]> = {};
+
+      Object.entries(normalizedAll).forEach(([community, items]) => {
+        inventoryOnly[community] = items.filter(
+          (item) =>
+            item.isOurInventory === true &&
+            item.status !== "Sold" &&
+            item.status !== "Expired"
+        );
+      });
+
+      setInventoryData(inventoryOnly);
+      setAanalyticsData(normalizedAll);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, []);
 
   // Fetch data on mount
     useEffect(() => {
-      fetch("api/inventory")
-        .then((res) => res.json())
-        .then((data) => {
-          // 1️⃣ Normalize once (all statuses)
-          const normalizedAll = normalizeInventory(data);
-          // 2️⃣ Build inventory-only dataset (Active + Pending)
-          const inventoryOnly: Record<string, InventoryItem[]> = {};
-
-          Object.entries(normalizedAll).forEach(([community, items]) => {
-            inventoryOnly[community] = items.filter(
-              (item) =>
-                item.isOurInventory === true &&
-                item.status !== "Sold" &&
-                item.status !== "Expired"
-            );
-          });
-
-
-          // 3️⃣ Set both states
-          setInventoryData(inventoryOnly);
-          setAanalyticsData(normalizedAll);
-        })
-        .catch(console.error);
-    }, []);
+      fetchInventoryData();
+    }, [fetchInventoryData]);
 
   const communitiesWithInventory = useMemo<Community[]>(() => {
     return COMMUNITIES.map((c) => {
@@ -198,6 +204,8 @@ const communitiesWithAnalytics = useMemo(() => {
     inventoryData,
      analyticsData,
     communitiesWithInventory,
-    communitiesWithAnalytics
+    communitiesWithAnalytics,
+    refetchInventoryData: fetchInventoryData,
+    isRefreshing
   };
 };
