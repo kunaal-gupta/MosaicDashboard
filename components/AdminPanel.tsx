@@ -712,7 +712,6 @@ const DataManagerView = ({
     showToast: (msg: string, type: 'success' | 'error') => void;
 }) => {
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
-    const [isTablePending, startTableTransition] = React.useTransition();
     const [search, setSearch] = useState('');
     const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
     const [filtersByTable, setFiltersByTable] = useState<Record<string, Record<string, { value?: string; min?: string; max?: string }>>>({});
@@ -735,6 +734,19 @@ const DataManagerView = ({
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
     const propertyIdPattern = /^P\d{7}$/;
     const transactionsTable = useMemo(() => tables.find(table => table.id === 'transactions'), [tables]);
+
+    const getBulkRowFingerprint = (row: Record<string, any>) => [
+        String(row.community ?? '').trim().toLowerCase(),
+        String(row.blockLot ?? '').trim().toLowerCase(),
+        String(row.status ?? '').trim().toLowerCase(),
+        String(row.dom ?? '').trim().toLowerCase(),
+        String(row.mlsNumber ?? '').trim().toLowerCase(),
+        String(row.mlsSource ?? '').trim().toLowerCase(),
+        String(row.listPrice ?? '').trim().toLowerCase(),
+        String(row.soldPrice ?? '').trim().toLowerCase(),
+        String(row.soldDate ?? '').trim().toLowerCase(),
+        String(row.updatedOn ?? '').trim().toLowerCase()
+    ].join('|');
 
     const filteredRows = useMemo(() => {
         if (!activeTable) return [];
@@ -1115,15 +1127,32 @@ const DataManagerView = ({
             }
             const invalidRows: { row: Record<string, any>; errors: string[]; rowNumber: number }[] = [];
             const validRows: Record<string, any>[] = [];
+            const seenRows = new Set<string>();
             rows.forEach((row, index) => {
                 const validation = validateRow(activeTable, row);
-                if (validation.isValid) {
+                const rowNumber = index + 2;
+                const duplicateErrors: string[] = [];
+                if (activeTable.id === 'properties-analytics') {
+                    const fingerprint = getBulkRowFingerprint(row);
+                    if (seenRows.has(fingerprint)) {
+                        duplicateErrors.push('Duplicate row in file (same property + transaction details).');
+                    } else {
+                        seenRows.add(fingerprint);
+                    }
+                }
+
+                const errors = [
+                    ...(validation.rowErrors.length ? validation.rowErrors : Object.values(validation.errors)),
+                    ...duplicateErrors
+                ];
+
+                if (!errors.length) {
                     validRows.push(row);
                 } else {
                     invalidRows.push({
                         row,
-                        errors: validation.rowErrors.length ? validation.rowErrors : Object.values(validation.errors),
-                        rowNumber: index + 2
+                        errors,
+                        rowNumber
                     });
                 }
             });
@@ -1172,7 +1201,7 @@ const DataManagerView = ({
                     {tables.map(table => (
                         <button
                             key={table.id}
-                            onClick={() => startTableTransition(() => setActiveTableId(table.id))}
+                            onClick={() => setActiveTableId(table.id)}
                             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${activeTableId === table.id ? 'bg-slate-900 text-white shadow-lg' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:text-slate-400'}`}
                         >
                             {table.name}
@@ -1186,9 +1215,6 @@ const DataManagerView = ({
                         <div>
                             <h4 className="text-sm font-bold text-slate-900 dark:text-white">{activeTable.name}</h4>
                             <p className="text-xs text-slate-500">{activeTable.description}</p>
-                            {isTablePending && (
-                                <p className="text-[10px] text-emerald-600 font-semibold mt-1">Switching table…</p>
-                            )}
                         </div>
                         <div className="flex flex-wrap gap-2">
                             <button onClick={() => setModalState({ mode: 'create', row: buildDefaultRow() })} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/20 transition-all">

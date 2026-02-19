@@ -112,6 +112,24 @@ const getNextPrefixedId = (prefix: 'P' | 'T', currentMaxId: string | null) => {
   return `${prefix}${String(nextNumeric).padStart(7, '0')}`;
 };
 
+const getRowFingerprint = (row: Record<string, any>) => {
+  const normalized = (aliases: string[]) =>
+    toNullableText(getNormalizedValue(row, aliases))?.toLowerCase() ?? '';
+
+  return [
+    normalized(['community']),
+    normalized(['block_lot', 'blocklot']),
+    normalized(['status']),
+    String(toNullableNumber(getNormalizedValue(row, ['doms', 'dom'])) ?? ''),
+    normalized(['mls_number', 'mlsnumber']),
+    normalized(['mls_source', 'mlssource']),
+    String(toNullableNumber(getNormalizedValue(row, ['list_price', 'listprice'])) ?? ''),
+    String(toNullableNumber(getNormalizedValue(row, ['sold_price', 'soldprice'])) ?? ''),
+    toNullableTimestamp(getNormalizedValue(row, ['sold_date', 'solddate'])) ?? '',
+    toNullableTimestamp(getNormalizedValue(row, ['updated_on', 'updatedon'])) ?? ''
+  ].join('|');
+};
+
 /* ---------- READ ALL ---------- */
 router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
   const table = req.params.table as AdminTable;
@@ -203,8 +221,20 @@ router.post(
       let insertedProperties = 0;
       let updatedProperties = 0;
       let insertedTransactions = 0;
+      let skippedDuplicateRows = 0;
+      const duplicateRowNumbers: number[] = [];
+      const seenFingerprints = new Set<string>();
 
-      for (const row of rows) {
+      for (let index = 0; index < rows.length; index += 1) {
+        const row = rows[index];
+        const fingerprint = getRowFingerprint(row);
+        if (seenFingerprints.has(fingerprint)) {
+          skippedDuplicateRows += 1;
+          duplicateRowNumbers.push(index + 2);
+          continue;
+        }
+        seenFingerprints.add(fingerprint);
+
         const community = toNullableText(
           getNormalizedValue(row, ['community'])
         );
@@ -486,7 +516,9 @@ router.post(
         totalRows: rows.length,
         insertedProperties,
         updatedProperties,
-        insertedTransactions
+        insertedTransactions,
+        skippedDuplicateRows,
+        duplicateRowNumbers
       });
     } catch (err) {
       await client.query('ROLLBACK');
