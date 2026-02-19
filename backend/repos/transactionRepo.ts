@@ -152,18 +152,5 @@ export const TransactionRepo = {
 
   async delete(id: string) {
     await pool.query(`DELETE FROM transactions WHERE transaction_id = $1;`, [id]);
-  },
-
-  async getNextId() {
-    const { rows } = await pool.query(
-      `SELECT MAX(transaction_id) AS max_id FROM transactions;`
-    );
-    const maxId = rows[0]?.max_id as string | null;
-    if (!maxId) {
-      return 'T0000001';
-    }
-    const numeric = Number(maxId.replace(/\D/g, ''));
-    const nextNumeric = Number.isNaN(numeric) ? 1 : numeric + 1;
-    return `T${String(nextNumeric).padStart(7, '0')}`;
   }
 };
