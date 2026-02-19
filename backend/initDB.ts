@@ -61,8 +61,8 @@ const initDb = async () => {
       CREATE TABLE IF NOT EXISTS public.properties
       (
 --        About Property
-          property_id           TEXT PRIMARY KEY,
-              CHECK (property_id ~ '^P[0-9]{7}$'),
+            property_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
 
           property_builder      TEXT,
           
@@ -101,7 +101,23 @@ const initDb = async () => {
 
           unique (community, block_lot)
       )
+
     `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_properties_community
+      ON public.properties(community);
+    
+      CREATE INDEX IF NOT EXISTS idx_properties_builder
+      ON public.properties(property_builder);
+    
+      CREATE INDEX IF NOT EXISTS idx_properties_beds
+      ON public.properties(beds);
+    
+      CREATE INDEX IF NOT EXISTS idx_properties_baths
+      ON public.properties(baths);
+    `);
+
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS login_otps (
@@ -128,10 +144,12 @@ const initDb = async () => {
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.transactions
       (
-          transaction_id  TEXT PRIMARY KEY,
-          CHECK (transaction_id ~ '^T[0-9]{7}$'),
-          property_id     TEXT NOT NULL,
-          CHECK (property_id ~ '^P[0-9]{7}$'),
+            transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            
+            property_id UUID NOT NULL
+            REFERENCES public.properties(property_id)
+            ON DELETE CASCADE,
+          
           status          TEXT NOT NULL CHECK (LOWER(status) IN ('active', 'pending', 'sold', 'expired')),
           dom             INT,
           
@@ -141,12 +159,23 @@ const initDb = async () => {
           list_price      NUMERIC(12, 2),
           sold_price      NUMERIC(12, 2),
           sold_date       TIMESTAMP,
-          updated_on      TIMESTAMP        DEFAULT now(),
+          updated_on      TIMESTAMP        DEFAULT now()
     
-          CONSTRAINT fk_transactions_property FOREIGN KEY (property_id)
-          REFERENCES public.properties(property_id)
-          ON DELETE CASCADE
       );
+
+    `);
+
+    await client.query(`
+
+        CREATE INDEX IF NOT EXISTS idx_transactions_property_id
+        ON public.transactions(property_id);
+
+        CREATE INDEX IF NOT EXISTS idx_transactions_status
+        ON public.transactions(status);
+
+        CREATE INDEX IF NOT EXISTS idx_transactions_sold_date
+        ON public.transactions(sold_date);
+
     `);
 
     await client.query(`
@@ -169,7 +198,7 @@ const initDb = async () => {
       (
           favorite_id      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           user_id          TEXT NOT NULL REFERENCES public.users(userid) ON DELETE CASCADE,
-          property_id      TEXT NOT NULL REFERENCES public.properties(property_id) ON DELETE CASCADE,
+        property_id UUID NOT NULL REFERENCES public.properties(property_id) ON DELETE CASCADE,
           dashboard_type   TEXT NOT NULL CHECK (dashboard_type IN ('INVENTORY', 'ANALYTICS')),
           created_at       TIMESTAMP NOT NULL DEFAULT now(),
           UNIQUE (user_id, property_id, dashboard_type)
