@@ -12,6 +12,7 @@ import { LandingPage } from './components/LandingPage';
 import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
+import { AnalyticsDisclaimer } from './components/AnalyticsDisclaimer';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { useFavorites } from './components/api/useFavorites';
 import { FavoritesView } from './components/FavoritesView';
@@ -640,7 +641,12 @@ const Dashboard: React.FC = () => {
                   <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24 h-fit animate-slide-up delay-200"><AgentCard /><Terms /></div>
                   <div className="lg:col-span-8 space-y-6 animate-slide-up delay-300">
                      <div className="flex justify-between items-center bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700">
-                        <div className="px-4"><h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">{dashboardType === 'INVENTORY' ? 'Active Inventory' : 'Analytics Snapshot'}</h2></div>
+                        <div className="px-4">
+                          <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">{dashboardType === 'INVENTORY' ? 'Active Inventory' : 'Analytics Snapshot'}</h2>
+                          {dashboardType === 'ANALYTICS' && (
+                            <AnalyticsDisclaimer storageKey="home-analytics" className="mt-2" />
+                          )}
+                        </div>
                         <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
                             <button onClick={() => setViewMode(ViewMode.MAP)} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${viewMode === 'MAP' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md' : 'text-slate-500 hover:text-slate-900'}`}>Map</button>
                             <button onClick={() => setViewMode(ViewMode.LIST)} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${viewMode === 'LIST' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md' : 'text-slate-500 hover:text-slate-900'}`}>List</button>

@@ -3,6 +3,7 @@ import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
 import {Bath, BedDouble, Heart, Ruler} from "lucide-react";
 import { useInventoryData } from "../components/api/useData";
+import { AnalyticsDisclaimer } from "./AnalyticsDisclaimer";
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -394,6 +395,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                         <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Analytics</h2>
                         <span className="text-xs font-medium bg-pink-100 dark:bg-pink-900 text-pink-700 dark:text-pink-300 px-2 py-0.5 rounded-full">{filtered.length} results</span>
                      </div>
+                     <AnalyticsDisclaimer storageKey="analytics-search" className="mt-2" />
                      <button
                         onClick={() => onOpenFilteredList?.(filtered as SalesItem[])}
                         disabled={filtered.length === 0}
