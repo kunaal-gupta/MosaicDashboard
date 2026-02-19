@@ -24,7 +24,18 @@ router.post('/', requireAuth, async (req, res) => {
 });
 
 router.delete('/:propertyId', requireAuth, async (req, res) => {
-  const { propertyId } = req.params;
+  const propertyIdRaw = req.params.propertyId;
+
+  const propertyId =
+    typeof propertyIdRaw === 'string'
+      ? propertyIdRaw
+      : Array.isArray(propertyIdRaw)
+      ? propertyIdRaw[0]
+      : undefined;
+
+  if (!propertyId) {
+    return res.status(400).json({ error: 'Valid propertyId is required' });
+  }
 
   const dashboardTypeRaw = req.query.dashboardType;
 
