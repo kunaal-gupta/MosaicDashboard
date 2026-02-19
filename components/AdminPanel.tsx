@@ -114,6 +114,11 @@ type ValidationResult = {
     rowErrors: string[];
 };
 
+type BulkPreviewRow = {
+    row: Record<string, any>;
+    rowNumber: number;
+};
+
 const USER_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'ID', readOnly: true },
     { key: 'name', label: 'Name', required: true, placeholder: 'Full name' },
@@ -721,11 +726,13 @@ const DataManagerView = ({
     const [isUploading, setIsUploading] = useState(false);
     const [bulkPreview, setBulkPreview] = useState<{
         table: DataTable;
-        validRows: Record<string, any>[];
+        validRows: BulkPreviewRow[];
         invalidRows: { row: Record<string, any>; errors: string[]; rowNumber: number }[];
         fileName: string;
         totalRows: number;
+        detectedColumns: string[];
     } | null>(null);
+    const [selectedPreviewRows, setSelectedPreviewRows] = useState<number[]>([]);
     const [tableZoom, setTableZoom] = useState(1);
     const [selectedProperty, setSelectedProperty] = useState<Record<string, any> | null>(null);
     const [transactionModal, setTransactionModal] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
@@ -847,7 +854,20 @@ const DataManagerView = ({
             }
         });
 
-        if (table.id.startsWith('properties') && row.id) {
+        if (table.id === 'properties-analytics') {
+            if (!String(row.community ?? '').trim()) {
+                errors.community = 'Community is required for matching';
+            }
+            if (!String(row.blockLot ?? '').trim()) {
+                errors.blockLot = 'Block/Lot is required for matching';
+            }
+            if (String(row.id ?? '').trim()) {
+                errors.id = 'Property ID must not be provided in bulk upload';
+            }
+            if (String(row.transactionId ?? '').trim()) {
+                errors.transactionId = 'Transaction ID must not be provided in bulk upload';
+            }
+        } else if (table.id.startsWith('properties') && row.id) {
             const normalizedId = String(row.id).trim().toUpperCase();
             if (!propertyIdPattern.test(normalizedId)) {
                 errors.id = 'Property ID must match P0000001 format';
@@ -1027,7 +1047,7 @@ const DataManagerView = ({
             const text = await file.text();
             rows = parseCsvText(text);
         }
-        if (!rows.length) return [];
+        if (!rows.length) return { rows: [], headers: [] as string[] };
         const headers = rows[0].map(header => header.trim());
         const dataRows = rows.slice(1);
         const headerMap = buildHeaderMap(fields, tableId);
@@ -1040,10 +1060,16 @@ const DataManagerView = ({
                 if (targetKey) {
                     mapped[targetKey] = value;
                 }
+                if (normalizedHeader === 'propertyid' || normalizedHeader === 'property_id' || normalizedHeader === 'id') {
+                    mapped.id = value;
+                }
+                if (normalizedHeader === 'transactionid' || normalizedHeader === 'transaction_id') {
+                    mapped.transactionId = value;
+                }
             });
             return mapped;
         }).filter(row => Object.keys(row).length > 0);
-        return mappedRows;
+        return { rows: mappedRows, headers };
     };
 
     const handleBulkFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1058,32 +1084,17 @@ const DataManagerView = ({
                 event.target.value = '';
                 return;
             }
-            if (activeTable.id === 'properties-analytics') {
-                const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
-                if (!rows.length) {
-                    showToast('No rows detected in the upload.', 'error');
-                    return;
-                }
-                const result = await bulkUploadPropertyTransactions(rows);
-                await Promise.all([refetchProperties(), refetchTransactions()]);
-                showToast(
-                    `Processed ${result.totalRows} rows: ${result.insertedProperties} properties added, ${result.updatedProperties} properties updated, ${result.insertedTransactions} transactions inserted.`,
-                    'success'
-                );
-                setBulkPreview(null);
-                return;
-            }
-            const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
-            if (!rows.length) {
+            const parsed = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
+            if (!parsed.rows.length) {
                 showToast('No rows detected in the upload.', 'error');
                 return;
             }
             const invalidRows: { row: Record<string, any>; errors: string[]; rowNumber: number }[] = [];
-            const validRows: Record<string, any>[] = [];
-            rows.forEach((row, index) => {
+            const validRows: BulkPreviewRow[] = [];
+            parsed.rows.forEach((row, index) => {
                 const validation = validateRow(activeTable, row);
                 if (validation.isValid) {
-                    validRows.push(row);
+                    validRows.push({ row, rowNumber: index + 2 });
                 } else {
                     invalidRows.push({
                         row,
@@ -1097,8 +1108,10 @@ const DataManagerView = ({
                 validRows,
                 invalidRows,
                 fileName: file.name,
-                totalRows: rows.length
+                totalRows: parsed.rows.length,
+                detectedColumns: parsed.headers.filter(Boolean)
             });
+            setSelectedPreviewRows(validRows.map(item => item.rowNumber));
         } catch (err: any) {
             showToast(err?.message || err?.error || 'Bulk upload failed', 'error');
         } finally {
@@ -1545,8 +1558,9 @@ const DataManagerView = ({
                                     {bulkPreview.fileName} • {bulkPreview.table.name}
                                 </p>
                                 <p className="text-[10px] text-slate-400 mt-1">
-                                    Total rows: {bulkPreview.totalRows} • Valid: {bulkPreview.validRows.length} • Invalid: {bulkPreview.invalidRows.length}
+                                    Total rows: {bulkPreview.totalRows} • Valid: {bulkPreview.validRows.length} • Invalid: {bulkPreview.invalidRows.length} • Selected: {selectedPreviewRows.length}
                                 </p>
+                                <p className="text-[10px] text-slate-400 mt-1">Detected columns: {bulkPreview.detectedColumns.join(', ') || 'None'}</p>
                             </div>
                             <button
                                 onClick={() => setBulkPreview(null)}
@@ -1567,19 +1581,27 @@ const DataManagerView = ({
                                     <table className="min-w-full text-left text-xs">
                                         <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase text-[10px]">
                                             <tr>
-                                                <th className="px-3 py-2 font-bold">Row</th>
+                                                <th className="px-3 py-2 font-bold">Row <button onClick={() => setSelectedPreviewRows(bulkPreview.validRows.map(item => item.rowNumber))} className="ml-2 text-[9px] text-emerald-600">All</button> <button onClick={() => setSelectedPreviewRows([])} className="ml-1 text-[9px] text-slate-500">None</button></th>
                                                 {bulkPreview.table.fields.map(field => (
                                                     <th key={field.key} className="px-3 py-2 font-bold">{field.label}</th>
                                                 ))}
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                            {bulkPreview.validRows.map((row, idx) => (
+                                            {bulkPreview.validRows.map((item, idx) => (
                                                 <tr key={idx}>
-                                                    <td className="px-3 py-2 text-slate-500 font-mono">{idx + 2}</td>
+                                                    <td className="px-3 py-2 text-slate-500 font-mono">
+                                                        <input
+                                                            type="checkbox"
+                                                            className="mr-2 accent-emerald-600"
+                                                            checked={selectedPreviewRows.includes(item.rowNumber)}
+                                                            onChange={() => setSelectedPreviewRows(prev => prev.includes(item.rowNumber) ? prev.filter(num => num !== item.rowNumber) : [...prev, item.rowNumber])}
+                                                        />
+                                                        {item.rowNumber}
+                                                    </td>
                                                     {bulkPreview.table.fields.map(field => (
                                                         <td key={field.key} className="px-3 py-2 text-slate-600 dark:text-slate-200">
-                                                            {String(row[field.key] ?? '-')}
+                                                            {String(item.row[field.key] ?? '-')}
                                                         </td>
                                                     ))}
                                                 </tr>
@@ -1646,10 +1668,11 @@ const DataManagerView = ({
                                 </button>
                                 <button
                                     onClick={async () => {
-                                        if (!bulkPreview.validRows.length) return;
+                                        if (!bulkPreview.validRows.length || !selectedPreviewRows.length) return;
                                         setIsUploading(true);
                                         try {
-                                            const result = await onBulkUpload(bulkPreview.table.id, bulkPreview.validRows);
+                                            const rowsToUpload = bulkPreview.validRows.filter(item => selectedPreviewRows.includes(item.rowNumber)).map(item => item.row);
+                                            const result = await onBulkUpload(bulkPreview.table.id, rowsToUpload);
                                             showToast(`Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.`, 'success');
                                             setBulkPreview(null);
                                         } catch (err: any) {
@@ -1658,10 +1681,10 @@ const DataManagerView = ({
                                             setIsUploading(false);
                                         }
                                     }}
-                                    disabled={!bulkPreview.validRows.length || isUploading}
+                                    disabled={!bulkPreview.validRows.length || !selectedPreviewRows.length || isUploading}
                                     className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20 disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
-                                    {isUploading ? 'Uploading...' : 'Upload Valid Records'}
+                                    {isUploading ? 'Uploading...' : `Upload Selected Records (${selectedPreviewRows.length})`}
                                 </button>
                             </div>
                         </div>
@@ -2707,7 +2730,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             skipped += results.skippedCount + rows.filter(row => !row.companyName || !row.email).length;
         }
 
-        if (isPropertiesTable(tableId)) {
+        if (tableId === 'properties-analytics') {
+            const validRows = rows.filter(row => row.community && row.blockLot);
+            const chunkSize = 500;
+            for (let i = 0; i < validRows.length; i += chunkSize) {
+                const chunk = validRows.slice(i, i + chunkSize);
+                const result = await bulkUploadPropertyTransactions(chunk);
+                added += result.insertedTransactions ?? chunk.length;
+            }
+            skipped += rows.length - validRows.length;
+            if (validRows.length) {
+                await Promise.all([refetchProperties(), refetchTransactions()]);
+            }
+        } else if (isPropertiesTable(tableId)) {
             const validRows = rows.filter(row => row.community && row.address);
             const results = await processInBatches(
                 validRows,
