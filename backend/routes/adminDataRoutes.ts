@@ -247,8 +247,6 @@ router.post(
           );
         }
 
-        let propertyId: string | undefined;
-
         const propertyPayload = {
           property_builder: toNullableText(
             getNormalizedValue(row, ['property_builder', 'propertybuilder'])
@@ -314,7 +312,7 @@ router.post(
           )
         };
 
-        propertyId = getNextPrefixedId('P', currentPropertyMaxId);
+        const propertyId = getNextPrefixedId('P', currentPropertyMaxId);
         currentPropertyMaxId = propertyId;
         await client.query(
           `
