@@ -1105,6 +1105,21 @@ const DataManagerView = ({
                 event.target.value = '';
                 return;
             }
+            if (activeTable.id === 'properties-analytics') {
+                const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
+                if (!rows.length) {
+                    showToast('No rows detected in the upload.', 'error');
+                    return;
+                }
+                const result = await bulkUploadPropertyTransactions(rows);
+                await Promise.all([refetchProperties(), refetchTransactions()]);
+                showToast(
+                    `Processed ${result.totalRows} rows: ${result.insertedProperties} properties added, ${result.updatedProperties} properties updated, ${result.insertedTransactions} transactions inserted.`,
+                    'success'
+                );
+                setBulkPreview(null);
+                return;
+            }
             const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
             if (!rows.length) {
                 showToast('No rows detected in the upload.', 'error');
