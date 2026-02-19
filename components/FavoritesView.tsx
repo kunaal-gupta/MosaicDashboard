@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { User } from '../types';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser, FavoriteRecord } from './api/useFavorites';
+import { AnalyticsDisclaimer } from './AnalyticsDisclaimer';
 
 const formatPrice = (value?: number | null) => (typeof value === 'number' ? `$${value.toLocaleString()}` : '—');
 
