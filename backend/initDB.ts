@@ -97,10 +97,12 @@ const initDb = async () => {
           floor_plan_url        TEXT,
           added_date            TIMESTAMP        DEFAULT now(),
           is_our_inventory      BOOLEAN,
-
-
-          unique (community, block_lot)
       )
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      DROP CONSTRAINT IF EXISTS properties_community_block_lot_key;
     `);
 
     await client.query(`

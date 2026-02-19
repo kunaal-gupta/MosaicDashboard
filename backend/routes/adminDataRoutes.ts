@@ -247,8 +247,6 @@ router.post(
           );
         }
 
-        let propertyId: string | undefined;
-
         const propertyPayload = {
           property_builder: toNullableText(
             getNormalizedValue(row, ['property_builder', 'propertybuilder'])
@@ -314,8 +312,8 @@ router.post(
           )
         };
 
-        propertyId = getNextPrefixedId('P', currentPropertyMaxId);
-        currentPropertyMaxId = propertyId;
+        const propertyRecordId = getNextPrefixedId('P', currentPropertyMaxId);
+        currentPropertyMaxId = propertyRecordId;
         await client.query(
           `
             INSERT INTO properties (
@@ -356,7 +354,7 @@ router.post(
             );
           `,
           [
-            propertyId,
+            propertyRecordId,
             propertyPayload.property_builder,
             propertyPayload.year_built,
             propertyPayload.property_class,
@@ -410,7 +408,7 @@ router.post(
           `,
           [
             transactionId,
-            propertyId,
+            propertyRecordId,
             toNullableText(getNormalizedValue(row, ['status'])) ?? 'Active',
             toNullableNumber(getNormalizedValue(row, ['doms', 'dom'])),
             toNullableText(getNormalizedValue(row, ['mls_number', 'mlsnumber'])),
