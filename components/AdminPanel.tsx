@@ -2057,7 +2057,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         properties,
         loading: propertiesLoading,
         error: propertiesError,
-        refetch: refetchProperties,
+        refetch: refetchPropertiesData,
         createProperty,
         updateProperty,
         deleteProperty
@@ -2066,7 +2066,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         transactions,
         loading: transactionsLoading,
         error: transactionsError,
-        refetch: refetchTransactions,
+        refetch: refetchTransactionsData,
         createTransaction,
         updateTransaction,
         deleteTransaction
@@ -2554,7 +2554,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 soldPrice: normalizeNumber(row.soldPrice),
                 soldDate: row.soldDate ?? null
             });
-            await refetchProperties();
+            await refetchPropertiesData();
         }
     };
 
@@ -2618,7 +2618,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 soldPrice: normalizeNumber(row.soldPrice),
                 soldDate: row.soldDate ?? null
             });
-            await refetchProperties();
+            await refetchPropertiesData();
         }
     };
 
@@ -2646,13 +2646,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         if (isPropertiesTable(tableId)) {
             await deleteProperty(row.id);
-            await refetchTransactions();
+            await refetchTransactionsData();
             return;
         }
 
         if (tableId === 'transactions') {
             await deleteTransaction(row.id);
-            await refetchProperties();
+            await refetchPropertiesData();
         }
     };
 
@@ -2687,7 +2687,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         if (tableId === 'properties-analytics') {
             const result = await bulkUploadPropertyTransactions(rows);
-            await Promise.all([refetchProperties(), refetchTransactions()]);
+            await Promise.all([refetchPropertiesData(), refetchTransactionsData()]);
             return {
                 added: result.insertedTransactions ?? 0,
                 skipped: Math.max(0, (result.totalRows ?? rows.length) - (result.insertedTransactions ?? 0))
@@ -2763,7 +2763,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             added += results.addedCount;
             skipped += results.skippedCount + (rows.length - validRows.length);
             if (results.addedCount) {
-                await refetchProperties();
+                await refetchPropertiesData();
             }
         }
 
@@ -2789,7 +2789,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             added += results.addedCount;
             skipped += results.skippedCount + (rows.length - validRows.length);
             if (results.addedCount) {
-                await refetchProperties();
+                await refetchPropertiesData();
             }
         }
 
@@ -2877,8 +2877,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                       <button
                         onClick={() => {
                             refetch();
-                            refetchProperties();
-                            refetchTransactions();
+                            refetchPropertiesData();
+                            refetchTransactionsData();
                         }}
                         className="ml-4 text-xs font-semibold text-red-700 underline hover:text-red-900"
                       >
