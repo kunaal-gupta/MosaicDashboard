@@ -313,8 +313,9 @@ router.post(
           )
         };
 
-        const nextPropertyId = getNextPrefixedId('P', currentPropertyMaxId);
-        const propertyUpsertResult = await client.query(
+        const propertyId = getNextPrefixedId('P', currentPropertyMaxId);
+        currentPropertyMaxId = propertyId;
+        await client.query(
           `
             INSERT INTO properties (
               property_id,
