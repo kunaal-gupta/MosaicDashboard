@@ -598,11 +598,11 @@ const Dashboard: React.FC = () => {
     ? 'bg-cyan-500/10 border-cyan-300/30 text-cyan-100'
     : 'bg-lime-300/10 border-lime-300/30 text-lime-100'
 }`}>
-  <p className="text-[11px] md:text-xs font-semibold uppercase tracking-[0.18em] opacity-80">Important Notice</p>
+  <p className="text-[11px] md:text-xs font-semibold uppercase tracking-[0.18em] opacity-80"></p>
   <p className="mt-1 text-xs md:text-sm leading-relaxed">
     {dashboardType === 'INVENTORY'
-      ? 'Pricing and possession dates are subject to change without notice. Please verify all details with your licensed real estate agent.'
-      : 'This dashboard displays listing activity from the past 90 days, sourced from Paragon RAE. Data is updated periodically and is subject to change.'}
+      ? 'Pricing, possession and other specs are subject to change and should be verified with your licensed real estate professional'
+      : 'Reflects listing activity from last 90 days sourced from Paragon RAE with data updated periodic update'}
   </p>
 </div>
 
