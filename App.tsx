@@ -593,6 +593,12 @@ const Dashboard: React.FC = () => {
   ))}
 </div>
 
+<p className="mt-6 max-w-4xl text-xs md:text-sm text-slate-400 leading-relaxed">
+  {dashboardType === 'INVENTORY'
+    ? 'Pricing and possession dates are subject to change without notice. Please verify all details with your licensed real estate agent.'
+    : 'This dashboard displays listing activity from the past 90 days, sourced from Paragon RAE. Data is updated periodically and is subject to change.'}
+</p>
+
   <div className="w-full max-w-xl bg-white/5 backdrop-blur-md border border-white/10 p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14">
     <div className="flex-1 px-4 flex items-center gap-3">
       <svg
