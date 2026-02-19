@@ -708,7 +708,7 @@ const DataManagerView = ({
     onCreateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onUpdateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onDeleteRow: (tableId: string, row: Record<string, any>) => Promise<void>;
-    onBulkUpload: (tableId: string, rows: Record<string, any>[]) => Promise<{ added: number; skipped: number }>;
+    onBulkUpload: (tableId: string, rows: Record<string, any>[]) => Promise<{ added: number; skipped: number; details?: string }>;
     showToast: (msg: string, type: 'success' | 'error') => void;
 }) => {
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
@@ -1163,6 +1163,7 @@ const DataManagerView = ({
                 fileName: file.name,
                 totalRows: rows.length
             });
+            showToast('Preview generated. Review valid/invalid rows, then confirm upload.', 'success');
         } catch (err: any) {
             showToast(err?.message || err?.error || 'Bulk upload failed', 'error');
         } finally {
@@ -1711,7 +1712,7 @@ const DataManagerView = ({
                                         setIsUploading(true);
                                         try {
                                             const result = await onBulkUpload(bulkPreview.table.id, bulkPreview.validRows);
-                                            showToast(`Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.`, 'success');
+                                            showToast(`Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.${result.details ? ` ${result.details}` : ''}`, 'success');
                                             setBulkPreview(null);
                                         } catch (err: any) {
                                             showToast(err?.message || err?.error || 'Bulk upload failed', 'error');
@@ -2719,9 +2720,18 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         if (tableId === 'properties-analytics') {
             const result = await bulkUploadPropertyTransactions(rows);
             await Promise.all([refetchProperties(), refetchTransactions()]);
+
+            const duplicateRowNumbers: number[] = Array.isArray(result.duplicateRowNumbers)
+                ? result.duplicateRowNumbers
+                : [];
+            const duplicateRows = duplicateRowNumbers.slice(0, 10).join(', ');
+
             return {
                 added: result.insertedTransactions ?? 0,
-                skipped: Math.max(0, (result.totalRows ?? rows.length) - (result.insertedTransactions ?? 0))
+                skipped: (result.skippedDuplicateRows ?? 0) + Math.max(0, (result.totalRows ?? rows.length) - (result.insertedTransactions ?? 0) - (result.skippedDuplicateRows ?? 0)),
+                details: result.skippedDuplicateRows
+                    ? `Duplicate rows skipped: ${result.skippedDuplicateRows}${duplicateRows ? ` (rows ${duplicateRows}${duplicateRowNumbers.length > 10 ? ', ...' : ''})` : ''}.`
+                    : undefined
             };
         }
 
