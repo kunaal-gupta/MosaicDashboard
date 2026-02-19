@@ -64,6 +64,7 @@ export const useProperties = () => {
   };
 
   useEffect(() => {
+      console.log('hiii1')
     fetchProperties();
   }, []);
 

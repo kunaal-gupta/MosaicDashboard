@@ -848,7 +848,7 @@ const normalizeGarageType = (g?: string) => {
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite }) => {
 
   const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 10; // change to 20 / 50 if you want
+  const ITEMS_PER_PAGE = 20; // change to 20 / 50 if you want
 
 
     // State for Filters
@@ -858,7 +858,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [garageFilter, setGarageFilter] = useState<string[]>([]);
   const [bedFilter, setBedFilter] = useState<number[]>([]);
   const [bathFilter, setBathFilter] = useState<number[]>([]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([450, 4000]); // Added Sqft Slider Range
+  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 1000000]); // Added Sqft Slider Range
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -1650,8 +1650,8 @@ if (maxPrice !== '') {
                 <div className="space-y-1 md:col-span-2 lg:col-span-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Square Footage</label>
                     <DualRangeSlider
-                        min={450}
-                        max={4000}
+                        min={0}
+                        max={1000000}
                         step={100}
                         value={sqftRange}
                         onChange={setSqftRange}

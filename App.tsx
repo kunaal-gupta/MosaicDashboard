@@ -40,7 +40,7 @@ const Dashboard: React.FC = () => {
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
-  // console.log('Inventory Data:', inventoryData);
+  console.log('Inventory Data:', inventoryData);
   // console.log('Analytics Data:', analyticsData);
   // console.log('Communities with Inventory:', communitiesWithInventory);
 

@@ -117,7 +117,6 @@ export const useInventoryData = () => {
             );
           });
 
-
           // 3️⃣ Set both states
           setInventoryData(inventoryOnly);
           setAanalyticsData(normalizedAll);
