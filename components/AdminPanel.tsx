@@ -6,7 +6,7 @@ import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { bulkUploadPropertyTransactions, fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 
@@ -998,6 +998,15 @@ const DataManagerView = ({
             addAlias('is_inventory', 'isOurInventory');
             addAlias('isinventory', 'isOurInventory');
             addAlias('is_our_inventory', 'isOurInventory');
+            addAlias('status', 'status');
+            addAlias('dom', 'dom');
+            addAlias('doms', 'dom');
+            addAlias('mls_number', 'mlsNumber');
+            addAlias('mls_source', 'mlsSource');
+            addAlias('sold_date', 'soldDate');
+            addAlias('list_price', 'listPrice');
+            addAlias('sold_price', 'soldPrice');
+            addAlias('updated_on', 'updatedOn');
         }
         if (tableId === 'transactions') {
             addAlias('transaction_id', 'id');
@@ -1049,6 +1058,21 @@ const DataManagerView = ({
             if (extension && !['csv', 'xlsx', 'xls'].includes(extension)) {
                 showToast('Please upload CSV or Excel files only.', 'error');
                 event.target.value = '';
+                return;
+            }
+            if (activeTable.id === 'properties-analytics') {
+                const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
+                if (!rows.length) {
+                    showToast('No rows detected in the upload.', 'error');
+                    return;
+                }
+                const result = await bulkUploadPropertyTransactions(rows);
+                await Promise.all([refetchProperties(), refetchTransactions()]);
+                showToast(
+                    `Processed ${result.totalRows} rows: ${result.insertedProperties} properties added, ${result.updatedProperties} properties updated, ${result.insertedTransactions} transactions inserted.`,
+                    'success'
+                );
+                setBulkPreview(null);
                 return;
             }
             const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
@@ -2240,7 +2264,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Inventory-only properties flagged as our inventory.',
             fields: PROPERTY_TABLE_FIELDS,
             rows: propertyInventoryRows,
-            allowBulkUpload: true
+            allowBulkUpload: false
         },
         {
             id: 'transactions',
@@ -2248,7 +2272,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Transaction history records tied to individual properties.',
             fields: TRANSACTION_TABLE_FIELDS,
             rows: transactions,
-            allowBulkUpload: true
+            allowBulkUpload: false
         },
         {
             id: 'report-download-logs',

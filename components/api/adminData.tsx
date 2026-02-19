@@ -41,3 +41,17 @@ export const bulkUpload = (table: string, file: File) => {
     body: fd
   });
 };
+
+export const bulkUploadPropertyTransactions = (rows: Record<string, any>[]) => {
+  return fetch(`${BASE}/property-transactions/bulk`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify({ rows })
+  }).then(async r => {
+    const payload = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new Error(payload?.error || 'Bulk upload failed');
+    }
+    return payload;
+  });
+};
