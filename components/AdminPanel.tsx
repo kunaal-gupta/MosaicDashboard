@@ -826,6 +826,21 @@ const DataManagerView = ({
             return acc;
         }, {} as Record<string, any>) ?? {};
 
+    const isFlexibleDate = (value: any) => {
+        if (value === undefined || value === null || String(value).trim() === '') {
+            return true;
+        }
+        if (typeof value === 'number') {
+            return Number.isFinite(value);
+        }
+        const normalized = String(value).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+            return true;
+        }
+        const parsed = new Date(normalized.replace(' ', 'T'));
+        return !Number.isNaN(parsed.getTime());
+    };
+
     const validateRow = (table: DataTable, row: Record<string, any>): ValidationResult => {
         const errors: Record<string, string> = {};
         const rowErrors: string[] = [];
@@ -861,6 +876,24 @@ const DataManagerView = ({
             const propertyTable = tables.find(item => item.id === 'properties-analytics');
             if (row.propertyId && propertyTable && !propertyTable.rows.some(property => property.id === row.propertyId)) {
                 errors.propertyId = 'Property ID does not exist';
+            }
+        }
+
+        if (table.id === 'properties-analytics') {
+            if (!String(row.community ?? '').trim()) {
+                errors.community = 'Community is required';
+            }
+            if (!String(row.blockLot ?? '').trim()) {
+                errors.blockLot = 'Block/Lot is required';
+            }
+            if (!isFlexibleDate(row.addedDate)) {
+                errors.addedDate = 'Added Date must be a valid date or blank';
+            }
+            if (!isFlexibleDate(row.soldDate)) {
+                errors.soldDate = 'Sold Date must be a valid date or blank';
+            }
+            if (!isFlexibleDate(row.updatedOn)) {
+                errors.updatedOn = 'Updated On must be a valid date or blank';
             }
         }
 
@@ -2651,6 +2684,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         let added = 0;
         let skipped = 0;
+
+        if (tableId === 'properties-analytics') {
+            const result = await bulkUploadPropertyTransactions(rows);
+            await Promise.all([refetchProperties(), refetchTransactions()]);
+            return {
+                added: result.insertedTransactions ?? 0,
+                skipped: Math.max(0, (result.totalRows ?? rows.length) - (result.insertedTransactions ?? 0))
+            };
+        }
 
         if (tableId === 'users') {
             const results = await processInBatches(

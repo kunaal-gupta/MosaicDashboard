@@ -63,8 +63,34 @@ const toNullableTimestamp = (value: any) => {
   if (value === undefined || value === null || String(value).trim() === '') {
     return null;
   }
-  const date = new Date(String(value));
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+
+  const parseFromDate = (date: Date) => {
+    if (Number.isNaN(date.getTime())) {
+      return null;
+    }
+    const year = date.getUTCFullYear();
+    if (year < 1900 || year > 2100) {
+      return null;
+    }
+    return date.toISOString();
+  };
+
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const excelEpoch = Date.UTC(1899, 11, 30);
+    const excelDate = new Date(excelEpoch + value * 24 * 60 * 60 * 1000);
+    return parseFromDate(excelDate);
+  }
+
+  const normalized = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+    return parseFromDate(new Date(`${normalized}T00:00:00.000Z`));
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}[ T]/.test(normalized)) {
+    return parseFromDate(new Date(normalized.replace(' ', 'T')));
+  }
+
+  return parseFromDate(new Date(normalized));
 };
 
 const getNormalizedValue = (row: Record<string, any>, aliases: string[]) => {
