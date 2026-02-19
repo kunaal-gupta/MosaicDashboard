@@ -6,9 +6,13 @@ export const FavoriteRepo = {
   async add(userId: string, propertyId: string, dashboardType: FavoriteDashboardType) {
     await pool.query(
       `
+      DELETE FROM public.user_favorites
+      WHERE user_id = $1 AND property_id = $2;
+
       INSERT INTO public.user_favorites (user_id, property_id, dashboard_type)
       VALUES ($1, $2, $3)
-      ON CONFLICT (user_id, property_id, dashboard_type) DO NOTHING;
+      ON CONFLICT (user_id, property_id, dashboard_type)
+      DO UPDATE SET dashboard_type = EXCLUDED.dashboard_type, created_at = now();
       `,
       [userId, propertyId, dashboardType]
     );
