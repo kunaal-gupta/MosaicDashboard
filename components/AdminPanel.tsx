@@ -114,6 +114,11 @@ type ValidationResult = {
     rowErrors: string[];
 };
 
+type BulkPreviewValidRow = {
+    row: Record<string, any>;
+    rowNumber: number;
+};
+
 const USER_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'ID', readOnly: true },
     { key: 'name', label: 'Name', required: true, placeholder: 'Full name' },
@@ -720,11 +725,14 @@ const DataManagerView = ({
     const [isUploading, setIsUploading] = useState(false);
     const [bulkPreview, setBulkPreview] = useState<{
         table: DataTable;
-        validRows: Record<string, any>[];
+        validRows: BulkPreviewValidRow[];
         invalidRows: { row: Record<string, any>; errors: string[]; rowNumber: number }[];
         fileName: string;
         totalRows: number;
+        uploadColumns: string[];
     } | null>(null);
+    const [selectedPreviewRows, setSelectedPreviewRows] = useState<Set<number>>(new Set());
+    const [bulkUploadResult, setBulkUploadResult] = useState<{ added: number; skipped: number; details?: string } | null>(null);
     const [tableZoom, setTableZoom] = useState(1);
     const [selectedProperty, setSelectedProperty] = useState<Record<string, any> | null>(null);
     const [transactionModal, setTransactionModal] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
@@ -1075,7 +1083,7 @@ const DataManagerView = ({
             rows = parseCsvText(text);
         }
         if (!rows.length) return [];
-        const headers = rows[0].map(header => header.trim());
+        const headers = rows[0].map(header => String(header ?? '').trim());
         const dataRows = rows.slice(1);
         const headerMap = buildHeaderMap(fields, tableId);
         const mappedRows = dataRows.map(row => {
@@ -1090,7 +1098,10 @@ const DataManagerView = ({
             });
             return mapped;
         }).filter(row => Object.keys(row).length > 0);
-        return mappedRows;
+        const uploadColumns = fields
+            .filter(field => mappedRows.some(row => row[field.key] !== undefined && String(row[field.key]).trim() !== ''))
+            .map(field => field.label);
+        return { mappedRows, uploadColumns };
     };
 
     const handleBulkFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1105,30 +1116,15 @@ const DataManagerView = ({
                 event.target.value = '';
                 return;
             }
-            if (activeTable.id === 'properties-analytics') {
-                const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
-                if (!rows.length) {
-                    showToast('No rows detected in the upload.', 'error');
-                    return;
-                }
-                const result = await bulkUploadPropertyTransactions(rows);
-                await Promise.all([refetchProperties(), refetchTransactions()]);
-                showToast(
-                    `Processed ${result.totalRows} rows: ${result.insertedProperties} properties added, ${result.updatedProperties} properties updated, ${result.insertedTransactions} transactions inserted.`,
-                    'success'
-                );
-                setBulkPreview(null);
-                return;
-            }
-            const rows = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
-            if (!rows.length) {
+            const { mappedRows, uploadColumns } = await parseSpreadsheet(file, activeTable.fields, activeTable.id);
+            if (!mappedRows.length) {
                 showToast('No rows detected in the upload.', 'error');
                 return;
             }
             const invalidRows: { row: Record<string, any>; errors: string[]; rowNumber: number }[] = [];
-            const validRows: Record<string, any>[] = [];
+            const validRows: BulkPreviewValidRow[] = [];
             const seenRows = new Set<string>();
-            rows.forEach((row, index) => {
+            mappedRows.forEach((row, index) => {
                 const validation = validateRow(activeTable, row);
                 const rowNumber = index + 2;
                 const duplicateErrors: string[] = [];
@@ -1147,7 +1143,7 @@ const DataManagerView = ({
                 ];
 
                 if (!errors.length) {
-                    validRows.push(row);
+                    validRows.push({ row, rowNumber });
                 } else {
                     invalidRows.push({
                         row,
@@ -1156,12 +1152,16 @@ const DataManagerView = ({
                     });
                 }
             });
+            const selectedRows = new Set(validRows.map(item => item.rowNumber));
+            setSelectedPreviewRows(selectedRows);
+            setBulkUploadResult(null);
             setBulkPreview({
                 table: activeTable,
                 validRows,
                 invalidRows,
                 fileName: file.name,
-                totalRows: rows.length
+                totalRows: mappedRows.length,
+                uploadColumns
             });
             showToast('Preview generated. Review valid/invalid rows, then confirm upload.', 'success');
         } catch (err: any) {
@@ -1190,6 +1190,10 @@ const DataManagerView = ({
     if (!activeTable) {
         return <div className="text-slate-400">No data tables available.</div>;
     }
+
+    const selectedValidRows = bulkPreview
+        ? bulkPreview.validRows.filter(item => selectedPreviewRows.has(item.rowNumber))
+        : [];
 
     return (
         <div className="space-y-6">
@@ -1607,11 +1611,14 @@ const DataManagerView = ({
                                     {bulkPreview.fileName} • {bulkPreview.table.name}
                                 </p>
                                 <p className="text-[10px] text-slate-400 mt-1">
-                                    Total rows: {bulkPreview.totalRows} • Valid: {bulkPreview.validRows.length} • Invalid: {bulkPreview.invalidRows.length}
+                                    Total rows: {bulkPreview.totalRows} • Valid: {bulkPreview.validRows.length} • Invalid: {bulkPreview.invalidRows.length} • Selected: {selectedValidRows.length}
+                                </p>
+                                <p className="text-[10px] text-slate-400 mt-1">
+                                    Upload columns ({bulkPreview.uploadColumns.length}): {bulkPreview.uploadColumns.join(', ') || 'No mapped columns'}
                                 </p>
                             </div>
                             <button
-                                onClick={() => setBulkPreview(null)}
+                                onClick={() => { setBulkPreview(null); setBulkUploadResult(null); }}
                                 className="text-slate-400 hover:text-slate-600"
                             >
                                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1623,12 +1630,25 @@ const DataManagerView = ({
                             <div className="space-y-4">
                                 <div className="flex items-center justify-between">
                                     <h4 className="text-sm font-bold text-slate-900 dark:text-white">Valid Records</h4>
-                                    <span className="text-xs text-emerald-600 font-semibold">{bulkPreview.validRows.length}</span>
+                                    <span className="text-xs text-emerald-600 font-semibold">Selected {selectedValidRows.length} / {bulkPreview.validRows.length}</span>
                                 </div>
                                 <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-auto max-h-[360px]">
                                     <table className="min-w-full text-left text-xs">
                                         <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase text-[10px]">
                                             <tr>
+                                                <th className="px-3 py-2 font-bold">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={bulkPreview.validRows.length > 0 && selectedValidRows.length === bulkPreview.validRows.length}
+                                                        onChange={(e) => {
+                                                            if (e.target.checked) {
+                                                                setSelectedPreviewRows(new Set(bulkPreview.validRows.map(item => item.rowNumber)));
+                                                            } else {
+                                                                setSelectedPreviewRows(new Set());
+                                                            }
+                                                        }}
+                                                    />
+                                                </th>
                                                 <th className="px-3 py-2 font-bold">Row</th>
                                                 {bulkPreview.table.fields.map(field => (
                                                     <th key={field.key} className="px-3 py-2 font-bold">{field.label}</th>
@@ -1636,19 +1656,33 @@ const DataManagerView = ({
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                            {bulkPreview.validRows.map((row, idx) => (
+                                            {bulkPreview.validRows.map((item, idx) => (
                                                 <tr key={idx}>
-                                                    <td className="px-3 py-2 text-slate-500 font-mono">{idx + 2}</td>
+                                                    <td className="px-3 py-2">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={selectedPreviewRows.has(item.rowNumber)}
+                                                            onChange={(e) => {
+                                                                setSelectedPreviewRows(prev => {
+                                                                    const next = new Set(prev);
+                                                                    if (e.target.checked) next.add(item.rowNumber);
+                                                                    else next.delete(item.rowNumber);
+                                                                    return next;
+                                                                });
+                                                            }}
+                                                        />
+                                                    </td>
+                                                    <td className="px-3 py-2 text-slate-500 font-mono">{item.rowNumber}</td>
                                                     {bulkPreview.table.fields.map(field => (
                                                         <td key={field.key} className="px-3 py-2 text-slate-600 dark:text-slate-200">
-                                                            {String(row[field.key] ?? '-')}
+                                                            {String(item.row[field.key] ?? '-')}
                                                         </td>
                                                     ))}
                                                 </tr>
                                             ))}
                                             {!bulkPreview.validRows.length && (
                                                 <tr>
-                                                    <td colSpan={bulkPreview.table.fields.length + 1} className="px-3 py-6 text-center text-slate-400">No valid rows found.</td>
+                                                    <td colSpan={bulkPreview.table.fields.length + 2} className="px-3 py-6 text-center text-slate-400">No valid rows found.</td>
                                                 </tr>
                                             )}
                                         </tbody>
@@ -1698,32 +1732,39 @@ const DataManagerView = ({
                             </div>
                         </div>
                         <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                            <p className="text-xs text-slate-500">Only valid rows will be uploaded. Fix invalid rows and re-upload to include them.</p>
+                            <p className="text-xs text-slate-500">Only selected valid rows will be uploaded. Deselect any rows you want to hold back.</p>
+                            {bulkUploadResult && (
+                                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                                    <p className="font-semibold">Upload complete</p>
+                                    <p>Success: {bulkUploadResult.added} • Skipped: {bulkUploadResult.skipped}</p>
+                                    {bulkUploadResult.details && <p className="mt-1">{bulkUploadResult.details}</p>}
+                                </div>
+                            )}
                             <div className="flex gap-3">
                                 <button
-                                    onClick={() => setBulkPreview(null)}
+                                    onClick={() => { setBulkPreview(null); setBulkUploadResult(null); }}
                                     className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     onClick={async () => {
-                                        if (!bulkPreview.validRows.length) return;
+                                        if (!selectedValidRows.length) return;
                                         setIsUploading(true);
                                         try {
-                                            const result = await onBulkUpload(bulkPreview.table.id, bulkPreview.validRows);
+                                            const result = await onBulkUpload(bulkPreview.table.id, selectedValidRows.map(item => item.row));
                                             showToast(`Imported ${result.added} rows${result.skipped ? ` (${result.skipped} skipped)` : ''}.${result.details ? ` ${result.details}` : ''}`, 'success');
-                                            setBulkPreview(null);
+                                            setBulkUploadResult(result);
                                         } catch (err: any) {
                                             showToast(err?.message || err?.error || 'Bulk upload failed', 'error');
                                         } finally {
                                             setIsUploading(false);
                                         }
                                     }}
-                                    disabled={!bulkPreview.validRows.length || isUploading}
+                                    disabled={!selectedValidRows.length || isUploading}
                                     className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20 disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
-                                    {isUploading ? 'Uploading...' : 'Upload Valid Records'}
+                                    {isUploading ? 'Uploading...' : `Upload Selected Records (${selectedValidRows.length})`}
                                 </button>
                             </div>
                         </div>
