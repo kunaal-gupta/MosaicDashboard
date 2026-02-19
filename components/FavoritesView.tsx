@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { User } from '../types';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser, FavoriteRecord } from './api/useFavorites';
+import { AnalyticsDisclaimer } from './AnalyticsDisclaimer';
 
 const formatPrice = (value?: number | null) => (typeof value === 'number' ? `$${value.toLocaleString()}` : '—');
 
@@ -36,7 +37,10 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ favorites, user, o
       {(['INVENTORY', 'ANALYTICS'] as const).map((section) => (
         <section key={section} className="space-y-3">
           <div className="flex flex-wrap justify-between items-center gap-3">
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white">{section === 'INVENTORY' ? 'Inventory Favorites' : 'Analytics Favorites'}</h3>
+            <div>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white">{section === 'INVENTORY' ? 'Inventory Favorites' : 'Analytics Favorites'}</h3>
+              {section === 'ANALYTICS' && <AnalyticsDisclaimer className="mt-1" />}
+            </div>
             <button
               onClick={() => onOpenDetailedListView(section)}
               disabled={groupedFavorites[section].length === 0}
