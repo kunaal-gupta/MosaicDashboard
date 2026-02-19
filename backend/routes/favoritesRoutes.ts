@@ -25,7 +25,15 @@ router.post('/', requireAuth, async (req, res) => {
 
 router.delete('/:propertyId', requireAuth, async (req, res) => {
   const { propertyId } = req.params;
-  const dashboardType = req.query.dashboardType;
+
+  const dashboardTypeRaw = req.query.dashboardType;
+
+  const dashboardType =
+    typeof dashboardTypeRaw === 'string'
+      ? dashboardTypeRaw
+      : Array.isArray(dashboardTypeRaw)
+      ? dashboardTypeRaw[0]
+      : undefined;
 
   if (!isValidDashboardType(dashboardType)) {
     return res.status(400).json({ error: 'Valid dashboardType query param is required' });
@@ -34,6 +42,7 @@ router.delete('/:propertyId', requireAuth, async (req, res) => {
   await FavoriteRepo.remove(req.user!.id, propertyId, dashboardType);
   res.status(204).send();
 });
+
 
 router.get('/admin/overview', requireAuth, requireSuperAdmin, async (_req, res) => {
   const rows = await FavoriteRepo.listAllByUsers();
