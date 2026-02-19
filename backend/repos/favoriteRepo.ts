@@ -4,14 +4,36 @@ export type FavoriteDashboardType = 'INVENTORY' | 'ANALYTICS';
 
 export const FavoriteRepo = {
   async add(userId: string, propertyId: string, dashboardType: FavoriteDashboardType) {
-    await pool.query(
-      `
-      INSERT INTO public.user_favorites (user_id, property_id, dashboard_type)
-      VALUES ($1, $2, $3)
-      ON CONFLICT (user_id, property_id, dashboard_type) DO NOTHING;
-      `,
-      [userId, propertyId, dashboardType]
-    );
+    const client = await pool.connect();
+
+    try {
+      await client.query('BEGIN');
+
+      await client.query(
+        `
+        DELETE FROM public.user_favorites
+        WHERE user_id = $1 AND property_id = $2;
+        `,
+        [userId, propertyId]
+      );
+
+      await client.query(
+        `
+        INSERT INTO public.user_favorites (user_id, property_id, dashboard_type)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (user_id, property_id, dashboard_type)
+        DO UPDATE SET created_at = now();
+        `,
+        [userId, propertyId, dashboardType]
+      );
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   },
 
   async remove(userId: string, propertyId: string, dashboardType: FavoriteDashboardType) {

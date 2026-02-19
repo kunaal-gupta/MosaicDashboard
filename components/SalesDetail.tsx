@@ -454,7 +454,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                     <button
                       onClick={(event) => {
                         event.stopPropagation();
-                        onToggleFavorite?.(item.id, 'INVENTORY');
+                        onToggleFavorite?.(item.id, 'ANALYTICS');
                       }}
                       className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"
                       title="Add to favorites"
@@ -462,7 +462,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                       <Heart
                         strokeWidth={1.5}
                         className={`w-5 h-5 transition-all duration-200 ${
-                          favoriteKeySet?.has(`INVENTORY:${item.id}`)
+                          favoriteKeySet?.has(`ANALYTICS:${item.id}`)
                             ? 'text-rose-500 fill-rose-500 scale-110'
                             : 'text-slate-400 fill-transparent hover:text-rose-400'
                         }`}
