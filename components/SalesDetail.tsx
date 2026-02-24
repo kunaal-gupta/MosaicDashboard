@@ -788,7 +788,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [domFilter, setDomFilter] = useState<DomRangePreset[]>([]);
   const [bedFilter, setBedFilter] = useState<number[]>([]);
   const [bathFilter, setBathFilter] = useState<number[]>([]);
-  const [areaRange, setAreaRange] = useState<[number, number]>([0, 1000000]);
+  const [areaRange, setAreaRange] = useState<[number, number]>([0, 10000]);
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>({});
 
   const [showFilters, setShowFilters] = useState(false);
@@ -1509,7 +1509,7 @@ const handleDownloadPDF = async () => {
                 </label>
                 <DualRangeSlider
                   min={0}
-                  max={1000000}
+                  max={10000}
                   value={areaRange}
                   onChange={setAreaRange}
                   formatLabel={(v) => `${v.toLocaleString()} sqft`}

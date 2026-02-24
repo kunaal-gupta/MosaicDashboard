@@ -884,7 +884,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [garageFilter, setGarageFilter] = useState<string[]>([]);
   const [bedFilter, setBedFilter] = useState<number[]>([]);
   const [bathFilter, setBathFilter] = useState<number[]>([]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 1000000]); // Added Sqft Slider Range
+  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 10000]); // Added Sqft Slider Range
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -1677,7 +1677,7 @@ if (maxPrice !== '') {
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Square Footage</label>
                     <DualRangeSlider
                         min={0}
-                        max={1000000}
+                        max={10000}
                         step={100}
                         value={sqftRange}
                         onChange={setSqftRange}
