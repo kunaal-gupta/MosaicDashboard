@@ -619,18 +619,6 @@ const Dashboard: React.FC = () => {
   ))}
 </div>
 
-<div className={`mt-6 w-full max-w-4xl rounded-2xl border px-4 py-3 md:px-5 md:py-4 backdrop-blur-sm ${
-  dashboardType === 'INVENTORY'
-    ? isDarkMode ? 'bg-cyan-500/10 border-cyan-300/30 text-cyan-100' : 'bg-cyan-100/80 border-cyan-300 text-cyan-900'
-    : isDarkMode ? 'bg-lime-300/10 border-lime-300/30 text-lime-100' : 'bg-amber-100/80 border-amber-300 text-amber-900'
-}`}>
-  <p className="text-[11px] md:text-xs font-semibold uppercase tracking-[0.18em] opacity-80"></p>
-  <p className="mt-1 text-xs md:text-sm leading-relaxed">
-    {dashboardType === 'INVENTORY'
-      ? 'Pricing, possession and other specs are subject to change and should be verified with your licensed real estate professional'
-      : 'Reflects listing activity from last 90 days sourced from Paragon RAE with data updated periodic update'}
-  </p>
-</div>
 
   <div className={`w-full max-w-xl backdrop-blur-md border p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14 ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-300/95 border-slate-500'}`}>
     <div className="flex-1 px-4 flex items-center gap-3">
