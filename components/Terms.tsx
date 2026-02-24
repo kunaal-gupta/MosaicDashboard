@@ -35,10 +35,21 @@ export const Terms: React.FC = () => {
 
       <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
         <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-700/50">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">Disclaimer</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 italic leading-relaxed">
-            This dashboard is not intended to solicit business from clients already engaged in contract with other real estate agents.
-            </p>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
+            Disclaimer
+          </p>
+
+          <ul className="list-disc pl-5 space-y-1 text-xs text-slate-500 dark:text-slate-400 italic leading-relaxed">
+            <li>
+              This dashboard is not intended to solicit business from clients currently under contract with another licensed real estate professional.
+            </li>
+            <li>
+              Pricing, possession timelines and property specifications are subject to change and should be independently verified with a licensed real estate professional.
+            </li>
+            <li>
+              Analytics reflect listing activity from the previous 90 days sourced from Paragon RAE and are updated periodically.
+            </li>
+          </ul>
         </div>
       </div>
     </div>
