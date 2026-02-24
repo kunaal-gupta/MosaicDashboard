@@ -94,21 +94,19 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                 )}
 
-                {/*<button */}
-                {/*  onClick={toggleTheme}*/}
-                {/*  className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none"*/}
-                {/*  aria-label="Toggle Dark Mode"*/}
-                {/*>*/}
-                {/*  {isDarkMode ? (*/}
-                {/*    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">*/}
-                {/*      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />*/}
-                {/*    </svg>*/}
-                {/*  ) : (*/}
-                {/*    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">*/}
-                {/*       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />*/}
-                {/*    </svg>*/}
-                {/*  )}*/}
-                {/*</button>*/}
+                <button
+                    onClick={toggleTheme}
+                    aria-label="Toggle light and dark theme"
+                    className="group relative inline-flex items-center gap-2 rounded-full border border-slate-200/80 dark:border-slate-700 bg-white/90 dark:bg-slate-800/80 px-2 py-1 shadow-sm hover:shadow-md transition-all"
+                >
+                    <div className={`absolute top-1 bottom-1 w-[calc(50%-0.25rem)] rounded-full bg-slate-900 dark:bg-white transition-transform duration-300 ${isDarkMode ? 'translate-x-[calc(100%+0.1rem)]' : 'translate-x-0'}`} />
+                    <span className={`relative z-10 inline-flex items-center justify-center w-7 h-7 rounded-full transition-colors ${!isDarkMode ? 'text-white' : 'text-slate-500 dark:text-slate-300'}`}>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+                    </span>
+                    <span className={`relative z-10 inline-flex items-center justify-center w-7 h-7 rounded-full transition-colors ${isDarkMode ? 'text-slate-900' : 'text-slate-400'}`}>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
+                    </span>
+                </button>
 
                 {user && (
                     <div className="flex items-center gap-2">
