@@ -6,6 +6,7 @@ import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
 import { SearchFilterView } from './components/SearchFilterView';
 import { Terms } from './components/Terms';
+import { LegalFooter } from './components/LegalFooter';
 import AdminPanel from './components/AdminPanel';
 import { AdminLogin } from './components/AdminLogin';
 import { LandingPage } from './components/LandingPage';
@@ -456,19 +457,23 @@ const Dashboard: React.FC = () => {
     }
 
   if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}>
-      <AdminLogin
-          isOpen={true}
-          onClose={() => {}}
-          onLogin={u => {
-            setCurrentUser(u);
-            setCurrentView('LANDING');
-          }}
-        />
+      <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col">
+        <AdminLogin
+            isOpen={true}
+            onClose={() => {}}
+            onLogin={u => {
+              setCurrentUser(u);
+              setCurrentView('LANDING');
+            }}
+          />
+        <LegalFooter isDarkMode={isDarkMode} />
+      </div>
     </div>;
-  if (isAdminPanelOpen) return <AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} />;
-  if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
+  if (isAdminPanelOpen) return <div className={isDarkMode ? 'dark' : ''}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} /><LegalFooter isDarkMode={isDarkMode} /></div></div>;
+  if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
       <LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} />
-  </div>;
+      <LegalFooter isDarkMode={isDarkMode} />
+  </div></div>;
 
   return (
     <div className={isDarkMode ? 'dark' : ''}>
@@ -801,6 +806,7 @@ const Dashboard: React.FC = () => {
             </>
           )}
         </main>
+        <LegalFooter isDarkMode={isDarkMode} />
       </div>
     </div>
   );
