@@ -6,6 +6,7 @@ import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
 import { SearchFilterView } from './components/SearchFilterView';
 import { Terms } from './components/Terms';
+import { LegalFooter } from './components/LegalFooter';
 import AdminPanel from './components/AdminPanel';
 import { AdminLogin } from './components/AdminLogin';
 import { LandingPage } from './components/LandingPage';
@@ -29,6 +30,7 @@ const Dashboard: React.FC = () => {
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
+  const themeStorageKey = currentUser ? `mozaic_theme_${currentUser.id}` : 'mozaic_theme_guest';
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
   
@@ -142,6 +144,26 @@ const Dashboard: React.FC = () => {
       });
     }, [currentUser]); // ✅ ONLY currentUser
 
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem(themeStorageKey);
+
+    if (savedTheme === 'dark') {
+      setIsDarkMode(true);
+      return;
+    }
+
+    if (savedTheme === 'light') {
+      setIsDarkMode(false);
+      return;
+    }
+
+    setIsDarkMode(true);
+  }, [themeStorageKey]);
+
+  useEffect(() => {
+    localStorage.setItem(themeStorageKey, isDarkMode ? 'dark' : 'light');
+  }, [themeStorageKey, isDarkMode]);
 
   const handleLogout = () => {
       setCurrentUser(null);
@@ -435,23 +457,27 @@ const Dashboard: React.FC = () => {
     }
 
   if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}>
-      <AdminLogin
-          isOpen={true}
-          onClose={() => {}}
-          onLogin={u => {
-            setCurrentUser(u);
-            setCurrentView('LANDING');
-          }}
-        />
+      <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col">
+        <AdminLogin
+            isOpen={true}
+            onClose={() => {}}
+            onLogin={u => {
+              setCurrentUser(u);
+              setCurrentView('LANDING');
+            }}
+          />
+        <LegalFooter isDarkMode={isDarkMode} />
+      </div>
     </div>;
-  if (isAdminPanelOpen) return <AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} />;
-  if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
+  if (isAdminPanelOpen) return <div className={isDarkMode ? 'dark' : ''}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} /><LegalFooter isDarkMode={isDarkMode} /></div></div>;
+  if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
       <LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} />
-  </div>;
+      <LegalFooter isDarkMode={isDarkMode} />
+  </div></div>;
 
   return (
     <div className={isDarkMode ? 'dark' : ''}>
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col transition-colors duration-300">
+      <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col transition-colors duration-300">
         <Header 
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout}
@@ -522,7 +548,7 @@ const Dashboard: React.FC = () => {
           ) : (
             <>
               {/* Specialized Hero Content */}
-              <div className="relative overflow-hidden bg-slate-950 text-white rounded-b-[3rem] shadow-2xl mb-8">
+              <div className={`relative overflow-hidden rounded-b-[3rem] shadow-2xl mb-8 transition-colors duration-300 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-gradient-to-br from-slate-300 via-stone-200 to-zinc-300 text-slate-900 border-b border-slate-400'}`}>
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div className={`absolute top-[-20%] left-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-primary' : 'bg-[#ccff00]'} opacity-10 rounded-full blur-[100px] animate-pulse-slow`}></div>
                   <div className={`absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-accent' : 'bg-emerald-500'} opacity-10 rounded-full blur-[100px] animate-pulse-slow delay-100`}></div>
@@ -545,7 +571,7 @@ const Dashboard: React.FC = () => {
     ) : (
       <>
         Real{" "}
-        <span className="text-[#ccff00]">
+        <span className={isDarkMode ? "text-[#ccff00]" : "text-emerald-700"}>
           Estate Intelligence,
         </span>
         <br />
@@ -554,17 +580,17 @@ const Dashboard: React.FC = () => {
     )}
   </h1>
 
-  <p className="text-lg md:text-xl text-slate-400 max-w-2xl mb-10 leading-relaxed">
+  <p className={`text-lg md:text-xl max-w-2xl mb-10 leading-relaxed ${isDarkMode ? 'text-slate-400' : 'text-slate-700'}`}>
     {dashboardType === 'INVENTORY'
       ? config.heroSubtitle ||
         "Explore curated new construction inventory. Compare floor plans, analyze availability, and book private tours with confidence."
       : "Professional visibility into historical and real-time sold property data. Analyze trends, regional performance, and market velocity."}
   </p>
 
-<div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 border-t border-white/10 pt-12 w-full max-w-4xl">
+<div className={`grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 pt-12 w-full max-w-4xl ${isDarkMode ? 'border-t border-white/10' : 'border-t border-slate-400/60'}`}>
   {mainStats.map((s, i) => (
     <div key={i}>
-      <p className="text-3xl font-bold font-serif text-white">
+      <p className={`text-3xl font-bold font-serif ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
         {s.static ? (
           <>
             {s.val}
@@ -586,7 +612,7 @@ const Dashboard: React.FC = () => {
         )}
       </p>
 
-      <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold mt-1">
+      <p className={`text-[10px] uppercase tracking-widest font-bold mt-1 ${isDarkMode ? 'text-slate-500' : 'text-slate-500/80'}`}>
         {s.label}
       </p>
     </div>
@@ -595,8 +621,8 @@ const Dashboard: React.FC = () => {
 
 <div className={`mt-6 w-full max-w-4xl rounded-2xl border px-4 py-3 md:px-5 md:py-4 backdrop-blur-sm ${
   dashboardType === 'INVENTORY'
-    ? 'bg-cyan-500/10 border-cyan-300/30 text-cyan-100'
-    : 'bg-lime-300/10 border-lime-300/30 text-lime-100'
+    ? isDarkMode ? 'bg-cyan-500/10 border-cyan-300/30 text-cyan-100' : 'bg-cyan-100/80 border-cyan-300 text-cyan-900'
+    : isDarkMode ? 'bg-lime-300/10 border-lime-300/30 text-lime-100' : 'bg-amber-100/80 border-amber-300 text-amber-900'
 }`}>
   <p className="text-[11px] md:text-xs font-semibold uppercase tracking-[0.18em] opacity-80"></p>
   <p className="mt-1 text-xs md:text-sm leading-relaxed">
@@ -606,10 +632,10 @@ const Dashboard: React.FC = () => {
   </p>
 </div>
 
-  <div className="w-full max-w-xl bg-white/5 backdrop-blur-md border border-white/10 p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14">
+  <div className={`w-full max-w-xl backdrop-blur-md border p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14 ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-300/95 border-slate-500'}`}>
     <div className="flex-1 px-4 flex items-center gap-3">
       <svg
-        className="w-6 h-6 text-slate-400"
+        className={`w-6 h-6 ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"
@@ -629,15 +655,15 @@ const Dashboard: React.FC = () => {
         onClick={handleSearchByCommunity}
         className={`${
           dashboardType === 'INVENTORY'
-            ? 'bg-white text-slate-950'
-            : 'bg-[#ccff00] text-slate-950'
+            ? isDarkMode ? 'bg-white text-slate-950' : 'bg-slate-800 text-white'
+            : isDarkMode ? 'bg-[#ccff00] text-slate-950' : 'bg-teal-700 text-white'
         } px-4 py-3 rounded-xl text-sm font-bold hover:opacity-90 transition-all whitespace-nowrap`}
       >
         Search by Community
       </button>
       <button
         onClick={handleSearchByProperty}
-        className="bg-slate-900/60 text-white border border-white/20 px-4 py-3 rounded-xl text-sm font-bold hover:bg-slate-900/80 transition-all whitespace-nowrap"
+        className={`px-4 py-3 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${isDarkMode ? 'bg-slate-900/60 text-white border border-white/20 hover:bg-slate-900/80' : 'bg-slate-300 text-slate-900 border border-slate-500 hover:bg-slate-400'}`}
       >
         Search by Property
       </button>
@@ -780,6 +806,7 @@ const Dashboard: React.FC = () => {
             </>
           )}
         </main>
+        <LegalFooter isDarkMode={isDarkMode} />
       </div>
     </div>
   );
