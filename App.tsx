@@ -29,6 +29,7 @@ const Dashboard: React.FC = () => {
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
+  const themeStorageKey = currentUser ? `mozaic_theme_${currentUser.id}` : 'mozaic_theme_guest';
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
   
@@ -142,6 +143,26 @@ const Dashboard: React.FC = () => {
       });
     }, [currentUser]); // ✅ ONLY currentUser
 
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem(themeStorageKey);
+
+    if (savedTheme === 'dark') {
+      setIsDarkMode(true);
+      return;
+    }
+
+    if (savedTheme === 'light') {
+      setIsDarkMode(false);
+      return;
+    }
+
+    setIsDarkMode(true);
+  }, [themeStorageKey]);
+
+  useEffect(() => {
+    localStorage.setItem(themeStorageKey, isDarkMode ? 'dark' : 'light');
+  }, [themeStorageKey, isDarkMode]);
 
   const handleLogout = () => {
       setCurrentUser(null);
@@ -451,7 +472,7 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className={isDarkMode ? 'dark' : ''}>
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col transition-colors duration-300">
+      <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col transition-colors duration-300">
         <Header 
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout}
@@ -522,7 +543,7 @@ const Dashboard: React.FC = () => {
           ) : (
             <>
               {/* Specialized Hero Content */}
-              <div className={`relative overflow-hidden rounded-b-[3rem] shadow-2xl mb-8 transition-colors duration-300 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-gradient-to-br from-slate-100 via-slate-200 to-slate-300 text-slate-900 border-b border-slate-300'}`}>
+              <div className={`relative overflow-hidden rounded-b-[3rem] shadow-2xl mb-8 transition-colors duration-300 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-gradient-to-br from-slate-300 via-stone-200 to-zinc-300 text-slate-900 border-b border-slate-400'}`}>
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div className={`absolute top-[-20%] left-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-primary' : 'bg-[#ccff00]'} opacity-10 rounded-full blur-[100px] animate-pulse-slow`}></div>
                   <div className={`absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-accent' : 'bg-emerald-500'} opacity-10 rounded-full blur-[100px] animate-pulse-slow delay-100`}></div>
@@ -606,7 +627,7 @@ const Dashboard: React.FC = () => {
   </p>
 </div>
 
-  <div className={`w-full max-w-xl backdrop-blur-md border p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14 ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-100/95 border-slate-300'}`}>
+  <div className={`w-full max-w-xl backdrop-blur-md border p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14 ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-300/95 border-slate-500'}`}>
     <div className="flex-1 px-4 flex items-center gap-3">
       <svg
         className={`w-6 h-6 ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}
@@ -629,15 +650,15 @@ const Dashboard: React.FC = () => {
         onClick={handleSearchByCommunity}
         className={`${
           dashboardType === 'INVENTORY'
-            ? isDarkMode ? 'bg-white text-slate-950' : 'bg-slate-900 text-white'
-            : isDarkMode ? 'bg-[#ccff00] text-slate-950' : 'bg-emerald-600 text-white'
+            ? isDarkMode ? 'bg-white text-slate-950' : 'bg-slate-800 text-white'
+            : isDarkMode ? 'bg-[#ccff00] text-slate-950' : 'bg-teal-700 text-white'
         } px-4 py-3 rounded-xl text-sm font-bold hover:opacity-90 transition-all whitespace-nowrap`}
       >
         Search by Community
       </button>
       <button
         onClick={handleSearchByProperty}
-        className={`px-4 py-3 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${isDarkMode ? 'bg-slate-900/60 text-white border border-white/20 hover:bg-slate-900/80' : 'bg-slate-200 text-slate-800 border border-slate-400 hover:bg-slate-300'}`}
+        className={`px-4 py-3 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${isDarkMode ? 'bg-slate-900/60 text-white border border-white/20 hover:bg-slate-900/80' : 'bg-slate-300 text-slate-900 border border-slate-500 hover:bg-slate-400'}`}
       >
         Search by Property
       </button>
