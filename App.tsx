@@ -469,7 +469,7 @@ const Dashboard: React.FC = () => {
         <LegalFooter isDarkMode={isDarkMode} />
       </div>
     </div>;
-  if (isAdminPanelOpen) return <div className={isDarkMode ? 'dark' : ''}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} /><LegalFooter isDarkMode={isDarkMode} /></div></div>;
+  if (isAdminPanelOpen) return <><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} /><LegalFooter isDarkMode={isDarkMode} /></>;
   if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
       <LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} />
       <LegalFooter isDarkMode={isDarkMode} />
