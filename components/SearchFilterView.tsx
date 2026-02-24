@@ -21,6 +21,10 @@ interface ExtendedInventoryItem extends InventoryItem {
   communityId: string;
 }
 
+type SearchGeometry =
+  | { type: 'polygon'; points: { lat: number; lng: number }[] }
+  | { type: 'circle'; center: { lat: number; lng: number }; radius: number };
+
 const formatPrice = (value: number | null | undefined) => {
   if (value === null || value === undefined) return '—';
   return `$${value.toLocaleString('en-CA')}`;
@@ -38,6 +42,24 @@ const isPointInPolygon = (point: { lat: number, lng: number }, vs: { lat: number
     if (intersect) inside = !inside;
   }
   return inside;
+};
+
+const isPointInCircle = (
+  point: { lat: number; lng: number },
+  center: { lat: number; lng: number },
+  radiusMeters: number
+) => {
+  const earthRadius = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(point.lat - center.lat);
+  const dLng = toRad(point.lng - center.lng);
+  const lat1 = toRad(center.lat);
+  const lat2 = toRad(point.lat);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.sin(dLng / 2) * Math.sin(dLng / 2) * Math.cos(lat1) * Math.cos(lat2);
+  const distance = 2 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return distance <= radiusMeters;
 };
 
 interface DualRangeWithInputsProps {
@@ -300,6 +322,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
   const drawnItemsRef = useRef<any>(null);
+  const circleLayerRef = useRef<any>(null);
 
   // --- UI State ---
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -317,7 +340,11 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [sideEntryFilter, setSideEntryFilter] = useState<string>('Any');
   const [landscapedFilter, setLandscapedFilter] = useState<string>('Any');
   const [garageFilter, setGarageFilter] = useState<string>('Any');
-  const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
+  const [searchArea, setSearchArea] = useState<SearchGeometry | null>(null);
+  const [circleRadius, setCircleRadius] = useState(900);
+  const [isQuickEncircleMode, setIsQuickEncircleMode] = useState(false);
+  const quickEncircleModeRef = useRef(false);
+  const circleRadiusRef = useRef(900);
   const { inventoryData } = useInventoryData();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -339,7 +366,19 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     setGarageFilter('Any');
     setSearchArea(null);
     drawnItemsRef.current?.clearLayers();
+    if (circleLayerRef.current && mapInstance) {
+      mapInstance.removeLayer(circleLayerRef.current);
+      circleLayerRef.current = null;
+    }
   };
+
+  useEffect(() => {
+    quickEncircleModeRef.current = isQuickEncircleMode;
+  }, [isQuickEncircleMode]);
+
+  useEffect(() => {
+    circleRadiusRef.current = circleRadius;
+  }, [circleRadius]);
 
 
   // --- Data Preparation ---
@@ -459,7 +498,17 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         }
 
         // --- Polygon ---
-        if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) {
+        if (
+          searchArea?.type === 'polygon' &&
+          !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea.points)
+        ) {
+          return false;
+        }
+
+        if (
+          searchArea?.type === 'circle' &&
+          !isPointInCircle({ lat: item.lat, lng: item.lng }, searchArea.center, searchArea.radius)
+        ) {
           return false;
         }
 
@@ -502,7 +551,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     };
 
 
-    const drawStyles = { color: '#059669', weight: 6, opacity: 1, fillColor: '#10b981', fillOpacity: 0.5, dashArray: '' };
+    const drawStyles = { color: '#059669', weight: 5, opacity: 1, fillColor: '#10b981', fillOpacity: 0.35, dashArray: '' };
     const drawControl = new L.Control.Draw({
       edit: { featureGroup: drawnItems, remove: true },
       draw: {
@@ -513,14 +562,53 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     });
     map.addControl(drawControl);
 
+    setTimeout(() => {
+      const labels: Record<string, string> = {
+        '.leaflet-draw-draw-polygon': 'Draw a precise custom boundary',
+        '.leaflet-draw-draw-rectangle': 'Drag to enclose a quick rectangle',
+        '.leaflet-draw-edit-edit': 'Adjust your enclosed area',
+        '.leaflet-draw-edit-remove': 'Clear enclosed area'
+      };
+      Object.entries(labels).forEach(([selector, label]) => {
+        const btn = document.querySelector(selector) as HTMLAnchorElement | null;
+        if (btn) {
+          btn.title = label;
+          btn.setAttribute('aria-label', label);
+        }
+      });
+    }, 0);
+
     map.on(L.Draw.Event.CREATED, (e: any) => {
       const layer = e.layer;
       layer.setStyle(drawStyles);
       drawnItems.clearLayers();
+      circleLayerRef.current = null;
       drawnItems.addLayer(layer);
-      setSearchArea(layer.getLatLngs()[0]);
+      const latLngs = layer.getLatLngs();
+      const points = Array.isArray(latLngs[0]) ? latLngs[0] : latLngs;
+      setSearchArea({ type: 'polygon', points });
     });
-    map.on(L.Draw.Event.DELETED, () => { setSearchArea(null); });
+    map.on(L.Draw.Event.DELETED, () => {
+      circleLayerRef.current = null;
+      setSearchArea(null);
+    });
+
+    map.on('click', (e: any) => {
+      if (!quickEncircleModeRef.current) return;
+      drawnItems.clearLayers();
+      if (circleLayerRef.current) {
+        map.removeLayer(circleLayerRef.current);
+      }
+      circleLayerRef.current = L.circle(e.latlng, {
+        radius: circleRadiusRef.current,
+        color: '#059669',
+        fillColor: '#10b981',
+        fillOpacity: 0.2,
+        weight: 2
+      }).addTo(map);
+      setSearchArea({ type: 'circle', center: e.latlng, radius: circleRadiusRef.current });
+      setIsQuickEncircleMode(false);
+    });
     setMapInstance(map);
 
     const resizeObserver = new ResizeObserver(() => { map.invalidateSize(); });
@@ -528,6 +616,12 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
     return () => { resizeObserver.disconnect(); map.remove(); };
   }, []);
+
+useEffect(() => {
+  if (!mapInstance || searchArea?.type !== 'circle' || !circleLayerRef.current) return;
+  circleLayerRef.current.setRadius(circleRadius);
+  setSearchArea({ ...searchArea, radius: circleRadius });
+}, [circleRadius]);
 
 const markerMapRef = useRef<Map<string, any>>(new Map());
 
@@ -744,7 +838,24 @@ useEffect(() => {
 
         {/* RIGHT PANEL: Map */}
         <div className="hidden lg:block flex-1 relative bg-slate-100 dark:bg-slate-900">
-            <div ref={mapContainerRef} className="absolute inset-0 z-0" />
+            <div ref={mapContainerRef} className={`absolute inset-0 z-0 ${isQuickEncircleMode ? 'cursor-crosshair' : ''}`} />
+
+            <div className="absolute top-4 left-4 z-[420] bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg p-2.5 w-60">
+              <button
+                onClick={() => setIsQuickEncircleMode(v => !v)}
+                title="One-click encircle: click then click map once to enclose nearby listings"
+                className={`w-full text-xs font-semibold rounded-lg px-3 py-2 transition ${isQuickEncircleMode ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/30'}`}
+              >
+                {isQuickEncircleMode ? 'Click on map to encircle area…' : 'One-click encircle'}
+              </button>
+              {searchArea?.type === 'circle' && (
+                <div className="mt-2" title="Adjust enclosing radius for a tighter or broader search area">
+                  <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Encircle size ({circleRadius} m)</label>
+                  <input type="range" min={300} max={3000} step={50} value={circleRadius} onChange={(e) => setCircleRadius(Number(e.target.value))} className="w-full accent-emerald-600" />
+                </div>
+              )}
+              <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400" title="Tip: use rectangle/polygon from map toolbar for precision boundaries.">Hover map tools for tips • draw or one-click.</p>
+            </div>
 
              {/* Legend Overlay */}
              <div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">
