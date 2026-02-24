@@ -786,6 +786,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [garageTypeFilter, setGarageTypeFilter] = useState<string[]>([]);
   const [bedFilter, setBedFilter] = useState<number[]>([]);
   const [bathFilter, setBathFilter] = useState<number[]>([]);
+  const [sideEntryFilter, setSideEntryFilter] = useState<'Any' | 'Yes' | 'No'>('Any');
   const [areaRange, setAreaRange] = useState<[number, number]>([0, 10000]);
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>({});
 
@@ -871,6 +872,11 @@ const filteredSales = useMemo(() => {
     if (bedFilter.length && !bedFilter.includes(beds)) return false;
     if (bathFilter.length && !bathFilter.includes(baths)) return false;
 
+    if (sideEntryFilter !== 'Any') {
+      if (sideEntryFilter === 'Yes' && s.separateEntrance !== true) return false;
+      if (sideEntryFilter === 'No' && s.separateEntrance === true) return false;
+    }
+
      const size = Number(s.size) || 0;
     if (size < areaRange[0] || size > areaRange[1]) return false;
 
@@ -886,6 +892,7 @@ const filteredSales = useMemo(() => {
   maxPrice,
   bedFilter,
   bathFilter,
+  sideEntryFilter,
   areaRange,
   dateRange,
 ]);
@@ -899,6 +906,7 @@ const hasActiveFilters = useMemo(() => {
     Boolean(minPrice) || Boolean(maxPrice) ||
     bedFilter.length > 0 ||
     bathFilter.length > 0 ||
+    sideEntryFilter !== 'Any' ||
     areaRange[0] > 0 || areaRange[1] < 10000 ||
     dateRange.from || dateRange.to
   );
@@ -911,6 +919,7 @@ const hasActiveFilters = useMemo(() => {
   maxPrice,
   bedFilter,
   bathFilter,
+  sideEntryFilter,
   areaRange,
   dateRange,
 ]);
@@ -1276,6 +1285,7 @@ const handleDownloadPDF = async () => {
         maxPrice,
         bedFilter,
         bathFilter,
+        sideEntryFilter,
         areaRange,
         dateRange,
       },
@@ -1430,7 +1440,7 @@ const handleDownloadPDF = async () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-6 items-start">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-6 items-start">
                 <div>
                   <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">Area Range (Sq Ft)</label>
                   <DualRangeSlider
@@ -1490,6 +1500,22 @@ const handleDownloadPDF = async () => {
 
                 <div>
                   <DateRangePicker label="Sold Date Range" value={dateRange} onChange={setDateRange} />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">Side Entry</label>
+                  <div className="flex flex-wrap gap-2">
+                    {(['Any', 'Yes', 'No'] as const).map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => setSideEntryFilter(option)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${sideEntryFilter === option ? 'bg-pink-600 text-white border-pink-600' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-pink-400'}`}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="space-y-1">
@@ -1570,6 +1596,12 @@ const handleDownloadPDF = async () => {
       </span>
     ))}
 
+    {sideEntryFilter !== 'Any' && (
+      <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-700 font-medium">
+        Side Entry: {sideEntryFilter}
+      </span>
+    )}
+
     {(minPrice || maxPrice) && (
       <span className="px-3 py-1 rounded-full bg-cyan-100 text-cyan-700 font-medium">
         Price: {minPrice ? `$${Number(minPrice).toLocaleString()}` : 'Any'} → {maxPrice ? `$${Number(maxPrice).toLocaleString()}` : 'Any'}
@@ -1587,6 +1619,7 @@ const handleDownloadPDF = async () => {
         setMaxPrice('');
         setBedFilter([]);
         setBathFilter([]);
+        setSideEntryFilter('Any');
         setAreaRange([0, 10000]);
         setDateRange({});
       }}
