@@ -138,6 +138,26 @@
         -moz-osx-font-smoothing: grayscale;
         overflow-x: hidden;
       }
+
+      .desktop-zoom-shell {
+        width: 100%;
+      }
+
+      @media (min-width: 1024px) {
+        .desktop-zoom-shell {
+          zoom: 0.9;
+        }
+      }
+
+      @supports not (zoom: 1) {
+        @media (min-width: 1024px) {
+          .desktop-zoom-shell {
+            transform: scale(0.9);
+            transform-origin: top center;
+            width: 111.111%;
+          }
+        }
+      }
       h1, h2, h3, h4, h5, h6 {
         font-family: var(--font-heading);
         letter-spacing: -0.02em; 

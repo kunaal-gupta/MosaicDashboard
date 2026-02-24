@@ -22,6 +22,9 @@ import { useInventoryData } from "./components/api/useData";
 const Dashboard: React.FC = () => {
 
   const { config, updateConfig } = useConfig();
+  const wrapInDesktopScale = (content: React.ReactNode) => (
+    <div className="desktop-zoom-shell">{content}</div>
+  );
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
@@ -450,13 +453,13 @@ const Dashboard: React.FC = () => {
 
     if (!authChecked) {
       return (
-        <div className="h-screen flex items-center justify-center">
+        <div className="desktop-zoom-shell h-screen flex items-center justify-center">
           Loading…
         </div>
       );
     }
 
-  if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}>
+  if (!currentUser) return wrapInDesktopScale(<div className={isDarkMode ? 'dark' : ''}>
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col">
         <AdminLogin
             isOpen={true}
@@ -468,14 +471,14 @@ const Dashboard: React.FC = () => {
           />
         <LegalFooter isDarkMode={isDarkMode} />
       </div>
-    </div>;
-  if (isAdminPanelOpen) return <><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} /><LegalFooter isDarkMode={isDarkMode} /></>;
-  if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
+    </div>);
+  if (isAdminPanelOpen) return wrapInDesktopScale(<><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} /><LegalFooter isDarkMode={isDarkMode} /></>);
+  if (currentView === 'LANDING') return wrapInDesktopScale(<div className={isDarkMode ? 'dark' : ''}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
       <LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} />
       <LegalFooter isDarkMode={isDarkMode} />
-  </div></div>;
+  </div></div>);
 
-  return (
+  return wrapInDesktopScale(
     <div className={isDarkMode ? 'dark' : ''}>
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col transition-colors duration-300">
         <Header 
