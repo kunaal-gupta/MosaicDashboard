@@ -6,7 +6,7 @@ import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { bulkUploadPropertyTransactions, fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { bulkUploadPropertyTransactions, fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow, triggerBuildbaseInventorySync } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 
@@ -707,6 +707,7 @@ const DataManagerView = ({
     onUpdateRow,
     onDeleteRow,
     onBulkUpload,
+    onBuildbaseSync,
     showToast
 }: {
     tables: DataTable[];
@@ -714,6 +715,7 @@ const DataManagerView = ({
     onUpdateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onDeleteRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onBulkUpload: (tableId: string, rows: Record<string, any>[]) => Promise<{ added: number; skipped: number }>;
+    onBuildbaseSync: () => Promise<string>;
     showToast: (msg: string, type: 'success' | 'error') => void;
 }) => {
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
@@ -724,6 +726,7 @@ const DataManagerView = ({
     const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
+    const [isSyncingBuildbase, setIsSyncingBuildbase] = useState(false);
     const [bulkPreview, setBulkPreview] = useState<{
         table: DataTable;
         validRows: BulkPreviewRow[];
@@ -1120,6 +1123,19 @@ const DataManagerView = ({
         }
     };
 
+
+    const handleBuildbaseSync = async () => {
+        setIsSyncingBuildbase(true);
+        try {
+            const message = await onBuildbaseSync();
+            showToast(message, 'success');
+        } catch (err: any) {
+            showToast(err?.message || 'BuildBase sync failed', 'error');
+        } finally {
+            setIsSyncingBuildbase(false);
+        }
+    };
+
     const handleDownloadTemplate = () => {
         if (!activeTable) return;
         const headers = activeTable.fields.map(field => `"${field.label}"`);
@@ -1178,6 +1194,15 @@ const DataManagerView = ({
                                     <input type="file" className="hidden" accept=".csv,.xlsx,.xls" onChange={handleBulkFile} />
                                 </label>
                             )}
+                            {activeTable.id === 'properties-analytics' && (
+                                <button
+                                    onClick={handleBuildbaseSync}
+                                    disabled={isSyncingBuildbase}
+                                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold"
+                                >
+                                    {isSyncingBuildbase ? 'Syncing BuildBase...' : 'Sync BuildBase Inventory'}
+                                </button>
+                            )}
                             <button onClick={handleDownloadTemplate} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-200 rounded-xl text-xs font-bold">
                                 Download Template
                             </button>
@@ -1195,7 +1220,7 @@ const DataManagerView = ({
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
                             <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Bulk Import</p>
-                            <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields. IDs are auto-generated.</p>
+                            <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields, or trigger BuildBase sync from this table. IDs are auto-generated.</p>
                         </div>
                     </div>
 
@@ -2665,6 +2690,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         return { addedCount, skippedCount };
     };
 
+
+    const handleBuildbaseSync = async () => {
+        const payload = await triggerBuildbaseInventorySync();
+        await Promise.all([refetchProperties(), refetchTransactions()]);
+        const summary = payload?.summary;
+        if (!summary) {
+            return 'BuildBase inventory sync completed successfully.';
+        }
+        return `BuildBase sync done: ${summary.listingsProcessed} listings, ${summary.propertiesInserted} inserted, ${summary.propertiesUpdated} updated.`;
+    };
+
     const handleBulkUpload = async (tableId: string, rows: Record<string, any>[]) => {
         if (tableId === 'report-download-logs') {
             throw new Error('PDF download logs are read-only.');
@@ -2974,6 +3010,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                             onUpdateRow={handleDataUpdate}
                             onDeleteRow={handleDataDelete}
                             onBulkUpload={handleBulkUpload}
+                            onBuildbaseSync={handleBuildbaseSync}
                             showToast={showToast}
                         />
                     )}
