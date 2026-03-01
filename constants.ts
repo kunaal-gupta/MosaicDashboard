@@ -63,7 +63,61 @@ export const COMMUNITIES = [
   { id: 'hearthstone', name: 'Hearthstone (Strathcona)', lat: 53.5500, lng: -113.3000},
   { id: 'hillshire', name: 'Hillshire', lat: 53.50863997931679, lng: -113.2778191546992},
 
+    // Additional communities
+  { id: 'saxony_glen', name: 'Saxony Glen', lat: 53.573, lng: -113.494 },
+  { id: 'ridgecrest', name: 'Ridgecrest', lat: 53.548, lng: -113.461 },
+  { id: 'belle_rive', name: 'Belle Rive', lat: 53.623, lng: -113.467 },
+  { id: 'edgemont_east', name: 'Edgemont East', lat: 53.469, lng: -113.667 },
+  { id: 'cavanagh', name: 'Cavanagh', lat: 53.404, lng: -113.517 },
+  { id: 'michaels_park', name: 'Michaels Park', lat: 53.510, lng: -113.426 },
+  { id: 'timberidge', name: 'Timberidge', lat: 53.520, lng: -113.590 },
+
 ];
+
+const normalizeCommunityToken = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/duplexes?/g, '')
+    .replace(/\bthe\b/g, '')
+    .replace(/\bat\b/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const COMMUNITY_ALIASES: Record<string, string> = {
+  'glenridding ravine duplexes': 'glenridding_ravines',
+  'glenridding ravines': 'glenridding_ravines',
+  'arbours of keswick': 'keswick',
+  orchards: 'orchards',
+  'the orchards at ellerslie': 'orchards',
+  'kinglet gardens': 'kinglet'
+};
+
+export const resolveCommunityIdByName = (rawName: string): string | null => {
+  const normalized = normalizeCommunityToken(rawName);
+  if (!normalized) return null;
+
+  if (COMMUNITY_ALIASES[normalized]) {
+    return COMMUNITY_ALIASES[normalized];
+  }
+
+  const exact = COMMUNITIES.find(
+    (community) => normalizeCommunityToken(community.name) === normalized
+  );
+  if (exact) return exact.id;
+
+  const partial = COMMUNITIES.find((community) => {
+    const token = normalizeCommunityToken(community.name);
+    return token.includes(normalized) || normalized.includes(token);
+  });
+
+  return partial?.id ?? null;
+};
+
+export const resolveCommunityName = (rawName: string): string => {
+  const id = resolveCommunityIdByName(rawName);
+  return COMMUNITIES.find((community) => community.id === id)?.name ?? rawName;
+};
 
 export const COMMUNITY_CLUSTER_MAP: Record<string, string> = {
   keswick: 'Keswick',
@@ -91,7 +145,14 @@ export const COMMUNITY_CLUSTER_MAP: Record<string, string> = {
   riverside: 'St Albert South',
   cambrian: 'Sherwood Park',
   hearthstone: 'Sherwood Park',
-  hillshire: 'Sherwood Park'
+  hillshire: 'Sherwood Park',
+  saxony_glen: 'Unclustered',
+  ridgecrest: 'Unclustered',
+  belle_rive: 'Unclustered',
+  edgemont_east: 'Stillwater & Edgemont',
+  cavanagh: 'Unclustered',
+  michaels_park: 'Unclustered',
+  timberidge: 'Unclustered'
 };
 
 export const getCommunityClusterName = (communityId: string): string =>
