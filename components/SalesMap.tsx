@@ -1,10 +1,10 @@
 import React, { useEffect, useRef } from 'react';
-import { COMMUNITIES } from '../constants';
 import { Community } from '../types';
 
 declare const L: any;
 
 interface SalesMapProps {
+  communities: Community[];
   onSelectCommunity: (community: Community) => void;
 }
 
@@ -12,7 +12,7 @@ const MAP_STYLES = `
   .custom-sales-marker { background: transparent; border: none; }
 `;
 
-export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity }) => {
+export const SalesMap: React.FC<SalesMapProps> = ({ communities, onSelectCommunity }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]); 
@@ -33,7 +33,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity }) => {
     mapInstanceRef.current = map;
 
     // Add Initial Markers
-    COMMUNITIES.forEach(c => {
+    communities.forEach(c => {
         if (c.soldCount === 0) return;
         const iconHtml = `
             <div class="relative group cursor-pointer">
@@ -82,7 +82,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({ onSelectCommunity }) => {
             mapInstanceRef.current = null;
         }
     };
-  }, []);
+  }, [communities]);
 
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden rounded-[2rem]">
