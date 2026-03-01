@@ -15,8 +15,7 @@ import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
-import { AGENT_DATA } from './constants';
-import { loadInventoryDataset, syncRohitBuildbaseInventory } from './services/inventorySync';
+import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA, SALES_DATA } from './constants';
 
 const INITIAL_USERS: User[] = [
     { id: '1', username: 'admin', password: 'password', role: 'SuperAdmin', name: 'George Fahmy', email: 'g.fahmy@mozaic.ca', status: 'Active', lastActive: 'Now', phone: '587-555-0101', company: 'Mozaic Realty', professionalRole: 'Broker', brokerageName: 'Mozaic Realty Group', title: 'Broker, Team Lead', location: 'Edmonton, AB' },
@@ -41,11 +40,6 @@ const Dashboard: React.FC = () => {
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
-
-  const [inventoryDataset, setInventoryDataset] = useState(() => loadInventoryDataset());
-  const communities = inventoryDataset.communities;
-  const inventoryByCommunity = inventoryDataset.inventoryByCommunity;
-  const salesByCommunity = inventoryDataset.salesByCommunity;
 
   useEffect(() => { localStorage.setItem('mozaic_users', JSON.stringify(users)); }, [users]);
   useEffect(() => {
@@ -79,7 +73,7 @@ const Dashboard: React.FC = () => {
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
   const filteredCommunities = useMemo(() => {
-    let result = communities.map(c => ({
+    let result = COMMUNITIES.map(c => ({
         ...c,
         count: dashboardType === 'INVENTORY' ? c.inventoryCount : c.soldCount
     })).filter(c => c.count > 0);
@@ -87,7 +81,7 @@ const Dashboard: React.FC = () => {
     if (filterType !== 'All') result = result.filter(c => c.type === filterType);
     result.sort((a, b) => sortBy === 'name' ? a.name.localeCompare(b.name) : b.count - a.count);
     return result;
-  }, [filterType, sortBy, dashboardType, communities]);
+  }, [filterType, sortBy, dashboardType]);
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSelectedCommunity(community);
@@ -115,7 +109,7 @@ const Dashboard: React.FC = () => {
   }, [dashboardType]);
 
   if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}><AdminLogin isOpen={true} users={users} onClose={() => {}} onLogin={u => { setCurrentUser(u); setCurrentView('LANDING'); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} /></div>;
-  if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} onSyncInventory={async () => { const next = await syncRohitBuildbaseInventory(); setInventoryDataset(next); }} lastInventorySyncAt={inventoryDataset.lastSyncAt} inventorySource={inventoryDataset.source} />;
+  if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} />;
   if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} /><LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} /></div>;
 
   return (
@@ -129,9 +123,9 @@ const Dashboard: React.FC = () => {
         />
         <main className="flex-grow w-full relative">
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} communities={communities} inventoryByCommunity={inventoryByCommunity} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
+            dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
           ) : selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={inventoryByCommunity[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={salesByCommunity[selectedCommunity.id] || []} />
+            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={INVENTORY_DATA[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={SALES_DATA[selectedCommunity.id] || []} />
           ) : (
             <>
               {/* Specialized Hero Content Updated to match photo */}
@@ -194,7 +188,7 @@ const Dashboard: React.FC = () => {
                      </div>
                      {viewMode === ViewMode.MAP ? (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-[600px] relative">
-                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} communities={communities} onSelectCommunity={handleSelectCommunity} /> : <SalesMap communities={communities} onSelectCommunity={handleSelectCommunity} />}
+                              {dashboardType === 'INVENTORY' ? <InventoryMap isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesMap onSelectCommunity={handleSelectCommunity} />}
                          </div>
                      ) : (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col min-h-[600px]">

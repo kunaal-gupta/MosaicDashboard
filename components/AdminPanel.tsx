@@ -80,9 +80,6 @@ interface AdminPanelProps {
     setUsers: (users: User[]) => void;
     onUpdateUser: (user: User) => void;
     onExit: () => void;
-    onSyncInventory?: () => Promise<void>;
-    lastInventorySyncAt?: string | null;
-    inventorySource?: 'seed' | 'buildbase';
 }
 
 type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS' | 'MY_SETTINGS';
@@ -691,9 +688,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
     
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
     const [showToast, setShowToast] = useState(false);
-    const [isSyncingInventory, setIsSyncingInventory] = useState(false);
-    const [syncError, setSyncError] = useState<string | null>(null);
-
 
     // Initial Data
     const [partners, setPartners] = useState<Partner[]>(INITIAL_PARTNERS);
@@ -828,21 +822,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
         setEditingPartner(null);
     };
 
-    const handleInventorySync = async () => {
-        if (!onSyncInventory) return;
-        setIsSyncingInventory(true);
-        setSyncError(null);
-        try {
-            await onSyncInventory();
-            setShowToast(true);
-            setTimeout(() => setShowToast(false), 3000);
-        } catch (error) {
-            setSyncError(error instanceof Error ? error.message : 'Inventory sync failed.');
-        } finally {
-            setIsSyncingInventory(false);
-        }
-    };
-
     return (
         <div className="fixed inset-0 z-[9999] bg-slate-950 flex font-sans text-slate-200">
             {/* Notifications */}
@@ -940,16 +919,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                                     : "Manage your profile and account settings."}
                              </p>
                              {isSuperAdmin ? (
-                                 <div className="w-full max-w-xl mx-auto mt-4 space-y-3">
-                                     <button onClick={handleInventorySync} disabled={isSyncingInventory} className="w-full px-8 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl font-bold shadow-lg transition-all hover:scale-[1.01]">
-                                         {isSyncingInventory ? 'Syncing Rohit BuildBase Inventory…' : 'Sync Rohit BuildBase Inventory'}
-                                     </button>
-                                     <p className="text-xs text-slate-500">
-                                        Source: <span className="font-bold">{inventorySource === 'buildbase' ? 'BuildBase API' : 'Seed Data'}</span>
-                                        {lastInventorySyncAt ? ` • Last Sync: ${new Date(lastInventorySyncAt).toLocaleString()}` : ' • Never synced'}
-                                     </p>
-                                     {syncError && <p className="text-xs text-rose-500 font-semibold">{syncError}</p>}
-                                 </div>
+                                 <button onClick={() => setActiveTab('BRANDING')} className="mt-4 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">Customize Visuals</button>
                              ) : (
                                  <button onClick={() => setActiveTab('MY_SETTINGS')} className="mt-4 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">My Settings</button>
                              )}
