@@ -35,16 +35,79 @@ const toNumber = (value: any): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-const normalizeModel = (value: any): string | null => {
-  if (typeof value !== 'string') return null;
+const toTitleCase = (value: string): string =>
+  value
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((token) => token.charAt(0).toUpperCase() + token.slice(1))
+    .join(' ');
+
+const normalizeModel = (value: any): { model: string | null; zeroLotLine: boolean } => {
+  if (typeof value !== 'string') return { model: null, zeroLotLine: false };
   const [model] = value.split('-');
-  const normalized = model?.trim();
-  return normalized || null;
+  const normalized = model?.trim() ?? '';
+  if (!normalized) return { model: null, zeroLotLine: false };
+
+  const hasZeroLotLine = /z\s*ll/i.test(normalized);
+  const cleaned = normalized
+    .replace(/z\s*ll/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return {
+    model: cleaned || null,
+    zeroLotLine: hasZeroLotLine
+  };
 };
 
 const normalizeStatus = (value: any): 'Active' | 'Pending' | 'Sold' | 'Expired' => {
   const key = String(value ?? '').trim().toLowerCase();
   return statusMap[key] ?? 'Active';
+};
+
+const normalizeBuildingType = (value: any): string | null => {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase().replace(/[_-]+/g, ' ');
+  if (!normalized) return null;
+
+  if (normalized === 'townhome') return 'Townhouse';
+  if (normalized === 'bungalow') return 'Bunglow';
+  if (normalized === 'single family') return 'Detached Single Family';
+  if (normalized === 'duplex') return 'Half Duplex';
+
+  return toTitleCase(normalized);
+};
+
+const normalizePropertyClass = (listing: BuildbaseListing): string | null => {
+  const legalCondoUnitNo = String(listing?.legalCondoUnitNo ?? '').trim();
+  if (legalCondoUnitNo) return 'Condo';
+
+  const houseType = String(listing?.houseType ?? '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+  if (houseType === 'single family') return 'Single Family';
+
+  return null;
+};
+
+const normalizeGarageType = (listing: BuildbaseListing): string | null => {
+  const source =
+    (typeof listing?.lU_GarageType_GarageType === 'string' && listing.lU_GarageType_GarageType) ||
+    (typeof listing?.parking === 'string' && listing.parking) ||
+    '';
+  const normalized = source.trim().toLowerCase().replace(/[_-]+/g, ' ');
+  if (!normalized) return null;
+
+  if (normalized.includes('surface')) return 'No Garage - Surface';
+  if (normalized.includes('parking pad')) return 'No Garage - Parking Pad';
+
+  if (normalized.includes('double') && normalized.includes('attached')) return 'Double Garage Attached';
+  if (normalized.includes('double') && normalized.includes('detached')) return 'Double Garage Detached';
+  if (normalized.includes('single') && normalized.includes('attached')) return 'Single Garage Attached';
+  if (normalized.includes('single') && normalized.includes('detached')) return 'Single Garage Detached';
+  if (normalized.includes('triple') && normalized.includes('attached')) return 'Triple Garage Attached';
+  if (normalized.includes('triple') && normalized.includes('detached')) return 'Triple Garage Detached';
+
+  return toTitleCase(normalized);
 };
 
 const getPossessionLabel = (group: BuildbaseGroup): string | null => {
@@ -140,21 +203,22 @@ export const syncBuildbaseInventory = async () => {
             continue;
           }
 
+          const modelInfo = normalizeModel(listing?.model);
           const propertyPayload = {
             property_builder: 'Rohit Homes',
-            building_type: typeof listing?.houseType === 'string' ? listing.houseType : null,
+            property_class: normalizePropertyClass(listing),
+            building_type: normalizeBuildingType(listing?.houseType),
             block_lot: blockLot,
             community: communityName,
             address,
-            garage_type:
-              (typeof listing?.lU_GarageType_GarageType === 'string' && listing.lU_GarageType_GarageType) ||
-              (typeof listing?.parking === 'string' && listing.parking) ||
-              null,
+            garage_type: normalizeGarageType(listing),
             beds: toNumber(listing?.bedroom),
             baths: normalizeBaths(listing),
             size: toNumber(listing?.area),
             possession: possessionLabel,
-            property_style: normalizeModel(listing?.model),
+            property_style: modelInfo.model,
+            model: modelInfo.model,
+            zero_lot_line: modelInfo.zeroLotLine,
             is_our_inventory: true
           };
 
@@ -162,6 +226,7 @@ export const syncBuildbaseInventory = async () => {
             `
               INSERT INTO properties (
                 property_builder,
+                property_class,
                 building_type,
                 block_lot,
                 community,
@@ -172,12 +237,15 @@ export const syncBuildbaseInventory = async () => {
                 size,
                 possession,
                 property_style,
+                model,
+                zero_lot_line,
                 is_our_inventory
               )
-              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
               ON CONFLICT (community, block_lot)
               DO UPDATE SET
                 property_builder = EXCLUDED.property_builder,
+                property_class = EXCLUDED.property_class,
                 building_type = EXCLUDED.building_type,
                 address = EXCLUDED.address,
                 garage_type = EXCLUDED.garage_type,
@@ -186,11 +254,14 @@ export const syncBuildbaseInventory = async () => {
                 size = EXCLUDED.size,
                 possession = EXCLUDED.possession,
                 property_style = EXCLUDED.property_style,
+                model = EXCLUDED.model,
+                zero_lot_line = EXCLUDED.zero_lot_line,
                 is_our_inventory = EXCLUDED.is_our_inventory
               RETURNING property_id, (xmax = 0) AS inserted;
             `,
             [
               propertyPayload.property_builder,
+              propertyPayload.property_class,
               propertyPayload.building_type,
               propertyPayload.block_lot,
               propertyPayload.community,
@@ -201,6 +272,8 @@ export const syncBuildbaseInventory = async () => {
               propertyPayload.size,
               propertyPayload.possession,
               propertyPayload.property_style,
+              propertyPayload.model,
+              propertyPayload.zero_lot_line,
               propertyPayload.is_our_inventory
             ]
           );
@@ -234,7 +307,7 @@ export const syncBuildbaseInventory = async () => {
                 mls_source,
                 updated_on
               )
-              VALUES ($1, LOWER($2), $3, $4, $5, $6, now())
+              VALUES ($1, $2, $3, $4, $5, $6, now())
             `,
             [
               propertyId,
@@ -242,7 +315,7 @@ export const syncBuildbaseInventory = async () => {
               listPrice,
               status === 'Sold' ? listPrice : null,
               normalizedSoldDate,
-              'BuildBase API'
+              'Buildbase API'
             ]
           );
 

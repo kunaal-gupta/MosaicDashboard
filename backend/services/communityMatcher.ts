@@ -28,7 +28,6 @@ const COMMUNITY_INDEX: Array<{ id: string; name: string }> = [
   { id: 'saxony_glen', name: 'Saxony Glen' },
   { id: 'ridgecrest', name: 'Ridgecrest' },
   { id: 'belle_rive', name: 'Belle Rive' },
-  { id: 'edgemont_east', name: 'Edgemont East' },
   { id: 'cavanagh', name: 'Cavanagh' },
   { id: 'michaels_park', name: 'Michaels Park' },
   { id: 'timberidge', name: 'Timberidge' }
