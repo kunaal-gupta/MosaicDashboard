@@ -46,3 +46,17 @@ export const bulkUploadPropertyTransactions = (rows: Record<string, any>[]) => {
     return payload;
   });
 };
+
+
+export const triggerBuildbaseInventorySync = () => {
+  return fetch(`${BASE}/inventory-sync/buildbase`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
+  }).then(async r => {
+    const payload = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new Error(payload?.error || 'BuildBase sync failed');
+    }
+    return payload;
+  });
+};

@@ -1,6 +1,6 @@
 import { Community, InventoryItem } from "../../types";
 import { useEffect, useMemo, useState } from "react";
-import { COMMUNITIES } from "../../constants";
+import { COMMUNITIES, resolveCommunityName } from "../../constants";
 
 export const useInventoryData = () => {
 
@@ -9,7 +9,9 @@ export const useInventoryData = () => {
   const normalizeInventory = (raw: Record<string, any[]>): Record<string, InventoryItem[]> => {
     const result: Record<string, InventoryItem[]> = {};
     Object.entries(raw).forEach(([community, items]) => {
-      result[community] = items.map((r) => ({
+      const canonicalCommunity = resolveCommunityName(community);
+      const existing = result[canonicalCommunity] ?? [];
+      const normalizedItems = items.map((r) => ({
         /* identifiers */
         id: r.id,
 
@@ -20,7 +22,7 @@ export const useInventoryData = () => {
         propertyStyle: r.propertyStyle ?? null,
 
         /* location */
-        community,
+        community: canonicalCommunity,
         address: r.address ?? "",
 
         /* physical */
@@ -76,6 +78,7 @@ export const useInventoryData = () => {
           dom: r.dom !== null && r.dom !== undefined ? Number(r.dom) : null,
           isOurInventory: Boolean(r.isOurInventory),
       }));
+      result[canonicalCommunity] = [...existing, ...normalizedItems];
     });
 
     return result;
