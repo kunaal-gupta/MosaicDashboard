@@ -1,13 +1,12 @@
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
+import { COMMUNITIES, INVENTORY_DATA } from '../constants';
 import { InventoryItem, Community } from '../types';
 
 declare const L: any;
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
-  communities: Community[];
-  inventoryByCommunity: Record<string, InventoryItem[]>;
   onSelectCommunity?: (community: Community, propertyId?: string) => void;
 }
 
@@ -223,7 +222,7 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, communities, inventoryByCommunity, onSelectCommunity }) => {
+export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
   const drawnItemsRef = useRef<any>(null);
@@ -268,8 +267,8 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   // --- Data Preparation ---
   const allInventory: ExtendedInventoryItem[] = useMemo(() => {
     let items: ExtendedInventoryItem[] = [];
-    communities.forEach(comm => {
-      const commInventory = inventoryByCommunity[comm.id] || [];
+    COMMUNITIES.forEach(comm => {
+      const commInventory = INVENTORY_DATA[comm.id] || [];
       commInventory.forEach((item, index) => {
         const latOffset = (Math.random() - 0.5) * 0.02; 
         const lngOffset = (Math.random() - 0.5) * 0.02;
@@ -282,7 +281,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       });
     });
     return items;
-  }, [communities, inventoryByCommunity]);
+  }, []);
 
   const uniqueModels = useMemo(() => {
     const models = new Set(allInventory.map(item => item.model).filter(Boolean));
@@ -373,7 +372,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     drawnItemsRef.current = drawnItems;
 
     (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
-      const community = communities.find(c => c.id === communityId);
+      const community = COMMUNITIES.find(c => c.id === communityId);
       if (community && onSelectCommunity) { onSelectCommunity(community, propertyId); }
     };
 
@@ -402,7 +401,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     resizeObserver.observe(mapContainerRef.current);
     
     return () => { resizeObserver.disconnect(); map.remove(); };
-  }, [communities, inventoryByCommunity]);
+  }, []);
 
   useEffect(() => {
     if (!mapInstance) return;
@@ -500,7 +499,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                         >
                             <div className="flex justify-between items-start mb-1">
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
-                                    {communities.find(c => c.id === item.communityId)?.name}
+                                    {COMMUNITIES.find(c => c.id === item.communityId)?.name}
                                 </span>
                                 <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${item.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/30' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/30'}`}>
                                     {item.status}
