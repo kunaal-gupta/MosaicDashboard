@@ -60,3 +60,30 @@ export const triggerBuildbaseInventorySync = () => {
     return payload;
   });
 };
+
+export const previewBuildbaseInventorySync = () => {
+  return fetch(`${BASE}/inventory-sync/buildbase/preview`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
+  }).then(async r => {
+    const payload = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new Error(payload?.error || 'BuildBase preview failed');
+    }
+    return payload;
+  });
+};
+
+export const applyBuildbaseInventorySync = (rows: Record<string, any>[]) => {
+  return fetch(`${BASE}/inventory-sync/buildbase/apply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify({ rows })
+  }).then(async r => {
+    const payload = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new Error(payload?.error || 'BuildBase apply failed');
+    }
+    return payload;
+  });
+};
