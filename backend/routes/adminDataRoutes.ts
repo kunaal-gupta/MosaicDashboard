@@ -2,6 +2,7 @@ import express from 'express';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 import { buildInsertQuery, buildUpdateQuery } from '../util/sqlBuilder.js';
+import { applyBuildbasePreviewRows, previewBuildbaseInventory, syncBuildbaseInventory } from '../services/buildbaseSyncService.js';
 
 const router = express.Router();
 
@@ -99,6 +100,55 @@ const hasUploadValue = (row: Record<string, any>, aliases: string[]) => {
   const value = getNormalizedValue(row, aliases);
   return value !== undefined && value !== null && String(value).trim() !== '';
 };
+
+
+
+router.post(
+  '/inventory-sync/buildbase/preview',
+  requireAuth,
+  requireSuperAdmin,
+  async (_req, res) => {
+    try {
+      const payload = await previewBuildbaseInventory();
+      res.json({ success: true, ...payload });
+    } catch (err) {
+      res.status(500).json({
+        error: getErrorMessage(err)
+      });
+    }
+  }
+);
+
+router.post(
+  '/inventory-sync/buildbase/apply',
+  requireAuth,
+  requireSuperAdmin,
+  async (req, res) => {
+    try {
+      const summary = await applyBuildbasePreviewRows(req.body?.rows);
+      res.json({ success: true, summary });
+    } catch (err) {
+      res.status(500).json({
+        error: getErrorMessage(err)
+      });
+    }
+  }
+);
+router.post(
+  '/inventory-sync/buildbase',
+  requireAuth,
+  requireSuperAdmin,
+  async (_req, res) => {
+    try {
+      const summary = await syncBuildbaseInventory();
+      res.json({ success: true, summary });
+    } catch (err) {
+      res.status(500).json({
+        error: getErrorMessage(err)
+      });
+    }
+  }
+);
 
 /* ---------- READ ALL ---------- */
 router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {

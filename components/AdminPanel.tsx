@@ -6,7 +6,7 @@ import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { bulkUploadPropertyTransactions, fetchTable, insertRow, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { applyBuildbaseInventorySync, bulkUploadPropertyTransactions, fetchTable, insertRow, previewBuildbaseInventorySync, updateRow as updateAdminRow, deleteRow as deleteAdminRow, triggerBuildbaseInventorySync } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 
@@ -85,7 +85,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS' | 'DATA' | 'MY_SETTINGS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS' | 'DATA' | 'BUILDBASE' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -707,6 +707,7 @@ const DataManagerView = ({
     onUpdateRow,
     onDeleteRow,
     onBulkUpload,
+    onBuildbaseSync,
     showToast
 }: {
     tables: DataTable[];
@@ -714,6 +715,7 @@ const DataManagerView = ({
     onUpdateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onDeleteRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onBulkUpload: (tableId: string, rows: Record<string, any>[]) => Promise<{ added: number; skipped: number }>;
+    onBuildbaseSync: () => Promise<string>;
     showToast: (msg: string, type: 'success' | 'error') => void;
 }) => {
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
@@ -724,6 +726,7 @@ const DataManagerView = ({
     const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
+    const [isSyncingBuildbase, setIsSyncingBuildbase] = useState(false);
     const [bulkPreview, setBulkPreview] = useState<{
         table: DataTable;
         validRows: BulkPreviewRow[];
@@ -1120,6 +1123,19 @@ const DataManagerView = ({
         }
     };
 
+
+    const handleBuildbaseSync = async () => {
+        setIsSyncingBuildbase(true);
+        try {
+            const message = await onBuildbaseSync();
+            showToast(message, 'success');
+        } catch (err: any) {
+            showToast(err?.message || 'BuildBase sync failed', 'error');
+        } finally {
+            setIsSyncingBuildbase(false);
+        }
+    };
+
     const handleDownloadTemplate = () => {
         if (!activeTable) return;
         const headers = activeTable.fields.map(field => `"${field.label}"`);
@@ -1178,6 +1194,15 @@ const DataManagerView = ({
                                     <input type="file" className="hidden" accept=".csv,.xlsx,.xls" onChange={handleBulkFile} />
                                 </label>
                             )}
+                            {activeTable.id === 'properties-analytics' && (
+                                <button
+                                    onClick={handleBuildbaseSync}
+                                    disabled={isSyncingBuildbase}
+                                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold"
+                                >
+                                    {isSyncingBuildbase ? 'Syncing BuildBase...' : 'Sync BuildBase Inventory'}
+                                </button>
+                            )}
                             <button onClick={handleDownloadTemplate} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-200 rounded-xl text-xs font-bold">
                                 Download Template
                             </button>
@@ -1195,7 +1220,7 @@ const DataManagerView = ({
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
                             <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Bulk Import</p>
-                            <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields. IDs are auto-generated.</p>
+                            <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields, or trigger BuildBase sync from this table. IDs are auto-generated.</p>
                         </div>
                     </div>
 
@@ -1690,6 +1715,140 @@ const DataManagerView = ({
                         </div>
                     </div>
                 </div>
+            )}
+        </div>
+    );
+};
+
+
+const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, type: 'success' | 'error') => void; onApplied: () => Promise<void>; }) => {
+    const [loadingPreview, setLoadingPreview] = useState(false);
+    const [applying, setApplying] = useState(false);
+    const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('All');
+    const [showOnlyUpdates, setShowOnlyUpdates] = useState(false);
+    const [preview, setPreview] = useState<any | null>(null);
+    const [rows, setRows] = useState<any[]>([]);
+
+    const loadPreview = async () => {
+        try {
+            setLoadingPreview(true);
+            const payload = await previewBuildbaseInventorySync();
+            setPreview(payload);
+            setRows(payload?.rows ?? []);
+            showToast('Buildbase preview loaded.', 'success');
+        } catch (error: any) {
+            showToast(error?.message || 'Failed to load preview', 'error');
+        } finally {
+            setLoadingPreview(false);
+        }
+    };
+
+    const filteredRows = useMemo(() => {
+        const query = search.trim().toLowerCase();
+        return rows.filter((row) => {
+            if (statusFilter !== 'All' && row?.transaction?.status !== statusFilter) return false;
+            if (showOnlyUpdates && !row?.wouldUpdate) return false;
+            if (!query) return true;
+            const haystack = [
+                row?.property?.community,
+                row?.property?.address,
+                row?.property?.block_lot,
+                row?.property?.model,
+                row?.property?.building_type,
+                row?.transaction?.status
+            ].join(' ').toLowerCase();
+            return haystack.includes(query);
+        });
+    }, [rows, search, statusFilter, showOnlyUpdates]);
+
+    const setRowField = (rowId: string, field: string, value: string) => {
+        setRows((prev) => prev.map((row) => row.rowId !== rowId ? row : ({
+            ...row,
+            property: {
+                ...row.property,
+                [field]: value
+            }
+        })));
+    };
+
+    const applyToDb = async () => {
+        try {
+            setApplying(true);
+            const payload = await applyBuildbaseInventorySync(filteredRows);
+            showToast(`Saved ${payload?.summary?.processedRows ?? 0} preview rows to DB.`, 'success');
+            await onApplied();
+        } catch (error: any) {
+            showToast(error?.message || 'Failed to save preview rows', 'error');
+        } finally {
+            setApplying(false);
+        }
+    };
+
+    const metrics = preview?.metrics;
+
+    return (
+        <div className="space-y-6">
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Buildbase API Sync Center</h3>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">Fetch preview, review matches/updates, edit fields, and then save selected records to DB.</p>
+                    </div>
+                    <div className="flex gap-2">
+                        <button onClick={loadPreview} disabled={loadingPreview} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold disabled:opacity-60">{loadingPreview ? 'Fetching Preview...' : 'Sync Buildbase Inventory'}</button>
+                        <button onClick={applyToDb} disabled={applying || filteredRows.length === 0} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold disabled:opacity-60">{applying ? 'Saving...' : 'Save to DB'}</button>
+                    </div>
+                </div>
+            </div>
+
+            {preview && (
+                <>
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><p className="text-xs text-slate-500">Last Preview</p><p className="text-sm font-bold">{new Date(preview.fetchedAt).toLocaleString()}</p></div>
+                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><p className="text-xs text-slate-500">Total Fetched</p><p className="text-2xl font-bold">{metrics?.totalFetched ?? 0}</p></div>
+                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><p className="text-xs text-slate-500">New Properties</p><p className="text-2xl font-bold text-emerald-600">{metrics?.newProperties ?? 0}</p></div>
+                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><p className="text-xs text-slate-500">Will Update</p><p className="text-2xl font-bold text-amber-600">{metrics?.updates ?? 0}</p></div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+                        <div className="flex flex-wrap gap-2 items-center">
+                            <input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search community, address, block lot, model..." className="flex-1 min-w-[260px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+                            <select value={statusFilter} onChange={(e)=>setStatusFilter(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                                <option>All</option>
+                                <option>Active</option><option>Pending</option><option>Sold</option><option>Expired</option>
+                            </select>
+                            <label className="text-xs flex items-center gap-2"><input type="checkbox" checked={showOnlyUpdates} onChange={(e)=>setShowOnlyUpdates(e.target.checked)} />Show only matching existing records</label>
+                            <span className="text-xs text-slate-500">Showing {filteredRows.length} rows</span>
+                        </div>
+
+                        <div className="overflow-auto max-h-[65vh] border border-slate-200 dark:border-slate-800 rounded-xl">
+                            <table className="min-w-[1400px] w-full text-xs">
+                                <thead className="bg-slate-50 dark:bg-slate-800 sticky top-0"><tr>
+                                    <th className="p-2 text-left">Match</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Type</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
+                                </tr></thead>
+                                <tbody>
+                                    {filteredRows.map((row) => (
+                                        <tr key={row.rowId} className="border-t border-slate-100 dark:border-slate-800">
+                                            <td className="p-2">{row.wouldUpdate ? 'Update' : 'New'}</td>
+                                            <td className="p-2">{row.property.community}</td>
+                                            <td className="p-2"><input value={row.property.address ?? ''} onChange={(e)=>setRowField(row.rowId, 'address', e.target.value)} className="w-full px-2 py-1 border rounded"/></td>
+                                            <td className="p-2">{row.property.block_lot}</td>
+                                            <td className="p-2"><input value={row.property.model ?? ''} onChange={(e)=>setRowField(row.rowId, 'model', e.target.value)} className="w-full px-2 py-1 border rounded"/></td>
+                                            <td className="p-2">{row.property.building_type ?? '-'}</td>
+                                            <td className="p-2">{row.property.beds ?? '-'}</td>
+                                            <td className="p-2">{row.property.baths ?? '-'}</td>
+                                            <td className="p-2">{row.property.size ?? '-'}</td>
+                                            <td className="p-2">{row.transaction.status}</td>
+                                            <td className="p-2">{row.transaction.list_price ?? '-'}</td>
+                                            <td className="p-2">{row.existingLastStatus ?? '-'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </>
             )}
         </div>
     );
@@ -2665,6 +2824,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         return { addedCount, skippedCount };
     };
 
+
+    const handleBuildbaseSync = async () => {
+        const payload = await triggerBuildbaseInventorySync();
+        await Promise.all([refetchProperties(), refetchTransactions()]);
+        const summary = payload?.summary;
+        if (!summary) {
+            return 'BuildBase inventory sync completed successfully.';
+        }
+        return `BuildBase sync done: ${summary.listingsProcessed} listings, ${summary.propertiesInserted} inserted, ${summary.propertiesUpdated} updated.`;
+    };
+
     const handleBulkUpload = async (tableId: string, rows: Record<string, any>[]) => {
         if (tableId === 'report-download-logs') {
             throw new Error('PDF download logs are read-only.');
@@ -2826,6 +2996,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                 <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
+                                <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
                             </>
                         )}
 
@@ -2974,8 +3145,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                             onUpdateRow={handleDataUpdate}
                             onDeleteRow={handleDataDelete}
                             onBulkUpload={handleBulkUpload}
+                            onBuildbaseSync={handleBuildbaseSync}
                             showToast={showToast}
                         />
+                    )}
+                    {activeTab === 'BUILDBASE' && isSuperAdmin && (
+                        <BuildbaseSyncView showToast={showToast} onApplied={async () => { await Promise.all([refetchProperties(), refetchTransactions()]); }} />
                     )}
                     
                     {/* Personal Settings (For everyone inside admin panel, but mostly for non-superadmins who have limited tabs) */}
