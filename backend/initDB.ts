@@ -70,6 +70,7 @@ const initDb = async () => {
           property_class        TEXT,
           building_type         TEXT,
           property_style        TEXT,
+          model                 TEXT,
           block_lot             TEXT,
           community             TEXT NOT NULL,
           address               TEXT NOT NULL,
@@ -102,6 +103,11 @@ const initDb = async () => {
           unique (community, block_lot)
       )
 
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ADD COLUMN IF NOT EXISTS model TEXT;
     `);
 
     await client.query(`
