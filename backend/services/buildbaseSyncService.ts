@@ -216,7 +216,7 @@ export const syncBuildbaseInventory = async () => {
             baths: normalizeBaths(listing),
             size: toNumber(listing?.area),
             possession: possessionLabel,
-            property_style: modelInfo.model,
+            property_style: null,
             model: modelInfo.model,
             zero_lot_line: modelInfo.zeroLotLine,
             is_our_inventory: true
@@ -313,7 +313,7 @@ export const syncBuildbaseInventory = async () => {
               propertyId,
               status,
               listPrice,
-              status === 'Sold' ? listPrice : null,
+              null,
               normalizedSoldDate,
               'Buildbase API'
             ]

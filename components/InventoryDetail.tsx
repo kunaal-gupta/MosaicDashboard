@@ -641,7 +641,7 @@ const googleMapsUrl =
 
           </div>
         </td>
-        <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle}</td>
+        <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle ?? "-"}</td>
         <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
         {/* Garage Type moved to main row */}
         <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
@@ -724,7 +724,7 @@ const googleMapsUrl =
 
               <span className="text-slate-400">Side Entry</span>
               <span className="font-medium text-slate-100">
-                {item.separateEntrance ? 'Yes' : 'No'}
+                {item.separateEntrance === null ? '-' : item.separateEntrance ? 'Yes' : 'No'}
               </span>
 
               <span className="text-slate-400">Landscaped</span>
@@ -1589,7 +1589,7 @@ if (maxPrice !== '') {
                     <div className="relative">
                         <input
                             type="text"
-                            placeholder="Address, Style..."
+                            placeholder="Address, Model..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-shadow"
@@ -1875,7 +1875,7 @@ if (maxPrice !== '') {
                             <th className="p-4 w-12">{/* Expand Toggle */}</th>
                             {renderSortableHeader('Status', 'status')}
                             {renderSortableHeader('Address', 'address')}
-                            {renderSortableHeader('Style', 'propertyStyle')}
+                            {renderSortableHeader('Model', 'propertyStyle')}
                             {renderSortableHeader('Type', 'type')}
                             {renderSortableHeader('Garage', 'garageType')}
                             {renderSortableHeader('Price', 'price')}
