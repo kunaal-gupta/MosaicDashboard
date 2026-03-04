@@ -12,7 +12,57 @@ export const AGENT_DATA = {
   email: "",
   licenseNumber: "",
   imageUrl: fallbackAgentImg,
-  companyBanner: ""
+  companyBanner:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      ""
 };
 
 
