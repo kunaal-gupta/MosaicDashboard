@@ -1,15 +1,25 @@
 import { Community, InventoryItem } from "../../types";
 import { useEffect, useMemo, useState } from "react";
-import { COMMUNITIES } from "../../constants";
+import { COMMUNITIES, resolveCommunityName } from "../../constants";
 
 export const useInventoryData = () => {
 
+  const normalizeTransactionStatus = (value: unknown): InventoryItem['status'] => {
+    const normalized = String(value ?? '').trim().toLowerCase();
+    if (normalized === 'active') return 'Active';
+    if (normalized === 'pending') return 'Pending';
+    if (normalized === 'sold') return 'Sold';
+    if (normalized === 'expired') return 'Expired';
+    return 'No Activity';
+  };
 
   // Helper Functions
   const normalizeInventory = (raw: Record<string, any[]>): Record<string, InventoryItem[]> => {
     const result: Record<string, InventoryItem[]> = {};
     Object.entries(raw).forEach(([community, items]) => {
-      result[community] = items.map((r) => ({
+      const canonicalCommunity = resolveCommunityName(community);
+      const existing = result[canonicalCommunity] ?? [];
+      const normalizedItems = items.map((r) => ({
         /* identifiers */
         id: r.id,
 
@@ -17,10 +27,10 @@ export const useInventoryData = () => {
         propertyBuilder: r.propertyBuilder ?? null,
         propertyClass: r.propertyClass ?? null,
         buildingType: r.buildingType ?? null,
-        propertyStyle: r.propertyStyle ?? null,
+        propertyStyle: r.model ?? r.propertyStyle ?? null,
 
         /* location */
-        community,
+        community: canonicalCommunity,
         address: r.address ?? "",
 
         /* physical */
@@ -61,7 +71,9 @@ export const useInventoryData = () => {
         addedDate: r.addedDate ?? null,
 
         /* transaction snapshot */
-        status: r.status ?? "No Activity",
+        status: normalizeTransactionStatus(
+          r.status ?? r.transactionStatus ?? r.lastStatus ?? r.transaction?.status
+        ),
         listPrice:
           r.listPrice !== null && r.listPrice !== undefined
             ? Number(r.listPrice)
@@ -76,6 +88,7 @@ export const useInventoryData = () => {
           dom: r.dom !== null && r.dom !== undefined ? Number(r.dom) : null,
           isOurInventory: Boolean(r.isOurInventory),
       }));
+      result[canonicalCommunity] = [...existing, ...normalizedItems];
     });
 
     return result;
