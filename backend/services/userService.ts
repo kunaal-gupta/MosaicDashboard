@@ -45,6 +45,11 @@ export const UserService = {
     return users.map(mapDBUser);
   },
 
+  async getById(id: string): Promise<UserDTO | null> {
+    const user = await UserRepo.getUserById(id);
+    return user ? mapDBUser(user) : null;
+  },
+
 async create(payload: any): Promise<UserDTO> {
 
 
