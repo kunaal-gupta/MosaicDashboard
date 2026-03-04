@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { upload } from '../middleware/upload.js';
 import { UserService } from '../services/userService.js';
+import { pool } from '../db.js';
 
 
 const router = Router();
@@ -9,6 +10,127 @@ const router = Router();
 router.get('/', async (_req, res) => {
   const users = await UserService.list();
   res.json(users);
+});
+
+router.get('/:id/activity-summary', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const user = await UserService.getById(id);
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const [otpResult, favoriteResult, reportResult] = await Promise.all([
+      pool.query(
+        `
+          SELECT
+            id,
+            created_at,
+            expires_at,
+            used
+          FROM login_otps
+          WHERE LOWER(email) = LOWER($1)
+          ORDER BY created_at DESC
+          LIMIT 40
+        `,
+        [user.email]
+      ),
+      pool.query(
+        `
+          SELECT
+            f.created_at,
+            f.dashboard_type,
+            p.property_id,
+            p.address,
+            p.community,
+            p.building_type,
+            p.garage_type,
+            p.beds,
+            p.baths,
+            t.list_price
+          FROM public.user_favorites f
+          JOIN public.properties p ON p.property_id = f.property_id
+          LEFT JOIN LATERAL (
+            SELECT tr.list_price
+            FROM public.transactions tr
+            WHERE tr.property_id = p.property_id
+            ORDER BY tr.updated_on DESC
+            LIMIT 1
+          ) t ON true
+          WHERE f.user_id = $1
+          ORDER BY f.created_at DESC
+          LIMIT 100
+        `,
+        [id]
+      ),
+      pool.query(
+        `
+          SELECT
+            downloaded_at,
+            report_type,
+            file_name,
+            community,
+            property_count,
+            property_ids,
+            details
+          FROM public.report_download_logs
+          WHERE downloaded_by = $1
+          ORDER BY downloaded_at DESC
+          LIMIT 100
+        `,
+        [id]
+      ),
+    ]);
+
+    const loginTimeline = otpResult.rows.map((row) => ({
+      id: row.id,
+      type: row.used ? 'LOGIN_VERIFIED' : 'LOGIN_REQUESTED',
+      happenedAt: row.created_at,
+      expiresAt: row.expires_at,
+    }));
+
+    const propertyActivity = favoriteResult.rows.map((row) => ({
+      happenedAt: row.created_at,
+      dashboardType: row.dashboard_type,
+      propertyId: row.property_id,
+      address: row.address,
+      community: row.community,
+      buildingType: row.building_type,
+      garageType: row.garage_type,
+      beds: row.beds,
+      baths: row.baths,
+      listPrice: row.list_price,
+    }));
+
+    const reportDownloads = reportResult.rows.map((row) => ({
+      happenedAt: row.downloaded_at,
+      reportType: row.report_type,
+      fileName: row.file_name,
+      community: row.community,
+      propertyCount: row.property_count,
+      propertyIds: row.property_ids ?? [],
+      details: row.details ?? {},
+    }));
+
+    const communitiesViewed = Array.from(
+      new Set(
+        [...propertyActivity.map((item) => item.community), ...reportDownloads.map((item) => item.community)]
+          .filter((value): value is string => Boolean(value))
+      )
+    ).slice(0, 12);
+
+    return res.json({
+      user,
+      loginTimeline,
+      communitiesViewed,
+      propertyActivity,
+      reportDownloads,
+    });
+  } catch (error: any) {
+    console.error('FAILED TO FETCH USER ACTIVITY SUMMARY', error);
+    return res.status(500).json({ message: error.message ?? 'Failed to fetch user activity summary' });
+  }
 });
 
 

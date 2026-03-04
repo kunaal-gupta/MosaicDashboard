@@ -189,6 +189,38 @@ const TRANSACTION_TABLE_FIELDS: DataField[] = [
 ];
 
 
+type UserActivitySummary = {
+    user: User;
+    loginTimeline: {
+        id: string;
+        type: 'LOGIN_REQUESTED' | 'LOGIN_VERIFIED';
+        happenedAt: string;
+        expiresAt?: string;
+    }[];
+    communitiesViewed: string[];
+    propertyActivity: {
+        happenedAt: string;
+        dashboardType: string;
+        propertyId: string;
+        address: string;
+        community: string;
+        buildingType?: string;
+        garageType?: string;
+        beds?: number;
+        baths?: number;
+        listPrice?: number;
+    }[];
+    reportDownloads: {
+        happenedAt: string;
+        reportType: string;
+        fileName: string;
+        community?: string;
+        propertyCount: number;
+        propertyIds: string[];
+        details: Record<string, any>;
+    }[];
+};
+
 const REPORT_DOWNLOAD_LOG_FIELDS: DataField[] = [
     { key: 'downloadedAt', label: 'Downloaded At', readOnly: true },
     { key: 'userName', label: 'User', readOnly: true },
@@ -516,17 +548,138 @@ const PartnerModal = ({ partner, onClose, onSave }: { partner: Partner | null, o
     );
 };
 
-const AccessView = ({ users, onEdit, onAdd }: { users: User[], onEdit: (u: User) => void, onAdd: () => void }) => (
+const formatActivityDateTime = (value?: string | null) => {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+};
+
+const AccessView = ({ users, onEdit, onAdd, onOpenInsights }: { users: User[], onEdit: (u: User) => void, onAdd: () => void, onOpenInsights: (u: User) => void }) => (
     <div className="space-y-6">
         <div className="flex justify-between items-center"><div><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">User Management</h3><p className="text-sm text-slate-500">Manage agents and administrators.</p></div><button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>Add User</button></div>
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
             <table className="w-full text-left border-collapse">
-                <thead><tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400"><th className="p-4 font-bold">User</th><th className="p-4 font-bold">Access Role</th><th className="p-4 font-bold">Professional Role</th><th className="p-4 font-bold">Status</th><th className="p-4 font-bold text-right">Title</th><th className="p-4 font-bold w-12"></th></tr></thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">{users.map((u) => (<tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group"><td className="p-4"><div className="flex items-center gap-3">{u.profilePhoto ? <img src={u.profilePhoto} alt={u.name} className="w-9 h-9 rounded-full object-cover" /> : <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">{u.name.charAt(0)}</div>}<div><div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div><div className="text-xs text-slate-500">{u.company || u.email}</div></div></div></td><td className="p-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' : u.role === 'Builder/Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>{u.role}</span></td><td className="p-4 text-sm text-slate-600 dark:text-slate-300">{u.professionalRole || 'N/A'}</td><td className="p-4"><span className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400"><span className={`w-2 h-2 rounded-full ${u.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>{u.status}</span></td><td className="p-4 text-right text-sm text-slate-500">{u.title}</td><td className="p-4 text-right"><button onClick={() => onEdit(u)} className="text-slate-400 hover:text-emerald-600 transition-colors"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg></button></td></tr>))}</tbody>
+                <thead><tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400"><th className="p-4 font-bold">User</th><th className="p-4 font-bold">Access Role</th><th className="p-4 font-bold">Professional Role</th><th className="p-4 font-bold">Status</th><th className="p-4 font-bold">Last Active</th><th className="p-4 font-bold text-right">Title</th><th className="p-4 font-bold w-20"></th></tr></thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">{users.map((u) => (<tr key={u.id} onClick={() => onOpenInsights(u)} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group cursor-pointer"><td className="p-4"><div className="flex items-center gap-3">{u.profilePhoto ? <img src={u.profilePhoto} alt={u.name} className="w-9 h-9 rounded-full object-cover" /> : <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">{u.name.charAt(0)}</div>}<div><div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div><div className="text-xs text-slate-500">{u.company || u.email}</div></div></div></td><td className="p-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' : u.role === 'Builder/Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>{u.role}</span></td><td className="p-4 text-sm text-slate-600 dark:text-slate-300">{u.professionalRole || 'N/A'}</td><td className="p-4"><span className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400"><span className={`w-2 h-2 rounded-full ${u.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>{u.status}</span></td><td className="p-4 text-xs text-slate-500">{formatActivityDateTime(u.lastActive)}</td><td className="p-4 text-right text-sm text-slate-500">{u.title}</td><td className="p-4 text-right"><button onClick={(e) => { e.stopPropagation(); onEdit(u); }} className="text-slate-400 hover:text-emerald-600 transition-colors" title="Edit user"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg></button></td></tr>))}</tbody>
             </table>
         </div>
     </div>
 );
+
+const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) => {
+    const [summary, setSummary] = useState<UserActivitySummary | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        let mounted = true;
+        const load = async () => {
+            try {
+                setLoading(true);
+                const response = await fetch(`/api/users/${user.id}/activity-summary`);
+                if (!response.ok) throw new Error('Failed to load user activity summary');
+                const data = await response.json();
+                if (!mounted) return;
+                setSummary(data);
+                setError(null);
+            } catch (err: any) {
+                if (!mounted) return;
+                setError(err.message ?? 'Unable to load user insights');
+            } finally {
+                if (mounted) setLoading(false);
+            }
+        };
+        load();
+        return () => {
+            mounted = false;
+        };
+    }, [user.id]);
+
+    const resolved = summary?.user ?? user;
+
+    return (
+        <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <button onClick={onBack} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
+                    Back to users
+                </button>
+                <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">CRM Insights</span>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-white shadow-xl">
+                <div className="flex items-center gap-4">
+                    {resolved.profilePhoto ? <img src={resolved.profilePhoto} alt={resolved.name} className="w-16 h-16 rounded-2xl object-cover ring-2 ring-white/20" /> : <div className="w-16 h-16 rounded-2xl bg-white/15 flex items-center justify-center text-xl font-bold">{resolved.name.charAt(0)}</div>}
+                    <div>
+                        <h3 className="text-2xl font-bold">{resolved.name}</h3>
+                        <p className="text-sm text-slate-300">{resolved.role} • {resolved.company || resolved.email}</p>
+                        <p className="text-xs text-slate-400 mt-1">Last active: {formatActivityDateTime(resolved.lastActive)}</p>
+                    </div>
+                </div>
+            </div>
+
+            {loading && <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 text-sm text-slate-500">Loading user activity timeline…</div>}
+            {error && <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-5 text-sm text-red-600 dark:text-red-300">{error}</div>}
+
+            {!loading && !error && summary && (
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Login & Logout Timeline</h4>
+                        <div className="space-y-3 max-h-80 overflow-auto pr-2">
+                            {summary.loginTimeline.length === 0 && <p className="text-sm text-slate-500">No authentication timeline available yet.</p>}
+                            {summary.loginTimeline.map((event) => (
+                                <div key={`${event.id}-${event.happenedAt}`} className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
+                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{event.type === 'LOGIN_VERIFIED' ? 'Successful login' : 'OTP requested'}</p>
+                                    <p className="text-xs text-slate-500 mt-1">{formatActivityDateTime(event.happenedAt)}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+
+                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5">
+                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">Communities being explored</h4>
+                        <div className="flex flex-wrap gap-2">
+                            {summary.communitiesViewed.length === 0 && <p className="text-sm text-slate-500">No community exploration captured.</p>}
+                            {summary.communitiesViewed.map((community) => <span key={community} className="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">{community}</span>)}
+                        </div>
+                    </section>
+
+                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 xl:col-span-2">
+                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">Property exploration timeline (favorites & filters inferred)</h4>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 max-h-96 overflow-auto pr-2">
+                            {summary.propertyActivity.length === 0 && <p className="text-sm text-slate-500">No property-level activity captured yet.</p>}
+                            {summary.propertyActivity.map((item) => (
+                                <div key={`${item.propertyId}-${item.happenedAt}`} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 bg-slate-50 dark:bg-slate-800/40 space-y-1">
+                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.address}</p>
+                                    <p className="text-xs text-slate-500">{item.community} • {item.dashboardType}</p>
+                                    <p className="text-xs text-slate-500">{[item.buildingType, item.garageType ? `Garage: ${item.garageType}` : null, item.beds ? `${item.beds} bed` : null, item.baths ? `${item.baths} bath` : null].filter(Boolean).join(' • ') || 'General exploration'}</p>
+                                    <p className="text-xs text-slate-500">{formatActivityDateTime(item.happenedAt)}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+
+                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 xl:col-span-2">
+                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">PDF download timeline</h4>
+                        <div className="space-y-3 max-h-80 overflow-auto pr-2">
+                            {summary.reportDownloads.length === 0 && <p className="text-sm text-slate-500">No report or PDF downloads tracked.</p>}
+                            {summary.reportDownloads.map((download) => (
+                                <div key={`${download.fileName}-${download.happenedAt}`} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 flex flex-wrap gap-3 items-center justify-between">
+                                    <div>
+                                        <p className="text-sm font-semibold text-slate-900 dark:text-white">{download.fileName}</p>
+                                        <p className="text-xs text-slate-500">{download.reportType} • {download.community || 'Multiple communities'} • {download.propertyCount} properties</p>
+                                    </div>
+                                    <p className="text-xs text-slate-500">{formatActivityDateTime(download.happenedAt)}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                </div>
+            )}
+        </div>
+    );
+};
 
 const PartnersView = ({ partners, onEdit, onAdd, onDelete }: { partners: Partner[], onEdit: (p: Partner) => void, onAdd: () => void, onDelete: (p: Partner) => void }) => (
     <div className="space-y-6">
@@ -2385,6 +2538,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     // Modal States
     const [isUserModalOpen, setIsUserModalOpen] = useState(false);
     const [editingUser, setEditingUser] = useState<User | null>(null);
+    const [selectedAccessUser, setSelectedAccessUser] = useState<User | null>(null);
     const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false);
     const [editingPartner, setEditingPartner] = useState<Partner | null>(null);
 
@@ -3256,11 +3410,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                       dataLoading ? (
                         <div className="text-slate-400">Loading users…</div>
                       ) : (
-                        <AccessView
-                          users={users}
-                          onEdit={(u) => {setEditingUser(u); setIsUserModalOpen(true);}}
-                          onAdd={() => {setEditingUser(null); setIsUserModalOpen(true); }}
-                        />
+                        selectedAccessUser ? (
+                          <UserInsightsView
+                            user={selectedAccessUser}
+                            onBack={() => setSelectedAccessUser(null)}
+                          />
+                        ) : (
+                          <AccessView
+                            users={users}
+                            onEdit={(u) => {setEditingUser(u); setIsUserModalOpen(true);}}
+                            onAdd={() => {setEditingUser(null); setIsUserModalOpen(true); }}
+                            onOpenInsights={setSelectedAccessUser}
+                          />
+                        )
                       )
                     )}
                     {activeTab === 'PARTNERS' && isSuperAdmin && <PartnersView partners={partners} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} onDelete={handleDeletePartner} />}
