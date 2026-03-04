@@ -1758,7 +1758,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
             const previewRows = payload?.rows ?? [];
             setRows(previewRows);
             setSelectedRowIds(previewRows.map((r: any) => r.rowId));
-            await loadActivity();
+            loadActivity();
             showToast('Buildbase preview loaded.', 'success');
         } catch (error: any) {
             showToast(error?.message || 'Failed to load preview', 'error');
@@ -1791,20 +1791,6 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
         const selectedSet = new Set(selectedRowIds);
         return filteredRows.filter((row) => selectedSet.has(row.rowId));
     }, [filteredRows, selectedRowIds]);
-
-    const rowHasTransactionChange = (row: any) => {
-        const oldTx = row?.existingTransaction;
-        if (!oldTx) return false;
-        const normalize = (v: any) => (v === undefined || v === '' ? null : v);
-        const oldSoldDate = oldTx?.sold_date ? new Date(oldTx.sold_date).toISOString().slice(0, 10) : null;
-        const newSoldDate = row?.transaction?.sold_date ? new Date(row.transaction.sold_date).toISOString().slice(0, 10) : null;
-        return (
-            normalize(oldTx?.status) !== normalize(row?.transaction?.status) ||
-            Number(normalize(oldTx?.list_price) ?? 0) !== Number(normalize(row?.transaction?.list_price) ?? 0) ||
-            Number(normalize(oldTx?.sold_price) ?? 0) !== Number(normalize(row?.transaction?.sold_price) ?? 0) ||
-            normalize(oldSoldDate) !== normalize(newSoldDate)
-        );
-    };
 
     const selectAllRows = () => {
         setSelectedRowIds(filteredRows.map((row) => row.rowId));
@@ -1889,9 +1875,9 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                         <p className="text-sm text-slate-700 dark:text-slate-300">Preview first, edit any field, select rows, then push to DB. Rollback is available for the latest push.</p>
                     </div>
                     <div className="flex gap-2 flex-wrap">
-                        <button onClick={loadPreview} disabled={loadingPreview} className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-sm font-bold shadow-lg shadow-indigo-500/30 disabled:opacity-60">{loadingPreview ? 'Fetching Preview...' : 'Sync Buildbase Inventory'}</button>
-                        <button onClick={applyToDb} disabled={applying || selectedRows.length === 0} className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-bold shadow-lg shadow-emerald-500/30 disabled:opacity-60">{applying ? 'Saving...' : `Save Selected (${selectedRows.length})`}</button>
-                        <button onClick={rollbackLastPush} disabled={rollingBack} className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white text-sm font-bold shadow-lg shadow-amber-500/30 disabled:opacity-60">{rollingBack ? 'Recalling...' : 'Recall Last Push'}</button>
+                        <button onClick={loadPreview} disabled={loadingPreview} className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold disabled:opacity-60 transition-colors">{loadingPreview ? 'Fetching Preview...' : 'Sync Buildbase Inventory'}</button>
+                        <button onClick={applyToDb} disabled={applying || selectedRows.length === 0} className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold disabled:opacity-60 transition-colors">{applying ? 'Saving...' : `Save Selected (${selectedRows.length})`}</button>
+                        <button onClick={rollbackLastPush} disabled={rollingBack} className="px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-sm font-semibold disabled:opacity-60 transition-colors">{rollingBack ? 'Recalling...' : 'Recall Last Push'}</button>
                     </div>
                 </div>
             </div>
@@ -1918,8 +1904,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                             <button onClick={selectAllRows} className="text-xs px-3 py-2 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-200 font-semibold">Select All</button>
                             <button onClick={clearAllRows} className="text-xs px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-700 bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-200 font-semibold">Clear Selection</button>
                             <span className="text-xs text-slate-700 dark:text-slate-300">Showing {filteredRows.length} rows</span>
-                            <span className="text-xs px-2 py-1 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">Highlighted rows indicate existing vs new transaction differences</span>
-                        </div>
+                                                    </div>
 
                         <div className="overflow-auto max-h-[60vh] border border-slate-200 dark:border-slate-700 rounded-xl">
                             <table className="min-w-[2200px] w-full text-xs text-slate-900 dark:text-slate-100">
@@ -1932,7 +1917,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                                     {filteredRows.map((row) => {
                                         const isSelected = selectedRowIds.includes(row.rowId);
                                         return (
-                                        <tr key={row.rowId} className={`border-t border-slate-200 dark:border-slate-700 ${rowHasTransactionChange(row) ? "bg-amber-50/80 dark:bg-amber-900/20" : "bg-white dark:bg-slate-900"}`}>
+                                        <tr key={row.rowId} className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
                                             <td className="p-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked={isSelected} onChange={() => toggleRow(row.rowId)} /></td>
                                             <td className="p-2 font-semibold">{row.wouldUpdate ? 'Update' : 'New'}</td>
                                             <td className="p-2"><input value={row.property.community ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'community', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
@@ -1970,7 +1955,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                         {(activity?.events ?? []).map((event: any) => (
                             <div key={event.event_id} className="border-l-2 border-indigo-500 pl-3 mb-3">
                                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{event.event_type} · {event.event_status}</p>
-                                <p className="text-xs text-slate-600 dark:text-slate-300">{new Date(event.created_at).toLocaleString()} · {event.user_email || event.user_id || 'System'}</p>
+                                <p className="text-xs text-slate-600 dark:text-slate-300">{new Date(event.created_at).toLocaleString()} · {event.user_name || 'System'} · {event.user_role || 'Unknown Role'}{event.user_title ? ` · ${event.user_title}` : ''}</p>
                             </div>
                         ))}
                     </div>
@@ -1979,7 +1964,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                         {(activity?.batches ?? []).map((batch: any) => (
                             <div key={batch.batch_id} className="mb-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
                                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Batch {String(batch.batch_id).slice(0,8)} · {batch.rolled_back_at ? 'Rolled Back' : 'Active'}</p>
-                                <p className="text-xs text-slate-600 dark:text-slate-300">Applied {new Date(batch.applied_at).toLocaleString()} by {batch.applied_by_email || batch.applied_by_user_id || 'Unknown'}</p>
+                                <p className="text-xs text-slate-600 dark:text-slate-300">Applied {new Date(batch.applied_at).toLocaleString()} by {batch.applied_by_name || 'Unknown'} · {batch.applied_by_role || 'Unknown Role'}{batch.applied_by_title ? ` · ${batch.applied_by_title}` : ''}</p>
                                 <p className="text-xs text-slate-600 dark:text-slate-300">Processed: {batch?.summary?.processedRows ?? 0} · Inserted: {batch?.summary?.propertiesInserted ?? 0} · Updated: {batch?.summary?.propertiesUpdated ?? 0}</p>
                             </div>
                         ))}

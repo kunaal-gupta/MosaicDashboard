@@ -436,7 +436,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
         model = EXCLUDED.model,
         zero_lot_line = EXCLUDED.zero_lot_line,
         is_our_inventory = EXCLUDED.is_our_inventory
-      RETURNING property_id, (xmax = 0) AS inserted;
+      RETURNING property_id;
     `,
     [
       propertyPayload.property_builder,
@@ -458,7 +458,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   );
 
   const propertyId = upsertResult.rows[0]?.property_id;
-  const inserted = Boolean(upsertResult.rows[0]?.inserted);
+  const inserted = !previous;
   if (!propertyId) return { inserted: false, updated: false, transactionInserted: false, action: null };
 
   const txResult = await client.query(
@@ -736,18 +736,38 @@ export const rollbackLatestBuildbaseApply = async (actor?: Actor) => {
 export const getBuildbaseSyncActivity = async () => {
   const eventsResult = await pool.query(
     `
-      SELECT event_id, event_type, event_status, user_id, user_email, user_role, details, created_at
-      FROM buildbase_sync_events
-      ORDER BY created_at DESC
+      SELECT
+        e.event_id,
+        e.event_type,
+        e.event_status,
+        e.user_id,
+        COALESCE(u.full_name, e.user_email, 'System') AS user_name,
+        COALESCE(u.access_role, e.user_role) AS user_role,
+        COALESCE(u.job_title, u.professional_role) AS user_title,
+        e.details,
+        e.created_at
+      FROM buildbase_sync_events e
+      LEFT JOIN users u ON u.userid = e.user_id
+      ORDER BY e.created_at DESC
       LIMIT 30
     `
   );
 
   const batchesResult = await pool.query(
     `
-      SELECT batch_id, applied_at, applied_by_user_id, applied_by_email, summary, rolled_back_at, rolled_back_by_user_id
-      FROM buildbase_sync_batches
-      ORDER BY applied_at DESC
+      SELECT
+        b.batch_id,
+        b.applied_at,
+        b.applied_by_user_id,
+        COALESCE(u.full_name, b.applied_by_email, 'Unknown') AS applied_by_name,
+        COALESCE(u.access_role, 'Unknown') AS applied_by_role,
+        COALESCE(u.job_title, u.professional_role) AS applied_by_title,
+        b.summary,
+        b.rolled_back_at,
+        b.rolled_back_by_user_id
+      FROM buildbase_sync_batches b
+      LEFT JOIN users u ON u.userid = b.applied_by_user_id
+      ORDER BY b.applied_at DESC
       LIMIT 10
     `
   );
