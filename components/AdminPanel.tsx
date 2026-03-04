@@ -1729,6 +1729,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('All');
     const [showOnlyUpdates, setShowOnlyUpdates] = useState(false);
+    const [includeZeroListPrice, setIncludeZeroListPrice] = useState(false);
     const [preview, setPreview] = useState<any | null>(null);
     const [rows, setRows] = useState<any[]>([]);
     const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
@@ -1772,6 +1773,8 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
         return rows.filter((row) => {
             if (statusFilter !== 'All' && row?.transaction?.status !== statusFilter) return false;
             if (showOnlyUpdates && !row?.wouldUpdate) return false;
+            const listPrice = Number(row?.transaction?.list_price ?? 0);
+            if (!includeZeroListPrice && (!Number.isFinite(listPrice) || listPrice <= 0)) return false;
             if (!query) return true;
             const haystack = [
                 row?.property?.community,
@@ -1785,7 +1788,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
             ].join(' ').toLowerCase();
             return haystack.includes(query);
         });
-    }, [rows, search, statusFilter, showOnlyUpdates]);
+    }, [rows, search, statusFilter, showOnlyUpdates, includeZeroListPrice]);
 
     const selectedRows = useMemo(() => {
         const selectedSet = new Set(selectedRowIds);
@@ -1900,6 +1903,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                                 <option>Active</option><option>Pending</option><option>Sold</option><option>Expired</option>
                             </select>
                             <label className="text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked={showOnlyUpdates} onChange={(e)=>setShowOnlyUpdates(e.target.checked)} />Show only matching existing records</label>
+                            <label className="text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked={includeZeroListPrice} onChange={(e)=>setIncludeZeroListPrice(e.target.checked)} />Include properties with 0 list price</label>
                             <button onClick={toggleSelectAllFiltered} className="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Toggle Visible</button>
                             <button onClick={selectAllRows} className="text-xs px-3 py-2 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-200 font-semibold">Select All</button>
                             <button onClick={clearAllRows} className="text-xs px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-700 bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-200 font-semibold">Clear Selection</button>
