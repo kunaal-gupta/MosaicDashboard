@@ -70,6 +70,7 @@ const initDb = async () => {
           property_class        TEXT,
           building_type         TEXT,
           property_style        TEXT,
+          model                 TEXT,
           block_lot             TEXT,
           community             TEXT NOT NULL,
           address               TEXT NOT NULL,
@@ -102,6 +103,11 @@ const initDb = async () => {
           unique (community, block_lot)
       )
 
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ADD COLUMN IF NOT EXISTS model TEXT;
     `);
 
     await client.query(`
@@ -179,6 +185,36 @@ const initDb = async () => {
     `);
 
     await client.query(`
+      DO $$
+      DECLARE
+        current_fk RECORD;
+      BEGIN
+        FOR current_fk IN
+          SELECT c.conname
+          FROM pg_constraint c
+          JOIN pg_class t ON t.oid = c.conrelid
+          JOIN pg_namespace n ON n.oid = t.relnamespace
+          JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(c.conkey)
+          WHERE n.nspname = 'public'
+            AND t.relname = 'transactions'
+            AND c.contype = 'f'
+            AND a.attname = 'property_id'
+        LOOP
+          EXECUTE format('ALTER TABLE public.transactions DROP CONSTRAINT IF EXISTS %I', current_fk.conname);
+        END LOOP;
+
+        ALTER TABLE public.transactions
+          ADD CONSTRAINT fk_transactions_property_id
+          FOREIGN KEY (property_id)
+          REFERENCES public.properties(property_id)
+          ON DELETE CASCADE;
+      EXCEPTION
+        WHEN duplicate_object THEN
+          NULL;
+      END $$;
+    `);
+
+    await client.query(`
       CREATE TABLE IF NOT EXISTS public.report_download_logs
       (
           log_id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -218,6 +254,44 @@ const initDb = async () => {
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_report_download_logs_downloaded_by
       ON public.report_download_logs(downloaded_by);
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.buildbase_sync_events
+      (
+          event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          event_type TEXT NOT NULL,
+          event_status TEXT NOT NULL DEFAULT 'Completed',
+          user_id TEXT,
+          user_email TEXT,
+          user_role TEXT,
+          details JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at TIMESTAMP NOT NULL DEFAULT now()
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.buildbase_sync_batches
+      (
+          batch_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          applied_at TIMESTAMP NOT NULL DEFAULT now(),
+          applied_by_user_id TEXT,
+          applied_by_email TEXT,
+          summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+          row_actions JSONB NOT NULL DEFAULT '[]'::jsonb,
+          rolled_back_at TIMESTAMP,
+          rolled_back_by_user_id TEXT
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_buildbase_sync_events_created_at
+      ON public.buildbase_sync_events(created_at DESC);
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_buildbase_sync_batches_applied_at
+      ON public.buildbase_sync_batches(applied_at DESC);
     `);
 
 
