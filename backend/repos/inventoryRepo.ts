@@ -8,6 +8,7 @@ export const fetchActiveInventory = async () => {
       p.property_builder            AS "propertyBuilder",
       p.property_class              AS "propertyClass",
       p.building_type               AS "buildingType",
+      p.model                       AS "model",
       p.property_style              AS "propertyStyle",
 
       p.community                   AS "community",
