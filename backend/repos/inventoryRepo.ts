@@ -48,7 +48,7 @@ export const fetchActiveInventory = async () => {
       t.sold_date                   AS "soldDate"
 
     FROM properties p
-    LEFT JOIN LATERAL (
+    JOIN LATERAL (
       SELECT
         status,
         dom,

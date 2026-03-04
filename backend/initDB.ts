@@ -185,6 +185,36 @@ const initDb = async () => {
     `);
 
     await client.query(`
+      DO $$
+      DECLARE
+        current_fk RECORD;
+      BEGIN
+        FOR current_fk IN
+          SELECT c.conname
+          FROM pg_constraint c
+          JOIN pg_class t ON t.oid = c.conrelid
+          JOIN pg_namespace n ON n.oid = t.relnamespace
+          JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(c.conkey)
+          WHERE n.nspname = 'public'
+            AND t.relname = 'transactions'
+            AND c.contype = 'f'
+            AND a.attname = 'property_id'
+        LOOP
+          EXECUTE format('ALTER TABLE public.transactions DROP CONSTRAINT IF EXISTS %I', current_fk.conname);
+        END LOOP;
+
+        ALTER TABLE public.transactions
+          ADD CONSTRAINT fk_transactions_property_id
+          FOREIGN KEY (property_id)
+          REFERENCES public.properties(property_id)
+          ON DELETE CASCADE;
+      EXCEPTION
+        WHEN duplicate_object THEN
+          NULL;
+      END $$;
+    `);
+
+    await client.query(`
       CREATE TABLE IF NOT EXISTS public.report_download_logs
       (
           log_id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
