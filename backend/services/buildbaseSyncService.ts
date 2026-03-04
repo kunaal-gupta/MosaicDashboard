@@ -77,7 +77,6 @@ type RowAction = {
 
 const statusMap: Record<string, 'Active' | 'Pending' | 'Sold' | 'Expired'> = {
   available: 'Active',
-  closed: 'Sold',
   sold: 'Sold',
   conditional: 'Pending'
 };
@@ -117,6 +116,16 @@ const normalizeModel = (value: any): { model: string | null; zeroLotLine: boolea
 const normalizeStatus = (value: any): 'Active' | 'Pending' | 'Sold' | 'Expired' => {
   const key = String(value ?? '').trim().toLowerCase();
   return statusMap[key] ?? 'Active';
+};
+
+const shouldExcludeBuildbaseListing = (listing: BuildbaseListing): boolean => {
+  const sourceStatus = String(
+    listing?.saleStatus ?? listing?.lotSaleStatus ?? listing?.jobStatus ?? ''
+  )
+    .trim()
+    .toLowerCase();
+
+  return sourceStatus === 'closed';
 };
 
 const normalizeBuildingType = (value: any): string | null => {
@@ -249,6 +258,10 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
       const listings = Array.isArray(group?.listings) ? group.listings : [];
 
       for (const listing of listings) {
+        if (shouldExcludeBuildbaseListing(listing)) {
+          continue;
+        }
+
         const blockLot = getBlockLot(listing);
         const address = String(listing?.address ?? '').trim();
         if (!blockLot || !address) continue;

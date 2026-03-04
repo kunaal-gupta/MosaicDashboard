@@ -4,6 +4,14 @@ import { COMMUNITIES, resolveCommunityName } from "../../constants";
 
 export const useInventoryData = () => {
 
+  const normalizeTransactionStatus = (value: unknown): InventoryItem['status'] => {
+    const normalized = String(value ?? '').trim().toLowerCase();
+    if (normalized === 'active') return 'Active';
+    if (normalized === 'pending') return 'Pending';
+    if (normalized === 'sold') return 'Sold';
+    if (normalized === 'expired') return 'Expired';
+    return 'No Activity';
+  };
 
   // Helper Functions
   const normalizeInventory = (raw: Record<string, any[]>): Record<string, InventoryItem[]> => {
@@ -63,7 +71,9 @@ export const useInventoryData = () => {
         addedDate: r.addedDate ?? null,
 
         /* transaction snapshot */
-        status: r.status ?? "No Activity",
+        status: normalizeTransactionStatus(
+          r.status ?? r.transactionStatus ?? r.lastStatus ?? r.transaction?.status
+        ),
         listPrice:
           r.listPrice !== null && r.listPrice !== undefined
             ? Number(r.listPrice)
