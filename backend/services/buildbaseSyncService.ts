@@ -34,6 +34,12 @@ type NormalizedPreviewRow = {
   sourceCommunity: string;
   existingPropertyId: string | null;
   existingLastStatus: string | null;
+  existingTransaction: {
+    status: string | null;
+    list_price: number | null;
+    sold_price: number | null;
+    sold_date: string | null;
+  } | null;
   wouldUpdate: boolean;
   property: {
     property_builder: string;
@@ -262,6 +268,7 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
           sourceCommunity: String(rawCommunityName),
           existingPropertyId: null,
           existingLastStatus: null,
+          existingTransaction: null,
           wouldUpdate: false,
           property: {
             property_builder: 'Rohit Homes',
@@ -297,10 +304,10 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
 
   const { rows: existingRows } = await pool.query(
     `
-      SELECT p.property_id, p.community, p.block_lot, t.status AS last_status
+      SELECT p.property_id, p.community, p.block_lot, t.status AS last_status, t.list_price, t.sold_price, t.sold_date
       FROM properties p
       LEFT JOIN LATERAL (
-        SELECT status
+        SELECT status, list_price, sold_price, sold_date
         FROM transactions
         WHERE property_id = p.property_id
         ORDER BY updated_on DESC
@@ -322,6 +329,12 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
     if (!existing) continue;
     row.existingPropertyId = existing.property_id;
     row.existingLastStatus = existing.last_status ?? null;
+    row.existingTransaction = {
+      status: existing.last_status ?? null,
+      list_price: existing.list_price ?? null,
+      sold_price: existing.sold_price ?? null,
+      sold_date: existing.sold_date ? new Date(existing.sold_date).toISOString() : null
+    };
     row.wouldUpdate = true;
   }
 
@@ -522,10 +535,10 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
     const batchResult = await client.query(
       `
         INSERT INTO buildbase_sync_batches (applied_by_user_id, applied_by_email, summary, row_actions)
-        VALUES ($1, $2, $3, $4)
+        VALUES ($1, $2, $3::jsonb, $4::jsonb)
         RETURNING batch_id
       `,
-      [actor?.id ?? null, actor?.email ?? null, summary, actions]
+      [actor?.id ?? null, actor?.email ?? null, JSON.stringify(summary), JSON.stringify(actions)]
     );
 
     await client.query('COMMIT');

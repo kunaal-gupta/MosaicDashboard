@@ -1792,6 +1792,28 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
         return filteredRows.filter((row) => selectedSet.has(row.rowId));
     }, [filteredRows, selectedRowIds]);
 
+    const rowHasTransactionChange = (row: any) => {
+        const oldTx = row?.existingTransaction;
+        if (!oldTx) return false;
+        const normalize = (v: any) => (v === undefined || v === '' ? null : v);
+        const oldSoldDate = oldTx?.sold_date ? new Date(oldTx.sold_date).toISOString().slice(0, 10) : null;
+        const newSoldDate = row?.transaction?.sold_date ? new Date(row.transaction.sold_date).toISOString().slice(0, 10) : null;
+        return (
+            normalize(oldTx?.status) !== normalize(row?.transaction?.status) ||
+            Number(normalize(oldTx?.list_price) ?? 0) !== Number(normalize(row?.transaction?.list_price) ?? 0) ||
+            Number(normalize(oldTx?.sold_price) ?? 0) !== Number(normalize(row?.transaction?.sold_price) ?? 0) ||
+            normalize(oldSoldDate) !== normalize(newSoldDate)
+        );
+    };
+
+    const selectAllRows = () => {
+        setSelectedRowIds(filteredRows.map((row) => row.rowId));
+    };
+
+    const clearAllRows = () => {
+        setSelectedRowIds([]);
+    };
+
     const setRowField = (rowId: string, section: 'property' | 'transaction', field: string, value: any) => {
         setRows((prev) => prev.map((row) => row.rowId !== rowId ? row : ({
             ...row,
@@ -1867,9 +1889,9 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                         <p className="text-sm text-slate-700 dark:text-slate-300">Preview first, edit any field, select rows, then push to DB. Rollback is available for the latest push.</p>
                     </div>
                     <div className="flex gap-2 flex-wrap">
-                        <button onClick={loadPreview} disabled={loadingPreview} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold disabled:opacity-60">{loadingPreview ? 'Fetching Preview...' : 'Sync Buildbase Inventory'}</button>
-                        <button onClick={applyToDb} disabled={applying || selectedRows.length === 0} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold disabled:opacity-60">{applying ? 'Saving...' : `Save Selected (${selectedRows.length})`}</button>
-                        <button onClick={rollbackLastPush} disabled={rollingBack} className="px-4 py-2 rounded-xl bg-amber-600 text-white text-sm font-bold disabled:opacity-60">{rollingBack ? 'Recalling...' : 'Recall Last Push'}</button>
+                        <button onClick={loadPreview} disabled={loadingPreview} className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-sm font-bold shadow-lg shadow-indigo-500/30 disabled:opacity-60">{loadingPreview ? 'Fetching Preview...' : 'Sync Buildbase Inventory'}</button>
+                        <button onClick={applyToDb} disabled={applying || selectedRows.length === 0} className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-bold shadow-lg shadow-emerald-500/30 disabled:opacity-60">{applying ? 'Saving...' : `Save Selected (${selectedRows.length})`}</button>
+                        <button onClick={rollbackLastPush} disabled={rollingBack} className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white text-sm font-bold shadow-lg shadow-amber-500/30 disabled:opacity-60">{rollingBack ? 'Recalling...' : 'Recall Last Push'}</button>
                     </div>
                 </div>
             </div>
@@ -1891,9 +1913,12 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                                 <option>All</option>
                                 <option>Active</option><option>Pending</option><option>Sold</option><option>Expired</option>
                             </select>
-                            <label className="text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2"><input type="checkbox" checked={showOnlyUpdates} onChange={(e)=>setShowOnlyUpdates(e.target.checked)} />Show only matching existing records</label>
-                            <button onClick={toggleSelectAllFiltered} className="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Toggle Select Visible</button>
+                            <label className="text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked={showOnlyUpdates} onChange={(e)=>setShowOnlyUpdates(e.target.checked)} />Show only matching existing records</label>
+                            <button onClick={toggleSelectAllFiltered} className="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Toggle Visible</button>
+                            <button onClick={selectAllRows} className="text-xs px-3 py-2 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-200 font-semibold">Select All</button>
+                            <button onClick={clearAllRows} className="text-xs px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-700 bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-200 font-semibold">Clear Selection</button>
                             <span className="text-xs text-slate-700 dark:text-slate-300">Showing {filteredRows.length} rows</span>
+                            <span className="text-xs px-2 py-1 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">Highlighted rows indicate existing vs new transaction differences</span>
                         </div>
 
                         <div className="overflow-auto max-h-[60vh] border border-slate-200 dark:border-slate-700 rounded-xl">
@@ -1907,8 +1932,8 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                                     {filteredRows.map((row) => {
                                         const isSelected = selectedRowIds.includes(row.rowId);
                                         return (
-                                        <tr key={row.rowId} className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
-                                            <td className="p-2"><input type="checkbox" checked={isSelected} onChange={() => toggleRow(row.rowId)} /></td>
+                                        <tr key={row.rowId} className={`border-t border-slate-200 dark:border-slate-700 ${rowHasTransactionChange(row) ? "bg-amber-50/80 dark:bg-amber-900/20" : "bg-white dark:bg-slate-900"}`}>
+                                            <td className="p-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked={isSelected} onChange={() => toggleRow(row.rowId)} /></td>
                                             <td className="p-2 font-semibold">{row.wouldUpdate ? 'Update' : 'New'}</td>
                                             <td className="p-2"><input value={row.property.community ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'community', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
                                             <td className="p-2"><input value={row.property.address ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'address', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
