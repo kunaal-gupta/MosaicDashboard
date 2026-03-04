@@ -226,6 +226,44 @@ const initDb = async () => {
       ON public.report_download_logs(downloaded_by);
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.buildbase_sync_events
+      (
+          event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          event_type TEXT NOT NULL,
+          event_status TEXT NOT NULL DEFAULT 'Completed',
+          user_id TEXT,
+          user_email TEXT,
+          user_role TEXT,
+          details JSONB NOT NULL DEFAULT '{}'::jsonb,
+          created_at TIMESTAMP NOT NULL DEFAULT now()
+      );
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.buildbase_sync_batches
+      (
+          batch_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          applied_at TIMESTAMP NOT NULL DEFAULT now(),
+          applied_by_user_id TEXT,
+          applied_by_email TEXT,
+          summary JSONB NOT NULL DEFAULT '{}'::jsonb,
+          row_actions JSONB NOT NULL DEFAULT '[]'::jsonb,
+          rolled_back_at TIMESTAMP,
+          rolled_back_by_user_id TEXT
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_buildbase_sync_events_created_at
+      ON public.buildbase_sync_events(created_at DESC);
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_buildbase_sync_batches_applied_at
+      ON public.buildbase_sync_batches(applied_at DESC);
+    `);
+
 
   } finally {
     client.release();

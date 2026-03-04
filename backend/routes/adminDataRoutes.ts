@@ -2,7 +2,13 @@ import express from 'express';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 import { buildInsertQuery, buildUpdateQuery } from '../util/sqlBuilder.js';
-import { applyBuildbasePreviewRows, previewBuildbaseInventory, syncBuildbaseInventory } from '../services/buildbaseSyncService.js';
+import {
+  applyBuildbasePreviewRows,
+  getBuildbaseSyncActivity,
+  previewBuildbaseInventory,
+  rollbackLatestBuildbaseApply,
+  syncBuildbaseInventory
+} from '../services/buildbaseSyncService.js';
 
 const router = express.Router();
 
@@ -109,7 +115,7 @@ router.post(
   requireSuperAdmin,
   async (_req, res) => {
     try {
-      const payload = await previewBuildbaseInventory();
+      const payload = await previewBuildbaseInventory(_req.user);
       res.json({ success: true, ...payload });
     } catch (err) {
       res.status(500).json({
@@ -125,8 +131,8 @@ router.post(
   requireSuperAdmin,
   async (req, res) => {
     try {
-      const summary = await applyBuildbasePreviewRows(req.body?.rows);
-      res.json({ success: true, summary });
+      const payload = await applyBuildbasePreviewRows(req.body?.rows, req.user);
+      res.json({ success: true, ...payload });
     } catch (err) {
       res.status(500).json({
         error: getErrorMessage(err)
@@ -140,12 +146,40 @@ router.post(
   requireSuperAdmin,
   async (_req, res) => {
     try {
-      const summary = await syncBuildbaseInventory();
-      res.json({ success: true, summary });
+      const payload = await syncBuildbaseInventory(_req.user);
+      res.json({ success: true, ...payload });
     } catch (err) {
       res.status(500).json({
         error: getErrorMessage(err)
       });
+    }
+  }
+);
+
+router.get(
+  '/inventory-sync/buildbase/activity',
+  requireAuth,
+  requireSuperAdmin,
+  async (_req, res) => {
+    try {
+      const payload = await getBuildbaseSyncActivity();
+      res.json({ success: true, ...payload });
+    } catch (err) {
+      res.status(500).json({ error: getErrorMessage(err) });
+    }
+  }
+);
+
+router.post(
+  '/inventory-sync/buildbase/rollback-last',
+  requireAuth,
+  requireSuperAdmin,
+  async (req, res) => {
+    try {
+      const payload = await rollbackLatestBuildbaseApply(req.user);
+      res.json({ success: true, ...payload });
+    } catch (err) {
+      res.status(500).json({ error: getErrorMessage(err) });
     }
   }
 );

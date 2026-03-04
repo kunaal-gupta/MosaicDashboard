@@ -22,6 +22,12 @@ type BuildbasePayload = {
   communityListings?: BuildbaseCommunity[];
 };
 
+type Actor = {
+  id?: string;
+  email?: string;
+  role?: string;
+};
+
 type NormalizedPreviewRow = {
   rowId: string;
   sourceStatus: string | null;
@@ -53,6 +59,14 @@ type NormalizedPreviewRow = {
     sold_date: string | null;
     mls_source: 'Buildbase API';
   };
+};
+
+type RowAction = {
+  propertyId: string;
+  operation: 'insert' | 'update';
+  previousProperty: Record<string, any> | null;
+  previousTransaction: Record<string, any> | null;
+  createdTransactionId: string;
 };
 
 const statusMap: Record<string, 'Active' | 'Pending' | 'Sold' | 'Expired'> = {
@@ -195,6 +209,21 @@ const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
   return (await response.json()) as BuildbasePayload;
 };
 
+const logBuildbaseEvent = async (
+  eventType: string,
+  eventStatus: 'Completed' | 'Failed',
+  actor: Actor,
+  details: Record<string, any>
+) => {
+  await pool.query(
+    `
+      INSERT INTO buildbase_sync_events (event_type, event_status, user_id, user_email, user_role, details)
+      VALUES ($1, $2, $3, $4, $5, $6)
+    `,
+    [eventType, eventStatus, actor?.id ?? null, actor?.email ?? null, actor?.role ?? null, details]
+  );
+};
+
 const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<NormalizedPreviewRow[]> => {
   const communityListings = Array.isArray(body?.communityListings) ? body.communityListings : [];
   const rows: NormalizedPreviewRow[] = [];
@@ -299,30 +328,65 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
   return rows;
 };
 
-export const previewBuildbaseInventory = async () => {
-  const rawPayload = await fetchBuildbasePayload();
-  const rows = await normalizeBuildbaseRows(rawPayload);
+export const previewBuildbaseInventory = async (actor?: Actor) => {
+  try {
+    const rawPayload = await fetchBuildbasePayload();
+    const rows = await normalizeBuildbaseRows(rawPayload);
 
-  const metrics = {
-    totalFetched: rows.length,
-    newProperties: rows.filter((row) => !row.wouldUpdate).length,
-    updates: rows.filter((row) => row.wouldUpdate).length,
-    byStatus: rows.reduce<Record<string, number>>((acc, row) => {
-      acc[row.transaction.status] = (acc[row.transaction.status] ?? 0) + 1;
-      return acc;
-    }, {})
-  };
+    const metrics = {
+      totalFetched: rows.length,
+      newProperties: rows.filter((row) => !row.wouldUpdate).length,
+      updates: rows.filter((row) => row.wouldUpdate).length,
+      byStatus: rows.reduce<Record<string, number>>((acc, row) => {
+        acc[row.transaction.status] = (acc[row.transaction.status] ?? 0) + 1;
+        return acc;
+      }, {})
+    };
 
-  return {
-    fetchedAt: new Date().toISOString(),
-    metrics,
-    rows
-  };
+    await logBuildbaseEvent('Preview', 'Completed', actor ?? {}, { metrics });
+
+    return {
+      fetchedAt: new Date().toISOString(),
+      metrics,
+      rows
+    };
+  } catch (error) {
+    await logBuildbaseEvent('Preview', 'Failed', actor ?? {}, {
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+    throw error;
+  }
+};
+
+const fetchPreviousSnapshot = async (client: any, community: string, blockLot: string) => {
+  const result = await client.query(
+    `
+      SELECT p.*,
+        (
+          SELECT row_to_json(t.*)
+          FROM (
+            SELECT transaction_id, property_id, status, dom, mls_number, mls_source, list_price, sold_price, sold_date, updated_on
+            FROM transactions
+            WHERE property_id = p.property_id
+            ORDER BY updated_on DESC
+            LIMIT 1
+          ) t
+        ) AS latest_transaction
+      FROM properties p
+      WHERE p.community = $1 AND p.block_lot = $2
+      LIMIT 1
+    `,
+    [community, blockLot]
+  );
+
+  return result.rows[0] ?? null;
 };
 
 const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   const propertyPayload = row.property;
   const transactionPayload = row.transaction;
+
+  const previous = await fetchPreviousSnapshot(client, propertyPayload.community, propertyPayload.block_lot);
 
   const upsertResult = await client.query(
     `
@@ -382,9 +446,9 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
 
   const propertyId = upsertResult.rows[0]?.property_id;
   const inserted = Boolean(upsertResult.rows[0]?.inserted);
-  if (!propertyId) return { inserted: false, updated: false, transactionInserted: false };
+  if (!propertyId) return { inserted: false, updated: false, transactionInserted: false, action: null };
 
-  await client.query(
+  const txResult = await client.query(
     `
       INSERT INTO transactions (
         property_id,
@@ -396,6 +460,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
         updated_on
       )
       VALUES ($1, $2, $3, $4, $5, $6, now())
+      RETURNING transaction_id
     `,
     [
       propertyId,
@@ -407,14 +472,23 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     ]
   );
 
+  const action: RowAction = {
+    propertyId,
+    operation: inserted ? 'insert' : 'update',
+    previousProperty: previous,
+    previousTransaction: previous?.latest_transaction ?? null,
+    createdTransactionId: txResult.rows[0]?.transaction_id
+  };
+
   return {
     inserted,
     updated: !inserted,
-    transactionInserted: true
+    transactionInserted: true,
+    action
   };
 };
 
-export const applyBuildbasePreviewRows = async (incomingRows: any[]) => {
+export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Actor) => {
   const rows = Array.isArray(incomingRows) ? incomingRows : [];
   const summary = {
     receivedRows: rows.length,
@@ -424,6 +498,8 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[]) => {
     transactionsInserted: 0,
     skippedRows: 0
   };
+
+  const actions: RowAction[] = [];
 
   const client = await pool.connect();
   try {
@@ -440,19 +516,236 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[]) => {
       if (result.inserted) summary.propertiesInserted += 1;
       if (result.updated) summary.propertiesUpdated += 1;
       if (result.transactionInserted) summary.transactionsInserted += 1;
+      if (result.action) actions.push(result.action);
     }
 
+    const batchResult = await client.query(
+      `
+        INSERT INTO buildbase_sync_batches (applied_by_user_id, applied_by_email, summary, row_actions)
+        VALUES ($1, $2, $3, $4)
+        RETURNING batch_id
+      `,
+      [actor?.id ?? null, actor?.email ?? null, summary, actions]
+    );
+
     await client.query('COMMIT');
-    return summary;
+
+    await logBuildbaseEvent('Apply', 'Completed', actor ?? {}, {
+      batchId: batchResult.rows[0]?.batch_id,
+      summary
+    });
+
+    return {
+      summary,
+      batchId: batchResult.rows[0]?.batch_id
+    };
   } catch (error) {
     await client.query('ROLLBACK');
+    await logBuildbaseEvent('Apply', 'Failed', actor ?? {}, {
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
     throw error;
   } finally {
     client.release();
   }
 };
 
-export const syncBuildbaseInventory = async () => {
-  const preview = await previewBuildbaseInventory();
-  return applyBuildbasePreviewRows(preview.rows);
+const restorePreviousProperty = async (client: any, propertyId: string, previousProperty: Record<string, any>) => {
+  await client.query(
+    `
+      UPDATE properties
+      SET
+        property_builder = $2,
+        year_built = $3,
+        property_class = $4,
+        building_type = $5,
+        property_style = $6,
+        model = $7,
+        block_lot = $8,
+        community = $9,
+        address = $10,
+        occupancy = $11,
+        condo_fees = $12,
+        c_dom = $13,
+        flooring = $14,
+        appliances_included = $15,
+        jr_high_school = $16,
+        sr_high_school = $17,
+        garage_type = $18,
+        beds = $19,
+        baths = $20,
+        size = $21,
+        floors = $22,
+        basement = $23,
+        basement_dev = $24,
+        separate_entrance = $25,
+        possession = $26,
+        landscaped = $27,
+        den_level = $28,
+        zero_lot_line = $29,
+        floor_plan_url = $30,
+        is_our_inventory = $31
+      WHERE property_id = $1
+    `,
+    [
+      propertyId,
+      previousProperty.property_builder,
+      previousProperty.year_built,
+      previousProperty.property_class,
+      previousProperty.building_type,
+      previousProperty.property_style,
+      previousProperty.model,
+      previousProperty.block_lot,
+      previousProperty.community,
+      previousProperty.address,
+      previousProperty.occupancy,
+      previousProperty.condo_fees,
+      previousProperty.c_dom,
+      previousProperty.flooring,
+      previousProperty.appliances_included,
+      previousProperty.jr_high_school,
+      previousProperty.sr_high_school,
+      previousProperty.garage_type,
+      previousProperty.beds,
+      previousProperty.baths,
+      previousProperty.size,
+      previousProperty.floors,
+      previousProperty.basement,
+      previousProperty.basement_dev,
+      previousProperty.separate_entrance,
+      previousProperty.possession,
+      previousProperty.landscaped,
+      previousProperty.den_level,
+      previousProperty.zero_lot_line,
+      previousProperty.floor_plan_url,
+      previousProperty.is_our_inventory
+    ]
+  );
+};
+
+const restorePreviousTransaction = async (client: any, previousTransaction: Record<string, any>) => {
+  await client.query(
+    `
+      INSERT INTO transactions (
+        property_id, status, dom, mls_number, mls_source, list_price, sold_price, sold_date, updated_on
+      )
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+    `,
+    [
+      previousTransaction.property_id,
+      previousTransaction.status,
+      previousTransaction.dom,
+      previousTransaction.mls_number,
+      previousTransaction.mls_source,
+      previousTransaction.list_price,
+      previousTransaction.sold_price,
+      previousTransaction.sold_date,
+      previousTransaction.updated_on
+    ]
+  );
+};
+
+export const rollbackLatestBuildbaseApply = async (actor?: Actor) => {
+  const client = await pool.connect();
+  try {
+    const latestBatch = await client.query(
+      `
+        SELECT *
+        FROM buildbase_sync_batches
+        WHERE rolled_back_at IS NULL
+        ORDER BY applied_at DESC
+        LIMIT 1
+      `
+    );
+
+    const batch = latestBatch.rows[0];
+    if (!batch) {
+      throw new Error('No BuildBase apply batch available to rollback.');
+    }
+
+    const actions: RowAction[] = Array.isArray(batch.row_actions) ? batch.row_actions : [];
+
+    await client.query('BEGIN');
+
+    for (const action of actions) {
+      if (action.createdTransactionId) {
+        await client.query('DELETE FROM transactions WHERE transaction_id = $1', [action.createdTransactionId]);
+      }
+    }
+
+    for (const action of [...actions].reverse()) {
+      if (action.operation === 'insert') {
+        await client.query('DELETE FROM properties WHERE property_id = $1', [action.propertyId]);
+        continue;
+      }
+
+      if (action.previousProperty) {
+        await restorePreviousProperty(client, action.propertyId, action.previousProperty);
+      }
+
+      if (action.previousTransaction) {
+        await restorePreviousTransaction(client, action.previousTransaction);
+      }
+    }
+
+    await client.query(
+      `
+        UPDATE buildbase_sync_batches
+        SET rolled_back_at = now(),
+            rolled_back_by_user_id = $2
+        WHERE batch_id = $1
+      `,
+      [batch.batch_id, actor?.id ?? null]
+    );
+
+    await client.query('COMMIT');
+
+    await logBuildbaseEvent('Rollback', 'Completed', actor ?? {}, {
+      batchId: batch.batch_id,
+      affectedRows: actions.length
+    });
+
+    return {
+      batchId: batch.batch_id,
+      affectedRows: actions.length
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    await logBuildbaseEvent('Rollback', 'Failed', actor ?? {}, {
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+export const getBuildbaseSyncActivity = async () => {
+  const eventsResult = await pool.query(
+    `
+      SELECT event_id, event_type, event_status, user_id, user_email, user_role, details, created_at
+      FROM buildbase_sync_events
+      ORDER BY created_at DESC
+      LIMIT 30
+    `
+  );
+
+  const batchesResult = await pool.query(
+    `
+      SELECT batch_id, applied_at, applied_by_user_id, applied_by_email, summary, rolled_back_at, rolled_back_by_user_id
+      FROM buildbase_sync_batches
+      ORDER BY applied_at DESC
+      LIMIT 10
+    `
+  );
+
+  return {
+    events: eventsResult.rows,
+    batches: batchesResult.rows
+  };
+};
+
+export const syncBuildbaseInventory = async (actor?: Actor) => {
+  const preview = await previewBuildbaseInventory(actor);
+  return applyBuildbasePreviewRows(preview.rows, actor);
 };

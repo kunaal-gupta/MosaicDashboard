@@ -87,3 +87,28 @@ export const applyBuildbaseInventorySync = (rows: Record<string, any>[]) => {
     return payload;
   });
 };
+
+export const fetchBuildbaseSyncActivity = () => {
+  return fetch(`${BASE}/inventory-sync/buildbase/activity`, {
+    headers: { ...getAuthHeaders() }
+  }).then(async r => {
+    const payload = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new Error(payload?.error || 'Failed to fetch BuildBase activity');
+    }
+    return payload;
+  });
+};
+
+export const rollbackLatestBuildbaseSync = () => {
+  return fetch(`${BASE}/inventory-sync/buildbase/rollback-last`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
+  }).then(async r => {
+    const payload = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new Error(payload?.error || 'Failed to rollback latest BuildBase sync');
+    }
+    return payload;
+  });
+};

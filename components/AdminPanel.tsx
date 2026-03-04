@@ -6,7 +6,7 @@ import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { applyBuildbaseInventorySync, bulkUploadPropertyTransactions, fetchTable, insertRow, previewBuildbaseInventorySync, updateRow as updateAdminRow, deleteRow as deleteAdminRow, triggerBuildbaseInventorySync } from './api/adminData';
+import { applyBuildbaseInventorySync, bulkUploadPropertyTransactions, fetchBuildbaseSyncActivity, fetchTable, insertRow, previewBuildbaseInventorySync, rollbackLatestBuildbaseSync, updateRow as updateAdminRow, deleteRow as deleteAdminRow, triggerBuildbaseInventorySync } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 
@@ -1724,18 +1724,41 @@ const DataManagerView = ({
 const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, type: 'success' | 'error') => void; onApplied: () => Promise<void>; }) => {
     const [loadingPreview, setLoadingPreview] = useState(false);
     const [applying, setApplying] = useState(false);
+    const [rollingBack, setRollingBack] = useState(false);
+    const [loadingActivity, setLoadingActivity] = useState(false);
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('All');
     const [showOnlyUpdates, setShowOnlyUpdates] = useState(false);
     const [preview, setPreview] = useState<any | null>(null);
     const [rows, setRows] = useState<any[]>([]);
+    const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
+    const [activity, setActivity] = useState<any>({ events: [], batches: [] });
+
+    const loadActivity = async () => {
+        try {
+            setLoadingActivity(true);
+            const payload = await fetchBuildbaseSyncActivity();
+            setActivity(payload);
+        } catch (error: any) {
+            showToast(error?.message || 'Failed to load BuildBase activity logs', 'error');
+        } finally {
+            setLoadingActivity(false);
+        }
+    };
+
+    useEffect(() => {
+        loadActivity();
+    }, []);
 
     const loadPreview = async () => {
         try {
             setLoadingPreview(true);
             const payload = await previewBuildbaseInventorySync();
             setPreview(payload);
-            setRows(payload?.rows ?? []);
+            const previewRows = payload?.rows ?? [];
+            setRows(previewRows);
+            setSelectedRowIds(previewRows.map((r: any) => r.rowId));
+            await loadActivity();
             showToast('Buildbase preview loaded.', 'success');
         } catch (error: any) {
             showToast(error?.message || 'Failed to load preview', 'error');
@@ -1756,28 +1779,53 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                 row?.property?.block_lot,
                 row?.property?.model,
                 row?.property?.building_type,
+                row?.property?.property_class,
+                row?.property?.garage_type,
                 row?.transaction?.status
             ].join(' ').toLowerCase();
             return haystack.includes(query);
         });
     }, [rows, search, statusFilter, showOnlyUpdates]);
 
-    const setRowField = (rowId: string, field: string, value: string) => {
+    const selectedRows = useMemo(() => {
+        const selectedSet = new Set(selectedRowIds);
+        return filteredRows.filter((row) => selectedSet.has(row.rowId));
+    }, [filteredRows, selectedRowIds]);
+
+    const setRowField = (rowId: string, section: 'property' | 'transaction', field: string, value: any) => {
         setRows((prev) => prev.map((row) => row.rowId !== rowId ? row : ({
             ...row,
-            property: {
-                ...row.property,
+            [section]: {
+                ...row[section],
                 [field]: value
             }
         })));
     };
 
+    const setRowBool = (rowId: string, section: 'property' | 'transaction', field: string, value: string) => {
+        setRowField(rowId, section, field, value === 'true');
+    };
+
+    const toggleRow = (rowId: string) => {
+        setSelectedRowIds((prev) => prev.includes(rowId) ? prev.filter((id) => id !== rowId) : [...prev, rowId]);
+    };
+
+    const toggleSelectAllFiltered = () => {
+        const filteredIds = filteredRows.map((r) => r.rowId);
+        const allSelected = filteredIds.every((id) => selectedRowIds.includes(id));
+        if (allSelected) {
+            setSelectedRowIds((prev) => prev.filter((id) => !filteredIds.includes(id)));
+        } else {
+            setSelectedRowIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+        }
+    };
+
     const applyToDb = async () => {
         try {
             setApplying(true);
-            const payload = await applyBuildbaseInventorySync(filteredRows);
-            showToast(`Saved ${payload?.summary?.processedRows ?? 0} preview rows to DB.`, 'success');
-            await onApplied();
+            const payload = await applyBuildbaseInventorySync(selectedRows);
+            showToast(`Saved ${payload?.summary?.processedRows ?? 0} selected rows to DB.`, 'success');
+            await Promise.all([onApplied(), loadActivity()]);
         } catch (error: any) {
             showToast(error?.message || 'Failed to save preview rows', 'error');
         } finally {
@@ -1785,74 +1833,138 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
         }
     };
 
+    const rollbackLastPush = async () => {
+        try {
+            setRollingBack(true);
+            const payload = await rollbackLatestBuildbaseSync();
+            showToast(`Rolled back BuildBase batch ${payload?.batchId ?? ''}.`, 'success');
+            await Promise.all([onApplied(), loadActivity()]);
+        } catch (error: any) {
+            showToast(error?.message || 'Failed to rollback latest push', 'error');
+        } finally {
+            setRollingBack(false);
+        }
+    };
+
     const metrics = preview?.metrics;
 
     return (
-        <div className="space-y-6">
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+        <div className="space-y-6 relative">
+            {(loadingPreview || applying || rollingBack) && (
+                <div className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl px-8 py-7 shadow-2xl text-center">
+                        <div className="mx-auto w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
+                        <p className="mt-4 font-bold text-slate-900 dark:text-white">{loadingPreview ? 'Fetching latest BuildBase inventory preview...' : applying ? 'Saving selected rows to database...' : 'Rolling back last BuildBase push...'}</p>
+                        <p className="text-sm mt-1 text-slate-600 dark:text-slate-300">Please wait, this may take a moment.</p>
+                    </div>
+                </div>
+            )}
+
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Buildbase API Sync Center</h3>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">Fetch preview, review matches/updates, edit fields, and then save selected records to DB.</p>
+                        <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Buildbase API Sync Center</h3>
+                        <p className="text-sm text-slate-700 dark:text-slate-300">Preview first, edit any field, select rows, then push to DB. Rollback is available for the latest push.</p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 flex-wrap">
                         <button onClick={loadPreview} disabled={loadingPreview} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold disabled:opacity-60">{loadingPreview ? 'Fetching Preview...' : 'Sync Buildbase Inventory'}</button>
-                        <button onClick={applyToDb} disabled={applying || filteredRows.length === 0} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold disabled:opacity-60">{applying ? 'Saving...' : 'Save to DB'}</button>
+                        <button onClick={applyToDb} disabled={applying || selectedRows.length === 0} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold disabled:opacity-60">{applying ? 'Saving...' : `Save Selected (${selectedRows.length})`}</button>
+                        <button onClick={rollbackLastPush} disabled={rollingBack} className="px-4 py-2 rounded-xl bg-amber-600 text-white text-sm font-bold disabled:opacity-60">{rollingBack ? 'Recalling...' : 'Recall Last Push'}</button>
                     </div>
                 </div>
             </div>
 
             {preview && (
                 <>
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><p className="text-xs text-slate-500">Last Preview</p><p className="text-sm font-bold">{new Date(preview.fetchedAt).toLocaleString()}</p></div>
-                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><p className="text-xs text-slate-500">Total Fetched</p><p className="text-2xl font-bold">{metrics?.totalFetched ?? 0}</p></div>
-                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><p className="text-xs text-slate-500">New Properties</p><p className="text-2xl font-bold text-emerald-600">{metrics?.newProperties ?? 0}</p></div>
-                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"><p className="text-xs text-slate-500">Will Update</p><p className="text-2xl font-bold text-amber-600">{metrics?.updates ?? 0}</p></div>
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">Last Preview</p><p className="text-sm font-bold text-slate-900 dark:text-white">{new Date(preview.fetchedAt).toLocaleString()}</p></div>
+                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">Total Fetched</p><p className="text-2xl font-bold text-slate-900 dark:text-white">{metrics?.totalFetched ?? 0}</p></div>
+                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">New Properties</p><p className="text-2xl font-bold text-emerald-600">{metrics?.newProperties ?? 0}</p></div>
+                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">Will Update</p><p className="text-2xl font-bold text-amber-600">{metrics?.updates ?? 0}</p></div>
+                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">Selected for Save</p><p className="text-2xl font-bold text-indigo-600">{selectedRows.length}</p></div>
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+                    <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-sm">
                         <div className="flex flex-wrap gap-2 items-center">
-                            <input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search community, address, block lot, model..." className="flex-1 min-w-[260px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
-                            <select value={statusFilter} onChange={(e)=>setStatusFilter(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                            <input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search by community, address, model, class..." className="flex-1 min-w-[260px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100" />
+                            <select value={statusFilter} onChange={(e)=>setStatusFilter(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100">
                                 <option>All</option>
                                 <option>Active</option><option>Pending</option><option>Sold</option><option>Expired</option>
                             </select>
-                            <label className="text-xs flex items-center gap-2"><input type="checkbox" checked={showOnlyUpdates} onChange={(e)=>setShowOnlyUpdates(e.target.checked)} />Show only matching existing records</label>
-                            <span className="text-xs text-slate-500">Showing {filteredRows.length} rows</span>
+                            <label className="text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2"><input type="checkbox" checked={showOnlyUpdates} onChange={(e)=>setShowOnlyUpdates(e.target.checked)} />Show only matching existing records</label>
+                            <button onClick={toggleSelectAllFiltered} className="text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Toggle Select Visible</button>
+                            <span className="text-xs text-slate-700 dark:text-slate-300">Showing {filteredRows.length} rows</span>
                         </div>
 
-                        <div className="overflow-auto max-h-[65vh] border border-slate-200 dark:border-slate-800 rounded-xl">
-                            <table className="min-w-[1400px] w-full text-xs">
-                                <thead className="bg-slate-50 dark:bg-slate-800 sticky top-0"><tr>
-                                    <th className="p-2 text-left">Match</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Type</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
-                                </tr></thead>
+                        <div className="overflow-auto max-h-[60vh] border border-slate-200 dark:border-slate-700 rounded-xl">
+                            <table className="min-w-[2200px] w-full text-xs text-slate-900 dark:text-slate-100">
+                                <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
+                                    <tr>
+                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">Possession</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
+                                    </tr>
+                                </thead>
                                 <tbody>
-                                    {filteredRows.map((row) => (
-                                        <tr key={row.rowId} className="border-t border-slate-100 dark:border-slate-800">
-                                            <td className="p-2">{row.wouldUpdate ? 'Update' : 'New'}</td>
-                                            <td className="p-2">{row.property.community}</td>
-                                            <td className="p-2"><input value={row.property.address ?? ''} onChange={(e)=>setRowField(row.rowId, 'address', e.target.value)} className="w-full px-2 py-1 border rounded"/></td>
-                                            <td className="p-2">{row.property.block_lot}</td>
-                                            <td className="p-2"><input value={row.property.model ?? ''} onChange={(e)=>setRowField(row.rowId, 'model', e.target.value)} className="w-full px-2 py-1 border rounded"/></td>
-                                            <td className="p-2">{row.property.building_type ?? '-'}</td>
-                                            <td className="p-2">{row.property.beds ?? '-'}</td>
-                                            <td className="p-2">{row.property.baths ?? '-'}</td>
-                                            <td className="p-2">{row.property.size ?? '-'}</td>
-                                            <td className="p-2">{row.transaction.status}</td>
-                                            <td className="p-2">{row.transaction.list_price ?? '-'}</td>
+                                    {filteredRows.map((row) => {
+                                        const isSelected = selectedRowIds.includes(row.rowId);
+                                        return (
+                                        <tr key={row.rowId} className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                                            <td className="p-2"><input type="checkbox" checked={isSelected} onChange={() => toggleRow(row.rowId)} /></td>
+                                            <td className="p-2 font-semibold">{row.wouldUpdate ? 'Update' : 'New'}</td>
+                                            <td className="p-2"><input value={row.property.community ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'community', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input value={row.property.address ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'address', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input value={row.property.block_lot ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'block_lot', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input value={row.property.model ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'model', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input value={row.property.property_class ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'property_class', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input value={row.property.building_type ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'building_type', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input value={row.property.garage_type ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'garage_type', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input type="number" value={row.property.beds ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'beds', e.target.value === '' ? null : Number(e.target.value))} className="w-24 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input type="number" step="0.5" value={row.property.baths ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'baths', e.target.value === '' ? null : Number(e.target.value))} className="w-24 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input type="number" value={row.property.size ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'size', e.target.value === '' ? null : Number(e.target.value))} className="w-24 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input value={row.property.possession ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'possession', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><select value={String(row.property.zero_lot_line ?? false)} onChange={(e)=>setRowBool(row.rowId, 'property', 'zero_lot_line', e.target.value)} className="w-28 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"><option value="true">true</option><option value="false">false</option></select></td>
+                                            <td className="p-2"><select value={row.transaction.status} onChange={(e)=>setRowField(row.rowId, 'transaction', 'status', e.target.value)} className="w-28 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"><option>Active</option><option>Pending</option><option>Sold</option><option>Expired</option></select></td>
+                                            <td className="p-2"><input type="number" value={row.transaction.list_price ?? ''} onChange={(e)=>setRowField(row.rowId, 'transaction', 'list_price', e.target.value === '' ? null : Number(e.target.value))} className="w-32 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
                                             <td className="p-2">{row.existingLastStatus ?? '-'}</td>
                                         </tr>
-                                    ))}
+                                    )})}
                                 </tbody>
                             </table>
                         </div>
                     </div>
                 </>
             )}
+
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-3">
+                    <h4 className="font-bold text-slate-900 dark:text-slate-100">Buildbase API Activity Timeline</h4>
+                    <button onClick={loadActivity} disabled={loadingActivity} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200">{loadingActivity ? 'Refreshing...' : 'Refresh Logs'}</button>
+                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-3 max-h-80 overflow-auto">
+                        <p className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">Events</p>
+                        {(activity?.events ?? []).map((event: any) => (
+                            <div key={event.event_id} className="border-l-2 border-indigo-500 pl-3 mb-3">
+                                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{event.event_type} · {event.event_status}</p>
+                                <p className="text-xs text-slate-600 dark:text-slate-300">{new Date(event.created_at).toLocaleString()} · {event.user_email || event.user_id || 'System'}</p>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-3 max-h-80 overflow-auto">
+                        <p className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">Apply / Rollback Batches</p>
+                        {(activity?.batches ?? []).map((batch: any) => (
+                            <div key={batch.batch_id} className="mb-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Batch {String(batch.batch_id).slice(0,8)} · {batch.rolled_back_at ? 'Rolled Back' : 'Active'}</p>
+                                <p className="text-xs text-slate-600 dark:text-slate-300">Applied {new Date(batch.applied_at).toLocaleString()} by {batch.applied_by_email || batch.applied_by_user_id || 'Unknown'}</p>
+                                <p className="text-xs text-slate-600 dark:text-slate-300">Processed: {batch?.summary?.processedRows ?? 0} · Inserted: {batch?.summary?.propertiesInserted ?? 0} · Updated: {batch?.summary?.propertiesUpdated ?? 0}</p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
         </div>
     );
 };
+
 
 const BrandingView = ({ localConfig, handleUpdateLocal, handleApplyPreset }: any) => (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 h-full">
