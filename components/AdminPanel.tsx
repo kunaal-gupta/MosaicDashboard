@@ -9,6 +9,7 @@ import { useTransactions } from './api/useTransactions';
 import { applyBuildbaseInventorySync, bulkUploadPropertyTransactions, fetchBuildbaseSyncActivity, fetchTable, insertRow, previewBuildbaseInventorySync, rollbackLatestBuildbaseSync, updateRow as updateAdminRow, deleteRow as deleteAdminRow, triggerBuildbaseInventorySync } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
+import { AgentInviteManager } from './admin/AgentInviteManager';
 
 interface AdminPanelProps {
   user: User;
@@ -2592,23 +2593,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
       setTimeout(() => setToast(null), 3000);
     };
 
-    if (isAgent) {
-        return (
-            <div className="fixed inset-0 z-[9999] bg-slate-950 flex flex-col items-center justify-center font-sans text-slate-200">
-                <div className="bg-slate-900 p-8 rounded-2xl border border-slate-800 text-center shadow-2xl max-w-sm">
-                    <div className="w-16 h-16 bg-red-900/30 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-                    </div>
-                    <h2 className="text-xl font-bold text-white mb-2">Access Denied</h2>
-                    <p className="text-slate-400 text-sm mb-6">You do not have permission to access the administration panel.</p>
-                    <button onClick={onExit} className="px-6 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-sm font-bold transition-all">Close</button>
-                </div>
-            </div>
-        );
-    }
-
     // Default tab logic
-    const defaultTab = isClient ? 'PROFILE' : 'DASHBOARD';
+    const defaultTab = isClient ? 'PROFILE' : isAgent ? 'ACCESS' : 'DASHBOARD';
     const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
 
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
@@ -3348,22 +3334,28 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     <nav className="space-y-1">
                         {isSuperAdmin && <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />}
 
-                        {isSuperAdmin && (
+                        {(isSuperAdmin || isAgent) && (
                             <>
+                                {isSuperAdmin && (
+                                  <>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Design & Content</div>
                                 <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
                                 <SidebarItem tab="PROFILE" label="Agent Profile (Site)" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
                                 <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
-                                <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
                                 <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
+                                  </>
+                                )}
+
+                                <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Client Access</div>
+                                <SidebarItem tab="ACCESS" label={isAgent ? 'My Client Invites' : 'Users & Roles'} activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
                             </>
                         )}
 
-                        {(isClient || isSuperAdmin) && (
+                        {(isClient || isSuperAdmin || isAgent) && (
                             <>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Personal</div>
                                 {/* Clients only see Profile Tab (which is the Site Agent Profile for them) */}
@@ -3489,11 +3481,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
 
                     {/* Restricted Tabs */}
-                    {activeTab === 'ACCESS' && isSuperAdmin && (
+                    {activeTab === 'ACCESS' && (isSuperAdmin || isAgent) && (
                       dataLoading ? (
                         <div className="text-slate-400">Loading users…</div>
                       ) : (
-                        selectedAccessUser ? (
+                        isAgent ? (
+                          <AgentInviteManager user={currentUser} />
+                        ) : selectedAccessUser ? (
                           <UserInsightsView
                             user={selectedAccessUser}
                             onBack={() => setSelectedAccessUser(null)}
