@@ -2085,14 +2085,6 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
             .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
     }, [activity]);
 
-    const activityTotals = useMemo(() => {
-        return {
-            sync: activityFeed.filter((item) => item.actionType === 'sync').length,
-            saved: activityFeed.filter((item) => item.actionType === 'saved').length,
-            rolledBack: activityFeed.filter((item) => item.actionType === 'rolledback').length,
-            cancelled: activityFeed.filter((item) => item.actionType === 'cancelled').length
-        };
-    }, [activityFeed]);
 
     return (
         <div className="space-y-6 relative">
@@ -2188,19 +2180,13 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                     <h4 className="font-bold text-slate-900 dark:text-slate-100">Buildbase API Activity Timeline</h4>
                     <button onClick={loadActivity} disabled={loadingActivity} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200">{loadingActivity ? 'Refreshing...' : 'Refresh Logs'}</button>
                 </div>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 bg-slate-50/60 dark:bg-slate-800/40">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
-                        <div className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 px-3 py-2"><p className="text-[11px] text-slate-500">Sync DB</p><p className="text-lg font-bold text-indigo-600">{activityTotals.sync}</p></div>
-                        <div className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 px-3 py-2"><p className="text-[11px] text-slate-500">Saved DB</p><p className="text-lg font-bold text-emerald-600">{activityTotals.saved}</p></div>
-                        <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-white dark:bg-slate-900 px-3 py-2"><p className="text-[11px] text-slate-500">Rolled Back</p><p className="text-lg font-bold text-amber-600">{activityTotals.rolledBack}</p></div>
-                        <div className="rounded-lg border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900 px-3 py-2"><p className="text-[11px] text-slate-500">Cancelled</p><p className="text-lg font-bold text-rose-600">{activityTotals.cancelled}</p></div>
-                    </div>
-
-                    <div className="max-h-[28rem] overflow-auto pr-1 space-y-2">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 bg-slate-50/60 dark:bg-slate-800/40 max-w-3xl">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">Simple unified log of Sync DB, Saved DB, Rolled Back and Cancelled actions.</p>
+                    <div className="max-h-72 overflow-auto pr-1 space-y-2">
                         {activityFeed.length === 0 && (
                             <p className="text-sm text-slate-600 dark:text-slate-300">No Buildbase API activity yet.</p>
                         )}
-                        {activityFeed.map((item) => {
+                        {activityFeed.slice(0, 15).map((item) => {
                             const badgeClass = item.actionType === 'saved'
                                 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200'
                                 : item.actionType === 'sync'
@@ -2212,21 +2198,13 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                                             : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
 
                             return (
-                                <div key={item.id} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className={`inline-flex px-2 py-1 rounded-md text-[11px] font-semibold ${badgeClass}`}>{item.actionLabel}</span>
-                                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.userName}</p>
-                                            <p className="text-xs text-slate-500 dark:text-slate-400">{item.userRole}{item.userTitle ? ` · ${item.userTitle}` : ''}</p>
-                                        </div>
-                                        <p className="text-xs text-slate-500 dark:text-slate-400">{new Date(item.at).toLocaleString()}</p>
+                                <div key={item.id} className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5">
+                                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                                        <span className={`inline-flex px-2 py-0.5 rounded-md font-semibold ${badgeClass}`}>{item.actionLabel}</span>
+                                        <span className="font-semibold text-slate-900 dark:text-slate-100">{item.userName}</span>
+                                        <span className="text-slate-500 dark:text-slate-400">{item.userRole}{item.userTitle ? ` · ${item.userTitle}` : ''}</span>
+                                        <span className="text-slate-500 dark:text-slate-400 ml-auto">{new Date(item.at).toLocaleString()}</span>
                                     </div>
-                                    {(item.meta?.processedRows || item.meta?.propertiesInserted || item.meta?.propertiesUpdated || item.meta?.batchId) && (
-                                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                                            {item.meta?.batchId ? `Batch ${String(item.meta.batchId).slice(0, 8)} · ` : ''}
-                                            Processed: {item.meta?.processedRows ?? 0} · Inserted: {item.meta?.propertiesInserted ?? 0} · Updated: {item.meta?.propertiesUpdated ?? 0}
-                                        </p>
-                                    )}
                                 </div>
                             );
                         })}
