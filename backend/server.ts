@@ -14,6 +14,7 @@ import transactionsRoutes from './routes/transactionsRoutes.js';
 import adminDataRoutes from './routes/adminDataRoutes.js';
 import reportDownloadRoutes from './routes/reportDownloadRoutes.js';
 import favoritesRoutes from './routes/favoritesRoutes.js';
+import clientInvitesRoutes from './routes/clientInvitesRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
 
 const startServer = async () => {
@@ -60,6 +61,7 @@ const startServer = async () => {
     app.use('/api/admin-data', adminDataRoutes);
     app.use('/api/report-downloads', reportDownloadRoutes);
     app.use('/api/favorites', favoritesRoutes);
+    app.use('/api/client-invites', clientInvitesRoutes);
 
 
     const PORT = Number(process.env.PORT || 3001);
