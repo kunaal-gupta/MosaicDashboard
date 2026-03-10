@@ -13,6 +13,7 @@ import { LandingPage } from './components/LandingPage';
 import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
+import { InviteAcceptancePage } from './components/InviteAcceptancePage';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { useFavorites } from './components/api/useFavorites';
 import { FavoritesView } from './components/FavoritesView';
@@ -45,6 +46,7 @@ const Dashboard: React.FC = () => {
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
+  const inviteToken = useMemo(() => new URLSearchParams(window.location.search).get('invite'), []);
   console.log('Inventory Data:', inventoryData);
   // console.log('Analytics Data:', analyticsData);
   // console.log('Communities with Inventory:', communitiesWithInventory);
@@ -200,12 +202,36 @@ const Dashboard: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+    const scopedCommunities = useMemo(() => {
+      if (!currentUser?.accessScope?.permissions) {
+        return {
+          inventory: communitiesWithInventory,
+          analytics: communitiesWithAnalytics,
+        };
+      }
+
+      const perms = currentUser.accessScope.permissions;
+      const inventory = perms.inventoryAccess
+        ? communitiesWithInventory.filter((community) =>
+            perms.inventoryCommunities.length === 0 || perms.inventoryCommunities.includes(community.name)
+          )
+        : [];
+
+      const analytics = perms.analyticsAccess
+        ? communitiesWithAnalytics.filter((community) =>
+            perms.analyticsCommunities.length === 0 || perms.analyticsCommunities.includes(community.name)
+          )
+        : [];
+
+      return { inventory, analytics };
+    }, [currentUser, communitiesWithInventory, communitiesWithAnalytics]);
+
     const filteredCommunities = useMemo(() => {
       let result = dashboardType === 'INVENTORY'
-        ? communitiesWithInventory
+        ? scopedCommunities.inventory
             .filter(c => c.inventoryCount > 0)
             .map(c => ({ ...c, count: c.inventoryCount }))
-        : communitiesWithAnalytics
+        : scopedCommunities.analytics
             .map(c => ({ ...c, count: c.soldCount, total: c.totalCount }))
 
         .filter(c => c.count > 0);
@@ -222,7 +248,7 @@ const Dashboard: React.FC = () => {
 
       return result;
     }, [
-      communitiesWithInventory,
+      scopedCommunities,
       filterType,
       sortBy,
       dashboardType,
@@ -248,13 +274,26 @@ const Dashboard: React.FC = () => {
 
     const dashboardCommunities = useMemo<(Community & { count: number; total?: number })[]>(() => (
       dashboardType === 'INVENTORY'
-        ? communitiesWithInventory
+        ? scopedCommunities.inventory
             .filter((community) => community.inventoryCount > 0)
             .map((community) => ({ ...community, count: community.inventoryCount }))
-        : communitiesWithAnalytics
+        : scopedCommunities.analytics
             .filter((community) => community.soldCount > 0)
             .map((community) => ({ ...community, count: community.soldCount, total: community.totalCount }))
-    ), [dashboardType, communitiesWithInventory, communitiesWithAnalytics]);
+    ), [dashboardType, scopedCommunities]);
+
+  useEffect(() => {
+    if (!currentUser?.accessScope?.permissions) return;
+    const permissions = currentUser.accessScope.permissions;
+
+    if (dashboardType === 'INVENTORY' && !permissions.inventoryAccess && permissions.analyticsAccess) {
+      setDashboardType('ANALYTICS');
+    }
+
+    if (dashboardType === 'ANALYTICS' && !permissions.analyticsAccess && permissions.inventoryAccess) {
+      setDashboardType('INVENTORY');
+    }
+  }, [currentUser, dashboardType]);
 
     const selectedClusterCommunityNames = useMemo(() => {
       if (!selectedClusterName) return new Set<string>();
@@ -458,6 +497,10 @@ const Dashboard: React.FC = () => {
         </div>
       );
     }
+
+  if (inviteToken) {
+    return <InviteAcceptancePage token={inviteToken} onDone={() => window.location.assign('/')} />;
+  }
 
   if (!currentUser) return wrapInDesktopScale(<div className={isDarkMode ? 'dark' : ''}>
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col">
