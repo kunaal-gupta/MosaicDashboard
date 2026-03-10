@@ -30,6 +30,41 @@ const normalizePermissions = (input: any) => {
 
 const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
+const getAppBaseUrl = (req: any): string => {
+  if (process.env.APP_URL) {
+    return process.env.APP_URL.replace(/\/$/, '');
+  }
+
+  const originHeader = String(req.headers.origin || '').trim();
+  if (originHeader) {
+    return originHeader.replace(/\/$/, '');
+  }
+
+  const refererHeader = String(req.headers.referer || '').trim();
+  if (refererHeader) {
+    try {
+      const parsed = new URL(refererHeader);
+      return parsed.origin.replace(/\/$/, '');
+    } catch {
+      // ignore invalid header and continue fallback chain
+    }
+  }
+
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+  if (forwardedProto && forwardedHost) {
+    return `${forwardedProto}://${forwardedHost}`.replace(/\/$/, '');
+  }
+
+  const host = String(req.headers.host || '').trim();
+  if (host) {
+    const protocol = req.protocol || 'https';
+    return `${protocol}://${host}`.replace(/\/$/, '');
+  }
+
+  return 'https://radarre.tech';
+};
+
 router.get('/', async (req, res) => {
   try {
     const agentId = String(req.query.agentId || '').trim();
@@ -126,7 +161,7 @@ router.post('/', async (req, res) => {
       [agentId, email, tokenHash, clientName, JSON.stringify(permissions), expiresAt]
     );
 
-    const appUrl = process.env.APP_URL || 'http://localhost:5173';
+    const appUrl = getAppBaseUrl(req);
     const inviteLink = `${appUrl}/?invite=${token}`;
 
     await sendClientInviteEmail({
