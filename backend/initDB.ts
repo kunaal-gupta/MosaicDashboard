@@ -165,6 +165,17 @@ const initDb = async () => {
     `);
 
     await client.query(`
+      ALTER TABLE public.client_invites
+      ADD COLUMN IF NOT EXISTS invite_access_role TEXT NOT NULL DEFAULT 'Builder/Client' CHECK (invite_access_role IN ('Agent', 'Builder/Client'));
+
+      ALTER TABLE public.client_invites
+      ADD COLUMN IF NOT EXISTS inviter_full_name TEXT;
+
+      ALTER TABLE public.client_invites
+      ADD COLUMN IF NOT EXISTS inviter_email TEXT;
+    `);
+
+    await client.query(`
       CREATE INDEX IF NOT EXISTS idx_client_invites_agent
       ON public.client_invites(agent_id, created_at DESC);
 

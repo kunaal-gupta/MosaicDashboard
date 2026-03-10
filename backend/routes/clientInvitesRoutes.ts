@@ -2,6 +2,7 @@ import { Router } from 'express';
 import crypto from 'crypto';
 import { pool } from '../db.js';
 import { sendClientInviteEmail } from '../services/emailService.js';
+import { upload } from '../middleware/upload.js';
 
 const router = Router();
 
@@ -78,6 +79,9 @@ router.get('/', async (req, res) => {
         ci.invite_id,
         ci.invite_email,
         ci.client_name,
+        ci.invite_access_role,
+        ci.inviter_full_name,
+        ci.inviter_email,
         ci.status,
         ci.permissions,
         ci.expires_at,
@@ -98,6 +102,9 @@ router.get('/', async (req, res) => {
       inviteId: row.invite_id,
       email: row.invite_email,
       clientName: row.client_name,
+      inviteAccessRole: row.invite_access_role,
+      inviterFullName: row.inviter_full_name,
+      inviterEmail: row.inviter_email,
       status: row.status,
       permissions: row.permissions,
       expiresAt: row.expires_at,
@@ -117,6 +124,9 @@ router.post('/', async (req, res) => {
     const agentId = String(req.body.agentId || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
     const clientName = String(req.body.clientName || '').trim() || null;
+    const inviteAccessRole = String(req.body.inviteAccessRole || 'Builder/Client').trim();
+    const inviterFullName = String(req.body.inviterFullName || '').trim() || null;
+    const inviterEmail = String(req.body.inviterEmail || '').trim() || null;
 
     if (!agentId || !email) {
       return res.status(400).json({ message: 'agentId and email are required' });
@@ -129,6 +139,10 @@ router.post('/', async (req, res) => {
 
     if (!agentResult.rowCount) {
       return res.status(404).json({ message: 'Agent not found' });
+    }
+
+    if (!['Agent', 'Builder/Client'].includes(inviteAccessRole)) {
+      return res.status(400).json({ message: 'Invalid access role selected' });
     }
 
     const permissions = normalizePermissions(req.body.permissions);
@@ -152,13 +166,16 @@ router.post('/', async (req, res) => {
         invite_email,
         invite_token_hash,
         client_name,
+        invite_access_role,
+        inviter_full_name,
+        inviter_email,
         permissions,
         expires_at
       )
-      VALUES ($1, $2, $3, $4, $5::jsonb, $6)
-      RETURNING invite_id, invite_email, client_name, status, permissions, expires_at, created_at
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
+      RETURNING invite_id, invite_email, client_name, invite_access_role, inviter_full_name, inviter_email, status, permissions, expires_at, created_at
       `,
-      [agentId, email, tokenHash, clientName, JSON.stringify(permissions), expiresAt]
+      [agentId, email, tokenHash, clientName, inviteAccessRole, inviterFullName, inviterEmail, JSON.stringify(permissions), expiresAt]
     );
 
     const appUrl = getAppBaseUrl(req);
@@ -168,6 +185,9 @@ router.post('/', async (req, res) => {
       to: email,
       inviteLink,
       clientName,
+      inviteAccessRole,
+      inviterFullName,
+      inviterEmail,
       agentName: agentResult.rows[0].full_name,
       expiresAt,
       permissions,
@@ -178,6 +198,9 @@ router.post('/', async (req, res) => {
         inviteId: inserted.rows[0].invite_id,
         email: inserted.rows[0].invite_email,
         clientName: inserted.rows[0].client_name,
+        inviteAccessRole: inserted.rows[0].invite_access_role,
+        inviterFullName: inserted.rows[0].inviter_full_name,
+        inviterEmail: inserted.rows[0].inviter_email,
         status: inserted.rows[0].status,
         permissions: inserted.rows[0].permissions,
         expiresAt: inserted.rows[0].expires_at,
@@ -205,6 +228,9 @@ router.get('/validate/:token', async (req, res) => {
         ci.invite_id,
         ci.invite_email,
         ci.client_name,
+        ci.invite_access_role,
+        ci.inviter_full_name,
+        ci.inviter_email,
         ci.permissions,
         ci.status,
         ci.expires_at,
@@ -240,6 +266,9 @@ router.get('/validate/:token', async (req, res) => {
       inviteId: invite.invite_id,
       email: invite.invite_email,
       clientName: invite.client_name,
+      inviteAccessRole: invite.invite_access_role,
+      inviterFullName: invite.inviter_full_name,
+      inviterEmail: invite.inviter_email,
       permissions: invite.permissions,
       expiresAt: invite.expires_at,
       agentId: invite.agent_id,
@@ -252,16 +281,24 @@ router.get('/validate/:token', async (req, res) => {
   }
 });
 
-router.post('/accept/:token', async (req, res) => {
+router.post('/accept/:token', upload.single('profilePhoto'), async (req, res) => {
   const client = await pool.connect();
   try {
     const token = String(req.params.token || '').trim();
     const fullName = String(req.body.fullName || '').trim();
-    const phone = String(req.body.phone || '').trim() || null;
+    const phone = String(req.body.phone || '').trim();
+    const location = String(req.body.location || '').trim();
+    const professionalRole = String(req.body.professionalRole || '').trim();
     const company = String(req.body.company || '').trim() || null;
+    const profilePhotoFile = req.file as Express.Multer.File | undefined;
+    const profilePhotoUrl = profilePhotoFile ? `/uploads/users/${profilePhotoFile.filename}` : null;
 
-    if (!token || !fullName) {
-      return res.status(400).json({ message: 'Token and fullName are required' });
+    if (!token || !fullName || !phone || !location || !professionalRole || !profilePhotoUrl) {
+      return res.status(400).json({ message: 'fullName, phone, location, professionalRole, and profilePhoto are required' });
+    }
+
+    if (!['Agent', 'Broker', 'Builder / Developer'].includes(professionalRole)) {
+      return res.status(400).json({ message: 'Invalid professional role selected' });
     }
 
     const tokenHash = hashToken(token);
@@ -316,12 +353,15 @@ router.post('/accept/:token', async (req, res) => {
           full_name = COALESCE(NULLIF($1, ''), full_name),
           phone_number = COALESCE($2, phone_number),
           company = COALESCE($3, company),
-          access_role = 'Builder/Client',
+          access_role = $5,
+          professional_role = $6,
+          location = $7,
+          profile_photo = $8,
           status = 'Active',
           updated_at = now()
         WHERE userid = $4
         `,
-        [fullName, phone, company, targetUserId]
+        [fullName, phone, company, targetUserId, invite.invite_access_role, professionalRole, location, profilePhotoUrl]
       );
     } else {
       const nextIdResult = await client.query(
@@ -346,35 +386,40 @@ router.post('/accept/:token', async (req, res) => {
           phone_number,
           company,
           access_role,
+          professional_role,
           status,
+          location,
+          profile_photo,
           license_number
         )
-        VALUES ($1, $2, $3, $4, $5, 'Builder/Client', 'Active', 'N/A')
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 'Active', $8, $9, 'N/A')
         `,
-        [targetUserId, invite.invite_email, fullName, phone, company]
+        [targetUserId, invite.invite_email, fullName, phone, company, invite.invite_access_role, professionalRole, location, profilePhotoUrl]
       );
     }
 
-    await client.query(
-      `
-      INSERT INTO public.agent_client_access (
-        agent_id,
-        client_id,
-        permissions,
-        source_invite_id,
-        status
-      )
-      VALUES ($1, $2, $3::jsonb, $4, 'ACTIVE')
-      ON CONFLICT (agent_id, client_id)
-      DO UPDATE
-      SET
-        permissions = EXCLUDED.permissions,
-        source_invite_id = EXCLUDED.source_invite_id,
-        status = 'ACTIVE',
-        updated_at = now()
-      `,
-      [invite.agent_id, targetUserId, JSON.stringify(invite.permissions), invite.invite_id]
-    );
+    if (invite.invite_access_role === 'Builder/Client') {
+      await client.query(
+        `
+        INSERT INTO public.agent_client_access (
+          agent_id,
+          client_id,
+          permissions,
+          source_invite_id,
+          status
+        )
+        VALUES ($1, $2, $3::jsonb, $4, 'ACTIVE')
+        ON CONFLICT (agent_id, client_id)
+        DO UPDATE
+        SET
+          permissions = EXCLUDED.permissions,
+          source_invite_id = EXCLUDED.source_invite_id,
+          status = 'ACTIVE',
+          updated_at = now()
+        `,
+        [invite.agent_id, targetUserId, JSON.stringify(invite.permissions), invite.invite_id]
+      );
+    }
 
     await client.query(
       `

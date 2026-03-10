@@ -134,6 +134,9 @@ export async function sendClientInviteEmail({
   to,
   inviteLink,
   clientName,
+  inviteAccessRole,
+  inviterFullName,
+  inviterEmail,
   agentName,
   expiresAt,
   permissions,
@@ -141,6 +144,9 @@ export async function sendClientInviteEmail({
   to: string;
   inviteLink: string;
   clientName?: string | null;
+  inviteAccessRole: 'Agent' | 'Builder/Client';
+  inviterFullName?: string | null;
+  inviterEmail?: string | null;
   agentName: string;
   expiresAt: Date;
   permissions: {
@@ -177,6 +183,16 @@ export async function sendClientInviteEmail({
               <p style="color:#334155; font-size:14px; line-height:1.6;">
                 <strong>${agentName}</strong> invited you to join Radar. Click the secure link below to complete your profile and access your portal.
               </p>
+
+              <p style="color:#334155; font-size:13px; margin:8px 0 0;">
+                <strong>Access role:</strong> ${inviteAccessRole}
+              </p>
+
+              ${inviterFullName || inviterEmail ? `
+                <p style="color:#334155; font-size:13px; margin:6px 0 0;">
+                  <strong>Inviter details:</strong> ${inviterFullName || '—'}${inviterEmail ? ` (${inviterEmail})` : ''}
+                </p>
+              ` : ''}
 
               <div style="margin:18px 0; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; font-size:13px; color:#334155;">
                 <p style="margin:0 0 8px;"><strong>Inventory access:</strong> ${inventoryScope}</p>

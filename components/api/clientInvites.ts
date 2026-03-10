@@ -9,6 +9,9 @@ export type ClientInvite = {
   inviteId: string;
   email: string;
   clientName: string | null;
+  inviteAccessRole: 'Agent' | 'Builder/Client';
+  inviterFullName?: string | null;
+  inviterEmail?: string | null;
   status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
   permissions: InvitePermissions;
   expiresAt: string;
@@ -31,6 +34,9 @@ export const createClientInvite = async (payload: {
   agentId: string;
   email: string;
   clientName?: string;
+  inviteAccessRole: 'Agent' | 'Builder/Client';
+  inviterFullName?: string;
+  inviterEmail?: string;
   expiresInDays?: number;
   permissions: InvitePermissions;
 }): Promise<{ invite: ClientInvite; inviteLink: string }> => {
@@ -57,11 +63,28 @@ export const validateInvite = async (token: string) => {
   return data;
 };
 
-export const acceptInvite = async (token: string, payload: { fullName: string; phone?: string; company?: string; }) => {
+export const acceptInvite = async (
+  token: string,
+  payload: {
+    fullName: string;
+    phone: string;
+    location: string;
+    professionalRole: 'Agent' | 'Broker' | 'Builder / Developer';
+    company?: string;
+    profilePhoto: File;
+  }
+) => {
+  const formData = new FormData();
+  formData.append('fullName', payload.fullName);
+  formData.append('phone', payload.phone);
+  formData.append('location', payload.location);
+  formData.append('professionalRole', payload.professionalRole);
+  if (payload.company) formData.append('company', payload.company);
+  formData.append('profilePhoto', payload.profilePhoto);
+
   const response = await fetch(`api/client-invites/accept/${encodeURIComponent(token)}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: formData,
   });
 
   const data = await response.json();
