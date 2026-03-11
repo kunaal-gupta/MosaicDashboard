@@ -242,6 +242,80 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
     </div>
 
     {/* Section 2: Permissions Cards */}
+      {/* Section 2: Module Permissions */}
+<div className="space-y-6">
+  <div className="flex items-center gap-2 mb-1">
+    <div className="h-1 w-4 rounded-full bg-emerald-500" />
+    <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+      Module Permissions
+    </h5>
+  </div>
+
+  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    {/* Inventory Card */}
+    <div className={`p-5 rounded-[1.5rem] border transition-all duration-300 ${permissions.inventoryAccess ? 'border-slate-900 dark:border-slate-300 bg-slate-50/50 dark:bg-slate-800/40 shadow-sm' : 'border-slate-200 dark:border-slate-800 opacity-60'}`}>
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <h6 className="text-sm font-bold text-slate-900 dark:text-white">Inventory</h6>
+          <p className="text-[10px] text-slate-500 font-medium tracking-tight">Manage stocks and listings</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPermissions((prev) => ({
+            ...prev,
+            inventoryAccess: !prev.inventoryAccess,
+            inventoryCommunities: !prev.inventoryAccess ? prev.inventoryCommunities : []
+          }))}
+          className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors focus:outline-none ${permissions.inventoryAccess ? 'bg-slate-900 dark:bg-white' : 'bg-slate-200 dark:bg-slate-700'}`}
+        >
+          <span className={`inline-block h-3 w-3 transform rounded-full bg-white dark:bg-slate-900 transition-transform ${permissions.inventoryAccess ? 'translate-x-6' : 'translate-x-1'}`} />
+        </button>
+      </div>
+
+      <div className={`transition-all duration-300 ${permissions.inventoryAccess ? 'opacity-100' : 'opacity-40 grayscale pointer-events-none'}`}>
+        <CommunityPicker
+          enabled={permissions.inventoryAccess}
+          title="Inventory Scope"
+          selected={permissions.inventoryCommunities}
+          onToggleAll={() => toggleAllCommunities('inventoryCommunities')}
+          onToggleOne={(community) => toggleCommunity('inventoryCommunities', community)}
+        />
+      </div>
+    </div>
+
+    {/* Analytics Card */}
+    <div className={`p-5 rounded-[1.5rem] border transition-all duration-300 ${permissions.analyticsAccess ? 'border-slate-900 dark:border-slate-300 bg-slate-50/50 dark:bg-slate-800/40 shadow-sm' : 'border-slate-200 dark:border-slate-800 opacity-60'}`}>
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <h6 className="text-sm font-bold text-slate-900 dark:text-white">Analytics</h6>
+          <p className="text-[10px] text-slate-500 font-medium tracking-tight">View performance insights</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setPermissions((prev) => ({
+            ...prev,
+            analyticsAccess: !prev.analyticsAccess,
+            analyticsCommunities: !prev.analyticsAccess ? prev.analyticsCommunities : []
+          }))}
+          className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors focus:outline-none ${permissions.analyticsAccess ? 'bg-slate-900 dark:bg-white' : 'bg-slate-200 dark:bg-slate-700'}`}
+        >
+          <span className={`inline-block h-3 w-3 transform rounded-full bg-white dark:bg-slate-900 transition-transform ${permissions.analyticsAccess ? 'translate-x-6' : 'translate-x-1'}`} />
+        </button>
+      </div>
+
+      <div className={`transition-all duration-300 ${permissions.analyticsAccess ? 'opacity-100' : 'opacity-40 grayscale pointer-events-none'}`}>
+        <CommunityPicker
+          enabled={permissions.analyticsAccess}
+          title="Analytics Scope"
+          selected={permissions.analyticsCommunities}
+          onToggleAll={() => toggleAllCommunities('analyticsCommunities')}
+          onToggleOne={(community) => toggleCommunity('analyticsCommunities', community)}
+        />
+      </div>
+    </div>
+  </div>
+</div>
+
     {/* ... (Keep your existing Permissions Logic here) ... */}
 
     {/* Footer Section */}
