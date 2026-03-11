@@ -129,3 +129,88 @@ export async function sendOTPEmail(to: string, otp: string) {
     },
   });
 }
+
+export async function sendClientInviteEmail({
+  to,
+  inviteLink,
+  clientName,
+  inviteAccessRole,
+  inviterFullName,
+  inviterEmail,
+  agentName,
+  permissions,
+}: {
+  to: string;
+  inviteLink: string;
+  clientName?: string | null;
+  inviteAccessRole: 'Agent' | 'Builder/Client';
+  inviterFullName?: string | null;
+  inviterEmail?: string | null;
+  agentName: string;
+  permissions: {
+    inventoryAccess: boolean;
+    analyticsAccess: boolean;
+    inventoryCommunities: string[];
+    analyticsCommunities: string[];
+  };
+}) {
+  const client = getGraphClient();
+
+  const inventoryScope = permissions.inventoryAccess
+    ? permissions.inventoryCommunities.length
+      ? permissions.inventoryCommunities.join(', ')
+      : 'All communities'
+    : 'Not included';
+
+  const analyticsScope = permissions.analyticsAccess
+    ? permissions.analyticsCommunities.length
+      ? permissions.analyticsCommunities.join(', ')
+      : 'All communities'
+    : 'Not included';
+
+  await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
+    message: {
+      subject: 'You have been invited to Radar',
+      body: {
+        contentType: 'HTML',
+        content: `
+          <div style="font-family: 'Segoe UI', sans-serif; background:#f8fafc; padding:32px;">
+            <div style="max-width:560px; margin:0 auto; background:white; border:1px solid #e2e8f0; border-radius:14px; padding:28px;">
+              <p style="margin:0 0 8px; color:#64748b; font-size:12px; letter-spacing:0.08em; text-transform:uppercase;">Radar Client Invite</p>
+              <h2 style="margin:0 0 16px; color:#0f172a;">${clientName || 'Hello'}, you're invited</h2>
+              <p style="color:#334155; font-size:14px; line-height:1.6;">
+                <strong>${agentName}</strong> invited you to join Radar. Click the secure link below to complete your profile and access your portal.
+              </p>
+
+              <p style="color:#334155; font-size:13px; margin:8px 0 0;">
+                <strong>Access role:</strong> ${inviteAccessRole}
+              </p>
+
+              ${inviterFullName || inviterEmail ? `
+                <p style="color:#334155; font-size:13px; margin:6px 0 0;">
+                  <strong>Inviter details:</strong> ${inviterFullName || '—'}${inviterEmail ? ` (${inviterEmail})` : ''}
+                </p>
+              ` : ''}
+
+              <div style="margin:18px 0; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; font-size:13px; color:#334155;">
+                <p style="margin:0 0 8px;"><strong>Inventory access:</strong> ${inventoryScope}</p>
+                <p style="margin:0;"><strong>Analytics access:</strong> ${analyticsScope}</p>
+              </div>
+
+              <a href="${inviteLink}" style="display:inline-block; margin:8px 0 16px; padding:12px 18px; border-radius:10px; background:#0f172a; color:white; text-decoration:none; font-weight:600;">
+                Accept Invite
+              </a>
+            </div>
+          </div>
+        `,
+      },
+      toRecipients: [
+        {
+          emailAddress: {
+            address: to,
+          },
+        },
+      ],
+    },
+  });
+}
