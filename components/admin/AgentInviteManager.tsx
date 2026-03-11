@@ -24,12 +24,12 @@ const statusClassMap: Record<string, string> = {
 };
 
 const SectionCard: React.FC<{ title: string; description?: string; children: React.ReactNode }> = ({ title, description, children }) => (
-  <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm">
-    <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-      <h4 className="text-sm font-semibold text-slate-900 dark:text-white">{title}</h4>
-      {description && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{description}</p>}
+  <div className="rounded-2xl border border-slate-200/60 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-sm backdrop-blur-sm overflow-hidden">
+    <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800/60 bg-slate-50/30 dark:bg-slate-800/20">
+      <h4 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">{title}</h4>
+      {description && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{description}</p>}
     </div>
-    <div className="p-5">{children}</div>
+    <div className="p-6">{children}</div>
   </div>
 );
 
@@ -88,7 +88,7 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
   const [clientName, setClientName] = useState('');
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
-  const [inviteAccessRole, setInviteAccessRole] = useState<InviteRole>('Builder/Client');
+  const [inviteAccessRole, setInviteAccessRole] = useState<InviteRole>('');
   const [inviterFullName, setInviterFullName] = useState(user.name || '');
   const [inviterEmail, setInviterEmail] = useState(user.email || '');
   const [permissions, setPermissions] = useState<InvitePermissions>(initialPermissions);
@@ -177,104 +177,153 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
         <p className="text-sm text-slate-600 dark:text-slate-300">Send polished invitations with role-based access and community controls.</p>
       </div>
 
-      <SectionCard title="New Invite" description="Invite one user at a time with clean, role-specific access setup.">
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <input
-              value={clientName}
-              onChange={(e) => setClientName(e.target.value)}
-              placeholder="Invited user full name (optional)"
-              className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-            />
-            <input
-              required
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Invited user email *"
-              className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-            />
-            <input
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-              placeholder="Company"
-              className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-            />
-            <select
-              value={inviteAccessRole}
-              onChange={(e) => setInviteAccessRole(e.target.value as InviteRole)}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-            >
-              <option value="Builder/Client">Access role: Builder/Client</option>
-              <option value="Agent">Access role: Agent</option>
-            </select>
-            <input
-              value={inviterFullName}
-              onChange={(e) => setInviterFullName(e.target.value)}
-              placeholder="Inviter full name (optional)"
-              className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-            />
-            <input
-              value={inviterEmail}
-              onChange={(e) => setInviterEmail(e.target.value)}
-              placeholder="Inviter email (optional)"
-              className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-            />
+    <SectionCard title="New Invite" description="Invite one user at a time with clean, role-specific access setup.">
+      <form onSubmit={handleSubmit} className="space-y-8">
+        {/* Section 1: User Identity */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 mb-1">
+            <div className="h-1 w-4 rounded-full bg-blue-500" />
+            <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Recipient Details</h5>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              {/*<label className="text-[11px] font-medium ml-1 text-slate-500">Full Name</label>*/}
+              <input
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+                placeholder="John Doe"
+                className="w-full px-4 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none placeholder:text-slate-400"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              {/*<label className="text-[11px] font-medium ml-1 text-slate-500">Email Address *</label>*/}
+              <input
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="john@company.com"
+                className="w-full px-4 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              {/*<label className="text-[11px] font-medium ml-1 text-slate-500">Company</label>*/}
+              <input
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+                placeholder="Acme Inc."
+                className="w-full px-4 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              {/*<label className="text-[11px] font-medium ml-1 text-slate-500">Access Role</label>*/}
+              <select
+                value={inviteAccessRole}
+                onChange={(e) => setInviteAccessRole(e.target.value as InviteRole)}
+                className="w-full px-4 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all outline-none appearance-none"
+              >
+                  <option value="" disabled hidden>Select Access role</option>
+                <option value="Builder/Client">Builder / Client</option>
+                <option value="Agent">Agent</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Permissions (The "Cards" approach) */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 mb-1">
+            <div className="h-1 w-4 rounded-full bg-emerald-500" />
+            <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Module Permissions</h5>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Inventory Card */}
+            <div className={`p-4 rounded-2xl border transition-all ${permissions.inventoryAccess ? 'border-slate-900 dark:border-slate-400 bg-slate-50/50 dark:bg-slate-800/40' : 'border-slate-200 dark:border-slate-800'}`}>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h6 className="text-sm font-semibold">Inventory</h6>
+                  <p className="text-[10px] text-slate-500">Manage stocks and listings</p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setPermissions((prev) => ({ ...prev, inventoryAccess: !prev.inventoryAccess, inventoryCommunities: !prev.inventoryAccess ? prev.inventoryCommunities : [] }))}
-                  className={`px-3 py-2 rounded-lg text-xs font-semibold border transition ${permissions.inventoryAccess ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'}`}
+                  className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors focus:outline-none ${permissions.inventoryAccess ? 'bg-slate-900 dark:bg-white' : 'bg-slate-200 dark:bg-slate-700'}`}
                 >
-                  {permissions.inventoryAccess ? 'Inventory: Enabled' : 'Enable Inventory'}
+                  <span className={`inline-block h-3 w-3 transform rounded-full bg-white dark:bg-slate-900 transition-transform ${permissions.inventoryAccess ? 'translate-x-6' : 'translate-x-1'}`} />
                 </button>
               </div>
+
               <CommunityPicker
                 enabled={permissions.inventoryAccess}
-                title="Inventory Communities"
+                title="Assigned Communities"
                 selected={permissions.inventoryCommunities}
                 onToggleAll={() => toggleAllCommunities('inventoryCommunities')}
                 onToggleOne={(community) => toggleCommunity('inventoryCommunities', community)}
               />
             </div>
 
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
+            {/* Analytics Card */}
+            <div className={`p-4 rounded-2xl border transition-all ${permissions.analyticsAccess ? 'border-slate-900 dark:border-slate-400 bg-slate-50/50 dark:bg-slate-800/40' : 'border-slate-200 dark:border-slate-800'}`}>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h6 className="text-sm font-semibold">Analytics</h6>
+                  <p className="text-[10px] text-slate-500">View performance insights</p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setPermissions((prev) => ({ ...prev, analyticsAccess: !prev.analyticsAccess, analyticsCommunities: !prev.analyticsAccess ? prev.analyticsCommunities : [] }))}
-                  className={`px-3 py-2 rounded-lg text-xs font-semibold border transition ${permissions.analyticsAccess ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'}`}
+                  className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors focus:outline-none ${permissions.analyticsAccess ? 'bg-slate-900 dark:bg-white' : 'bg-slate-200 dark:bg-slate-700'}`}
                 >
-                  {permissions.analyticsAccess ? 'Analytics: Enabled' : 'Enable Analytics'}
+                  <span className={`inline-block h-3 w-3 transform rounded-full bg-white dark:bg-slate-900 transition-transform ${permissions.analyticsAccess ? 'translate-x-6' : 'translate-x-1'}`} />
                 </button>
               </div>
+
               <CommunityPicker
                 enabled={permissions.analyticsAccess}
-                title="Analytics Communities"
+                title="Assigned Communities"
                 selected={permissions.analyticsCommunities}
                 onToggleAll={() => toggleAllCommunities('analyticsCommunities')}
                 onToggleOne={(community) => toggleCommunity('analyticsCommunities', community)}
               />
             </div>
           </div>
+        </div>
 
-          <div className="flex items-center justify-between gap-4 pt-1">
-            <p className="text-xs text-slate-500 dark:text-slate-300">Tip: leave selected communities empty to grant all communities for an enabled module.</p>
-            <button
-              type="submit"
-              disabled={!canSubmit || submitting}
-              className="h-10 px-5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-sm font-semibold disabled:opacity-50"
-            >
-              {submitting ? 'Sending invite…' : 'Send Invite'}
-            </button>
+        {/* Footer Section */}
+        <div className="pt-6 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-start gap-2">
+             <div className="mt-0.5 p-1 rounded-full bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-500">
+               <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zm1 11H9v-2h2v2zm0-4H9V5h2v4z"/></svg>
+             </div>
+             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+               <span className="font-semibold text-slate-700 dark:text-slate-200">Pro Tip:</span>
+               <br />Empty community selection grants access to all available communities.
+             </p>
           </div>
-        </form>
-      </SectionCard>
 
+          <button
+            type="submit"
+            disabled={!canSubmit || submitting}
+            className="w-full sm:w-auto min-w-[140px] h-11 px-6 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-sm font-bold shadow-lg shadow-slate-200 dark:shadow-none hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:hover:scale-100"
+          >
+            {submitting ? (
+              <span className="flex items-center gap-2">
+                <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Sending...
+              </span>
+            ) : 'Send Invitation'}
+          </button>
+        </div>
+      </form>
+    </SectionCard>
       {error && <div className="rounded-xl border border-rose-200 bg-rose-50 text-rose-700 px-4 py-3 text-sm">{error}</div>}
       {success && <div className="rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 px-4 py-3 text-sm break-all">{success}</div>}
 
