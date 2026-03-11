@@ -201,6 +201,17 @@ export interface User {
   profilePhoto?: string | File | null;
   companyBanner?: string | File | null;
   internalNotes?: string;
+  accessScope?: {
+    permissions: {
+      inventoryAccess: boolean;
+      analyticsAccess: boolean;
+      inventoryCommunities: string[];
+      analyticsCommunities: string[];
+    };
+    agentId: string;
+    agentName: string;
+    agentEmail: string;
+  } | null;
 
 
 }

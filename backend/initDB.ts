@@ -146,6 +146,69 @@ const initDb = async () => {
       ON login_otps(expires_at);
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.client_invites
+      (
+          invite_id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          agent_id               TEXT NOT NULL REFERENCES public.users(userid) ON DELETE CASCADE,
+          invite_email           TEXT NOT NULL,
+          invite_token_hash      TEXT NOT NULL UNIQUE,
+          client_name            TEXT,
+          status                 TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED')),
+          permissions            JSONB NOT NULL DEFAULT '{"inventoryAccess": true, "analyticsAccess": false, "inventoryCommunities": [], "analyticsCommunities": []}'::jsonb,
+          expires_at             TIMESTAMP NOT NULL,
+          accepted_at            TIMESTAMP,
+          accepted_client_id     TEXT REFERENCES public.users(userid) ON DELETE SET NULL,
+          created_at             TIMESTAMP NOT NULL DEFAULT now(),
+          updated_at             TIMESTAMP NOT NULL DEFAULT now()
+      );
+    `);
+
+    await client.query(`
+      ALTER TABLE public.client_invites
+      ADD COLUMN IF NOT EXISTS invite_access_role TEXT NOT NULL DEFAULT 'Builder/Client' CHECK (invite_access_role IN ('Agent', 'Builder/Client'));
+
+      ALTER TABLE public.client_invites
+      ADD COLUMN IF NOT EXISTS inviter_full_name TEXT;
+
+      ALTER TABLE public.client_invites
+      ADD COLUMN IF NOT EXISTS inviter_email TEXT;
+
+      ALTER TABLE public.client_invites
+      ADD COLUMN IF NOT EXISTS invite_company TEXT;
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_client_invites_agent
+      ON public.client_invites(agent_id, created_at DESC);
+
+      CREATE INDEX IF NOT EXISTS idx_client_invites_email
+      ON public.client_invites(LOWER(invite_email));
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.agent_client_access
+      (
+          relationship_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          agent_id               TEXT NOT NULL REFERENCES public.users(userid) ON DELETE CASCADE,
+          client_id              TEXT NOT NULL REFERENCES public.users(userid) ON DELETE CASCADE,
+          permissions            JSONB NOT NULL DEFAULT '{"inventoryAccess": true, "analyticsAccess": false, "inventoryCommunities": [], "analyticsCommunities": []}'::jsonb,
+          source_invite_id       UUID REFERENCES public.client_invites(invite_id) ON DELETE SET NULL,
+          status                 TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'PAUSED', 'REVOKED')),
+          created_at             TIMESTAMP NOT NULL DEFAULT now(),
+          updated_at             TIMESTAMP NOT NULL DEFAULT now(),
+          UNIQUE (agent_id, client_id)
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_agent_client_access_agent
+      ON public.agent_client_access(agent_id, status);
+
+      CREATE INDEX IF NOT EXISTS idx_agent_client_access_client
+      ON public.agent_client_access(client_id, status);
+    `);
+
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.transactions

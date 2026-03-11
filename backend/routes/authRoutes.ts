@@ -8,6 +8,36 @@ import { UserRepo } from '../repos/userRepo.js';
 
 const router = express.Router();
 
+const getClientAccessScope = async (userId: string) => {
+  const { rows } = await pool.query(
+    `
+    SELECT
+      aca.permissions,
+      aca.agent_id,
+      u.full_name AS agent_name,
+      u.email AS agent_email
+    FROM public.agent_client_access aca
+    JOIN public.users u ON u.userid = aca.agent_id
+    WHERE aca.client_id = $1
+      AND aca.status = 'ACTIVE'
+    ORDER BY aca.updated_at DESC
+    LIMIT 1
+    `,
+    [userId]
+  );
+
+  if (!rows.length) {
+    return null;
+  }
+
+  return {
+    permissions: rows[0].permissions,
+    agentId: rows[0].agent_id,
+    agentName: rows[0].agent_name,
+    agentEmail: rows[0].agent_email,
+  };
+};
+
 /* REQUEST OTP */
 router.post('/request-otp', async (req, res) => {
   const { email } = req.body;
@@ -119,6 +149,7 @@ router.post('/verify-otp', async (req, res) => {
       licenseNumber: user.license_number,
       profilePhoto: user.profile_photo,
       companyBanner: user.company_banner,
+      accessScope: user.access_role === 'Builder/Client' ? await getClientAccessScope(user.userid) : null,
     },
   });
 });
@@ -135,6 +166,10 @@ router.get('/me', async (req, res) => {
     const user = await UserRepo.getUserById(decoded.userid);
     if (!user) return res.status(401).json(null);
 
+    const accessScope = user.access_role === 'Builder/Client'
+      ? await getClientAccessScope(user.userid)
+      : null;
+
     res.json({
       id: user.userid,
       name: user.full_name,
@@ -150,6 +185,7 @@ router.get('/me', async (req, res) => {
       licenseNumber: user.license_number,
       profilePhoto: user.profile_photo,
       companyBanner: user.company_banner,
+      accessScope,
     });
   } catch {
     res.status(401).json(null);
