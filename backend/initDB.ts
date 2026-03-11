@@ -173,6 +173,9 @@ const initDb = async () => {
 
       ALTER TABLE public.client_invites
       ADD COLUMN IF NOT EXISTS inviter_email TEXT;
+
+      ALTER TABLE public.client_invites
+      ADD COLUMN IF NOT EXISTS invite_company TEXT;
     `);
 
     await client.query(`

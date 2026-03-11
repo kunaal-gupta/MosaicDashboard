@@ -82,6 +82,7 @@ router.get('/', async (req, res) => {
         ci.invite_access_role,
         ci.inviter_full_name,
         ci.inviter_email,
+        ci.invite_company,
         ci.status,
         ci.permissions,
         ci.expires_at,
@@ -105,6 +106,7 @@ router.get('/', async (req, res) => {
       inviteAccessRole: row.invite_access_role,
       inviterFullName: row.inviter_full_name,
       inviterEmail: row.inviter_email,
+      company: row.invite_company,
       status: row.status,
       permissions: row.permissions,
       expiresAt: row.expires_at,
@@ -127,6 +129,7 @@ router.post('/', async (req, res) => {
     const inviteAccessRole = String(req.body.inviteAccessRole || 'Builder/Client').trim();
     const inviterFullName = String(req.body.inviterFullName || '').trim() || null;
     const inviterEmail = String(req.body.inviterEmail || '').trim() || null;
+    const company = String(req.body.company || '').trim() || null;
 
     if (!agentId || !email) {
       return res.status(400).json({ message: 'agentId and email are required' });
@@ -144,6 +147,7 @@ router.post('/', async (req, res) => {
     if (!['Agent', 'Builder/Client'].includes(inviteAccessRole)) {
       return res.status(400).json({ message: 'Invalid access role selected' });
     }
+    const inviteAccessRoleTyped = inviteAccessRole as 'Agent' | 'Builder/Client';
 
     const permissions = normalizePermissions(req.body.permissions);
     if (!permissions.inventoryAccess && !permissions.analyticsAccess) {
@@ -169,13 +173,14 @@ router.post('/', async (req, res) => {
         invite_access_role,
         inviter_full_name,
         inviter_email,
+        invite_company,
         permissions,
         expires_at
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
-      RETURNING invite_id, invite_email, client_name, invite_access_role, inviter_full_name, inviter_email, status, permissions, expires_at, created_at
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
+      RETURNING invite_id, invite_email, client_name, invite_access_role, inviter_full_name, inviter_email, invite_company, status, permissions, expires_at, created_at
       `,
-      [agentId, email, tokenHash, clientName, inviteAccessRole, inviterFullName, inviterEmail, JSON.stringify(permissions), expiresAt]
+      [agentId, email, tokenHash, clientName, inviteAccessRoleTyped, inviterFullName, inviterEmail, company, JSON.stringify(permissions), expiresAt]
     );
 
     const appUrl = getAppBaseUrl(req);
@@ -185,7 +190,7 @@ router.post('/', async (req, res) => {
       to: email,
       inviteLink,
       clientName,
-      inviteAccessRole,
+      inviteAccessRole: inviteAccessRoleTyped,
       inviterFullName,
       inviterEmail,
       agentName: agentResult.rows[0].full_name,
@@ -201,6 +206,7 @@ router.post('/', async (req, res) => {
         inviteAccessRole: inserted.rows[0].invite_access_role,
         inviterFullName: inserted.rows[0].inviter_full_name,
         inviterEmail: inserted.rows[0].inviter_email,
+        company: inserted.rows[0].invite_company,
         status: inserted.rows[0].status,
         permissions: inserted.rows[0].permissions,
         expiresAt: inserted.rows[0].expires_at,
@@ -231,6 +237,7 @@ router.get('/validate/:token', async (req, res) => {
         ci.invite_access_role,
         ci.inviter_full_name,
         ci.inviter_email,
+        ci.invite_company,
         ci.permissions,
         ci.status,
         ci.expires_at,
@@ -269,6 +276,7 @@ router.get('/validate/:token', async (req, res) => {
       inviteAccessRole: invite.invite_access_role,
       inviterFullName: invite.inviter_full_name,
       inviterEmail: invite.inviter_email,
+      company: invite.invite_company,
       permissions: invite.permissions,
       expiresAt: invite.expires_at,
       agentId: invite.agent_id,

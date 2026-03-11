@@ -86,7 +86,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS' | 'DATA' | 'BUILDBASE' | 'MY_SETTINGS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'BUILDBASE' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -2594,7 +2594,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     };
 
     // Default tab logic
-    const defaultTab = isClient ? 'PROFILE' : isAgent ? 'ACCESS' : 'DASHBOARD';
+    const defaultTab = isClient ? 'PROFILE' : isAgent ? 'INVITES' : 'DASHBOARD';
     const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
 
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
@@ -3351,7 +3351,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                 )}
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Client Access</div>
-                                <SidebarItem tab="ACCESS" label={isAgent ? 'My Client Invites' : 'Invite & Users'} activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
+                                <SidebarItem tab="INVITES" label="Invite Center" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 12H8m0 0l3-3m-3 3l3 3M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
+                                {isSuperAdmin && <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />}
                             </>
                         )}
 
@@ -3481,28 +3482,24 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
 
                     {/* Restricted Tabs */}
-                    {activeTab === 'ACCESS' && (isSuperAdmin || isAgent) && (
-                      <div className="space-y-6">
-                        <AgentInviteManager user={currentUser} />
+                    {activeTab === 'INVITES' && (isSuperAdmin || isAgent) && <AgentInviteManager user={currentUser} />}
 
-                        {isSuperAdmin && (
-                          dataLoading ? (
-                            <div className="text-slate-500 dark:text-slate-400">Loading users…</div>
-                          ) : selectedAccessUser ? (
-                            <UserInsightsView
-                              user={selectedAccessUser}
-                              onBack={() => setSelectedAccessUser(null)}
-                            />
-                          ) : (
-                            <AccessView
-                              users={users}
-                              onEdit={(u) => {setEditingUser(u); setIsUserModalOpen(true);}}
-                              onAdd={() => {setEditingUser(null); setIsUserModalOpen(true); }}
-                              onOpenInsights={setSelectedAccessUser}
-                            />
-                          )
-                        )}
-                      </div>
+                    {activeTab === 'ACCESS' && isSuperAdmin && (
+                      dataLoading ? (
+                        <div className="text-slate-500 dark:text-slate-400">Loading users…</div>
+                      ) : selectedAccessUser ? (
+                        <UserInsightsView
+                          user={selectedAccessUser}
+                          onBack={() => setSelectedAccessUser(null)}
+                        />
+                      ) : (
+                        <AccessView
+                          users={users}
+                          onEdit={(u) => {setEditingUser(u); setIsUserModalOpen(true);}}
+                          onAdd={() => {setEditingUser(null); setIsUserModalOpen(true); }}
+                          onOpenInsights={setSelectedAccessUser}
+                        />
+                      )
                     )}
                     {activeTab === 'PARTNERS' && isSuperAdmin && <PartnersView partners={partners} onEdit={(p) => { setEditingPartner(p); setIsPartnerModalOpen(true); }} onAdd={() => { setEditingPartner(null); setIsPartnerModalOpen(true); }} onDelete={handleDeletePartner} />}
                     {activeTab === 'DATA' && isSuperAdmin && (

@@ -12,6 +12,7 @@ export type ClientInvite = {
   inviteAccessRole: 'Agent' | 'Builder/Client';
   inviterFullName?: string | null;
   inviterEmail?: string | null;
+  company?: string | null;
   status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
   permissions: InvitePermissions;
   expiresAt: string;
@@ -37,6 +38,7 @@ export const createClientInvite = async (payload: {
   inviteAccessRole: 'Agent' | 'Builder/Client';
   inviterFullName?: string;
   inviterEmail?: string;
+  company?: string;
   expiresInDays?: number;
   permissions: InvitePermissions;
 }): Promise<{ invite: ClientInvite; inviteLink: string }> => {
