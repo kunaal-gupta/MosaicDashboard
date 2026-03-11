@@ -37,7 +37,8 @@ export const Header: React.FC<HeaderProps> = ({
     </svg>
   );
 
-  const canAccessAdmin = user && user.role !== 'Agent';
+  const canAccessAdmin = Boolean(user && user.role !== 'Builder/Client');
+  const adminButtonLabel = user?.role === 'Agent' ? 'Invite Clients' : 'Admin';
 
   return (
     <header className="bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl shadow-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 transition-colors duration-300">
@@ -112,7 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <div className="flex items-center gap-2">
                         {canAccessAdmin && (
                             <button onClick={onAdminClick} className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-colors">
-                                Admin
+                                {adminButtonLabel}
                             </button>
                         )}
                         <button onClick={onLogout} className="text-slate-400 hover:text-red-500 dark:hover:text-red-400 p-2 rounded-full transition-colors" title="Logout">
@@ -177,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
                        <div className="text-sm font-bold text-slate-900 dark:text-white">{user.name}</div>
                    </div>
                    {canAccessAdmin && (
-                        <button onClick={() => { onAdminClick(); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-sm font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 mb-2">Admin Dashboard</button>
+                        <button onClick={() => { onAdminClick(); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-sm font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 mb-2">{user?.role === 'Agent' ? 'Invite Clients' : 'Admin Dashboard'}</button>
                    )}
                    <button onClick={() => { onLogout(); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-sm font-medium text-red-500 hover:bg-slate-50 dark:hover:bg-slate-800">Sign Out</button>
                </div>
