@@ -24,12 +24,12 @@ const statusClassMap: Record<string, string> = {
 };
 
 const SectionCard: React.FC<{ title: string; description?: string; children: React.ReactNode }> = ({ title, description, children }) => (
-  <div className="rounded-2xl border border-slate-200/60 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-sm backdrop-blur-sm overflow-hidden">
-    <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800/60 bg-slate-50/30 dark:bg-slate-800/20">
-      <h4 className="text-sm font-semibold text-slate-900 dark:text-white tracking-tight">{title}</h4>
-      {description && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{description}</p>}
+  <div className="rounded-[2rem] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-xl shadow-slate-200/50 dark:shadow-none backdrop-blur-md overflow-hidden transition-all">
+    <div className="px-8 py-6 border-b border-slate-100 dark:border-slate-800/60 bg-gradient-to-r from-slate-50/50 to-white dark:from-slate-800/30 dark:to-transparent">
+      <h4 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">{title}</h4>
+      {description && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">{description}</p>}
     </div>
-    <div className="p-6">{children}</div>
+    <div className="p-8">{children}</div>
   </div>
 );
 
