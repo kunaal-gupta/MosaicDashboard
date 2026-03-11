@@ -13,13 +13,13 @@ export type ClientInvite = {
   inviterFullName?: string | null;
   inviterEmail?: string | null;
   company?: string | null;
-  status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
+  status: 'PENDING' | 'ACCEPTED' | 'REVOKED';
   permissions: InvitePermissions;
-  expiresAt: string;
   acceptedAt?: string | null;
   createdAt: string;
   acceptedClientId?: string | null;
   acceptedClientName?: string | null;
+  acceptedClientCompany?: string | null;
 };
 
 export const fetchClientInvites = async (agentId: string): Promise<ClientInvite[]> => {
@@ -39,7 +39,6 @@ export const createClientInvite = async (payload: {
   inviterFullName?: string;
   inviterEmail?: string;
   company?: string;
-  expiresInDays?: number;
   permissions: InvitePermissions;
 }): Promise<{ invite: ClientInvite; inviteLink: string }> => {
   const response = await fetch('api/client-invites', {
@@ -61,6 +60,34 @@ export const validateInvite = async (token: string) => {
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Invite is invalid');
+  }
+  return data;
+};
+
+export const resendInvite = async (inviteId: string, agentId: string) => {
+  const response = await fetch(`api/client-invites/${encodeURIComponent(inviteId)}/resend`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ agentId }),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to resend invite');
+  }
+  return data;
+};
+
+export const revokeInvite = async (inviteId: string, agentId: string) => {
+  const response = await fetch(`api/client-invites/${encodeURIComponent(inviteId)}/revoke`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ agentId }),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || 'Failed to revoke invite');
   }
   return data;
 };

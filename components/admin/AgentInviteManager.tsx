@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { User } from '../../types';
 import { COMMUNITIES } from '../../constants';
-import { ClientInvite, createClientInvite, fetchClientInvites, InvitePermissions } from '../api/clientInvites';
+import { ClientInvite, createClientInvite, fetchClientInvites, InvitePermissions, resendInvite, revokeInvite } from '../api/clientInvites';
 
 type InviteRole = 'Agent' | 'Builder/Client';
 
@@ -167,6 +167,28 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
       setError(err.message || 'Failed to send invite');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendInvite = async (inviteId: string) => {
+    try {
+      setError(null);
+      const result = await resendInvite(inviteId, user.id);
+      setSuccess(`Invite resent successfully: ${result.inviteLink}`);
+      await loadInvites();
+    } catch (err: any) {
+      setError(err.message || 'Failed to resend invite');
+    }
+  };
+
+  const handleRevokeInvite = async (inviteId: string) => {
+    try {
+      setError(null);
+      await revokeInvite(inviteId, user.id);
+      setSuccess('Invite revoked successfully.');
+      await loadInvites();
+    } catch (err: any) {
+      setError(err.message || 'Failed to revoke invite');
     }
   };
 
@@ -357,7 +379,7 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
                   <th className="py-3 pr-3">Company</th>
                   <th className="py-3 pr-3">Role</th>
                   <th className="py-3 pr-3">Status</th>
-                  <th className="py-3 pr-3">Expires</th>
+                  <th className="py-3 pr-3">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -374,7 +396,26 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
                         {invite.status}
                       </span>
                     </td>
-                    <td className="py-3 pr-3 text-slate-700 dark:text-slate-200">{new Date(invite.expiresAt).toLocaleString()}</td>
+                    <td className="py-3 pr-3">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleResendInvite(invite.inviteId)}
+                          disabled={invite.status !== 'PENDING'}
+                          className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 disabled:opacity-40"
+                        >
+                          Re-send Invite
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRevokeInvite(invite.inviteId)}
+                          disabled={invite.status === 'REVOKED'}
+                          className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300 disabled:opacity-40"
+                        >
+                          Revoke Access
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

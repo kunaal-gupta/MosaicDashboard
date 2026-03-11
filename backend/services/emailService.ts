@@ -138,7 +138,6 @@ export async function sendClientInviteEmail({
   inviterFullName,
   inviterEmail,
   agentName,
-  expiresAt,
   permissions,
 }: {
   to: string;
@@ -148,7 +147,6 @@ export async function sendClientInviteEmail({
   inviterFullName?: string | null;
   inviterEmail?: string | null;
   agentName: string;
-  expiresAt: Date;
   permissions: {
     inventoryAccess: boolean;
     analyticsAccess: boolean;
@@ -202,7 +200,6 @@ export async function sendClientInviteEmail({
               <a href="${inviteLink}" style="display:inline-block; margin:8px 0 16px; padding:12px 18px; border-radius:10px; background:#0f172a; color:white; text-decoration:none; font-weight:600;">
                 Accept Invite
               </a>
-              <p style="font-size:12px; color:#64748b;">This invite expires on ${expiresAt.toLocaleString()}.</p>
             </div>
           </div>
         `,

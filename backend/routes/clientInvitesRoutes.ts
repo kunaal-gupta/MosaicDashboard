@@ -85,11 +85,11 @@ router.get('/', async (req, res) => {
         ci.invite_company,
         ci.status,
         ci.permissions,
-        ci.expires_at,
         ci.accepted_at,
         ci.created_at,
         ci.accepted_client_id,
-        u.full_name AS accepted_client_name
+        u.full_name AS accepted_client_name,
+        u.company AS accepted_client_company
       FROM public.client_invites ci
       LEFT JOIN public.users u ON u.userid = ci.accepted_client_id
       WHERE ci.agent_id = $1
@@ -109,11 +109,11 @@ router.get('/', async (req, res) => {
       company: row.invite_company,
       status: row.status,
       permissions: row.permissions,
-      expiresAt: row.expires_at,
       acceptedAt: row.accepted_at,
       createdAt: row.created_at,
       acceptedClientId: row.accepted_client_id,
       acceptedClientName: row.accepted_client_name,
+      acceptedClientCompany: row.accepted_client_company,
     })));
   } catch (error: any) {
     console.error('FAILED TO LIST CLIENT INVITES', error);
@@ -156,12 +156,6 @@ router.post('/', async (req, res) => {
 
     const token = crypto.randomBytes(24).toString('hex');
     const tokenHash = hashToken(token);
-    const expiresInDaysRaw = Number(req.body.expiresInDays ?? 7);
-    const expiresInDays = Number.isFinite(expiresInDaysRaw)
-      ? Math.max(1, Math.min(30, Math.floor(expiresInDaysRaw)))
-      : 7;
-
-    const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
 
     const inserted = await pool.query(
       `
@@ -174,13 +168,12 @@ router.post('/', async (req, res) => {
         inviter_full_name,
         inviter_email,
         invite_company,
-        permissions,
-        expires_at
+        permissions
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
-      RETURNING invite_id, invite_email, client_name, invite_access_role, inviter_full_name, inviter_email, invite_company, status, permissions, expires_at, created_at
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+      RETURNING invite_id, invite_email, client_name, invite_access_role, inviter_full_name, inviter_email, invite_company, status, permissions, created_at
       `,
-      [agentId, email, tokenHash, clientName, inviteAccessRoleTyped, inviterFullName, inviterEmail, company, JSON.stringify(permissions), expiresAt]
+      [agentId, email, tokenHash, clientName, inviteAccessRoleTyped, inviterFullName, inviterEmail, company, JSON.stringify(permissions)]
     );
 
     const appUrl = getAppBaseUrl(req);
@@ -194,7 +187,6 @@ router.post('/', async (req, res) => {
       inviterFullName,
       inviterEmail,
       agentName: agentResult.rows[0].full_name,
-      expiresAt,
       permissions,
     });
 
@@ -209,7 +201,6 @@ router.post('/', async (req, res) => {
         company: inserted.rows[0].invite_company,
         status: inserted.rows[0].status,
         permissions: inserted.rows[0].permissions,
-        expiresAt: inserted.rows[0].expires_at,
         createdAt: inserted.rows[0].created_at,
       },
       inviteLink,
@@ -240,7 +231,6 @@ router.get('/validate/:token', async (req, res) => {
         ci.invite_company,
         ci.permissions,
         ci.status,
-        ci.expires_at,
         ci.agent_id,
         u.full_name AS agent_name,
         u.email AS agent_email
@@ -261,14 +251,6 @@ router.get('/validate/:token', async (req, res) => {
       return res.status(400).json({ message: `Invite is ${invite.status.toLowerCase()}` });
     }
 
-    if (new Date(invite.expires_at).getTime() <= Date.now()) {
-      await pool.query(
-        `UPDATE public.client_invites SET status = 'EXPIRED', updated_at = now() WHERE invite_id = $1`,
-        [invite.invite_id]
-      );
-      return res.status(400).json({ message: 'Invite has expired' });
-    }
-
     return res.json({
       inviteId: invite.invite_id,
       email: invite.invite_email,
@@ -278,7 +260,6 @@ router.get('/validate/:token', async (req, res) => {
       inviterEmail: invite.inviter_email,
       company: invite.invite_company,
       permissions: invite.permissions,
-      expiresAt: invite.expires_at,
       agentId: invite.agent_id,
       agentName: invite.agent_name,
       agentEmail: invite.agent_email,
@@ -332,15 +313,6 @@ router.post('/accept/:token', upload.single('profilePhoto'), async (req, res) =>
     if (invite.status !== 'PENDING') {
       await client.query('ROLLBACK');
       return res.status(400).json({ message: `Invite is ${String(invite.status).toLowerCase()}` });
-    }
-
-    if (new Date(invite.expires_at).getTime() <= Date.now()) {
-      await client.query(
-        `UPDATE public.client_invites SET status = 'EXPIRED', updated_at = now() WHERE invite_id = $1`,
-        [invite.invite_id]
-      );
-      await client.query('COMMIT');
-      return res.status(400).json({ message: 'Invite has expired' });
     }
 
     let targetUserId: string;
@@ -453,6 +425,138 @@ router.post('/accept/:token', upload.single('profilePhoto'), async (req, res) =>
     await client.query('ROLLBACK');
     console.error('FAILED TO ACCEPT INVITE', error);
     return res.status(500).json({ message: error.message || 'Failed to accept invite' });
+  } finally {
+    client.release();
+  }
+});
+
+router.post('/:inviteId/resend', async (req, res) => {
+  try {
+    const inviteId = String(req.params.inviteId || '').trim();
+    const agentId = String(req.body.agentId || '').trim();
+
+    if (!inviteId || !agentId) {
+      return res.status(400).json({ message: 'inviteId and agentId are required' });
+    }
+
+    const result = await pool.query(
+      `
+      SELECT
+        ci.*,
+        u.full_name AS agent_name
+      FROM public.client_invites ci
+      JOIN public.users u ON u.userid = ci.agent_id
+      WHERE ci.invite_id = $1 AND ci.agent_id = $2
+      LIMIT 1
+      `,
+      [inviteId, agentId]
+    );
+
+    const invite = result.rows[0];
+    if (!invite) {
+      return res.status(404).json({ message: 'Invite not found' });
+    }
+
+    if (invite.status !== 'PENDING') {
+      return res.status(400).json({ message: 'Only pending invites can be resent' });
+    }
+
+    const token = crypto.randomBytes(24).toString('hex');
+    const tokenHash = hashToken(token);
+
+    await pool.query(
+      `
+      UPDATE public.client_invites
+      SET invite_token_hash = $2, updated_at = now()
+      WHERE invite_id = $1
+      `,
+      [inviteId, tokenHash]
+    );
+
+    const inviteLink = `${getAppBaseUrl(req)}/?invite=${token}`;
+
+    await sendClientInviteEmail({
+      to: invite.invite_email,
+      inviteLink,
+      clientName: invite.client_name,
+      inviteAccessRole: invite.invite_access_role,
+      inviterFullName: invite.inviter_full_name,
+      inviterEmail: invite.inviter_email,
+      agentName: invite.agent_name,
+      permissions: invite.permissions,
+    });
+
+    return res.json({ success: true, inviteLink });
+  } catch (error: any) {
+    console.error('FAILED TO RESEND INVITE', error);
+    return res.status(500).json({ message: error.message || 'Failed to resend invite' });
+  }
+});
+
+router.post('/:inviteId/revoke', async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const inviteId = String(req.params.inviteId || '').trim();
+    const agentId = String(req.body.agentId || '').trim();
+
+    if (!inviteId || !agentId) {
+      return res.status(400).json({ message: 'inviteId and agentId are required' });
+    }
+
+    await client.query('BEGIN');
+
+    const result = await client.query(
+      `
+      SELECT *
+      FROM public.client_invites
+      WHERE invite_id = $1 AND agent_id = $2
+      FOR UPDATE
+      `,
+      [inviteId, agentId]
+    );
+
+    const invite = result.rows[0];
+    if (!invite) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Invite not found' });
+    }
+
+    if (invite.status === 'REVOKED') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ message: 'Invite already revoked' });
+    }
+
+    await client.query(
+      `
+      UPDATE public.client_invites
+      SET status = 'REVOKED', updated_at = now()
+      WHERE invite_id = $1
+      `,
+      [inviteId]
+    );
+
+    if (invite.accepted_client_id) {
+      await client.query(
+        `UPDATE public.users SET status = 'Inactive', updated_at = now() WHERE userid = $1`,
+        [invite.accepted_client_id]
+      );
+
+      await client.query(
+        `
+        UPDATE public.agent_client_access
+        SET status = 'REVOKED', updated_at = now()
+        WHERE source_invite_id = $1 OR (agent_id = $2 AND client_id = $3)
+        `,
+        [inviteId, agentId, invite.accepted_client_id]
+      );
+    }
+
+    await client.query('COMMIT');
+    return res.json({ success: true });
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    console.error('FAILED TO REVOKE INVITE', error);
+    return res.status(500).json({ message: error.message || 'Failed to revoke invite' });
   } finally {
     client.release();
   }

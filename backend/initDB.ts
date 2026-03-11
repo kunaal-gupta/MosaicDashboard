@@ -154,9 +154,9 @@ const initDb = async () => {
           invite_email           TEXT NOT NULL,
           invite_token_hash      TEXT NOT NULL UNIQUE,
           client_name            TEXT,
-          status                 TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'ACCEPTED', 'REVOKED', 'EXPIRED')),
+          status                 TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'ACCEPTED', 'REVOKED')),
           permissions            JSONB NOT NULL DEFAULT '{"inventoryAccess": true, "analyticsAccess": false, "inventoryCommunities": [], "analyticsCommunities": []}'::jsonb,
-          expires_at             TIMESTAMP NOT NULL,
+          expires_at             TIMESTAMP,
           accepted_at            TIMESTAMP,
           accepted_client_id     TEXT REFERENCES public.users(userid) ON DELETE SET NULL,
           created_at             TIMESTAMP NOT NULL DEFAULT now(),
@@ -176,6 +176,32 @@ const initDb = async () => {
 
       ALTER TABLE public.client_invites
       ADD COLUMN IF NOT EXISTS invite_company TEXT;
+    `);
+
+    await client.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1
+          FROM pg_constraint
+          WHERE conname = 'client_invites_status_check'
+        ) THEN
+          ALTER TABLE public.client_invites DROP CONSTRAINT client_invites_status_check;
+        END IF;
+      EXCEPTION
+        WHEN undefined_object THEN NULL;
+      END $$;
+
+      UPDATE public.client_invites
+      SET status = 'REVOKED'
+      WHERE status = 'EXPIRED';
+
+      ALTER TABLE public.client_invites
+      ALTER COLUMN expires_at DROP NOT NULL;
+
+      ALTER TABLE public.client_invites
+      ADD CONSTRAINT client_invites_status_check
+      CHECK (status IN ('PENDING', 'ACCEPTED', 'REVOKED'));
     `);
 
     await client.query(`
