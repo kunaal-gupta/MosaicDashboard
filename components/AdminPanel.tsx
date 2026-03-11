@@ -2013,6 +2013,80 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
 
     const metrics = preview?.metrics;
 
+    const activityFeed = useMemo(() => {
+        const feed: any[] = [];
+
+        (activity?.events ?? []).forEach((event: any) => {
+            const eventType = String(event?.event_type ?? '').toLowerCase();
+            const eventStatus = String(event?.event_status ?? '').toLowerCase();
+
+            let actionType: 'sync' | 'saved' | 'rolledback' | 'cancelled' | 'activity' = 'activity';
+            if (eventType === 'preview' && eventStatus === 'completed') actionType = 'sync';
+            else if (eventType === 'apply' && eventStatus === 'completed') actionType = 'saved';
+            else if (eventType === 'rollback' && eventStatus === 'completed') actionType = 'rolledback';
+            else if (eventStatus === 'failed' || eventStatus === 'cancelled') actionType = 'cancelled';
+
+            const actionLabelMap: Record<string, string> = {
+                sync: 'Sync DB',
+                saved: 'Saved DB',
+                rolledback: 'Rolled Back',
+                cancelled: 'Cancelled',
+                activity: `${event?.event_type ?? 'Activity'} · ${event?.event_status ?? ''}`.trim()
+            };
+
+            feed.push({
+                id: `event-${event.event_id}`,
+                at: event.created_at,
+                userName: event.user_name || 'System',
+                userRole: event.user_role || 'Unknown Role',
+                userTitle: event.user_title || '',
+                source: 'event',
+                actionType,
+                actionLabel: actionLabelMap[actionType],
+                meta: event?.details
+            });
+        });
+
+        (activity?.batches ?? []).forEach((batch: any) => {
+            feed.push({
+                id: `batch-apply-${batch.batch_id}`,
+                at: batch.applied_at,
+                userName: batch.applied_by_name || 'Unknown',
+                userRole: batch.applied_by_role || 'Unknown Role',
+                userTitle: batch.applied_by_title || '',
+                source: 'batch',
+                actionType: 'saved',
+                actionLabel: 'Saved DB',
+                meta: {
+                    ...batch?.summary,
+                    batchId: batch.batch_id
+                }
+            });
+
+            if (batch.rolled_back_at) {
+                feed.push({
+                    id: `batch-rollback-${batch.batch_id}`,
+                    at: batch.rolled_back_at,
+                    userName: batch.applied_by_name || 'Unknown',
+                    userRole: batch.applied_by_role || 'Unknown Role',
+                    userTitle: batch.applied_by_title || '',
+                    source: 'batch',
+                    actionType: 'rolledback',
+                    actionLabel: 'Rolled Back',
+                    meta: {
+                        ...batch?.summary,
+                        batchId: batch.batch_id
+                    }
+                });
+            }
+        });
+
+        return feed
+            .filter((entry) => entry.at)
+            .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+    }, [activity]);
+
+
     return (
         <div className="space-y-6 relative">
             {(loadingPreview || applying || rollingBack) && (
@@ -2107,25 +2181,34 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                     <h4 className="font-bold text-slate-900 dark:text-slate-100">Buildbase API Activity Timeline</h4>
                     <button onClick={loadActivity} disabled={loadingActivity} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200">{loadingActivity ? 'Refreshing...' : 'Refresh Logs'}</button>
                 </div>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-3 max-h-80 overflow-auto">
-                        <p className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">Events</p>
-                        {(activity?.events ?? []).map((event: any) => (
-                            <div key={event.event_id} className="border-l-2 border-indigo-500 pl-3 mb-3">
-                                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{event.event_type} · {event.event_status}</p>
-                                <p className="text-xs text-slate-600 dark:text-slate-300">{new Date(event.created_at).toLocaleString()} · {event.user_name || 'System'} · {event.user_role || 'Unknown Role'}{event.user_title ? ` · ${event.user_title}` : ''}</p>
-                            </div>
-                        ))}
-                    </div>
-                    <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-3 max-h-80 overflow-auto">
-                        <p className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">Apply / Rollback Batches</p>
-                        {(activity?.batches ?? []).map((batch: any) => (
-                            <div key={batch.batch_id} className="mb-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Batch {String(batch.batch_id).slice(0,8)} · {batch.rolled_back_at ? 'Rolled Back' : 'Active'}</p>
-                                <p className="text-xs text-slate-600 dark:text-slate-300">Applied {new Date(batch.applied_at).toLocaleString()} by {batch.applied_by_name || 'Unknown'} · {batch.applied_by_role || 'Unknown Role'}{batch.applied_by_title ? ` · ${batch.applied_by_title}` : ''}</p>
-                                <p className="text-xs text-slate-600 dark:text-slate-300">Processed: {batch?.summary?.processedRows ?? 0} · Inserted: {batch?.summary?.propertiesInserted ?? 0} · Updated: {batch?.summary?.propertiesUpdated ?? 0}</p>
-                            </div>
-                        ))}
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 bg-slate-50/60 dark:bg-slate-800/40 max-w-3xl">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">Simple unified log of Sync DB, Saved DB, Rolled Back and Cancelled actions.</p>
+                    <div className="max-h-72 overflow-auto pr-1 space-y-2">
+                        {activityFeed.length === 0 && (
+                            <p className="text-sm text-slate-600 dark:text-slate-300">No Buildbase API activity yet.</p>
+                        )}
+                        {activityFeed.slice(0, 15).map((item) => {
+                            const badgeClass = item.actionType === 'saved'
+                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200'
+                                : item.actionType === 'sync'
+                                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200'
+                                    : item.actionType === 'rolledback'
+                                        ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200'
+                                        : item.actionType === 'cancelled'
+                                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-200'
+                                            : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+
+                            return (
+                                <div key={item.id} className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5">
+                                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                                        <span className={`inline-flex px-2 py-0.5 rounded-md font-semibold ${badgeClass}`}>{item.actionLabel}</span>
+                                        <span className="font-semibold text-slate-900 dark:text-slate-100">{item.userName}</span>
+                                        <span className="text-slate-500 dark:text-slate-400">{item.userRole}{item.userTitle ? ` · ${item.userTitle}` : ''}</span>
+                                        <span className="text-slate-500 dark:text-slate-400 ml-auto">{new Date(item.at).toLocaleString()}</span>
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
                 </div>
             </div>

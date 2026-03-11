@@ -73,8 +73,6 @@ export const COMMUNITIES = [
   // Glenridding
   { id: 'glenridding_heights', name: 'Glenridding Heights', lat: 53.41908, lng: -113.60815 },
   { id: 'glenridding_ravines', name: 'Glenridding Ravine', lat: 53.414559182531264, lng: -113.59779891972592 },
-  { id: 'saxony_glen', name: 'Saxony Glen', lat: 53.4080416, lng: -113.6104274 },
-  { id: 'ridgecrest', name: 'Ridgecrest', lat: 53.408794, lng: -113.6081422 },
 
   // Stillwater & Edgemont
   { id: 'stillwater', name: 'Stillwater', lat: 53.4432475, lng: -113.7156972 },
@@ -100,7 +98,6 @@ export const COMMUNITIES = [
   { id: 'mattson', name: 'Mattson', lat: 53.4031406, lng: -113.4407444 },
   { id: 'orchards', name: 'The Orchards At Ellerslie', lat: 53.4030811, lng: -113.5000482 },
   { id: 'walker', name: 'Walker', lat: 53.4176502, lng: -113.4407658 },
-  { id: 'cavanagh', name: 'Cavanagh', lat: 53.4095759, lng: -113.5265324 },
 
   // St Albert North
   { id: 'erin_ridge', name: 'Erin Ridge', lat: 53.6632577, lng: -113.6269312 },
@@ -116,10 +113,6 @@ export const COMMUNITIES = [
   { id: 'hearthstone', name: 'Hearthstone (Strathcona)', lat: 53.5767414, lng: -113.2455754 },
   { id: 'hillshire', name: 'Hillshire', lat: 53.5083338, lng: -113.2820571 },
 
-  // Independent communities
-  { id: 'belle_rive', name: 'Belle Rive', lat: 53.6202701, lng: -113.5072414 },
-  { id: 'michaels_park', name: 'Michaels Park', lat: 53.4800468, lng: -113.4608972 },
-  { id: 'timberidge', name: 'Timberidge', lat: 53.4799733, lng: -113.6791326 }
 ];
 
 const normalizeCommunityToken = (value: string): string =>
