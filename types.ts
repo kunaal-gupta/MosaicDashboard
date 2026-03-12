@@ -33,6 +33,8 @@ export interface InventoryItem {
   /* location */
   community: string;
   address: string;
+  blockLot?: string | null;
+  legalPlan?: string | null;
 
   /* physical attributes */
   yearBuilt?: number | null;
@@ -55,6 +57,8 @@ export interface InventoryItem {
   /* occupancy / fees */
   occupancy?: string | null;
   condoFees?: number | null;
+  cDom?: number | null;
+  dom?: number | null;
   possession: string | null;
 
   /* misc */
@@ -87,6 +91,8 @@ export interface SalesItem {
     /* location */
     community: string;
     address: string;
+    blockLot?: string | null;
+    legalPlan?: string | null;
 
     /* physical attributes */
     yearBuilt?: number | null;
@@ -109,6 +115,8 @@ export interface SalesItem {
     /* occupancy / fees */
     occupancy?: string | null;
     condoFees?: number | null;
+    cDom?: number | null;
+    dom?: number | null;
     possession: string | null;
 
     /* misc */

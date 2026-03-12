@@ -295,9 +295,14 @@ router.post(
             FROM properties
             WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
               AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
+              AND LOWER(TRIM(legal_plan)) = LOWER(TRIM($3))
             LIMIT 1;
           `,
-          [community, blockLot]
+          [
+            community,
+            blockLot,
+            toNullableText(getNormalizedValue(row, ['legal_plan', 'legalplan'])) ?? ''
+          ]
         );
 
         let propertyId = existingPropertyResult.rows[0]?.property_id as
@@ -321,6 +326,8 @@ router.post(
             getNormalizedValue(row, ['property_style', 'propertystyle'])
           ),
           block_lot: blockLot,
+          legal_plan:
+            toNullableText(getNormalizedValue(row, ['legal_plan', 'legalplan'])) ?? '',
           community,
           address: toNullableText(getNormalizedValue(row, ['address'])),
           occupancy: toNullableText(getNormalizedValue(row, ['occupancy'])),
@@ -328,6 +335,7 @@ router.post(
             getNormalizedValue(row, ['condo_fees', 'condofees'])
           ),
           c_dom: toNullableNumber(getNormalizedValue(row, ['c_dom', 'cdom'])),
+          dom: toNullableNumber(getNormalizedValue(row, ['dom'])),
           flooring: toNullableText(getNormalizedValue(row, ['flooring'])),
           appliances_included: toNullableText(
             getNormalizedValue(row, ['appliances_included', 'appliancesincluded'])
@@ -361,9 +369,9 @@ router.post(
           floor_plan_url: toNullableText(
             getNormalizedValue(row, ['floor_plan_url', 'floorplanurl'])
           ),
-          added_date: toNullableTimestamp(
-            getNormalizedValue(row, ['added_date', 'addeddate'])
-          ),
+          added_date:
+            toNullableTimestamp(getNormalizedValue(row, ['added_date', 'addeddate'])) ??
+            new Date().toISOString(),
           is_our_inventory: toNullableBoolean(
             getNormalizedValue(row, ['is_our_inventory', 'isourinventory'])
           )
@@ -379,30 +387,32 @@ router.post(
                 building_type = $5,
                 property_style = $6,
                 block_lot = $7,
-                community = $8,
-                address = $9,
-                occupancy = $10,
-                condo_fees = $11,
-                c_dom = $12,
-                flooring = $13,
-                appliances_included = $14,
-                jr_high_school = $15,
-                sr_high_school = $16,
-                garage_type = $17,
-                beds = $18,
-                baths = $19,
-                size = $20,
-                floors = $21,
-                basement = $22,
-                basement_dev = $23,
-                separate_entrance = $24,
-                possession = $25,
-                landscaped = $26,
-                den_level = $27,
-                zero_lot_line = $28,
-                floor_plan_url = $29,
-                added_date = $30,
-                is_our_inventory = $31
+                legal_plan = $8,
+                community = $9,
+                address = $10,
+                occupancy = $11,
+                condo_fees = $12,
+                c_dom = $13,
+                dom = $14,
+                flooring = $15,
+                appliances_included = $16,
+                jr_high_school = $17,
+                sr_high_school = $18,
+                garage_type = $19,
+                beds = $20,
+                baths = $21,
+                size = $22,
+                floors = $23,
+                basement = $24,
+                basement_dev = $25,
+                separate_entrance = $26,
+                possession = $27,
+                landscaped = $28,
+                den_level = $29,
+                zero_lot_line = $30,
+                floor_plan_url = $31,
+                added_date = $32,
+                is_our_inventory = $33
               WHERE property_id = $1;
             `,
             [
@@ -413,11 +423,13 @@ router.post(
               propertyPayload.building_type,
               propertyPayload.property_style,
               propertyPayload.block_lot,
+              propertyPayload.legal_plan,
               propertyPayload.community,
               propertyPayload.address,
               propertyPayload.occupancy,
               propertyPayload.condo_fees,
               propertyPayload.c_dom,
+              propertyPayload.dom,
               propertyPayload.flooring,
               propertyPayload.appliances_included,
               propertyPayload.jr_high_school,
@@ -450,11 +462,13 @@ router.post(
                 building_type,
                 property_style,
                 block_lot,
+                legal_plan,
                 community,
                 address,
                 occupancy,
                 condo_fees,
                 c_dom,
+                dom,
                 flooring,
                 appliances_included,
                 jr_high_school,
@@ -475,8 +489,8 @@ router.post(
                 added_date,
                 is_our_inventory
               ) VALUES (
-                $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,
-                $16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30
+                $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
+                $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32
               )
               RETURNING property_id;
             `,
@@ -487,11 +501,13 @@ router.post(
               propertyPayload.building_type,
               propertyPayload.property_style,
               propertyPayload.block_lot,
+              propertyPayload.legal_plan,
               propertyPayload.community,
               propertyPayload.address,
               propertyPayload.occupancy,
               propertyPayload.condo_fees,
               propertyPayload.c_dom,
+              propertyPayload.dom,
               propertyPayload.flooring,
               propertyPayload.appliances_included,
               propertyPayload.jr_high_school,
