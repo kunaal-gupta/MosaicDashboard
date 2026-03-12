@@ -93,3 +93,21 @@ export const rollbackLatestBuildbaseSync = () => {
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
   }).then(parseApiResponse);
 };
+
+export const fetchBuildbaseSyncSchedule = () => {
+  return fetch(`${BASE}/inventory-sync/buildbase/schedule`, {
+    headers: { ...getAuthHeaders() }
+  }).then(parseApiResponse);
+};
+
+export const updateBuildbaseSyncSchedule = (payload: {
+  enabled?: boolean;
+  runAtTime?: string;
+  timezone?: string;
+}) => {
+  return fetch(`${BASE}/inventory-sync/buildbase/schedule`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify(payload)
+  }).then(parseApiResponse);
+};

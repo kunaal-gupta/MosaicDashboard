@@ -32,6 +32,8 @@ export const useInventoryData = () => {
         /* location */
         community: canonicalCommunity,
         address: r.address ?? "",
+        blockLot: r.blockLot ?? null,
+        legalPlan: r.legalPlan ?? null,
 
         /* physical */
         yearBuilt: r.yearBuilt ?? null,
@@ -58,6 +60,7 @@ export const useInventoryData = () => {
           r.condoFees !== null && r.condoFees !== undefined
             ? Number(r.condoFees)
             : null,
+        cDom: r.cDom !== null && r.cDom !== undefined ? Number(r.cDom) : null,
         possession: r.possession ?? null,
         jrHighSchool: r.jrHighSchool ?? null,
         srHighSchool: r.srHighSchool ?? null,

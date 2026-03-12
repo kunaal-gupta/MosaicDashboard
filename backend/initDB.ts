@@ -72,12 +72,14 @@ const initDb = async () => {
           property_style        TEXT,
           model                 TEXT,
           block_lot             TEXT,
+          legal_plan            TEXT             NOT NULL DEFAULT '',
           community             TEXT NOT NULL,
           address               TEXT NOT NULL,
           occupancy             TEXT,
           condo_fees            NUMERIC(10, 2),
           
           c_dom                 INT,
+          dom                   INT,
           flooring              TEXT,
           appliances_included   bool,
           jr_high_school        TEXT,
@@ -100,7 +102,7 @@ const initDb = async () => {
           is_our_inventory      BOOLEAN,
 
 
-          unique (community, block_lot)
+          unique (community, block_lot, legal_plan)
       )
 
     `);
@@ -108,6 +110,27 @@ const initDb = async () => {
     await client.query(`
       ALTER TABLE public.properties
       ADD COLUMN IF NOT EXISTS model TEXT;
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ADD COLUMN IF NOT EXISTS legal_plan TEXT NOT NULL DEFAULT '';
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ADD COLUMN IF NOT EXISTS dom INT;
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      DROP CONSTRAINT IF EXISTS properties_community_block_lot_key;
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ADD CONSTRAINT properties_community_block_lot_legal_plan_key
+      UNIQUE (community, block_lot, legal_plan);
     `);
 
     await client.query(`
@@ -373,6 +396,22 @@ const initDb = async () => {
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_buildbase_sync_batches_applied_at
       ON public.buildbase_sync_batches(applied_at DESC);
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.buildbase_sync_schedule
+      (
+          schedule_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          enabled BOOLEAN NOT NULL DEFAULT false,
+          run_at_time TEXT NOT NULL DEFAULT '02:00',
+          timezone TEXT NOT NULL DEFAULT 'America/Edmonton',
+          last_run_at TIMESTAMP,
+          last_status TEXT,
+          last_error TEXT,
+          updated_at TIMESTAMP NOT NULL DEFAULT now(),
+          updated_by_user_id TEXT,
+          updated_by_email TEXT
+      );
     `);
 
 

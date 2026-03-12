@@ -16,6 +16,7 @@ import reportDownloadRoutes from './routes/reportDownloadRoutes.js';
 import favoritesRoutes from './routes/favoritesRoutes.js';
 import clientInvitesRoutes from './routes/clientInvitesRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
+import { executeScheduledBuildbaseSync } from './services/buildbaseSyncService.js';
 
 const startServer = async () => {
   try {
@@ -70,6 +71,15 @@ const startServer = async () => {
       console.log(`🔥 SERVER LISTENING ON ${PORT}`);
       cleanupExpiredOtps();
       setInterval(cleanupExpiredOtps, 60 * 60 * 1000);
+
+      executeScheduledBuildbaseSync().catch((error) => {
+        console.error('Initial scheduled BuildBase check failed:', error);
+      });
+      setInterval(() => {
+        executeScheduledBuildbaseSync().catch((error) => {
+          console.error('Scheduled BuildBase check failed:', error);
+        });
+      }, 60 * 1000);
     });
 
   } catch (err) {
