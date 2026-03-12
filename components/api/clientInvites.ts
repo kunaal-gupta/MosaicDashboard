@@ -17,6 +17,7 @@ export type ClientInvite = {
   permissions: InvitePermissions;
   acceptedAt?: string | null;
   createdAt: string;
+  updatedAt: string;
   acceptedClientId?: string | null;
   acceptedClientName?: string | null;
   acceptedClientCompany?: string | null;

@@ -279,9 +279,11 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
                     <tr className="text-[10px] uppercase tracking-widest text-slate-400 font-black">
                       {/* Sticky headers stay at the top during scroll */}
                       <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Recipient</th>
-                      <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Company</th>
                       <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Role</th>
                       <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Status</th>
+                      <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Created At</th>
+                      <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Updated At</th>
+
                       <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 text-right whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Actions</th>
                     </tr>
                   </thead>
@@ -291,14 +293,40 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
                         <td className="px-4 py-4">
                           <p className="text-sm font-bold text-slate-900 dark:text-white">{invite.clientName || 'Unnamed User'}</p>
                           <p className="text-xs text-slate-500 font-medium">{invite.email}</p>
+                          <p className="text-xs text-slate-500 font-medium">{invite.company}</p>
+
                         </td>
-                        <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-300 font-medium">{invite.company || '—'}</td>
                         <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-300 font-medium">{invite.inviteAccessRole}</td>
                         <td className="px-4 py-4">
                           <span className={`inline-flex px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${statusClassMap[invite.status] || ''}`}>
                             {invite.status}
                           </span>
                         </td>
+                          <td className="px-4 py-4">
+                          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                            {new Date(invite.createdAt).toLocaleString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                              hour: 'numeric',
+                              minute: '2-digit',
+                              hour12: true
+                            })}
+                          </p>
+                        </td>
+                        <td className="px-4 py-4">
+                          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                            {new Date(invite.updatedAt).toLocaleString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                              hour: 'numeric',
+                              minute: '2-digit',
+                              hour12: true
+                            })}
+                          </p>
+                        </td>
+
                         <td className="px-4 py-4 text-right">
                           <div className="flex justify-end items-center gap-2">
                             <button

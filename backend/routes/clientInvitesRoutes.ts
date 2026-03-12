@@ -86,6 +86,7 @@ router.get('/', async (req, res) => {
         ci.status,
         ci.permissions,
         ci.accepted_at,
+          ci.updated_at,
         ci.created_at,
         ci.accepted_client_id,
         u.full_name AS accepted_client_name,
@@ -109,6 +110,7 @@ router.get('/', async (req, res) => {
       company: row.invite_company,
       status: row.status,
       permissions: row.permissions,
+        updatedAt: row.updated_at,
       acceptedAt: row.accepted_at,
       createdAt: row.created_at,
       acceptedClientId: row.accepted_client_id,
@@ -202,6 +204,8 @@ router.post('/', async (req, res) => {
         status: inserted.rows[0].status,
         permissions: inserted.rows[0].permissions,
         createdAt: inserted.rows[0].created_at,
+        updatedAt: inserted.rows[0].updated_at,
+
       },
       inviteLink,
     });
