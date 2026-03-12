@@ -10,9 +10,11 @@ export type DBProperty = {
   building_type: string | null;
   property_style: string | null;
   block_lot: string | null;
+  legal_plan: string;
   occupancy: string | null;
   condo_fees: number | null;
   c_dom: number | null;
+  dom: number | null;
   flooring: string | null;
   appliances_included: boolean | null;
   jr_high_school: string | null;
@@ -47,9 +49,11 @@ export const PropertyRepo = {
         p.building_type AS "buildingType",
         p.property_style AS "propertyStyle",
         p.block_lot AS "blockLot",
+        p.legal_plan AS "legalPlan",
         p.occupancy AS "occupancy",
         p.condo_fees AS "condoFees",
         p.c_dom AS "cDom",
+        p.dom AS "dom",
         p.flooring AS "flooring",
         p.appliances_included AS "appliancesIncluded",
         p.jr_high_school AS "jrHighSchool",
@@ -102,9 +106,11 @@ export const PropertyRepo = {
           building_type,
           property_style,
           block_lot,
+          legal_plan,
           occupancy,
           condo_fees,
           c_dom,
+          dom,
           flooring,
           appliances_included,
           jr_high_school,
@@ -145,9 +151,11 @@ export const PropertyRepo = {
         p.building_type AS "buildingType",
         p.property_style AS "propertyStyle",
         p.block_lot AS "blockLot",
+        p.legal_plan AS "legalPlan",
         p.occupancy AS "occupancy",
         p.condo_fees AS "condoFees",
         p.c_dom AS "cDom",
+        p.dom AS "dom",
         p.flooring AS "flooring",
         p.appliances_included AS "appliancesIncluded",
         p.jr_high_school AS "jrHighSchool",
@@ -201,9 +209,11 @@ export const PropertyRepo = {
         building_type,
         property_style,
         block_lot,
+        legal_plan,
         occupancy,
         condo_fees,
         c_dom,
+        dom,
         flooring,
         appliances_included,
         jr_high_school,
@@ -223,7 +233,7 @@ export const PropertyRepo = {
         floor_plan_url,
         added_date,
         is_our_inventory
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28, $29, $30, $31)
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)
       RETURNING *;
       `,
       [
@@ -236,9 +246,11 @@ export const PropertyRepo = {
         payload.building_type,
         payload.property_style,
         payload.block_lot,
+        payload.legal_plan,
         payload.occupancy,
         payload.condo_fees,
         payload.c_dom,
+        payload.dom,
         payload.flooring,
         payload.appliances_included,
         payload.jr_high_school,
@@ -276,28 +288,30 @@ export const PropertyRepo = {
         building_type = $7,
         property_style = $8,
         block_lot = $9,
-        occupancy = $10,
-        condo_fees = $11,
-        c_dom = $12,
-        flooring = $13,
-        appliances_included = $14,
-        jr_high_school = $15,
-        sr_high_school = $16,
-        garage_type = $17,
-        beds = $18,
-        baths = $19,
-        size = $20,
-        floors = $21,
-        basement = $22,
-        basement_dev = $23,
-        separate_entrance = $24,
-        possession = $25,
-        landscaped = $26,
-        den_level = $27,
-        zero_lot_line = $28,
-        floor_plan_url = $29,
-        added_date = $30,
-        is_our_inventory = $31
+        legal_plan = $10,
+        occupancy = $11,
+        condo_fees = $12,
+        c_dom = $13,
+        dom = $14,
+        flooring = $15,
+        appliances_included = $16,
+        jr_high_school = $17,
+        sr_high_school = $18,
+        garage_type = $19,
+        beds = $20,
+        baths = $21,
+        size = $22,
+        floors = $23,
+        basement = $24,
+        basement_dev = $25,
+        separate_entrance = $26,
+        possession = $27,
+        landscaped = $28,
+        den_level = $29,
+        zero_lot_line = $30,
+        floor_plan_url = $31,
+        added_date = $32,
+        is_our_inventory = $33
       WHERE property_id = $1
       RETURNING *;
       `,
@@ -311,9 +325,11 @@ export const PropertyRepo = {
         payload.building_type,
         payload.property_style,
         payload.block_lot,
+        payload.legal_plan,
         payload.occupancy,
         payload.condo_fees,
         payload.c_dom,
+        payload.dom,
         payload.flooring,
         payload.appliances_included,
         payload.jr_high_school,

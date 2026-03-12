@@ -10,9 +10,11 @@ export type PropertyPayload = {
   buildingType?: string;
   propertyStyle?: string;
   blockLot?: string;
+  legalPlan?: string;
   occupancy?: string;
   condoFees?: number | null;
   cDom?: number | null;
+  dom?: number | null;
   flooring?: string;
   appliancesIncluded?: boolean | null;
   jrHighSchool?: string;
