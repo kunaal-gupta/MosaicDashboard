@@ -3289,10 +3289,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         if (tableId === 'properties-analytics') {
             const validRows = rows.filter(row => row.community && row.blockLot);
+            const uploadedAt = new Date().toISOString();
             const chunkSize = 500;
             for (let i = 0; i < validRows.length; i += chunkSize) {
                 const chunk = validRows.slice(i, i + chunkSize);
-                const result = await bulkUploadPropertyTransactions(chunk);
+                const result = await bulkUploadPropertyTransactions(chunk, uploadedAt);
                 added += result.insertedTransactions ?? chunk.length;
             }
             skipped += rows.length - validRows.length;

@@ -50,11 +50,14 @@ export const deleteRow = (table: string, id: string) =>
   });
 
 
-export const bulkUploadPropertyTransactions = (rows: Record<string, any>[]) => {
+export const bulkUploadPropertyTransactions = (
+  rows: Record<string, any>[],
+  uploadedAt?: string
+) => {
   return fetch(`${BASE}/property-transactions/bulk`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-    body: JSON.stringify({ rows })
+    body: JSON.stringify({ rows, uploadedAt })
   }).then(parseApiResponse);
 };
 

@@ -306,6 +306,8 @@ router.post(
       let insertedProperties = 0;
       let updatedProperties = 0;
       let insertedTransactions = 0;
+      const uploadSelectedAt =
+        toNullableTimestamp(req.body?.uploadedAt) ?? new Date().toISOString();
 
       for (const row of rows) {
         if (
@@ -571,7 +573,7 @@ router.post(
               propertyPayload.den_level,
               propertyPayload.zero_lot_line,
               propertyPayload.floor_plan_url,
-              propertyPayload.added_date,
+              uploadSelectedAt,
               propertyPayload.is_our_inventory
             ]
           );
