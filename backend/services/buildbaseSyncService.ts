@@ -46,6 +46,7 @@ type NormalizedPreviewRow = {
     property_class: string | null;
     building_type: string | null;
     block_lot: string;
+    legal_plan: string;
     community: string;
     address: string;
     garage_type: string | null;
@@ -288,6 +289,7 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
             property_class: normalizePropertyClass(listing),
             building_type: normalizeBuildingType(listing?.houseType),
             block_lot: blockLot,
+            legal_plan: '',
             community: communityName,
             address,
             garage_type: normalizeGarageType(listing),
@@ -312,12 +314,12 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
     }
   }
 
-  const keys = rows.map((row) => [row.property.community, row.property.block_lot]);
+  const keys = rows.map((row) => [row.property.community, row.property.block_lot, row.property.legal_plan]);
   if (!keys.length) return rows;
 
   const { rows: existingRows } = await pool.query(
     `
-      SELECT p.property_id, p.community, p.block_lot, t.status AS last_status, t.list_price, t.sold_price, t.sold_date
+      SELECT p.property_id, p.community, p.block_lot, p.legal_plan, t.status AS last_status, t.list_price, t.sold_price, t.sold_date
       FROM properties p
       LEFT JOIN LATERAL (
         SELECT status, list_price, sold_price, sold_date
@@ -326,19 +328,21 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         ORDER BY updated_on DESC
         LIMIT 1
       ) t ON true
-      WHERE (p.community, p.block_lot) IN (
-        SELECT * FROM UNNEST($1::text[], $2::text[])
+      WHERE (p.community, p.block_lot, p.legal_plan) IN (
+        SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[])
       )
     `,
-    [keys.map((k) => k[0]), keys.map((k) => k[1])]
+    [keys.map((k) => k[0]), keys.map((k) => k[1]), keys.map((k) => k[2])]
   );
 
   const existingMap = new Map(
-    existingRows.map((row: any) => [`${row.community}__${row.block_lot}`, row])
+    existingRows.map((row: any) => [`${row.community}__${row.block_lot}__${row.legal_plan ?? ''}`, row])
   );
 
   for (const row of rows) {
-    const existing = existingMap.get(`${row.property.community}__${row.property.block_lot}`);
+    const existing = existingMap.get(
+      `${row.property.community}__${row.property.block_lot}__${row.property.legal_plan ?? ''}`
+    );
     if (!existing) continue;
     row.existingPropertyId = existing.property_id;
     row.existingLastStatus = existing.last_status ?? null;
@@ -384,7 +388,12 @@ export const previewBuildbaseInventory = async (actor?: Actor) => {
   }
 };
 
-const fetchPreviousSnapshot = async (client: any, community: string, blockLot: string) => {
+const fetchPreviousSnapshot = async (
+  client: any,
+  community: string,
+  blockLot: string,
+  legalPlan: string
+) => {
   const result = await client.query(
     `
       SELECT p.*,
@@ -399,10 +408,10 @@ const fetchPreviousSnapshot = async (client: any, community: string, blockLot: s
           ) t
         ) AS latest_transaction
       FROM properties p
-      WHERE p.community = $1 AND p.block_lot = $2
+      WHERE p.community = $1 AND p.block_lot = $2 AND p.legal_plan = $3
       LIMIT 1
     `,
-    [community, blockLot]
+    [community, blockLot, legalPlan]
   );
 
   return result.rows[0] ?? null;
@@ -412,7 +421,12 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   const propertyPayload = row.property;
   const transactionPayload = row.transaction;
 
-  const previous = await fetchPreviousSnapshot(client, propertyPayload.community, propertyPayload.block_lot);
+  const previous = await fetchPreviousSnapshot(
+    client,
+    propertyPayload.community,
+    propertyPayload.block_lot,
+    propertyPayload.legal_plan
+  );
 
   const upsertResult = await client.query(
     `
@@ -421,6 +435,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
         property_class,
         building_type,
         block_lot,
+        legal_plan,
         community,
         address,
         garage_type,
@@ -434,7 +449,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
         is_our_inventory
       )
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-      ON CONFLICT (community, block_lot)
+      ON CONFLICT (community, block_lot, legal_plan)
       DO UPDATE SET
         property_builder = EXCLUDED.property_builder,
         property_class = EXCLUDED.property_class,
@@ -456,6 +471,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
       propertyPayload.property_class,
       propertyPayload.building_type,
       propertyPayload.block_lot,
+      propertyPayload.legal_plan,
       propertyPayload.community,
       propertyPayload.address,
       propertyPayload.garage_type,
@@ -588,29 +604,31 @@ const restorePreviousProperty = async (client: any, propertyId: string, previous
         property_style = $6,
         model = $7,
         block_lot = $8,
-        community = $9,
-        address = $10,
-        occupancy = $11,
-        condo_fees = $12,
-        c_dom = $13,
-        flooring = $14,
-        appliances_included = $15,
-        jr_high_school = $16,
-        sr_high_school = $17,
-        garage_type = $18,
-        beds = $19,
-        baths = $20,
-        size = $21,
-        floors = $22,
-        basement = $23,
-        basement_dev = $24,
-        separate_entrance = $25,
-        possession = $26,
-        landscaped = $27,
-        den_level = $28,
-        zero_lot_line = $29,
-        floor_plan_url = $30,
-        is_our_inventory = $31
+        legal_plan = $9,
+        community = $10,
+        address = $11,
+        occupancy = $12,
+        condo_fees = $13,
+        c_dom = $14,
+        dom = $15,
+        flooring = $16,
+        appliances_included = $17,
+        jr_high_school = $18,
+        sr_high_school = $19,
+        garage_type = $20,
+        beds = $21,
+        baths = $22,
+        size = $23,
+        floors = $24,
+        basement = $25,
+        basement_dev = $26,
+        separate_entrance = $27,
+        possession = $28,
+        landscaped = $29,
+        den_level = $30,
+        zero_lot_line = $31,
+        floor_plan_url = $32,
+        is_our_inventory = $33
       WHERE property_id = $1
     `,
     [
@@ -622,11 +640,13 @@ const restorePreviousProperty = async (client: any, propertyId: string, previous
       previousProperty.property_style,
       previousProperty.model,
       previousProperty.block_lot,
+      previousProperty.legal_plan,
       previousProperty.community,
       previousProperty.address,
       previousProperty.occupancy,
       previousProperty.condo_fees,
       previousProperty.c_dom,
+      previousProperty.dom,
       previousProperty.flooring,
       previousProperty.appliances_included,
       previousProperty.jr_high_school,

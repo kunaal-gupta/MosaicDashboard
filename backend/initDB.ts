@@ -72,12 +72,14 @@ const initDb = async () => {
           property_style        TEXT,
           model                 TEXT,
           block_lot             TEXT,
+          legal_plan            TEXT             NOT NULL DEFAULT '',
           community             TEXT NOT NULL,
           address               TEXT NOT NULL,
           occupancy             TEXT,
           condo_fees            NUMERIC(10, 2),
           
           c_dom                 INT,
+          dom                   INT,
           flooring              TEXT,
           appliances_included   bool,
           jr_high_school        TEXT,
@@ -100,7 +102,7 @@ const initDb = async () => {
           is_our_inventory      BOOLEAN,
 
 
-          unique (community, block_lot)
+          unique (community, block_lot, legal_plan)
       )
 
     `);
@@ -108,6 +110,27 @@ const initDb = async () => {
     await client.query(`
       ALTER TABLE public.properties
       ADD COLUMN IF NOT EXISTS model TEXT;
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ADD COLUMN IF NOT EXISTS legal_plan TEXT NOT NULL DEFAULT '';
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ADD COLUMN IF NOT EXISTS dom INT;
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      DROP CONSTRAINT IF EXISTS properties_community_block_lot_key;
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ADD CONSTRAINT properties_community_block_lot_legal_plan_key
+      UNIQUE (community, block_lot, legal_plan);
     `);
 
     await client.query(`
