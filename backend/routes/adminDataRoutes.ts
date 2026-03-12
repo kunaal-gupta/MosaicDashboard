@@ -417,9 +417,9 @@ router.post(
           floor_plan_url: toNullableText(
             getNormalizedValue(row, ['floor_plan_url', 'floorplanurl'])
           ),
-          added_date: toNullableTimestamp(
-            getNormalizedValue(row, ['added_date', 'addeddate'])
-          ),
+          added_date:
+            toNullableTimestamp(getNormalizedValue(row, ['added_date', 'addeddate'])) ??
+            new Date().toISOString(),
           is_our_inventory: toNullableBoolean(
             getNormalizedValue(row, ['is_our_inventory', 'isourinventory'])
           )
