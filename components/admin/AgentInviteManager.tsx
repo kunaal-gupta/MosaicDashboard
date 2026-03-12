@@ -20,7 +20,6 @@ const statusClassMap: Record<string, string> = {
   PENDING: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 ring-1 ring-amber-200 dark:ring-amber-800/50',
   ACCEPTED: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400 ring-1 ring-emerald-200 dark:ring-emerald-800/50',
   REVOKED: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400 ring-1 ring-rose-200 dark:ring-rose-800/50',
-  EXPIRED: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 ring-1 ring-slate-200 dark:ring-slate-700',
 };
 
 const SectionCard: React.FC<{ title: string; description?: string; children: React.ReactNode }> = ({ title, description, children }) => (

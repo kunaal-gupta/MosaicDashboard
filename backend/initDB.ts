@@ -191,13 +191,6 @@ const initDb = async () => {
         WHEN undefined_object THEN NULL;
       END $$;
 
-      UPDATE public.client_invites
-      SET status = 'REVOKED'
-      WHERE status = 'EXPIRED';
-
-      ALTER TABLE public.client_invites
-      ALTER COLUMN expires_at DROP NOT NULL;
-
       ALTER TABLE public.client_invites
       ADD CONSTRAINT client_invites_status_check
       CHECK (status IN ('PENDING', 'ACCEPTED', 'REVOKED'));
