@@ -398,6 +398,22 @@ const initDb = async () => {
       ON public.buildbase_sync_batches(applied_at DESC);
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.buildbase_sync_schedule
+      (
+          schedule_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          enabled BOOLEAN NOT NULL DEFAULT false,
+          run_at_time TEXT NOT NULL DEFAULT '02:00',
+          timezone TEXT NOT NULL DEFAULT 'America/Edmonton',
+          last_run_at TIMESTAMP,
+          last_status TEXT,
+          last_error TEXT,
+          updated_at TIMESTAMP NOT NULL DEFAULT now(),
+          updated_by_user_id TEXT,
+          updated_by_email TEXT
+      );
+    `);
+
 
   } finally {
     client.release();

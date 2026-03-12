@@ -28,6 +28,18 @@ type Actor = {
   role?: string;
 };
 
+type BuildbaseSchedule = {
+  enabled: boolean;
+  runAtTime: string;
+  timezone: string;
+  lastRunAt: string | null;
+  lastStatus: string | null;
+  lastError: string | null;
+  updatedAt: string | null;
+  updatedByUserId: string | null;
+  updatedByEmail: string | null;
+};
+
 type NormalizedPreviewRow = {
   rowId: string;
   sourceStatus: string | null;
@@ -814,4 +826,129 @@ export const getBuildbaseSyncActivity = async () => {
 export const syncBuildbaseInventory = async (actor?: Actor) => {
   const preview = await previewBuildbaseInventory(actor);
   return applyBuildbasePreviewRows(preview.rows, actor);
+};
+
+const ensureScheduleRow = async () => {
+  await pool.query(`
+    INSERT INTO buildbase_sync_schedule (enabled, run_at_time, timezone)
+    SELECT false, '02:00', 'America/Edmonton'
+    WHERE NOT EXISTS (SELECT 1 FROM buildbase_sync_schedule)
+  `);
+};
+
+const mapScheduleRow = (row: any): BuildbaseSchedule => ({
+  enabled: Boolean(row.enabled),
+  runAtTime: String(row.run_at_time ?? '02:00'),
+  timezone: String(row.timezone ?? 'America/Edmonton'),
+  lastRunAt: row.last_run_at ? new Date(row.last_run_at).toISOString() : null,
+  lastStatus: row.last_status ?? null,
+  lastError: row.last_error ?? null,
+  updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
+  updatedByUserId: row.updated_by_user_id ?? null,
+  updatedByEmail: row.updated_by_email ?? null
+});
+
+export const getBuildbaseSyncSchedule = async (): Promise<BuildbaseSchedule> => {
+  await ensureScheduleRow();
+  const { rows } = await pool.query(`
+    SELECT enabled, run_at_time, timezone, last_run_at, last_status, last_error, updated_at, updated_by_user_id, updated_by_email
+    FROM buildbase_sync_schedule
+    ORDER BY updated_at DESC
+    LIMIT 1
+  `);
+  return mapScheduleRow(rows[0]);
+};
+
+export const updateBuildbaseSyncSchedule = async (
+  payload: { enabled?: boolean; runAtTime?: string; timezone?: string },
+  actor?: Actor
+): Promise<BuildbaseSchedule> => {
+  await ensureScheduleRow();
+
+  const runAtTime = payload.runAtTime ? String(payload.runAtTime).trim() : undefined;
+  const timezone = payload.timezone ? String(payload.timezone).trim() : undefined;
+
+  if (runAtTime !== undefined && !/^([01]\d|2[0-3]):([0-5]\d)$/.test(runAtTime)) {
+    throw new Error('runAtTime must be in HH:mm format');
+  }
+  if (timezone !== undefined && timezone.length < 3) {
+    throw new Error('timezone must be a valid IANA timezone name');
+  }
+
+  const { rows } = await pool.query(
+    `
+      UPDATE buildbase_sync_schedule
+      SET
+        enabled = COALESCE($1, enabled),
+        run_at_time = COALESCE($2, run_at_time),
+        timezone = COALESCE($3, timezone),
+        updated_at = now(),
+        updated_by_user_id = $4,
+        updated_by_email = $5
+      WHERE schedule_id = (SELECT schedule_id FROM buildbase_sync_schedule ORDER BY updated_at DESC LIMIT 1)
+      RETURNING enabled, run_at_time, timezone, last_run_at, last_status, last_error, updated_at, updated_by_user_id, updated_by_email
+    `,
+    [
+      typeof payload.enabled === 'boolean' ? payload.enabled : null,
+      runAtTime ?? null,
+      timezone ?? null,
+      actor?.id ?? null,
+      actor?.email ?? null
+    ]
+  );
+
+  return mapScheduleRow(rows[0]);
+};
+
+export const executeScheduledBuildbaseSync = async () => {
+  await ensureScheduleRow();
+  const schedule = await getBuildbaseSyncSchedule();
+  if (!schedule.enabled) return { skipped: true, reason: 'disabled' };
+
+  const now = new Date();
+  const tzDate = now.toLocaleDateString('en-CA', { timeZone: schedule.timezone });
+  const lastRunDay = schedule.lastRunAt
+    ? new Date(schedule.lastRunAt).toLocaleDateString('en-CA', { timeZone: schedule.timezone })
+    : null;
+  if (lastRunDay === tzDate) return { skipped: true, reason: 'already-ran-today' };
+
+  const nowInTz = now.toLocaleTimeString('en-GB', {
+    timeZone: schedule.timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+
+  if (nowInTz !== schedule.runAtTime) return { skipped: true, reason: 'time-not-matched' };
+
+  try {
+    await syncBuildbaseInventory({
+      id: 'system',
+      email: 'system@scheduled.buildbase',
+      role: 'System'
+    });
+
+    await pool.query(`
+      UPDATE buildbase_sync_schedule
+      SET
+        last_run_at = now(),
+        last_status = 'Completed',
+        last_error = NULL
+      WHERE schedule_id = (SELECT schedule_id FROM buildbase_sync_schedule ORDER BY updated_at DESC LIMIT 1)
+    `);
+    return { skipped: false, ran: true };
+  } catch (error: any) {
+    await pool.query(
+      `
+        UPDATE buildbase_sync_schedule
+        SET
+          last_run_at = now(),
+          last_status = 'Failed',
+          last_error = $1
+        WHERE schedule_id = (SELECT schedule_id FROM buildbase_sync_schedule ORDER BY updated_at DESC LIMIT 1)
+      `,
+      [error?.message ?? 'Unknown scheduled sync error']
+    );
+    throw error;
+  }
 };

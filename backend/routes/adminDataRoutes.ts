@@ -4,10 +4,12 @@ import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 import { buildInsertQuery, buildUpdateQuery } from '../util/sqlBuilder.js';
 import {
   applyBuildbasePreviewRows,
+  getBuildbaseSyncSchedule,
   getBuildbaseSyncActivity,
   previewBuildbaseInventory,
   rollbackLatestBuildbaseApply,
-  syncBuildbaseInventory
+  syncBuildbaseInventory,
+  updateBuildbaseSyncSchedule
 } from '../services/buildbaseSyncService.js';
 
 const router = express.Router();
@@ -184,6 +186,45 @@ router.post(
   }
 );
 
+router.get(
+  '/inventory-sync/buildbase/schedule',
+  requireAuth,
+  requireSuperAdmin,
+  async (_req, res) => {
+    try {
+      const payload = await getBuildbaseSyncSchedule();
+      res.json({ success: true, schedule: payload });
+    } catch (err) {
+      res.status(500).json({ error: getErrorMessage(err) });
+    }
+  }
+);
+
+router.put(
+  '/inventory-sync/buildbase/schedule',
+  requireAuth,
+  requireSuperAdmin,
+  async (req, res) => {
+    try {
+      const payload = await updateBuildbaseSyncSchedule(
+        {
+          enabled:
+            typeof req.body?.enabled === 'boolean' ? req.body.enabled : undefined,
+          runAtTime:
+            typeof req.body?.runAtTime === 'string' ? req.body.runAtTime : undefined,
+          timezone:
+            typeof req.body?.timezone === 'string' ? req.body.timezone : undefined
+        },
+        req.user
+      );
+
+      res.json({ success: true, schedule: payload });
+    } catch (err) {
+      res.status(400).json({ error: getErrorMessage(err) });
+    }
+  }
+);
+
 /* ---------- READ ALL ---------- */
 router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
   const table = req.params.table as AdminTable;
@@ -282,10 +323,16 @@ router.post(
         const blockLot = toNullableText(
           getNormalizedValue(row, ['block_lot', 'blocklot'])
         );
+        const legalPlan =
+          toNullableText(getNormalizedValue(row, ['legal_plan', 'legalplan'])) ?? '';
 
-        if (!community || !blockLot) {
+        if (!community) {
+          throw new Error('Each row must include community value');
+        }
+
+        if (!blockLot && !legalPlan) {
           throw new Error(
-            'Each row must include both community and block_lot values'
+            'Each row must include Block/Lot or Legal Plan value for matching'
           );
         }
 
@@ -294,14 +341,14 @@ router.post(
             SELECT property_id
             FROM properties
             WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
-              AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
+              AND LOWER(TRIM(COALESCE(block_lot, ''))) = LOWER(TRIM($2))
               AND LOWER(TRIM(legal_plan)) = LOWER(TRIM($3))
             LIMIT 1;
           `,
           [
             community,
-            blockLot,
-            toNullableText(getNormalizedValue(row, ['legal_plan', 'legalplan'])) ?? ''
+            blockLot ?? '',
+            legalPlan
           ]
         );
 
@@ -326,8 +373,7 @@ router.post(
             getNormalizedValue(row, ['property_style', 'propertystyle'])
           ),
           block_lot: blockLot,
-          legal_plan:
-            toNullableText(getNormalizedValue(row, ['legal_plan', 'legalplan'])) ?? '',
+          legal_plan: legalPlan,
           community,
           address: toNullableText(getNormalizedValue(row, ['address'])),
           occupancy: toNullableText(getNormalizedValue(row, ['occupancy'])),
