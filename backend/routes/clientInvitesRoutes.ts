@@ -151,6 +151,41 @@ router.post('/', async (req, res) => {
     }
     const inviteAccessRoleTyped = inviteAccessRole as 'Agent' | 'Builder/Client';
 
+    const existingUserResult = await pool.query(
+      `SELECT userid, access_role FROM public.users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+      [email]
+    );
+
+    if (existingUserResult.rowCount) {
+      const existingUserRole = String(existingUserResult.rows[0].access_role || '');
+      if (['SuperAdmin', 'Agent'].includes(existingUserRole)) {
+        return res.status(409).json({ message: "You can't invite a superadmin or agent" });
+      }
+    }
+
+    const existingInviteResult = await pool.query(
+      `
+      SELECT invite_id, status
+      FROM public.client_invites
+      WHERE LOWER(invite_email) = LOWER($1)
+      LIMIT 1
+      `,
+      [email]
+    );
+
+    if (existingInviteResult.rowCount) {
+      const existingInvite = existingInviteResult.rows[0];
+      if (existingInvite.status === 'PENDING') {
+        return res.status(409).json({ message: 'Invite already sent to user, pending acceptance' });
+      }
+      if (existingInvite.status === 'ACCEPTED') {
+        return res.status(409).json({ message: 'User already accepted invitation' });
+      }
+      if (existingInvite.status === 'REVOKED') {
+        return res.status(409).json({ message: 'His access is already revoked, please use resend button' });
+      }
+    }
+
     const permissions = normalizePermissions(req.body.permissions);
     if (!permissions.inventoryAccess && !permissions.analyticsAccess) {
       return res.status(400).json({ message: 'At least one access scope must be enabled' });
@@ -173,7 +208,7 @@ router.post('/', async (req, res) => {
         permissions
       )
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
-      RETURNING invite_id, invite_email, client_name, invite_access_role, inviter_full_name, inviter_email, invite_company, status, permissions, created_at
+      RETURNING invite_id, invite_email, client_name, invite_access_role, inviter_full_name, inviter_email, invite_company, status, permissions, created_at, updated_at
       `,
       [agentId, email, tokenHash, clientName, inviteAccessRoleTyped, inviterFullName, inviterEmail, company, JSON.stringify(permissions)]
     );
@@ -205,7 +240,6 @@ router.post('/', async (req, res) => {
         permissions: inserted.rows[0].permissions,
         createdAt: inserted.rows[0].created_at,
         updatedAt: inserted.rows[0].updated_at,
-
       },
       inviteLink,
     });
@@ -281,16 +315,16 @@ router.post('/accept/:token', upload.single('profilePhoto'), async (req, res) =>
     const fullName = String(req.body.fullName || '').trim();
     const phone = String(req.body.phone || '').trim();
     const location = String(req.body.location || '').trim();
-    const professionalRole = String(req.body.professionalRole || '').trim();
+    const professionalRoleInput = String(req.body.professionalRole || '').trim();
     const company = String(req.body.company || '').trim() || null;
     const profilePhotoFile = req.file as Express.Multer.File | undefined;
     const profilePhotoUrl = profilePhotoFile ? `/uploads/users/${profilePhotoFile.filename}` : null;
 
-    if (!token || !fullName || !phone || !location || !professionalRole || !profilePhotoUrl) {
-      return res.status(400).json({ message: 'fullName, phone, location, professionalRole, and profilePhoto are required' });
+    if (!token || !fullName || !phone || !location) {
+      return res.status(400).json({ message: 'fullName, phone, and location are required' });
     }
 
-    if (!['Agent', 'Broker', 'Builder / Developer'].includes(professionalRole)) {
+    if (professionalRoleInput && !['Agent', 'Buyer Client', 'Property Builder'].includes(professionalRoleInput)) {
       return res.status(400).json({ message: 'Invalid professional role selected' });
     }
 
@@ -319,6 +353,10 @@ router.post('/accept/:token', upload.single('profilePhoto'), async (req, res) =>
       return res.status(400).json({ message: `Invite is ${String(invite.status).toLowerCase()}` });
     }
 
+    const professionalRole = invite.invite_access_role === 'Builder/Client'
+      ? 'Buyer Client'
+      : (professionalRoleInput || 'Agent');
+
     let targetUserId: string;
 
     const existingUserResult = await client.query(
@@ -340,7 +378,7 @@ router.post('/accept/:token', upload.single('profilePhoto'), async (req, res) =>
           access_role = $5,
           professional_role = $6,
           location = $7,
-          profile_photo = $8,
+          profile_photo = COALESCE($8, profile_photo),
           status = 'Active',
           updated_at = now()
         WHERE userid = $4
@@ -461,8 +499,8 @@ router.post('/:inviteId/resend', async (req, res) => {
       return res.status(404).json({ message: 'Invite not found' });
     }
 
-    if (invite.status !== 'PENDING') {
-      return res.status(400).json({ message: 'Only pending invites can be resent' });
+    if (!['PENDING', 'REVOKED'].includes(invite.status)) {
+      return res.status(400).json({ message: 'Only pending or revoked invites can be resent' });
     }
 
     const token = crypto.randomBytes(24).toString('hex');
@@ -471,11 +509,27 @@ router.post('/:inviteId/resend', async (req, res) => {
     await pool.query(
       `
       UPDATE public.client_invites
-      SET invite_token_hash = $2, updated_at = now()
+      SET invite_token_hash = $2, status = 'PENDING', accepted_at = NULL, updated_at = now()
       WHERE invite_id = $1
       `,
       [inviteId, tokenHash]
     );
+
+    if (invite.accepted_client_id) {
+      await pool.query(
+        `UPDATE public.users SET status = 'Active', updated_at = now() WHERE userid = $1`,
+        [invite.accepted_client_id]
+      );
+
+      await pool.query(
+        `
+        UPDATE public.agent_client_access
+        SET status = 'ACTIVE', updated_at = now()
+        WHERE source_invite_id = $1 OR (agent_id = $2 AND client_id = $3)
+        `,
+        [inviteId, agentId, invite.accepted_client_id]
+      );
+    }
 
     const inviteLink = `${getAppBaseUrl(req)}/?invite=${token}`;
 

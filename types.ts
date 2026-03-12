@@ -193,7 +193,7 @@ export interface User {
   lastActive: string;
   phone?: string;
   company?: string;
-  professionalRole?: 'Agent' | 'Broker' | 'Builder / Developer';
+  professionalRole?: 'Agent' | 'Buyer Client' | 'Property Builder';
   title?: string;
   location?: string;
   licenseNumber?: string;

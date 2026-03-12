@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { acceptInvite, validateInvite } from './api/clientInvites';
 
-const PROFESSIONAL_ROLES = ['Agent', 'Broker', 'Builder / Developer'] as const;
-
 export const InviteAcceptancePage: React.FC<{ token: string; onDone?: () => void }> = ({ token, onDone }) => {
   const [loading, setLoading] = useState(true);
   const [invite, setInvite] = useState<any>(null);
@@ -13,7 +11,6 @@ export const InviteAcceptancePage: React.FC<{ token: string; onDone?: () => void
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [location, setLocation] = useState('');
-  const [professionalRole, setProfessionalRole] = useState<typeof PROFESSIONAL_ROLES[number]>('Agent');
   const [company, setCompany] = useState('');
   const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
 const [isScopeOpen, setIsScopeOpen] = useState(false);
@@ -26,9 +23,6 @@ const [isScopeOpen, setIsScopeOpen] = useState(false);
         setInvite(data);
         if (data.clientName) {
           setFullName(data.clientName);
-        }
-        if (data.inviteAccessRole === 'Builder/Client') {
-          setProfessionalRole('Builder / Developer');
         }
       } catch (err: any) {
         setError(err.message || 'Invite is invalid');
@@ -62,12 +56,10 @@ const [isScopeOpen, setIsScopeOpen] = useState(false);
     return items;
   }, [invite]);
 
-  const canSubmit = fullName.trim() && phone.trim() && location.trim() && professionalRole && profilePhoto;
+  const canSubmit = fullName.trim() && phone.trim() && location.trim();
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!profilePhoto) return;
-
     try {
       setSubmitting(true);
       setError(null);
@@ -75,7 +67,6 @@ const [isScopeOpen, setIsScopeOpen] = useState(false);
         fullName,
         phone,
         location,
-        professionalRole,
         company,
         profilePhoto,
       });
@@ -205,27 +196,6 @@ const [isScopeOpen, setIsScopeOpen] = useState(false);
         />
       </div>
 
-      {/* Input Group: Professional Role (With unselectable placeholder) */}
-      <div className="space-y-1.5 relative">
-        <label className="text-[11px] font-bold text-slate-400 ml-1 uppercase tracking-wide">Professional role *</label>
-        <div className="relative">
-          <select
-            required
-            value={professionalRole}
-            onChange={(e) => setProfessionalRole(e.target.value as any)}
-            className="w-full px-4 py-3 rounded-xl bg-slate-800/50 border border-slate-700 text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all appearance-none cursor-pointer invalid:text-slate-500"
-          >
-            <option value="" disabled hidden>Select your role</option>
-            {PROFESSIONAL_ROLES.map((role) => (
-              <option key={role} value={role} className="bg-slate-900">{role}</option>
-            ))}
-          </select>
-          <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500">
-            <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
-          </div>
-        </div>
-      </div>
-
       {/*<div className="space-y-1.5">*/}
       {/*  <label className="text-[11px] font-bold text-slate-400 ml-1 uppercase tracking-wide">Company</label>*/}
       {/*  <input*/}
@@ -238,10 +208,9 @@ const [isScopeOpen, setIsScopeOpen] = useState(false);
 
       {/* Custom File Input */}
       <div className="space-y-1.5">
-        <label className="text-[11px] font-bold text-slate-400 ml-1 uppercase tracking-wide">Profile picture *</label>
+        <label className="text-[11px] font-bold text-slate-400 ml-1 uppercase tracking-wide">Profile picture</label>
         <div className="relative group">
           <input
-            required
             type="file"
             accept="image/*"
             onChange={(e) => setProfilePhoto(e.target.files?.[0] ?? null)}

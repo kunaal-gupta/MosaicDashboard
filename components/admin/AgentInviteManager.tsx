@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { User } from '../../types';
 import { COMMUNITIES } from '../../constants';
 import { ClientInvite, createClientInvite, fetchClientInvites, InvitePermissions, resendInvite, revokeInvite } from '../api/clientInvites';
-import {color} from "html2canvas/dist/types/css/types/color";
 
 type InviteRole = 'Agent' | 'Builder/Client';
 type PermissionTarget = 'inventoryCommunities' | 'analyticsCommunities';
@@ -79,7 +78,7 @@ const CommunityPicker = ({
   );
 };
 
-export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
+export const AgentInviteManager: React.FC<{ user: User; companies: string[] }> = ({ user, companies }) => {
   const [invites, setInvites] = useState<ClientInvite[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -87,7 +86,7 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
   const [clientName, setClientName] = useState('');
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
-  const [inviteAccessRole, setInviteAccessRole] = useState<InviteRole | ''>('');
+  const [inviteAccessRole, setInviteAccessRole] = useState<InviteRole | ''>('Builder/Client');
   const [permissions, setPermissions] = useState<InvitePermissions>(initialPermissions);
 
   const [error, setError] = useState<string | null>(null);
@@ -138,12 +137,36 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
         inviterFullName: user.name || '', inviterEmail: user.email || '', permissions,
       });
       setInvites((prev) => [result.invite, ...prev]);
-      setClientName(''); setEmail(''); setCompany(''); setInviteAccessRole(''); setPermissions(initialPermissions);
+      setClientName(''); setEmail(''); setCompany(''); setInviteAccessRole('Builder/Client'); setPermissions(initialPermissions);
       setSuccess(`Invite sent successfully.`);
     } catch (err: any) {
       setError(err.message || 'Failed to send invite');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResend = async (inviteId: string) => {
+    try {
+      setError(null);
+      setSuccess(null);
+      await resendInvite(inviteId, user.id);
+      await loadInvites();
+      setSuccess('Invite has been resent and moved to pending.');
+    } catch (err: any) {
+      setError(err.message || 'Failed to resend invite');
+    }
+  };
+
+  const handleRevoke = async (inviteId: string) => {
+    try {
+      setError(null);
+      setSuccess(null);
+      await revokeInvite(inviteId, user.id);
+      await loadInvites();
+      setSuccess('Invite has been revoked.');
+    } catch (err: any) {
+      setError(err.message || 'Failed to revoke invite');
     }
   };
 
@@ -191,12 +214,23 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
               />
 
               {/* Company */}
-              <input
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-                placeholder="Company (Optional)"
-                className="w-full px-4 py-3 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none"
-              />
+              <div className="relative group">
+                <select
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  className="w-full px-4 py-3 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none appearance-none cursor-pointer"
+                >
+                  <option value="">Independent</option>
+                  {companies.map((companyName) => (
+                    <option key={companyName} value={companyName}>{companyName}</option>
+                  ))}
+                </select>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
+                  <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24">
+                    <path d="m6 9 6 6 6-6"/>
+                  </svg>
+                </div>
+              </div>
 
               {/* Access Role Select */}
               <div className="relative group">
@@ -206,8 +240,7 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
                   onChange={(e) => setInviteAccessRole(e.target.value as InviteRole)}
                   className="w-full px-4 py-3 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none appearance-none cursor-pointer"
                 >
-                  <option value="" disabled>Select Role *</option>
-                  <option value="Builder/Client">Builder / Client</option>
+                  <option value="Builder/Client">Buyer Client</option>
                   <option value="Agent">Agent</option>
                 </select>
                 <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
@@ -330,8 +363,8 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
                         <td className="px-4 py-4 text-right">
                           <div className="flex justify-end items-center gap-2">
                             <button
-                              onClick={() => resendInvite(invite.inviteId, user.id)}
-                              disabled={invite.status !== 'PENDING'}
+                              onClick={() => handleResend(invite.inviteId)}
+                              disabled={!['PENDING', 'REVOKED'].includes(invite.status)}
                               className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg
                                 bg-blue-50 text-blue-700 ring-1 ring-blue-200
                                 hover:bg-blue-600 hover:text-white hover:ring-blue-600
@@ -342,7 +375,7 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
                               Resend
                             </button>
                             <button
-                              onClick={() => revokeInvite(invite.inviteId, user.id)}
+                              onClick={() => handleRevoke(invite.inviteId)}
                               disabled={invite.status === 'REVOKED'}
                               className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg
                                 bg-rose-50 text-rose-700 ring-1 ring-rose-200
