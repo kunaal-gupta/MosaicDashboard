@@ -226,15 +226,15 @@ const [isScopeOpen, setIsScopeOpen] = useState(false);
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <label className="text-[11px] font-bold text-slate-400 ml-1 uppercase tracking-wide">Company</label>
-        <input
-          value={company}
-          onChange={(e) => setCompany(e.target.value)}
-          placeholder="Optional"
-          className="w-full px-4 py-3 rounded-xl bg-slate-800/50 border border-slate-700 text-white placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"
-        />
-      </div>
+      {/*<div className="space-y-1.5">*/}
+      {/*  <label className="text-[11px] font-bold text-slate-400 ml-1 uppercase tracking-wide">Company</label>*/}
+      {/*  <input*/}
+      {/*    value={company}*/}
+      {/*    onChange={(e) => setCompany(e.target.value)}*/}
+      {/*    placeholder="Optional"*/}
+      {/*    className="w-full px-4 py-3 rounded-xl bg-slate-800/50 border border-slate-700 text-white placeholder:text-slate-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all"*/}
+      {/*  />*/}
+      {/*</div>*/}
 
       {/* Custom File Input */}
       <div className="space-y-1.5">
