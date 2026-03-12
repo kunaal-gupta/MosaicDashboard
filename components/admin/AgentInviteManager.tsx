@@ -266,75 +266,76 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
       </SectionCard>
               {/*<h5 className="text-xs font-bold uppercase tracking-widest text-slate-400" style={{color: 'black'}}>Module Permissions</h5>*/}
 
-      <SectionCard title="Invite History" description="Recent invitations and their current status.">
-        {loading ? (
-          <div className="py-12 flex justify-center text-sm font-medium text-slate-400 animate-pulse">Loading records...</div>
-        ) : invites.length === 0 ? (
-          <div className="py-12 text-center border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-3xl text-sm font-medium text-slate-400">No invitation history found.</div>
-        ) : (
-          <div className="overflow-x-auto -mx-2">
-            <table className="min-w-full text-left">
-              <thead>
-                <tr className="text-[10px] uppercase tracking-widest text-slate-400 font-black border-b border-slate-100 dark:border-slate-800">
-                  <th className="px-4 py-4 whitespace-nowrap">Recipient</th>
-                  <th className="px-4 py-4 whitespace-nowrap">Company</th>
-                  <th className="px-4 py-4 whitespace-nowrap">Role</th>
-                  <th className="px-4 py-4 whitespace-nowrap">Status</th>
-                  <th className="px-4 py-4 text-right whitespace-nowrap">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
-                {invites.map((invite) => (
-                  <tr key={invite.inviteId} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                    <td className="px-4 py-4">
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">{invite.clientName || 'Unnamed User'}</p>
-                      <p className="text-xs text-slate-500 font-medium">{invite.email}</p>
-                    </td>
-                    <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-300 font-medium">{invite.company || '—'}</td>
-                    <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-300 font-medium">{invite.inviteAccessRole}</td>
-                    <td className="px-4 py-4">
-                      <span className={`inline-flex px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${statusClassMap[invite.status] || ''}`}>
-                        {invite.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 text-right">
-                      <div className="flex justify-end items-center gap-2">
-                        {/* Resend Button - Blue Style */}
-                        <button
-                          onClick={() => resendInvite(invite.inviteId, user.id)}
-                          disabled={invite.status !== 'PENDING'}
-                          className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg
-                            bg-blue-50 text-blue-700 ring-1 ring-blue-200
-                            hover:bg-blue-600 hover:text-white hover:ring-blue-600
-                            dark:bg-blue-900/30 dark:text-blue-400 dark:ring-blue-800/50
-                            dark:hover:bg-blue-500 dark:hover:text-white
-                            transition-all disabled:opacity-30 disabled:grayscale disabled:hover:bg-blue-50 disabled:hover:text-blue-700"
-                        >
-                          Resend
-                        </button>
-
-                        {/* Revoke Button - Red/Rose Style */}
-                        <button
-                          onClick={() => revokeInvite(invite.inviteId, user.id)}
-                          disabled={invite.status === 'REVOKED'}
-                          className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg
-                            bg-rose-50 text-rose-700 ring-1 ring-rose-200
-                            hover:bg-rose-600 hover:text-white hover:ring-rose-600
-                            dark:bg-rose-900/30 dark:text-rose-400 dark:ring-rose-800/50
-                            dark:hover:bg-rose-500 dark:hover:text-white
-                            transition-all disabled:opacity-30 disabled:grayscale disabled:hover:bg-rose-50 disabled:hover:text-rose-700"
-                        >
-                          Revoke
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </SectionCard>
+        <SectionCard title="Invite History" description="Recent invitations and their current status.">
+          {loading ? (
+            <div className="py-12 flex justify-center text-sm font-medium text-slate-400 animate-pulse">Loading records...</div>
+          ) : invites.length === 0 ? (
+            <div className="py-12 text-center border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-3xl text-sm font-medium text-slate-400">No invitation history found.</div>
+          ) : (
+            <div className="overflow-x-auto -mx-2">
+              {/* Scroll Container: Limits height to roughly 5 records */}
+              <div className="max-h-[400px] overflow-y-auto px-2">
+                <table className="min-w-full text-left border-separate border-spacing-0">
+                  <thead>
+                    <tr className="text-[10px] uppercase tracking-widest text-slate-400 font-black">
+                      {/* Sticky headers stay at the top during scroll */}
+                      <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Recipient</th>
+                      <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Company</th>
+                      <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Role</th>
+                      <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Status</th>
+                      <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-4 text-right whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
+                    {invites.map((invite) => (
+                      <tr key={invite.inviteId} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                        <td className="px-4 py-4">
+                          <p className="text-sm font-bold text-slate-900 dark:text-white">{invite.clientName || 'Unnamed User'}</p>
+                          <p className="text-xs text-slate-500 font-medium">{invite.email}</p>
+                        </td>
+                        <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-300 font-medium">{invite.company || '—'}</td>
+                        <td className="px-4 py-4 text-sm text-slate-600 dark:text-slate-300 font-medium">{invite.inviteAccessRole}</td>
+                        <td className="px-4 py-4">
+                          <span className={`inline-flex px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${statusClassMap[invite.status] || ''}`}>
+                            {invite.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-4 text-right">
+                          <div className="flex justify-end items-center gap-2">
+                            <button
+                              onClick={() => resendInvite(invite.inviteId, user.id)}
+                              disabled={invite.status !== 'PENDING'}
+                              className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg
+                                bg-blue-50 text-blue-700 ring-1 ring-blue-200
+                                hover:bg-blue-600 hover:text-white hover:ring-blue-600
+                                dark:bg-blue-900/30 dark:text-blue-400 dark:ring-blue-800/50
+                                dark:hover:bg-blue-500 dark:hover:text-white
+                                transition-all disabled:opacity-30 disabled:grayscale disabled:hover:bg-blue-50 disabled:hover:text-blue-700"
+                            >
+                              Resend
+                            </button>
+                            <button
+                              onClick={() => revokeInvite(invite.inviteId, user.id)}
+                              disabled={invite.status === 'REVOKED'}
+                              className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg
+                                bg-rose-50 text-rose-700 ring-1 ring-rose-200
+                                hover:bg-rose-600 hover:text-white hover:ring-rose-600
+                                dark:bg-rose-900/30 dark:text-rose-400 dark:ring-rose-800/50
+                                dark:hover:bg-rose-500 dark:hover:text-white
+                                transition-all disabled:opacity-30 disabled:grayscale disabled:hover:bg-rose-50 disabled:hover:text-rose-700"
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </SectionCard>
     </div>
   );
 };
