@@ -460,7 +460,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
         zero_lot_line,
         is_our_inventory
       )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
       ON CONFLICT (community, block_lot, legal_plan)
       DO UPDATE SET
         property_builder = EXCLUDED.property_builder,
