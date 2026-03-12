@@ -50,11 +50,14 @@ export const deleteRow = (table: string, id: string) =>
   });
 
 
-export const bulkUploadPropertyTransactions = (rows: Record<string, any>[]) => {
+export const bulkUploadPropertyTransactions = (
+  rows: Record<string, any>[],
+  uploadedAt?: string
+) => {
   return fetch(`${BASE}/property-transactions/bulk`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-    body: JSON.stringify({ rows })
+    body: JSON.stringify({ rows, uploadedAt })
   }).then(parseApiResponse);
 };
 
@@ -91,5 +94,23 @@ export const rollbackLatestBuildbaseSync = () => {
   return fetch(`${BASE}/inventory-sync/buildbase/rollback-last`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
+  }).then(parseApiResponse);
+};
+
+export const fetchBuildbaseSyncSchedule = () => {
+  return fetch(`${BASE}/inventory-sync/buildbase/schedule`, {
+    headers: { ...getAuthHeaders() }
+  }).then(parseApiResponse);
+};
+
+export const updateBuildbaseSyncSchedule = (payload: {
+  enabled?: boolean;
+  runAtTime?: string;
+  timezone?: string;
+}) => {
+  return fetch(`${BASE}/inventory-sync/buildbase/schedule`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify(payload)
   }).then(parseApiResponse);
 };

@@ -6,7 +6,7 @@ import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { applyBuildbaseInventorySync, bulkUploadPropertyTransactions, fetchBuildbaseSyncActivity, fetchTable, insertRow, previewBuildbaseInventorySync, rollbackLatestBuildbaseSync, updateRow as updateAdminRow, deleteRow as deleteAdminRow, triggerBuildbaseInventorySync } from './api/adminData';
+import { applyBuildbaseInventorySync, bulkUploadPropertyTransactions, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchTable, insertRow, previewBuildbaseInventorySync, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
@@ -152,9 +152,11 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
     { key: 'buildingType', label: 'Building Type' },
     { key: 'propertyStyle', label: 'Property Style' },
     { key: 'blockLot', label: 'Block/Lot' },
+    { key: 'legalPlan', label: 'Legal Plan' },
     { key: 'occupancy', label: 'Occupancy' },
     { key: 'condoFees', label: 'Condo Fees', type: 'number' },
     { key: 'cDom', label: 'C-DOM', type: 'number' },
+    { key: 'dom', label: 'DOM', type: 'number' },
     { key: 'flooring', label: 'Flooring' },
     { key: 'appliancesIncluded', label: 'Appliances Included', type: 'select', options: ['true', 'false'] },
     { key: 'jrHighSchool', label: 'Jr High School' },
@@ -860,7 +862,6 @@ const DataManagerView = ({
     onUpdateRow,
     onDeleteRow,
     onBulkUpload,
-    onBuildbaseSync,
     showToast
 }: {
     tables: DataTable[];
@@ -868,7 +869,6 @@ const DataManagerView = ({
     onUpdateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onDeleteRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onBulkUpload: (tableId: string, rows: Record<string, any>[]) => Promise<{ added: number; skipped: number }>;
-    onBuildbaseSync: () => Promise<string>;
     showToast: (msg: string, type: 'success' | 'error') => void;
 }) => {
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
@@ -879,7 +879,6 @@ const DataManagerView = ({
     const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
-    const [isSyncingBuildbase, setIsSyncingBuildbase] = useState(false);
     const [bulkPreview, setBulkPreview] = useState<{
         table: DataTable;
         validRows: BulkPreviewRow[];
@@ -1014,8 +1013,11 @@ const DataManagerView = ({
             if (!String(row.community ?? '').trim()) {
                 errors.community = 'Community is required for matching';
             }
-            if (!String(row.blockLot ?? '').trim()) {
-                errors.blockLot = 'Block/Lot is required for matching';
+            const blockLot = String(row.blockLot ?? '').trim();
+            const legalPlan = String(row.legalPlan ?? '').trim();
+            if (!blockLot && !legalPlan) {
+                errors.blockLot = 'Provide Block/Lot or Legal Plan for matching';
+                errors.legalPlan = 'Provide Legal Plan or Block/Lot for matching';
             }
             if (String(row.id ?? '').trim()) {
                 errors.id = 'Property ID must not be provided in bulk upload';
@@ -1276,19 +1278,6 @@ const DataManagerView = ({
         }
     };
 
-
-    const handleBuildbaseSync = async () => {
-        setIsSyncingBuildbase(true);
-        try {
-            const message = await onBuildbaseSync();
-            showToast(message, 'success');
-        } catch (err: any) {
-            showToast(err?.message || 'BuildBase sync failed', 'error');
-        } finally {
-            setIsSyncingBuildbase(false);
-        }
-    };
-
     const handleDownloadTemplate = () => {
         if (!activeTable) return;
         const headers = activeTable.fields.map(field => `"${field.label}"`);
@@ -1347,15 +1336,6 @@ const DataManagerView = ({
                                     <input type="file" className="hidden" accept=".csv,.xlsx,.xls" onChange={handleBulkFile} />
                                 </label>
                             )}
-                            {activeTable.id === 'properties-analytics' && (
-                                <button
-                                    onClick={handleBuildbaseSync}
-                                    disabled={isSyncingBuildbase}
-                                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold"
-                                >
-                                    {isSyncingBuildbase ? 'Syncing BuildBase...' : 'Sync BuildBase Inventory'}
-                                </button>
-                            )}
                             <button onClick={handleDownloadTemplate} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-200 rounded-xl text-xs font-bold">
                                 Download Template
                             </button>
@@ -1373,7 +1353,7 @@ const DataManagerView = ({
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
                             <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Bulk Import</p>
-                            <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields, or trigger BuildBase sync from this table. IDs are auto-generated.</p>
+                            <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields. IDs are auto-generated.</p>
                         </div>
                     </div>
 
@@ -1887,6 +1867,17 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     const [rows, setRows] = useState<any[]>([]);
     const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
     const [activity, setActivity] = useState<any>({ events: [], batches: [] });
+    const [schedule, setSchedule] = useState<any>(null);
+    const [scheduleSaving, setScheduleSaving] = useState(false);
+
+    const loadSchedule = async () => {
+        try {
+            const payload = await fetchBuildbaseSyncSchedule();
+            setSchedule(payload?.schedule ?? null);
+        } catch (error: any) {
+            showToast(error?.message || 'Failed to load BuildBase schedule', 'error');
+        }
+    };
 
     const loadActivity = async () => {
         try {
@@ -1902,7 +1893,21 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
 
     useEffect(() => {
         loadActivity();
+        loadSchedule();
     }, []);
+
+    const saveSchedule = async (updates: { enabled?: boolean; runAtTime?: string; timezone?: string }) => {
+        try {
+            setScheduleSaving(true);
+            const payload = await updateBuildbaseSyncScheduleRequest(updates);
+            setSchedule(payload?.schedule ?? null);
+            showToast('BuildBase schedule updated.', 'success');
+        } catch (error: any) {
+            showToast(error?.message || 'Failed to update BuildBase schedule', 'error');
+        } finally {
+            setScheduleSaving(false);
+        }
+    };
 
     const loadPreview = async () => {
         try {
@@ -2108,6 +2113,49 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                         <button onClick={loadPreview} disabled={loadingPreview} className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold disabled:opacity-60 transition-colors">{loadingPreview ? 'Fetching Preview...' : 'Sync Buildbase Inventory'}</button>
                         <button onClick={applyToDb} disabled={applying || selectedRows.length === 0} className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold disabled:opacity-60 transition-colors">{applying ? 'Saving...' : `Save Selected (${selectedRows.length})`}</button>
                         <button onClick={rollbackLastPush} disabled={rollingBack} className="px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-sm font-semibold disabled:opacity-60 transition-colors">{rollingBack ? 'Recalling...' : 'Recall Last Push'}</button>
+                    </div>
+                </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-sm">
+                <div className="flex flex-wrap items-end gap-3">
+                    <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                        <input
+                            type="checkbox"
+                            checked={Boolean(schedule?.enabled)}
+                            onChange={(e) => saveSchedule({ enabled: e.target.checked })}
+                            disabled={scheduleSaving}
+                        />
+                        Enable Daily Auto Sync
+                    </label>
+                    <div>
+                        <p className="text-[11px] font-semibold text-slate-500 mb-1">Run Time</p>
+                        <input
+                            type="time"
+                            value={schedule?.runAtTime ?? '02:00'}
+                            onChange={(e) => saveSchedule({ runAtTime: e.target.value })}
+                            disabled={scheduleSaving}
+                            className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm"
+                        />
+                    </div>
+                    <div>
+                        <p className="text-[11px] font-semibold text-slate-500 mb-1">Timezone</p>
+                        <input
+                            type="text"
+                            value={schedule?.timezone ?? 'America/Edmonton'}
+                            onBlur={(e) => {
+                                const nextValue = e.target.value.trim();
+                                if (nextValue && nextValue !== schedule?.timezone) {
+                                    saveSchedule({ timezone: nextValue });
+                                }
+                            }}
+                            disabled={scheduleSaving}
+                            className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm min-w-[220px]"
+                        />
+                    </div>
+                    <div className="text-xs text-slate-500">
+                        Last Run: {schedule?.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString() : 'Never'}
+                        {schedule?.lastStatus ? ` • ${schedule.lastStatus}` : ''}
                     </div>
                 </div>
             </div>
@@ -2952,9 +3000,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             buildingType: row.buildingType ?? '',
             propertyStyle: row.propertyStyle ?? '',
             blockLot: row.blockLot ?? '',
+            legalPlan: row.legalPlan ?? '',
             occupancy: row.occupancy ?? '',
             condoFees: normalizeNumber(row.condoFees),
             cDom: normalizeNumber(row.cDom),
+            dom: normalizeNumber(row.dom),
             flooring: row.flooring ?? '',
             appliancesIncluded: normalizeBoolean(row.appliancesIncluded),
             jrHighSchool: row.jrHighSchool ?? '',
@@ -3172,16 +3222,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     };
 
 
-    const handleBuildbaseSync = async () => {
-        const payload = await triggerBuildbaseInventorySync();
-        await Promise.all([refetchProperties(), refetchTransactions()]);
-        const summary = payload?.summary;
-        if (!summary) {
-            return 'BuildBase inventory sync completed successfully.';
-        }
-        return `BuildBase sync done: ${summary.listingsProcessed} listings, ${summary.propertiesInserted} inserted, ${summary.propertiesUpdated} updated.`;
-    };
-
     const handleBulkUpload = async (tableId: string, rows: Record<string, any>[]) => {
         if (tableId === 'report-download-logs') {
             throw new Error('PDF download logs are read-only.');
@@ -3249,10 +3289,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         if (tableId === 'properties-analytics') {
             const validRows = rows.filter(row => row.community && row.blockLot);
+            const uploadedAt = new Date().toISOString();
             const chunkSize = 500;
             for (let i = 0; i < validRows.length; i += chunkSize) {
                 const chunk = validRows.slice(i, i + chunkSize);
-                const result = await bulkUploadPropertyTransactions(chunk);
+                const result = await bulkUploadPropertyTransactions(chunk, uploadedAt);
                 added += result.insertedTransactions ?? chunk.length;
             }
             skipped += rows.length - validRows.length;
@@ -3507,7 +3548,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                             onUpdateRow={handleDataUpdate}
                             onDeleteRow={handleDataDelete}
                             onBulkUpload={handleBulkUpload}
-                            onBuildbaseSync={handleBuildbaseSync}
                             showToast={showToast}
                         />
                     )}
