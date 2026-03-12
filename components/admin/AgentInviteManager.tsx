@@ -172,26 +172,51 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
               <h5 className="text-xs font-bold uppercase tracking-widest text-slate-400" style={{color: 'black'}}>Recipient Information</h5>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <input required value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Full Name *" className="w-full px-4 py-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white  dark:bg-slate-800/50 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none" />
-              <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email Address *" className="w-full px-4 py-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none" />
-              <input value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Company (Optional)" className="w-full px-4 py-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none" />
-                <div className="relative group">
-                  <select
-                    required
-                    value={inviteAccessRole}
-                    onChange={(e) => setInviteAccessRole(e.target.value as InviteRole)}
-                    className="w-full px-4 py-3 text-sm font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none appearance-none cursor-pointer"
-                  >
-                    <option value="" disabled>Select Role *</option>
-                    <option value="Builder/Client">Builder / Client</option>
-                    <option value="Agent">Agent</option>
-                  </select>
-                  <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
-                    <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24">
-                      <path d="m6 9 6 6 6-6"/>
-                    </svg>
-                  </div>
+              {/* Full Name */}
+              <input
+                required
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+                placeholder="Full Name *"
+                className="w-full px-4 py-3 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none"
+              />
+
+              {/* Email Address */}
+              <input
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Email Address *"
+                className="w-full px-4 py-3 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none"
+              />
+
+              {/* Company */}
+              <input
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+                placeholder="Company (Optional)"
+                className="w-full px-4 py-3 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none"
+              />
+
+              {/* Access Role Select */}
+              <div className="relative group">
+                <select
+                  required
+                  value={inviteAccessRole}
+                  onChange={(e) => setInviteAccessRole(e.target.value as InviteRole)}
+                  className="w-full px-4 py-3 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none appearance-none cursor-pointer"
+                >
+                  <option value="" disabled>Select Role *</option>
+                  <option value="Builder/Client">Builder / Client</option>
+                  <option value="Agent">Agent</option>
+                </select>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
+                  <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" viewBox="0 0 24 24">
+                    <path d="m6 9 6 6 6-6"/>
+                  </svg>
                 </div>
+              </div>
             </div>
           </div>
 
@@ -274,20 +299,30 @@ export const AgentInviteManager: React.FC<{ user: User }> = ({ user }) => {
                     </td>
                     <td className="px-4 py-4 text-right">
                       <div className="flex justify-end items-center gap-2">
+                        {/* Resend Button - Blue Style */}
                         <button
                           onClick={() => resendInvite(invite.inviteId, user.id)}
                           disabled={invite.status !== 'PENDING'}
-                          className="p-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors disabled:opacity-20"
-                          title="Resend"
+                          className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg
+                            bg-blue-50 text-blue-700 ring-1 ring-blue-200
+                            hover:bg-blue-600 hover:text-white hover:ring-blue-600
+                            dark:bg-blue-900/30 dark:text-blue-400 dark:ring-blue-800/50
+                            dark:hover:bg-blue-500 dark:hover:text-white
+                            transition-all disabled:opacity-30 disabled:grayscale disabled:hover:bg-blue-50 disabled:hover:text-blue-700"
                         >
                           Resend
                         </button>
-                        <div className="h-3 w-px bg-slate-200 dark:bg-slate-700" />
+
+                        {/* Revoke Button - Red/Rose Style */}
                         <button
                           onClick={() => revokeInvite(invite.inviteId, user.id)}
                           disabled={invite.status === 'REVOKED'}
-                          className="p-2 text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors disabled:opacity-20"
-                          title="Revoke"
+                          className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg
+                            bg-rose-50 text-rose-700 ring-1 ring-rose-200
+                            hover:bg-rose-600 hover:text-white hover:ring-rose-600
+                            dark:bg-rose-900/30 dark:text-rose-400 dark:ring-rose-800/50
+                            dark:hover:bg-rose-500 dark:hover:text-white
+                            transition-all disabled:opacity-30 disabled:grayscale disabled:hover:bg-rose-50 disabled:hover:text-rose-700"
                         >
                           Revoke
                         </button>
