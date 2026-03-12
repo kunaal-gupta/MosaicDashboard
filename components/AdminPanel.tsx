@@ -307,7 +307,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
         status: 'Active',
         lastActive: '',
         phone: '',
-        company: '',
+        company: 'Independent',
         licenseNumber: '',
         licenseExpiry: '',
         profilePhoto: '',
@@ -447,8 +447,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         <div>
                             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Company</label>
                             <select value={formData.company} onChange={handleCompanyChange} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
-                                <option value="The Amazing Things Company">The Amazing Things Company</option>
-                                <option value="No Company (Independent)">No Company (Independent)</option>
+                                <option value="Independent">Independent</option>
                                 <optgroup label="Partner Agencies">
                                     {partners.map(p => (
                                         <option key={p.id} value={p.companyName}>{p.companyName}</option>
@@ -464,15 +463,15 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                             <select value={formData.role} defaultValue={'Agent'} onChange={e => setFormData({...formData, role: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
                                 <option value="SuperAdmin">Super Admin</option>
                                 <option value="Agent">Agents</option>
-                                <option value="Builder/Client">Builder / Client</option>
+                                <option value="Builder/Client">Buyer Client</option>
                             </select>
                         </div>
                         <div>
                             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Professional Role</label>
                             <select value={formData.professionalRole || 'Agent'} defaultValue={"Agent"} onChange={e => setFormData({...formData, professionalRole: e.target.value as any})} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
                                 <option  value="Agent">Agent</option>
-                                <option value="Broker">Broker</option>
-                                <option value="Builder / Developer">Builder / Developer</option>
+                                <option value="Buyer Client">Buyer Client</option>
+                                <option value="Property Builder">Property Builder</option>
                             </select>
                         </div>
                         <div>
@@ -495,7 +494,7 @@ const UserModal = ({ user, partners, onClose, onSave }: { user: User | null, par
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <InputField label="License Expiry" type="date" value={formData.licenseExpiry || ''} onChange={v => setFormData({...formData, licenseExpiry: v})} />
-                            <InputField label="License Number" value={formData.licenseNumber || ''} onChange={v => setFormData({...formData, licenseNumber: v})} error={errors.licenseNumber} placeholder={formData.professionalRole !== 'Builder / Developer' ? "Required" : "Optional"} />
+                            <InputField label="License Number" value={formData.licenseNumber || ''} onChange={v => setFormData({...formData, licenseNumber: v})} error={errors.licenseNumber} placeholder={formData.professionalRole !== 'Property Builder' ? "Required" : "Optional"} />
                         </div>
 
                     </div>
@@ -2377,8 +2376,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                             }}
                             className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                         >
-                            <option value="The Amazing Things Company">The Amazing Things Company</option>
-                            <option value="No Company (Independent)">No Company (Independent)</option>
+                            <option value="Independent">Independent</option>
                             <optgroup label="Partner Agencies">
                                 {partners.map((p: Partner) => (
                                     <option key={p.id} value={p.companyName}>{p.companyName}</option>
@@ -2395,15 +2393,15 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                             <select value={profileUser.role} onChange={e => updateField('role', e.target.value)} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
                                 <option value="SuperAdmin">Super Admin</option>
                                 <option value="Agent">Agents</option>
-                                <option value="Builder/Client">Builder / Client</option>
+                                <option value="Builder/Client">Buyer Client</option>
                             </select>
                         </div>
                         <div>
                             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Professional Role</label>
                             <select value={profileUser.professionalRole || 'Agent'} onChange={e => updateField('professionalRole', e.target.value)} className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500">
                                 <option value="Agent">Agent</option>
-                                <option value="Broker">Broker</option>
-                                <option value="Builder / Developer">Builder / Developer</option>
+                                <option value="Buyer Client">Buyer Client</option>
+                                <option value="Property Builder">Property Builder</option>
                             </select>
                         </div>
                         <div>
@@ -3482,7 +3480,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
 
                     {/* Restricted Tabs */}
-                    {activeTab === 'INVITES' && (isSuperAdmin || isAgent) && <AgentInviteManager user={currentUser} />}
+                    {activeTab === 'INVITES' && (isSuperAdmin || isAgent) && <AgentInviteManager user={currentUser} companies={partners.map((p) => p.companyName)} />}
 
                     {activeTab === 'ACCESS' && isSuperAdmin && (
                       dataLoading ? (

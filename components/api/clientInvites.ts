@@ -99,18 +99,18 @@ export const acceptInvite = async (
     fullName: string;
     phone: string;
     location: string;
-    professionalRole: 'Agent' | 'Broker' | 'Builder / Developer';
+    professionalRole?: 'Agent' | 'Buyer Client' | 'Property Builder';
     company?: string;
-    profilePhoto: File;
+    profilePhoto?: File | null;
   }
 ) => {
   const formData = new FormData();
   formData.append('fullName', payload.fullName);
   formData.append('phone', payload.phone);
   formData.append('location', payload.location);
-  formData.append('professionalRole', payload.professionalRole);
+  if (payload.professionalRole) formData.append('professionalRole', payload.professionalRole);
   if (payload.company) formData.append('company', payload.company);
-  formData.append('profilePhoto', payload.profilePhoto);
+  if (payload.profilePhoto) formData.append('profilePhoto', payload.profilePhoto);
 
   const response = await fetch(`api/client-invites/accept/${encodeURIComponent(token)}`, {
     method: 'POST',
