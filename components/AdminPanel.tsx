@@ -2117,48 +2117,71 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                 </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-sm">
-                <div className="flex flex-wrap items-end gap-3">
-                    <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                        <input
-                            type="checkbox"
-                            checked={Boolean(schedule?.enabled)}
-                            onChange={(e) => saveSchedule({ enabled: e.target.checked })}
-                            disabled={scheduleSaving}
-                        />
-                        Enable Daily Auto Sync
-                    </label>
-                    <div>
-                        <p className="text-[11px] font-semibold text-slate-500 mb-1">Run Time</p>
-                        <input
-                            type="time"
-                            value={schedule?.runAtTime ?? '02:00'}
-                            onChange={(e) => saveSchedule({ runAtTime: e.target.value })}
-                            disabled={scheduleSaving}
-                            className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm"
-                        />
-                    </div>
-                    <div>
-                        <p className="text-[11px] font-semibold text-slate-500 mb-1">Timezone</p>
-                        <input
-                            type="text"
-                            value={schedule?.timezone ?? 'America/Edmonton'}
-                            onBlur={(e) => {
-                                const nextValue = e.target.value.trim();
-                                if (nextValue && nextValue !== schedule?.timezone) {
-                                    saveSchedule({ timezone: nextValue });
-                                }
-                            }}
-                            disabled={scheduleSaving}
-                            className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm min-w-[220px]"
-                        />
-                    </div>
-                    <div className="text-xs text-slate-500">
-                        Last Run: {schedule?.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString() : 'Never'}
-                        {schedule?.lastStatus ? ` • ${schedule.lastStatus}` : ''}
-                    </div>
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
+          <div className="p-5">
+            <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+              {/* Primary Toggle Section */}
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={Boolean(schedule?.enabled)}
+                  onChange={(e) => saveSchedule({ enabled: e.target.checked })}
+                  disabled={scheduleSaving}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <div>
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">Daily Auto Sync</p>
+                  <p className="text-xs text-slate-500">Automatically synchronize your data every 24 hours.</p>
                 </div>
+              </div>
+
+              {/* Configuration Section */}
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Run Time</label>
+                  <input
+                    type="time"
+                    value={schedule?.runAtTime ?? '02:00'}
+                    onChange={(e) => saveSchedule({ runAtTime: e.target.value })}
+                    disabled={scheduleSaving || !schedule?.enabled}
+                    className="block w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 shadow-sm transition-colors focus:border-black focus:outline-none focus:ring-1 focus:ring-black disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-white dark:focus:ring-white"                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Timezone</label>
+                  <input
+                    type="text"
+                    value={schedule?.timezone ?? 'America/Edmonton'}
+                    onBlur={(e) => {
+                      const nextValue = e.target.value.trim();
+                      if (nextValue && nextValue !== schedule?.timezone) {
+                        saveSchedule({ timezone: nextValue });
+                      }
+                    }}
+                    disabled={scheduleSaving || !schedule?.enabled}
+                    className="block min-w-[200px] rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-800 dark:bg-slate-900"
+                  />
+                </div>
+              </div>
             </div>
+          </div>
+
+          {/* Status Footer */}
+          <div className="bg-slate-50 px-5 py-2.5 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <div className={`h-1.5 w-1.5 rounded-full ${schedule?.lastStatus === 'Success' ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+              <span>Last Run:</span>
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                {schedule?.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString() : 'Never'}
+              </span>
+              {schedule?.lastStatus && (
+                <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold dark:bg-slate-800">
+                  {schedule.lastStatus.toUpperCase()}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
 
             {preview && (
                 <>
