@@ -382,7 +382,6 @@ const initDb = async () => {
           applied_by_user_id TEXT,
           applied_by_email TEXT,
           summary JSONB NOT NULL DEFAULT '{}'::jsonb,
-          row_actions JSONB NOT NULL DEFAULT '[]'::jsonb,
           rolled_back_at TIMESTAMP,
           rolled_back_by_user_id TEXT
       );
@@ -396,6 +395,12 @@ const initDb = async () => {
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_buildbase_sync_batches_applied_at
       ON public.buildbase_sync_batches(applied_at DESC);
+    `);
+
+
+    await client.query(`
+      ALTER TABLE public.buildbase_sync_batches
+      DROP COLUMN IF EXISTS row_actions;
     `);
 
     await client.query(`
