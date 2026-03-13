@@ -1870,6 +1870,16 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     const [schedule, setSchedule] = useState<any>(null);
     const [scheduleSaving, setScheduleSaving] = useState(false);
 
+    const SectionCard: React.FC<{ title: string; description?: string; children: React.ReactNode }> = ({ title, description, children }) => (
+      <div className="rounded-[2rem] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
+        <div className="px-8 py-6 border-b border-slate-100 dark:border-slate-800/60 bg-gradient-to-r from-slate-50/50 to-white dark:from-slate-800/30 dark:to-transparent">
+            <h5 className="text-xs font-bold uppercase tracking-widest text-slate-400" style={{color: 'black'}}>{title}</h5>
+          {description && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">{description}</p>}
+        </div>
+        <div className="p-8">{children}</div>
+      </div>
+    );
+
     const loadSchedule = async () => {
         try {
             const payload = await fetchBuildbaseSyncSchedule();
@@ -2246,45 +2256,84 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                 </>
             )}
 
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-sm">
-                <div className="flex items-center justify-between mb-3">
-                    <h4 className="font-bold text-slate-900 dark:text-slate-100">Buildbase API Activity Timeline</h4>
-                    <button onClick={loadActivity} disabled={loadingActivity} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200">{loadingActivity ? 'Refreshing...' : 'Refresh Logs'}</button>
-                </div>
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 bg-slate-50/60 dark:bg-slate-800/40 max-w-3xl">
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">Simple unified log of Sync DB, Saved DB, Rolled Back and Cancelled actions.</p>
-                    <div className="max-h-72 overflow-auto pr-1 space-y-2">
-                        {activityFeed.length === 0 && (
-                            <p className="text-sm text-slate-600 dark:text-slate-300">No Buildbase API activity yet.</p>
-                        )}
-                        {activityFeed.slice(0, 15).map((item) => {
-                            const badgeClass = item.actionType === 'saved'
-                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200'
-                                : item.actionType === 'sync'
-                                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200'
-                                    : item.actionType === 'rolledback'
-                                        ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200'
-                                        : item.actionType === 'cancelled'
-                                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-200'
-                                            : 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+            <SectionCard
+  title="API Activity Timeline"
+  description="Simple unified log of Sync DB, Saved DB, Rolled Back and Cancelled actions."
+  /* Optional: If SectionCard has an action prop, put the button there to save even more space */
+>
+  {/* Positioned absolute or flex-end with negative margin to sit closer to the header */}
+  <div className="flex justify-end mb-2 -mt-10">
+    <button
+      onClick={loadActivity}
+      disabled={loadingActivity}
+      className="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-lg border border-slate-300 bg-white text-black hover:bg-slate-50 transition-all disabled:opacity-30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+    >
+      {loadingActivity ? 'Refreshing...' : 'Refresh Logs'}
+    </button>
+  </div>
 
-                            return (
-                                <div key={item.id} className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5">
-                                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                                        <span className={`inline-flex px-2 py-0.5 rounded-md font-semibold ${badgeClass}`}>{item.actionLabel}</span>
-                                        <span className="font-semibold text-slate-900 dark:text-slate-100">{item.userName}</span>
-                                        <span className="text-slate-500 dark:text-slate-400">{item.userRole}{item.userTitle ? ` · ${item.userTitle}` : ''}</span>
-                                        <span className="text-slate-500 dark:text-slate-400 ml-auto">{new Date(item.at).toLocaleString()}</span>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
+  {activityFeed.length === 0 ? (
+    <div className="py-12 text-center border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-3xl text-sm font-medium text-slate-400">
+      No activity history found.
+    </div>
+  ) : (
+    <div className="overflow-x-auto -mx-2 mt-2">
+      {/* max-h-[320px] targets ~5 rows specifically */}
+      <div className="max-h-[320px] overflow-y-auto px-2 scrollbar-thin">
+        <table className="min-w-full text-left border-separate border-spacing-0">
+          <thead>
+            <tr className="text-[10px] uppercase tracking-widest text-black dark:text-white font-black">
+              {/* Added border-t to the sticky header to clearly define the start of the scroll area */}
+              <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-3 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Action</th>
+              <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-3 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">User</th>
+              <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-3 whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Role / Title</th>
+              <th className="sticky top-0 z-10 bg-white dark:bg-slate-900 px-4 py-3 text-right whitespace-nowrap border-b border-slate-100 dark:border-slate-800">Timestamp</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
+            {activityFeed.slice(0, 15).map((item) => {
+              const statusClasses = {
+                saved: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:ring-emerald-800/50',
+                sync: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:ring-blue-800/50',
+                rolledback: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:ring-amber-800/50',
+                cancelled: 'bg-rose-50 text-rose-700 ring-1 ring-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:ring-rose-800/50',
+              }[item.actionType] || 'bg-slate-50 text-slate-700 ring-1 ring-slate-200';
+
+              return (
+                <tr key={item.id} className="group hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                  <td className="px-4 py-3.5">
+                    <span className={`inline-flex px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${statusClasses}`}>
+                      {item.actionLabel}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
+                    {item.userName}
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <p className="text-xs text-slate-500 font-medium">{item.userRole}</p>
+                    {item.userTitle && <p className="text-[9px] text-slate-400 uppercase tracking-tight">{item.userTitle}</p>}
+                  </td>
+                  <td className="px-4 py-3.5 text-right text-sm font-medium text-slate-700 dark:text-slate-200 tabular-nums">
+                    {new Date(item.at).toLocaleString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                      hour12: true
+                    })}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )}
+</SectionCard>
             </div>
-        </div>
-    );
-};
+        );
+    };
 
 
 const BrandingView = ({ localConfig, handleUpdateLocal, handleApplyPreset }: any) => (
