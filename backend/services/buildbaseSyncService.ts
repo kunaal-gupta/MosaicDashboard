@@ -915,7 +915,9 @@ export const executeScheduledBuildbaseSync = async () => {
   const lastRunDay = schedule.lastRunAt
     ? new Date(schedule.lastRunAt).toLocaleDateString('en-CA', { timeZone: schedule.timezone })
     : null;
-  if (lastRunDay === tzDate) return { skipped: true, reason: 'already-ran-today' };
+  if (lastRunDay === tzDate && schedule.lastStatus === 'Completed') {
+    return { skipped: true, reason: 'already-ran-today' };
+  }
 
   const parts = now.toLocaleTimeString('en-GB', {
     timeZone: schedule.timezone,
