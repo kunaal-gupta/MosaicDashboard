@@ -96,7 +96,18 @@ const statusMap: Record<string, 'Active' | 'Pending' | 'Sold' | 'Expired'> = {
 
 const toNumber = (value: any): number | null => {
   if (value === null || value === undefined || value === '') return null;
-  const parsed = Number(value);
+
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  const normalized = String(value)
+    .trim()
+    .replace(/[$,%\s]/g, '')
+    .replace(/,/g, '');
+  if (!normalized) return null;
+
+  const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : null;
 };
 
