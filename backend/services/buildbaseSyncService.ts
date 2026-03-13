@@ -917,14 +917,34 @@ export const executeScheduledBuildbaseSync = async () => {
     : null;
   if (lastRunDay === tzDate) return { skipped: true, reason: 'already-ran-today' };
 
-  const nowInTz = now.toLocaleTimeString('en-GB', {
+  const parts = now.toLocaleTimeString('en-GB', {
     timeZone: schedule.timezone,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false
-  });
+  }).split(':');
+  const nowHour = Number(parts[0]);
+  const nowMinute = Number(parts[1]);
 
-  if (nowInTz !== schedule.runAtTime) return { skipped: true, reason: 'time-not-matched' };
+  const scheduleParts = String(schedule.runAtTime).split(':');
+  const scheduleHour = Number(scheduleParts[0]);
+  const scheduleMinute = Number(scheduleParts[1]);
+
+  if (
+    !Number.isFinite(nowHour) ||
+    !Number.isFinite(nowMinute) ||
+    !Number.isFinite(scheduleHour) ||
+    !Number.isFinite(scheduleMinute)
+  ) {
+    return { skipped: true, reason: 'invalid-time' };
+  }
+
+  const nowTotalMinutes = nowHour * 60 + nowMinute;
+  const scheduledTotalMinutes = scheduleHour * 60 + scheduleMinute;
+
+  if (nowTotalMinutes < scheduledTotalMinutes) {
+    return { skipped: true, reason: 'too-early' };
+  }
 
   try {
     await syncBuildbaseInventory({
