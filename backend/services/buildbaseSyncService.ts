@@ -80,13 +80,6 @@ type NormalizedPreviewRow = {
   };
 };
 
-type RowAction = {
-  propertyId: string;
-  operation: 'insert' | 'update';
-  previousProperty: Record<string, any> | null;
-  previousTransaction: Record<string, any> | null;
-  createdTransactionId: string;
-};
 
 const statusMap: Record<string, 'Active' | 'Pending' | 'Sold' | 'Expired'> = {
   available: 'Active',
@@ -537,19 +530,10 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     ]
   );
 
-  const action: RowAction = {
-    propertyId,
-    operation: inserted ? 'insert' : 'update',
-    previousProperty: previous,
-    previousTransaction: previous?.latest_transaction ?? null,
-    createdTransactionId: txResult.rows[0]?.transaction_id
-  };
-
   return {
     inserted,
     updated: !inserted,
-    transactionInserted: true,
-    action
+    transactionInserted: true
   };
 };
 
@@ -564,7 +548,6 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
     skippedRows: 0
   };
 
-  const actions: RowAction[] = [];
 
   const client = await pool.connect();
   try {
@@ -581,16 +564,15 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
       if (result.inserted) summary.propertiesInserted += 1;
       if (result.updated) summary.propertiesUpdated += 1;
       if (result.transactionInserted) summary.transactionsInserted += 1;
-      if (result.action) actions.push(result.action);
     }
 
     const batchResult = await client.query(
       `
-        INSERT INTO buildbase_sync_batches (applied_by_user_id, applied_by_email, summary, row_actions)
-        VALUES ($1, $2, $3::jsonb, $4::jsonb)
+        INSERT INTO buildbase_sync_batches (applied_by_user_id, applied_by_email, summary)
+        VALUES ($1, $2, $3::jsonb)
         RETURNING batch_id
       `,
-      [actor?.id ?? null, actor?.email ?? null, JSON.stringify(summary), JSON.stringify(actions)]
+      [actor?.id ?? null, actor?.email ?? null, JSON.stringify(summary)]
     );
 
     await client.query('COMMIT');
@@ -615,178 +597,11 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
   }
 };
 
-const restorePreviousProperty = async (client: any, propertyId: string, previousProperty: Record<string, any>) => {
-  await client.query(
-    `
-      UPDATE properties
-      SET
-        property_builder = $2,
-        year_built = $3,
-        property_class = $4,
-        building_type = $5,
-        property_style = $6,
-        model = $7,
-        block_lot = $8,
-        legal_plan = $9,
-        community = $10,
-        address = $11,
-        occupancy = $12,
-        condo_fees = $13,
-        c_dom = $14,
-        dom = $15,
-        flooring = $16,
-        appliances_included = $17,
-        jr_high_school = $18,
-        sr_high_school = $19,
-        garage_type = $20,
-        beds = $21,
-        baths = $22,
-        size = $23,
-        floors = $24,
-        basement = $25,
-        basement_dev = $26,
-        separate_entrance = $27,
-        possession = $28,
-        landscaped = $29,
-        den_level = $30,
-        zero_lot_line = $31,
-        floor_plan_url = $32,
-        is_our_inventory = $33
-      WHERE property_id = $1
-    `,
-    [
-      propertyId,
-      previousProperty.property_builder,
-      previousProperty.year_built,
-      previousProperty.property_class,
-      previousProperty.building_type,
-      previousProperty.property_style,
-      previousProperty.model,
-      previousProperty.block_lot,
-      previousProperty.legal_plan,
-      previousProperty.community,
-      previousProperty.address,
-      previousProperty.occupancy,
-      previousProperty.condo_fees,
-      previousProperty.c_dom,
-      previousProperty.dom,
-      previousProperty.flooring,
-      previousProperty.appliances_included,
-      previousProperty.jr_high_school,
-      previousProperty.sr_high_school,
-      previousProperty.garage_type,
-      previousProperty.beds,
-      previousProperty.baths,
-      previousProperty.size,
-      previousProperty.floors,
-      previousProperty.basement,
-      previousProperty.basement_dev,
-      previousProperty.separate_entrance,
-      previousProperty.possession,
-      previousProperty.landscaped,
-      previousProperty.den_level,
-      previousProperty.zero_lot_line,
-      previousProperty.floor_plan_url,
-      previousProperty.is_our_inventory
-    ]
-  );
-};
-
-const restorePreviousTransaction = async (client: any, previousTransaction: Record<string, any>) => {
-  await client.query(
-    `
-      INSERT INTO transactions (
-        property_id, status, dom, mls_number, mls_source, list_price, sold_price, sold_date, updated_on
-      )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-    `,
-    [
-      previousTransaction.property_id,
-      previousTransaction.status,
-      previousTransaction.dom,
-      previousTransaction.mls_number,
-      previousTransaction.mls_source,
-      previousTransaction.list_price,
-      previousTransaction.sold_price,
-      previousTransaction.sold_date,
-      previousTransaction.updated_on
-    ]
-  );
-};
-
 export const rollbackLatestBuildbaseApply = async (actor?: Actor) => {
-  const client = await pool.connect();
-  try {
-    const latestBatch = await client.query(
-      `
-        SELECT *
-        FROM buildbase_sync_batches
-        WHERE rolled_back_at IS NULL
-        ORDER BY applied_at DESC
-        LIMIT 1
-      `
-    );
-
-    const batch = latestBatch.rows[0];
-    if (!batch) {
-      throw new Error('No BuildBase apply batch available to rollback.');
-    }
-
-    const actions: RowAction[] = Array.isArray(batch.row_actions) ? batch.row_actions : [];
-
-    await client.query('BEGIN');
-
-    for (const action of actions) {
-      if (action.createdTransactionId) {
-        await client.query('DELETE FROM transactions WHERE transaction_id = $1', [action.createdTransactionId]);
-      }
-    }
-
-    for (const action of [...actions].reverse()) {
-      if (action.operation === 'insert') {
-        await client.query('DELETE FROM properties WHERE property_id = $1', [action.propertyId]);
-        continue;
-      }
-
-      if (action.previousProperty) {
-        await restorePreviousProperty(client, action.propertyId, action.previousProperty);
-      }
-
-      if (action.previousTransaction) {
-        await restorePreviousTransaction(client, action.previousTransaction);
-      }
-    }
-
-    await client.query(
-      `
-        UPDATE buildbase_sync_batches
-        SET rolled_back_at = now(),
-            rolled_back_by_user_id = $2
-        WHERE batch_id = $1
-      `,
-      [batch.batch_id, actor?.id ?? null]
-    );
-
-    await client.query('COMMIT');
-
-    await logBuildbaseEvent('Rollback', 'Completed', actor ?? {}, {
-      batchId: batch.batch_id,
-      affectedRows: actions.length
-    });
-
-    return {
-      batchId: batch.batch_id,
-      affectedRows: actions.length
-    };
-  } catch (error) {
-    await client.query('ROLLBACK');
-    await logBuildbaseEvent('Rollback', 'Failed', actor ?? {}, {
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-    throw error;
-  } finally {
-    client.release();
-  }
+  await logBuildbaseEvent('Rollback', 'Failed', actor ?? {}, {
+    error: 'Rollback no longer supported: row_actions capture has been removed from buildbase_sync_batches.'
+  });
+  throw new Error('Rollback is no longer supported for BuildBase batches.');
 };
 
 export const getBuildbaseSyncActivity = async () => {
