@@ -2317,6 +2317,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                     {new Date(item.at).toLocaleString('en-US', {
                       month: 'short',
                       day: 'numeric',
+                        year: 'numeric',
                       hour: 'numeric',
                       minute: '2-digit',
                       hour12: true
