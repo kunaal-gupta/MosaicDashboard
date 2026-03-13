@@ -179,7 +179,7 @@ router.post(
   async (req, res) => {
     try {
       const payload = await rollbackLatestBuildbaseApply(req.user);
-      res.json({ success: true, ...payload });
+        res.json({ success: true, ...(payload as object) });
     } catch (err) {
       res.status(500).json({ error: getErrorMessage(err) });
     }

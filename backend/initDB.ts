@@ -122,16 +122,16 @@ const initDb = async () => {
       ADD COLUMN IF NOT EXISTS dom INT;
     `);
 
-    await client.query(`
-      ALTER TABLE public.properties
-      DROP CONSTRAINT IF EXISTS properties_community_block_lot_key;
-    `);
-
-    await client.query(`
-      ALTER TABLE public.properties
-      ADD CONSTRAINT properties_community_block_lot_legal_plan_key
-      UNIQUE (community, block_lot, legal_plan);
-    `);
+    // await client.query(`
+    //   ALTER TABLE public.properties
+    //   DROP CONSTRAINT IF EXISTS properties_community_block_lot_key;
+    // `);
+    //
+    // await client.query(`
+    //   ALTER TABLE public.properties
+    //   ADD CONSTRAINT properties_community_block_lot_legal_plan_key
+    //   UNIQUE (community, block_lot, legal_plan);
+    // `);
 
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_properties_community
