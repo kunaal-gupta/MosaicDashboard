@@ -96,7 +96,18 @@ const statusMap: Record<string, 'Active' | 'Pending' | 'Sold' | 'Expired'> = {
 
 const toNumber = (value: any): number | null => {
   if (value === null || value === undefined || value === '') return null;
-  const parsed = Number(value);
+
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  const normalized = String(value)
+    .trim()
+    .replace(/[$,%\s]/g, '')
+    .replace(/,/g, '');
+  if (!normalized) return null;
+
+  const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : null;
 };
 
@@ -825,7 +836,12 @@ export const getBuildbaseSyncActivity = async () => {
 
 export const syncBuildbaseInventory = async (actor?: Actor) => {
   const preview = await previewBuildbaseInventory(actor);
-  return applyBuildbasePreviewRows(preview.rows, actor);
+  const rowsWithPositiveListPrice = (preview.rows ?? []).filter((row: any) => {
+    const listPrice = Number(row?.transaction?.list_price ?? 0);
+    return Number.isFinite(listPrice) && listPrice > 0;
+  });
+
+  return applyBuildbasePreviewRows(rowsWithPositiveListPrice, actor);
 };
 
 const ensureScheduleRow = async () => {
@@ -910,16 +926,38 @@ export const executeScheduledBuildbaseSync = async () => {
   const lastRunDay = schedule.lastRunAt
     ? new Date(schedule.lastRunAt).toLocaleDateString('en-CA', { timeZone: schedule.timezone })
     : null;
-  if (lastRunDay === tzDate) return { skipped: true, reason: 'already-ran-today' };
+  if (lastRunDay === tzDate && schedule.lastStatus === 'Completed') {
+    return { skipped: true, reason: 'already-ran-today' };
+  }
 
-  const nowInTz = now.toLocaleTimeString('en-GB', {
+  const parts = now.toLocaleTimeString('en-GB', {
     timeZone: schedule.timezone,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false
-  });
+  }).split(':');
+  const nowHour = Number(parts[0]);
+  const nowMinute = Number(parts[1]);
 
-  if (nowInTz !== schedule.runAtTime) return { skipped: true, reason: 'time-not-matched' };
+  const scheduleParts = String(schedule.runAtTime).split(':');
+  const scheduleHour = Number(scheduleParts[0]);
+  const scheduleMinute = Number(scheduleParts[1]);
+
+  if (
+    !Number.isFinite(nowHour) ||
+    !Number.isFinite(nowMinute) ||
+    !Number.isFinite(scheduleHour) ||
+    !Number.isFinite(scheduleMinute)
+  ) {
+    return { skipped: true, reason: 'invalid-time' };
+  }
+
+  const nowTotalMinutes = nowHour * 60 + nowMinute;
+  const scheduledTotalMinutes = scheduleHour * 60 + scheduleMinute;
+
+  if (nowTotalMinutes < scheduledTotalMinutes) {
+    return { skipped: true, reason: 'too-early' };
+  }
 
   try {
     await syncBuildbaseInventory({
