@@ -825,7 +825,12 @@ export const getBuildbaseSyncActivity = async () => {
 
 export const syncBuildbaseInventory = async (actor?: Actor) => {
   const preview = await previewBuildbaseInventory(actor);
-  return applyBuildbasePreviewRows(preview.rows, actor);
+  const rowsWithPositiveListPrice = (preview.rows ?? []).filter((row: any) => {
+    const listPrice = Number(row?.transaction?.list_price ?? 0);
+    return Number.isFinite(listPrice) && listPrice > 0;
+  });
+
+  return applyBuildbasePreviewRows(rowsWithPositiveListPrice, actor);
 };
 
 const ensureScheduleRow = async () => {
