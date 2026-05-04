@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, INVENTORY_DATA } from '../constants';
 import { InventoryItem, Community } from '../types';
 
-declare const L: any;
+import { loadGoogleMaps } from './googleMaps';
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
@@ -225,7 +225,8 @@ const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-40
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
-  const drawnItemsRef = useRef<any>(null);
+  const drawingManagerRef = useRef<any>(null);
+  const drawingShapeRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
 
   // --- UI State ---
@@ -261,7 +262,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     setLandscapedFilter('Any');
     setGarageFilter('Any');
     setSearchArea(null);
-    drawnItemsRef.current?.clearLayers();
+    if (drawingShapeRef.current) { drawingShapeRef.current.setMap(null); drawingShapeRef.current = null; }
   };
 
   // --- Data Preparation ---
@@ -361,76 +362,70 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     });
   }, [allInventory, priceRange, statusFilter, selectedTypes, modelFilter, sqftRange, minBeds, minBaths, sideEntryFilter, landscapedFilter, garageFilter, possessionFilter, searchArea, searchTerm]);
 
-  // --- Map Logic ---
+    // --- Map Logic ---
   useEffect(() => {
     if (!mapContainerRef.current) return;
-    const map = L.map(mapContainerRef.current, { center: [53.50, -113.55], zoom: 10, zoomControl: false });
-    L.control.zoom({ position: 'topright' }).addTo(map);
-    
-    const drawnItems = new L.FeatureGroup();
-    map.addLayer(drawnItems);
-    drawnItemsRef.current = drawnItems;
+    let map: any;
+    let resizeObserver: ResizeObserver | null = null;
 
-    (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
-      const community = COMMUNITIES.find(c => c.id === communityId);
-      if (community && onSelectCommunity) { onSelectCommunity(community, propertyId); }
+    loadGoogleMaps().then((maps) => {
+      if (!mapContainerRef.current) return;
+      map = new maps.Map(mapContainerRef.current, { center: { lat: 53.5, lng: -113.55 }, zoom: 10, mapTypeControl: false, streetViewControl: false, fullscreenControl: false });
+
+      (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
+        const community = COMMUNITIES.find(c => c.id === communityId);
+        if (community && onSelectCommunity) onSelectCommunity(community, propertyId);
+      };
+
+      const drawingManager = new maps.drawing.DrawingManager({
+        drawingMode: null,
+        drawingControl: true,
+        drawingControlOptions: {
+          position: maps.ControlPosition.TOP_RIGHT,
+          drawingModes: ['polygon', 'rectangle']
+        },
+        polygonOptions: { fillColor: '#10b981', fillOpacity: 0.4, strokeColor: '#059669', strokeWeight: 3, editable: true, draggable: false },
+        rectangleOptions: { fillColor: '#10b981', fillOpacity: 0.4, strokeColor: '#059669', strokeWeight: 3, editable: true, draggable: false }
+      });
+      drawingManager.setMap(map);
+      drawingManagerRef.current = drawingManager;
+
+      maps.event.addListener(drawingManager, 'overlaycomplete', (event: any) => {
+        if (drawingShapeRef.current) drawingShapeRef.current.setMap(null);
+        drawingShapeRef.current = event.overlay;
+        drawingManager.setDrawingMode(null);
+
+        const updateArea = () => {
+          if (!drawingShapeRef.current) return setSearchArea(null);
+          if (event.type === 'polygon') {
+            const path = drawingShapeRef.current.getPath().getArray().map((p: any) => ({ lat: p.lat(), lng: p.lng() }));
+            setSearchArea(path);
+          } else {
+            const b = drawingShapeRef.current.getBounds();
+            const ne = b.getNorthEast(); const sw = b.getSouthWest();
+            setSearchArea([{ lat: ne.lat(), lng: ne.lng() }, { lat: ne.lat(), lng: sw.lng() }, { lat: sw.lat(), lng: sw.lng() }, { lat: sw.lat(), lng: ne.lng() }]);
+          }
+        };
+
+        updateArea();
+        if (event.type === 'polygon') maps.event.addListener(drawingShapeRef.current.getPath(), 'set_at', updateArea);
+        if (event.type === 'polygon') maps.event.addListener(drawingShapeRef.current.getPath(), 'insert_at', updateArea);
+        if (event.type === 'rectangle') maps.event.addListener(drawingShapeRef.current, 'bounds_changed', updateArea);
+      });
+
+      setMapInstance(map);
+      resizeObserver = new ResizeObserver(() => maps.event.trigger(map, 'resize'));
+      resizeObserver.observe(mapContainerRef.current);
+    });
+
+    return () => {
+      resizeObserver?.disconnect();
+      markersRef.current.forEach((m: any) => m.setMap(null));
+      if (drawingShapeRef.current) drawingShapeRef.current.setMap(null);
+      if (drawingManagerRef.current) drawingManagerRef.current.setMap(null);
+      setMapInstance(null);
     };
-
-    const drawStyles = { color: '#059669', weight: 6, opacity: 1, fillColor: '#10b981', fillOpacity: 0.5, dashArray: '' };
-    const drawControl = new L.Control.Draw({
-      edit: { featureGroup: drawnItems, remove: true },
-      draw: {
-        polygon: { allowIntersection: false, showArea: true, metric: false, feet: true, drawError: { color: '#ef4444' }, shapeOptions: drawStyles },
-        rectangle: { shapeOptions: drawStyles, metric: false, showArea: true },
-        circle: false, polyline: false, marker: false, circlemarker: false
-      }
-    });
-    map.addControl(drawControl);
-
-    map.on(L.Draw.Event.CREATED, (e: any) => {
-      const layer = e.layer;
-      layer.setStyle(drawStyles);
-      drawnItems.clearLayers(); 
-      drawnItems.addLayer(layer);
-      setSearchArea(layer.getLatLngs()[0]);
-    });
-    map.on(L.Draw.Event.DELETED, () => { setSearchArea(null); });
-    setMapInstance(map);
-
-    const resizeObserver = new ResizeObserver(() => { map.invalidateSize(); });
-    resizeObserver.observe(mapContainerRef.current);
-    
-    return () => { resizeObserver.disconnect(); map.remove(); };
-  }, []);
-
-  useEffect(() => {
-    if (!mapInstance) return;
-    // Forced Light Mode Tile URL
-    const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-    mapInstance.eachLayer((layer: any) => { if (layer instanceof L.TileLayer) mapInstance.removeLayer(layer); });
-    L.tileLayer(tileUrl, { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(mapInstance);
-    setTimeout(() => { mapInstance.invalidateSize(); }, 200);
-  }, [mapInstance]); // Removed isDarkMode dependency to prevent switching
-
-  useEffect(() => {
-    if (!mapInstance) return;
-    markersRef.current.forEach(m => m.remove());
-    markersRef.current = [];
-    filteredInventory.forEach(item => {
-        const color = item.status === 'Available' ? '#10b981' : (item.status === 'Pending' ? '#f59e0b' : '#64748b');
-        const markerHtml = `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>`;
-        const icon = L.divIcon({ className: 'custom-dot-marker', html: markerHtml, iconSize: [14, 14], iconAnchor: [7, 7] });
-        const popupContent = `
-            <div class="bg-white dark:bg-slate-800 rounded-lg overflow-hidden min-w-[200px]">
-                <div class="bg-slate-900 dark:bg-black text-white p-3"><h4 class="font-semibold text-sm font-serif">${item.address}</h4><p class="text-xs text-slate-300 font-medium">${item.model} • ${item.type}</p></div>
-                <div class="p-3 bg-white dark:bg-slate-800"><div class="flex justify-between items-center mb-2"><span class="text-[10px] font-bold uppercase tracking-wider ${item.status === 'Available' ? 'text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full' : 'text-amber-500 bg-amber-50 px-2 py-0.5 rounded-full'}">${item.status}</span><span class="font-bold text-slate-900 dark:text-white">${item.price}</span></div><button onclick="window.selectPropertyCommunity('${item.communityId}', '${item.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded text-xs transition-colors shadow-sm">View Community</button></div>
-            </div>`;
-        const marker = L.marker([item.lat, item.lng], { icon })
-            .bindPopup(popupContent, { closeButton: false, offset: L.point(0, -5), className: isDarkMode ? 'dark-popup' : 'light-popup' })
-            .addTo(mapInstance);
-        markersRef.current.push(marker);
-    });
-  }, [filteredInventory, isDarkMode, onSelectCommunity, mapInstance]);
+  }, [onSelectCommunity]);
 
   // --- Render Helpers ---
   const toggleType = (type: string) => {
