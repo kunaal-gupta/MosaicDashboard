@@ -4,7 +4,14 @@ import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import { InventoryItem, Community } from '../types';
 import { useInventoryData } from "../components/api/useData";
 import {BedDouble, Bath, Heart, Ruler, Layers} from 'lucide-react';
-declare const L: any;
+import {
+  GoogleMap,
+  useLoadScript,
+  Marker,
+  Polygon,
+  DrawingManager,
+  MarkerClusterer
+} from "@react-google-maps/api";
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
@@ -295,11 +302,14 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 );
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
+const GOOGLE_LIBRARIES: ("drawing")[] = ["drawing"];
 
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
-  const mapContainerRef = useRef<HTMLDivElement>(null);
-  const [mapInstance, setMapInstance] = useState<any>(null);
-  const drawnItemsRef = useRef<any>(null);
+
+    const { isLoaded } = useLoadScript({
+      googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+        libraries: GOOGLE_LIBRARIES,    });
+    const [geocodedInventory, setGeocodedInventory] = useState<ExtendedInventoryItem[]>([]);
 
   // --- UI State ---
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -317,11 +327,11 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [sideEntryFilter, setSideEntryFilter] = useState<string>('Any');
   const [landscapedFilter, setLandscapedFilter] = useState<string>('Any');
   const [garageFilter, setGarageFilter] = useState<string>('Any');
-  const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
   const { inventoryData } = useInventoryData();
 
   const [isLoading, setIsLoading] = useState(true);
-
+    const [searchArea, setSearchArea] = useState<{ lat: number; lng: number }[] | null>(null);
+    const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
 
   // --- Reset Function ---
   const resetFilters = () => {
@@ -338,39 +348,96 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     setLandscapedFilter('Any');
     setGarageFilter('Any');
     setSearchArea(null);
-    drawnItemsRef.current?.clearLayers();
+    setDrawnPolygon(null);
   };
 
 
-  // --- Data Preparation ---
-  const allInventory: ExtendedInventoryItem[] = useMemo(() => {
-      const items: ExtendedInventoryItem[] = [];
 
-      COMMUNITIES.forEach(comm => {
+  // --- Data Preparation ---
+    const allInventory = useMemo(() => {
+      const items: (InventoryItem & { communityId: string; communityName: string })[] = [];
+
+      COMMUNITIES.forEach((comm) => {
         const commInventory: InventoryItem[] = inventoryData[comm.name] ?? [];
 
-        commInventory.forEach(item => {
-            const hash = parseInt(item.id.replace(/\D/g, '').slice(-4) || '0');
-            const jitter = (hash % 100) / 10000;
-
+        commInventory.forEach((item) => {
           items.push({
             ...item,
             communityId: comm.id,
-            lat: comm.lat + jitter,
-            lng: comm.lng + jitter
+            communityName: comm.name,
           });
         });
       });
-  return items;
-}, [inventoryData]);
+
+      return items;
+    }, [inventoryData]);
 
     useEffect(() => {
-      // when analytics data is processed into sales records
-      if (allInventory.length > 0 || Object.keys(inventoryData).length > 0) {
-        setIsLoading(false);
-      }
-    }, [allInventory, inventoryData]);
+      if (!isLoaded || allInventory.length === 0) return;
 
+      const geocoder = new google.maps.Geocoder();
+      let cancelled = false;
+
+      const runGeocoding = async () => {
+        setIsLoading(true);
+
+        const results: ExtendedInventoryItem[] = [];
+
+        for (const item of allInventory) {
+          const fullAddress = `${item.address}, ${item.communityName}, Edmonton, AB, Canada`;
+          const cacheKey = `geo:${fullAddress}`;
+
+          const cached = localStorage.getItem(cacheKey);
+
+          if (cached) {
+            const coords = JSON.parse(cached);
+
+            results.push({
+              ...item,
+              lat: coords.lat,
+              lng: coords.lng,
+            });
+
+            continue;
+          }
+
+          try {
+            const response = await geocoder.geocode({ address: fullAddress });
+            const location = response.results[0]?.geometry.location;
+
+            if (!location) {
+              console.warn("No geocode result:", fullAddress);
+              continue;
+            }
+
+            const coords = {
+              lat: location.lat(),
+              lng: location.lng(),
+            };
+
+            localStorage.setItem(cacheKey, JSON.stringify(coords));
+
+            results.push({
+              ...item,
+              ...coords,
+            });
+          } catch (error) {
+            console.warn("Geocode failed:", fullAddress, error);
+          }
+        }
+
+        if (!cancelled) {
+          setGeocodedInventory(results);
+          setIsLoading(false);
+        }
+      };
+
+      runGeocoding();
+
+      return () => {
+        cancelled = true;
+      };
+    }, [isLoaded, allInventory]);
 
   const getMonthsToPossession = (possession: string): number | null => {
       const p = possession.toLowerCase();
@@ -393,8 +460,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   };
 
     const filteredInventory = useMemo(() => {
-      return allInventory.filter(item => {
-        // --- Search ---
+        return geocodedInventory.filter(item => {        // --- Search ---
         if (searchTerm) {
           const lower = searchTerm.toLowerCase();
           if (!item.address.toLowerCase().includes(lower)) {
@@ -466,7 +532,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         return true;
       });
     }, [
-      allInventory,
+      geocodedInventory,
       priceRange,
       statusFilter,
       selectedTypes,
@@ -481,103 +547,17 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       searchTerm
     ]);
 
+    const googleMarkers = useMemo(() => {
+      return filteredInventory.map((item) => ({
+        id: item.id,
+        lat: item.lat,
+        lng: item.lng,
+        communityId: item.communityId,
+      }));
+    }, [filteredInventory]);
+
   // --- Map Logic ---
-  useEffect(() => {
-    if (!mapContainerRef.current) return;
-    const map = L.map(mapContainerRef.current, { center: [53.50, -113.55], zoom: 10, zoomControl: false });
-    L.control.zoom({ position: 'topright' }).addTo(map);
 
-    const drawnItems = new L.FeatureGroup();
-    map.addLayer(drawnItems);
-    drawnItemsRef.current = drawnItems;
-
-        const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-        L.tileLayer(tileUrl, { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(map);
-
-    (window as any).selectPropertyCommunity = (communityId: string, propertyId?: string) => {
-      const community = COMMUNITIES.find(c => c.id === communityId);
-      if (community && onSelectCommunity) {
-        onSelectCommunity(community, propertyId);
-      }
-    };
-
-
-    const drawStyles = { color: '#059669', weight: 6, opacity: 1, fillColor: '#10b981', fillOpacity: 0.5, dashArray: '' };
-    const drawControl = new L.Control.Draw({
-      edit: { featureGroup: drawnItems, remove: true },
-      draw: {
-        polygon: { allowIntersection: false, showArea: true, metric: false, feet: true, drawError: { color: '#ef4444' }, shapeOptions: drawStyles },
-        rectangle: { shapeOptions: drawStyles, metric: false, showArea: true },
-        circle: false, polyline: false, marker: false, circlemarker: false
-      }
-    });
-    map.addControl(drawControl);
-
-    map.on(L.Draw.Event.CREATED, (e: any) => {
-      const layer = e.layer;
-      layer.setStyle(drawStyles);
-      drawnItems.clearLayers();
-      drawnItems.addLayer(layer);
-      setSearchArea(layer.getLatLngs()[0]);
-    });
-    map.on(L.Draw.Event.DELETED, () => { setSearchArea(null); });
-    setMapInstance(map);
-
-    const resizeObserver = new ResizeObserver(() => { map.invalidateSize(); });
-    resizeObserver.observe(mapContainerRef.current);
-
-    return () => { resizeObserver.disconnect(); map.remove(); };
-  }, []);
-
-const markerMapRef = useRef<Map<string, any>>(new Map());
-
-useEffect(() => {
-  if (!mapInstance) return;
-
-  const visibleIds = new Set(filteredInventory.map(i => i.id));
-
-  markerMapRef.current.forEach((marker, id) => {
-    marker.setOpacity(visibleIds.has(id) ? 1 : 0);
-  });
-}, [filteredInventory, mapInstance]);
-
-
-useEffect(() => {
-  if (!mapInstance) return;
-
-  allInventory.forEach(item => {
-    if (markerMapRef.current.has(item.id)) return;
-
-    const color =
-      item.status === 'Active'
-        ? '#10b981'
-        : item.status === 'Pending'
-        ? '#f59e0b'
-        : '#64748b';
-
-    const icon = L.divIcon({
-      className: 'custom-dot-marker',
-      html: `
-        <div style="
-          background-color:${color};
-          width:14px;
-          height:14px;
-          border-radius:50%;
-          border:2px solid white;
-          box-shadow:0 2px 5px rgba(0,0,0,0.3);
-        "></div>
-      `,
-      iconSize: [14, 14],
-      iconAnchor: [7, 7],
-    });
-
-    const marker = L.marker([item.lat, item.lng], { icon })
-      .bindPopup(/* popup html */)
-      .addTo(mapInstance);
-
-    markerMapRef.current.set(item.id, marker);
-  });
-}, [mapInstance, allInventory, isDarkMode]);
 
   // --- Render Helpers ---
   const toggleType = (type: string) => {
@@ -674,7 +654,8 @@ useEffect(() => {
                         <div
                             key={item.id}
                             onClick={() => {
-                                (window as any).selectPropertyCommunity(item.communityId, item.id);
+                              const community = COMMUNITIES.find(c => c.id === item.communityId);
+                              if (community) onSelectCommunity?.(community, item.id);
                             }}
                             className="group relative bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-emerald-900/5 hover:border-emerald-500/50 transition-all duration-300 cursor-pointer"
                         >
@@ -744,8 +725,111 @@ useEffect(() => {
 
         {/* RIGHT PANEL: Map */}
         <div className="hidden lg:block flex-1 relative bg-slate-100 dark:bg-slate-900">
-            <div ref={mapContainerRef} className="absolute inset-0 z-0" />
+            {isLoaded && (
+              <GoogleMap
+                mapContainerClassName="absolute inset-0 z-0"
+                center={{ lat: 53.5, lng: -113.55 }}
+                zoom={10}
+                options={{
+                    minZoom: 8,
+                    maxZoom: 20,
+                  streetViewControl: true,
+                  mapTypeControl: true,
+                  fullscreenControl: true,
+                    gestureHandling: "greedy",
+                    disableDoubleClickZoom: false,
+                    zoomControl: true,
+                    clickableIcons: false,
+                                }}
+              >
+                <DrawingManager
+                  options={{
+                    drawingControl: true,
+                    drawingControlOptions: {
+                      position: google.maps.ControlPosition.TOP_RIGHT,
+                      drawingModes: [
+                        google.maps.drawing.OverlayType.POLYGON,
+                        google.maps.drawing.OverlayType.RECTANGLE,
+                      ],
+                    },
+                    polygonOptions: {
+                      fillColor: "#10b981",
+                      fillOpacity: 0.35,
+                      strokeColor: "#059669",
+                      strokeWeight: 3,
+                      clickable: false,
+                      editable: false,
+                      zIndex: 1,
+                    },
+                    rectangleOptions: {
+                      fillColor: "#10b981",
+                      fillOpacity: 0.35,
+                      strokeColor: "#059669",
+                      strokeWeight: 3,
+                      clickable: false,
+                      editable: false,
+                      zIndex: 1,
+                    },
+                  }}
+                  onPolygonComplete={(polygon) => {
+                    const path = polygon.getPath().getArray().map((p) => ({
+                      lat: p.lat(),
+                      lng: p.lng(),
+                    }));
 
+                    polygon.setMap(null);
+
+                    setSearchArea(path);
+                    setDrawnPolygon(path);
+                  }}
+                  onRectangleComplete={(rectangle) => {
+                    const bounds = rectangle.getBounds();
+                    if (!bounds) return;
+
+                    const ne = bounds.getNorthEast();
+                    const sw = bounds.getSouthWest();
+
+                    const rectCoords = [
+                      { lat: ne.lat(), lng: sw.lng() },
+                      { lat: ne.lat(), lng: ne.lng() },
+                      { lat: sw.lat(), lng: ne.lng() },
+                      { lat: sw.lat(), lng: sw.lng() },
+                    ];
+
+                    rectangle.setMap(null);
+
+                    setSearchArea(rectCoords);
+                    setDrawnPolygon(rectCoords);
+                  }}
+                />
+
+                {drawnPolygon && (
+                  <Polygon
+                    paths={drawnPolygon}
+                    options={{
+                      fillColor: "#10b981",
+                      fillOpacity: 0.35,
+                      strokeColor: "#059669",
+                      strokeWeight: 3,
+                    }}
+                  />
+                )}
+
+                {filteredInventory.map((item) => (
+                    // console.log(item.lat, item.lng)
+                  <Marker
+                    key={item.id}
+                    position={{ lat: item.lat, lng: item.lng }}
+                      optimized={true}   // 🔥 THIS FIXES FLOATING/JITTER
+
+                    onClick={() => {
+                      const community = COMMUNITIES.find(c => c.id === item.communityId);
+                      if (community) onSelectCommunity?.(community, item.id);
+                    }}
+                  />
+                ))}
+              </GoogleMap>
+            )}
              {/* Legend Overlay */}
              <div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">
                  <div className="flex items-center gap-3 mb-1">

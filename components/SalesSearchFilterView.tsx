@@ -3,6 +3,11 @@ import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
 import {Bath, BedDouble, Heart, Ruler} from "lucide-react";
 import { useInventoryData } from "../components/api/useData";
+import {
+  GoogleMap,
+  DrawingManager,
+  useLoadScript,
+} from "@react-google-maps/api";
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -150,6 +155,10 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const [mapInstance, setMapInstance] = useState<any>(null);
     const markersRef = useRef<any[]>([]);
     const drawnItemsRef = useRef<any>(null);
+    const { isLoaded } = useLoadScript({
+      googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+      libraries: ["drawing"],
+    });
 
     // --- Filter States ---
     const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000000]);
@@ -287,48 +296,35 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         </div>
     );
 
+    const mapRef = useRef<google.maps.Map | null>(null);
+    const drawnShapeRef = useRef<google.maps.Polygon | google.maps.Rectangle | null>(null);
+
+    const center = { lat: 53.5, lng: -113.55 };
+
+    const drawOptions = {
+      fillColor: "#ec4899",
+      fillOpacity: 0.5,
+      strokeColor: "#ec4899",
+      strokeOpacity: 1,
+      strokeWeight: 6,
+      clickable: true,
+      editable: true,
+      draggable: false,
+    };
+
     useEffect(() => {
-        if (!mapContainerRef.current) return;
-        const map = L.map(mapContainerRef.current, { center: [53.50, -113.55], zoom: 10, zoomControl: false });
-        L.control.zoom({ position: 'topright' }).addTo(map);
-        
-        const drawnItems = new L.FeatureGroup();
-        map.addLayer(drawnItems);
-        drawnItemsRef.current = drawnItems;
+      (window as any).selectSalesProperty = (
+        communityId: string,
+        propertyId?: string
+      ) => {
+        const community = COMMUNITIES.find((c) => c.id === communityId);
+        if (community) onSelectCommunity(community, propertyId);
+      };
 
-        const tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-        L.tileLayer(tileUrl, { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(map);
-
-        (window as any).selectSalesProperty = (communityId: string, propertyId?: string) => {
-            const community = COMMUNITIES.find(c => c.id === communityId);
-            if (community) onSelectCommunity(community, propertyId);
-        };
-
-        const drawStyles = { color: '#ec4899', weight: 6, opacity: 1, fillColor: '#ec4899', fillOpacity: 0.5 };
-        const drawControl = new L.Control.Draw({
-            edit: { featureGroup: drawnItems, remove: true },
-            draw: {
-                polygon: { allowIntersection: false, showArea: true, metric: false, drawError: { color: '#ef4444' }, shapeOptions: drawStyles },
-                rectangle: { shapeOptions: drawStyles, metric: false, showArea: true },
-                circle: false, polyline: false, marker: false, circlemarker: false
-            }
-        });
-        map.addControl(drawControl);
-
-        map.on(L.Draw.Event.CREATED, (e: any) => {
-            const layer = e.layer;
-            layer.setStyle(drawStyles);
-            drawnItems.clearLayers();
-            drawnItems.addLayer(layer);
-            setSearchArea(layer.getLatLngs()[0]);
-        });
-        map.on(L.Draw.Event.DELETED, () => setSearchArea(null));
-
-        setMapInstance(map);
-        const resizeObserver = new ResizeObserver(() => map.invalidateSize());
-        resizeObserver.observe(mapContainerRef.current);
-        return () => { resizeObserver.disconnect(); map.remove(); };
-    }, []);
+      return () => {
+        delete (window as any).selectSalesProperty;
+      };
+    }, [onSelectCommunity]);
 
     const markerMapRef = useRef<Map<string, any>>(new Map());
 
