@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import { InventoryItem, Community } from '../types';
 import { useInventoryData } from "../components/api/useData";
-import {BedDouble, Bath, Heart, Ruler, Layers} from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Pentagon, Square, X } from 'lucide-react';
 import {
   GoogleMap,
   useLoadScript,
@@ -305,7 +305,7 @@ const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-40
 const GOOGLE_LIBRARIES: ("drawing")[] = ["drawing"];
 
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
-
+    const [drawingMode, setDrawingMode] = useState<google.maps.drawing.OverlayType | null>(null);
     const { isLoaded } = useLoadScript({
       googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
         libraries: GOOGLE_LIBRARIES,    });
@@ -458,6 +458,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       }
       return null;
   };
+const mapRef = useRef<google.maps.Map | null>(null);
 
     const filteredInventory = useMemo(() => {
         return geocodedInventory.filter(item => {        // --- Search ---
@@ -726,6 +727,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         {/* RIGHT PANEL: Map */}
         <div className="hidden lg:block flex-1 relative bg-slate-100 dark:bg-slate-900">
             {isLoaded && (
+
               <GoogleMap
                 mapContainerClassName="absolute inset-0 z-0"
                 center={{ lat: 53.5, lng: -113.55 }}
@@ -733,7 +735,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                 options={{
                     minZoom: 8,
                     maxZoom: 20,
-                  streetViewControl: true,
+                  streetViewControl: false,
                   mapTypeControl: true,
                   fullscreenControl: true,
                     gestureHandling: "greedy",
@@ -741,36 +743,31 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
                     zoomControl: true,
                     clickableIcons: false,
                                 }}
+  onLoad={(map) => (mapRef.current = map)}
               >
                 <DrawingManager
-                  options={{
-                    drawingControl: true,
-                    drawingControlOptions: {
-                      position: google.maps.ControlPosition.TOP_RIGHT,
-                      drawingModes: [
-                        google.maps.drawing.OverlayType.POLYGON,
-                        google.maps.drawing.OverlayType.RECTANGLE,
-                      ],
-                    },
-                    polygonOptions: {
-                      fillColor: "#10b981",
-                      fillOpacity: 0.35,
-                      strokeColor: "#059669",
-                      strokeWeight: 3,
-                      clickable: false,
-                      editable: false,
-                      zIndex: 1,
-                    },
-                    rectangleOptions: {
-                      fillColor: "#10b981",
-                      fillOpacity: 0.35,
-                      strokeColor: "#059669",
-                      strokeWeight: 3,
-                      clickable: false,
-                      editable: false,
-                      zIndex: 1,
-                    },
-                  }}
+                    options={{
+                        drawingControl: false,
+                        drawingMode,
+                        polygonOptions: {
+                          fillColor: "#10b981",
+                          fillOpacity: 0.35,
+                          strokeColor: "#059669",
+                          strokeWeight: 3,
+                          clickable: false,
+                          editable: false,
+                          zIndex: 1,
+                        },
+                        rectangleOptions: {
+                          fillColor: "#10b981",
+                          fillOpacity: 0.35,
+                          strokeColor: "#059669",
+                          strokeWeight: 3,
+                          clickable: false,
+                          editable: false,
+                          zIndex: 1,
+                        },
+                      }}
                   onPolygonComplete={(polygon) => {
                     const path = polygon.getPath().getArray().map((p) => ({
                       lat: p.lat(),
@@ -824,23 +821,60 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
                     onClick={() => {
                       const community = COMMUNITIES.find(c => c.id === item.communityId);
-                      if (community) onSelectCommunity?.(community, item.id);
+                      if (community) {
+                        onSelectCommunity?.(community, item.id);
+
+                        mapRef.current?.panTo({ lat: item.lat, lng: item.lng }); // smooth move
+                        mapRef.current?.setZoom(16); // smooth zoom-in
+                      }
                     }}
                   />
                 ))}
               </GoogleMap>
+
+
             )}
-             {/* Legend Overlay */}
-             <div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">
-                 <div className="flex items-center gap-3 mb-1">
-                    <div className="w-2.5 h-2.5 rounded-full bg-[#10b981] shadow-sm"></div>
-                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Active</span>
-                 </div>
-                 <div className="flex items-center gap-3">
-                     <div className="w-2.5 h-2.5 rounded-full bg-[#f59e0b] shadow-sm"></div>
-                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Pending</span>
-                </div>
+
+            <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
+              <button
+                onClick={() => setDrawingMode(google.maps.drawing.OverlayType.POLYGON)}
+                className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-emerald-600 hover:text-white transition-all hover:scale-105"
+              >
+                <Pentagon className="w-5 h-5" />
+                <span className="text-xs font-bold uppercase tracking-widest">Draw Area</span>
+              </button>
+
+              <button
+                onClick={() => setDrawingMode(google.maps.drawing.OverlayType.RECTANGLE)}
+                className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-emerald-600 hover:text-white transition-all hover:scale-105"
+              >
+                <Square className="w-5 h-5" />
+                <span className="text-xs font-bold uppercase tracking-widest">Draw Box</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setSearchArea(null);
+                  setDrawnPolygon(null);
+                  setDrawingMode(null);
+                }}
+                className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-rose-600 hover:text-white transition-all hover:scale-105"
+              >
+                <X className="w-5 h-5" />
+                <span className="text-xs font-bold uppercase tracking-widest">Clear Area</span>
+              </button>
             </div>
+             {/* Legend Overlay */}
+            {/* <div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">*/}
+            {/*     <div className="flex items-center gap-3 mb-1">*/}
+            {/*        <div className="w-2.5 h-2.5 rounded-full bg-[#10b981] shadow-sm"></div>*/}
+            {/*        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Active</span>*/}
+            {/*     </div>*/}
+            {/*     <div className="flex items-center gap-3">*/}
+            {/*         <div className="w-2.5 h-2.5 rounded-full bg-[#f59e0b] shadow-sm"></div>*/}
+            {/*        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Pending</span>*/}
+            {/*    </div>*/}
+            {/*</div>*/}
         </div>
 
         {/* Floating Action Button (FAB) */}
