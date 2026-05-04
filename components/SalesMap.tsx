@@ -64,27 +64,55 @@ export const SalesMap: React.FC<SalesMapProps> = ({
   communities
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<any>(null);
+    const markersRef = useRef<any[]>([]);
+  const infoWindowRef = useRef<any>(null);
+
   const mapInstanceRef = useRef<any>(null);
   const markerClusterRef = useRef<any>(null);
 
   useEffect(() => {
-    if (!mapContainerRef.current || mapInstanceRef.current) return;
+    if (!mapContainerRef.current || mapRef.current) return;
 
-    const map = L.map(mapContainerRef.current, {
-      center: [53.50, -113.55],
-      zoom: 10,
-      zoomControl: false,
-      attributionControl: false
-    });
+    let cancelled = false;
+    let retryTimer: number | undefined;
 
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png').addTo(map);
+    const initializeGoogleMap = () => {
+      if (cancelled) return;
+      if (!window.google?.maps) {
+        retryTimer = window.setTimeout(initializeGoogleMap, 200);
+        return;
+      }
 
-    mapInstanceRef.current = map;
+      const map = new window.google.maps.Map(mapContainerRef.current, {
+        center: { lat: 53.52737772688452, lng: -113.4967814485938 },
+        zoom: 10,
+        clickableIcons: false,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: true,
+        gestureHandling: 'greedy',
+        minZoom: 8,
+        maxZoom: 19,
+        mapId: import.meta.env.VITE_GOOGLE_MAP_ID || undefined
+      });
+
+      infoWindowRef.current = new window.google.maps.InfoWindow();
+      mapRef.current = map;
+    };
+
+    initializeGoogleMap();
 
     return () => {
-      map.remove();
-      mapInstanceRef.current = null;
+      cancelled = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
+      markersRef.current.forEach((marker) => {
+        if (typeof marker.setMap === 'function') marker.setMap(null);
+        else marker.map = null;
+      });
+      markersRef.current = [];
+      mapRef.current = null;
+      infoWindowRef.current = null;
     };
   }, []);
 

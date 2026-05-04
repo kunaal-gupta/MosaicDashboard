@@ -224,7 +224,7 @@ const buildbaseUrl = () => {
     throw new Error('Missing BuildBase credentials. Please set BUILDBASE_APP_KEY, BUILDBASE_CLIENT_ID, and BUILDBASE_REGION_ID.');
   }
 
-  const url = new URL('https://publicapi.mint.devbuildbase.com/api/Unit/GetPaperLeafQuickPossessionList');
+  const url = new URL('https://publicapi.mybuildbase.com/api/Unit/GetPaperLeafQuickPossessionList');
   url.searchParams.set('appKey', appKey);
   url.searchParams.set('clientId', clientId);
   url.searchParams.set('regionId', regionId);
