@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, {useEffect, useMemo, useRef} from 'react';
 import { Community } from '../types';
 
 interface InventoryMapProps {
@@ -32,17 +32,23 @@ const createAdvancedMarkerContent = (community: Community) => {
 
   const pinColor = getMarkerColor(community.inventoryCount);
 
-  markerRoot.innerHTML = `
-    <div class="relative flex flex-col items-center -translate-y-1 transition-transform duration-200 group-hover:-translate-y-2">
-      <div class="relative w-12 h-12 rounded-full border-4 border-white shadow-[0_10px_26px_rgba(15,23,42,0.35)] flex items-center justify-center" style="background:${pinColor};">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white" class="w-6 h-6">
-          <path d="M12 3.172 4 10.222V21h6v-6h4v6h6V10.222l-8-7.05ZM11 19v-6h2v6h-2Z" />
-        </svg>
-        <span class="absolute -right-2 -top-2 min-w-[24px] h-6 px-1.5 rounded-full text-[10px] font-black leading-6 text-center bg-white text-slate-800 border border-slate-200 shadow-sm">${community.inventoryCount}</span>
-      </div>
-      <div class="-mt-1 w-4 h-4 rotate-45" style="background:${pinColor}; border-right:3px solid white; border-bottom:3px solid white;"></div>
+markerRoot.innerHTML = `
+  <div class="relative flex flex-col items-center -translate-y-1 transition-transform duration-200 group-hover:-translate-y-2">
+    
+    <div class="relative w-12 h-12 rounded-full border-4 border-white shadow-[0_10px_26px_rgba(15,23,42,0.35)] flex items-center justify-center"
+         style="background:${pinColor};">
+         
+        <span class="text-white text-sm font-extrabold">
+          ${community.inventoryCount}
+        </span>
     </div>
-  `;
+
+    <div class="-mt-1 w-4 h-4 rotate-45"
+         style="background:${pinColor}; border-right:3px solid white; border-bottom:3px solid white;">
+    </div>
+
+  </div>
+`;
 
   return markerRoot;
 };
@@ -124,26 +130,25 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
             title: community.name,
             content: markerContent
           })
-        : new window.google.maps.Marker({
-            map,
-            position,
-            title: community.name,
-            icon: {
-              path: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z',
-              fillColor: getMarkerColor(community.inventoryCount),
-              fillOpacity: 1,
-              strokeColor: '#ffffff',
-              strokeWeight: 2,
-              scale: 1.8,
-              anchor: new window.google.maps.Point(12, 22)
-            },
-            label: {
-              text: String(community.inventoryCount),
-              color: '#ffffff',
-              fontSize: '10px',
-              fontWeight: '700'
-            }
-          });
+       : new window.google.maps.Marker({
+          map,
+          position,
+          title: community.name,
+          icon: {
+            path: window.google.maps.SymbolPath.CIRCLE,
+            fillColor: getMarkerColor(community.inventoryCount),
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 3,
+            scale: 22,
+          },
+          label: {
+            text: String(community.inventoryCount),
+            color: '#ffffff',
+            fontSize: '13px',
+            fontWeight: '800',
+          },
+        });
 
       const infoWindowHtml = `
         <div style="min-width:200px;padding:6px 4px 2px 4px;font-family:'Plus Jakarta Sans',sans-serif;">
@@ -174,6 +179,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
       });
     }
   }, [communities, onSelectCommunity]);
+
 
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden group rounded-[2rem]">
