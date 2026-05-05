@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Community } from '../types';
 
-declare const L: any;
 
 interface SalesMapProps {
   onSelectCommunity: (community: Community) => void;
@@ -65,11 +64,10 @@ export const SalesMap: React.FC<SalesMapProps> = ({
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
-    const markersRef = useRef<any[]>([]);
+  const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
 
   const mapInstanceRef = useRef<any>(null);
-  const markerClusterRef = useRef<any>(null);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -98,7 +96,8 @@ export const SalesMap: React.FC<SalesMapProps> = ({
       });
 
       infoWindowRef.current = new window.google.maps.InfoWindow();
-      mapRef.current = map;
+        mapRef.current = map;
+        mapInstanceRef.current = map;
     };
 
     initializeGoogleMap();
@@ -116,83 +115,32 @@ export const SalesMap: React.FC<SalesMapProps> = ({
     };
   }, []);
 
-  useEffect(() => {
-    if (!mapInstanceRef.current) return;
+    useEffect(() => {
+      if (!mapRef.current || !window.google?.maps) return;
 
-    if (markerClusterRef.current) {
-      markerClusterRef.current.clearLayers();
-      markerClusterRef.current.remove();
-    }
+      markersRef.current.forEach((marker) => marker.setMap(null));
+      markersRef.current = [];
 
-    const markerCluster = L.markerClusterGroup({
-      showCoverageOnHover: false,
-      maxClusterRadius: 60,
-      spiderfyOnMaxZoom: true,
-      animate: true,
-      animateAddingMarkers: true,
-      iconCreateFunction: (cluster: any) => {
-        const count = cluster.getChildCount();
-        const size = count > 100 ? 60 : count > 35 ? 54 : 48;
+      communities.forEach((community) => {
+        if (!community.soldCount) return;
+        if (!community.lat || !community.lng) return;
 
-        return L.divIcon({
-          html: `<div class="sales-cluster-marker" style="width:${size}px;height:${size}px;font-size:${count > 99 ? 14 : 15}px;">${count}</div>`,
-          className: 'custom-sales-marker',
-          iconSize: [size, size]
+        const marker = new window.google.maps.Marker({
+          position: { lat: Number(community.lat), lng: Number(community.lng) },
+          map: mapRef.current,
+          label: {
+            text: String(community.soldCount),
+            color: '#ffffff',
+            fontWeight: '800',
+            fontSize: '13px',
+          },
+          title: community.name,
         });
-      }
-    });
 
-    communities.forEach((community) => {
-      if (!community.soldCount) return;
-
-      const tone = getSalesTone(community.soldCount);
-
-      const icon = L.divIcon({
-        className: 'custom-sales-marker',
-        html: `
-          <div class="relative group cursor-pointer" style="width:${tone.size}px;height:${tone.size}px;">
-            <div class="relative rounded-[18px] text-white flex items-center justify-center border-[3px] border-white transition-transform duration-200 group-hover:scale-110 group-hover:-translate-y-1" style="width:${tone.size}px;height:${tone.size}px;background:${tone.markerBg};box-shadow:${tone.shadow};">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
-                <path d="M12 3.172 4 10.222V21h6v-6h4v6h6V10.222l-8-7.05ZM11 19v-6h2v6h-2Z" />
-              </svg>
-              <span class="absolute -right-2 -top-2 min-w-[22px] h-6 px-1 rounded-full text-[10px] font-black leading-6 text-center border" style="background:${tone.badgeBg};color:${tone.badgeText};border-color:rgba(253,164,175,0.9);">${community.soldCount}</span>
-            </div>
-          </div>
-        `,
-        iconSize: [tone.size, tone.size],
-        iconAnchor: [tone.size / 2, tone.size]
+        marker.addListener('click', () => onSelectCommunity(community));
+        markersRef.current.push(marker);
       });
-
-      const marker = L.marker([community.lat, community.lng], { icon });
-
-      marker.bindTooltip(
-        `
-        <div class="p-4 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border min-w-[260px]">
-          <h3 class="font-serif font-semibold text-2xl">${community.name}</h3>
-          <p class="text-[11px] uppercase tracking-widest text-slate-400 mb-2">
-            Historical Sold Performance
-          </p>
-          <div class="text-2xl font-bold">${community.avgSoldPrice}</div>
-          <div class="text-xs text-rose-600 mt-1">
-            ${community.soldCount} verified sales
-          </div>
-        </div>
-        `,
-        {
-          direction: 'top',
-          offset: [0, -50],
-          className: 'bg-transparent border-0 shadow-none p-0',
-          opacity: 1
-        }
-      );
-
-      marker.on('click', () => onSelectCommunity(community));
-      markerCluster.addLayer(marker);
-    });
-
-    markerClusterRef.current = markerCluster;
-    mapInstanceRef.current.addLayer(markerCluster);
-  }, [communities]);
+    }, [communities, onSelectCommunity]);
 
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden rounded-[2rem]">

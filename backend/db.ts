@@ -7,11 +7,11 @@ export const pool = new Pool({
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
 
-  // ssl: process.env.NODE_ENV === 'production'
-  //   ? { rejectUnauthorized: false }
-  //   : false,
+  ssl: process.env.NODE_ENV === 'production'
+    ? { rejectUnauthorized: false }
+    : false,
 
-      ssl: { rejectUnauthorized: false },
+  // ssl: { rejectUnauthorized: false },
 
 
   max: 10,

@@ -120,28 +120,10 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
       if (!community.inventoryCount) return;
 
       const position = { lat: community.lat, lng: community.lng };
-      const hasAdvancedMarkers = Boolean(window.google.maps.marker?.AdvancedMarkerElement);
-      const markerContent = createAdvancedMarkerContent(community);
-
-      const marker = hasAdvancedMarkers
-        ? new window.google.maps.marker.AdvancedMarkerElement({
-            map,
-            position,
-            title: community.name,
-            content: markerContent
-          })
-       : new window.google.maps.Marker({
+     const marker = new window.google.maps.Marker({
           map,
           position,
           title: community.name,
-          icon: {
-            path: window.google.maps.SymbolPath.CIRCLE,
-            fillColor: getMarkerColor(community.inventoryCount),
-            fillOpacity: 1,
-            strokeColor: '#ffffff',
-            strokeWeight: 3,
-            scale: 22,
-          },
           label: {
             text: String(community.inventoryCount),
             color: '#ffffff',
