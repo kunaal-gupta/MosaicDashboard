@@ -303,7 +303,17 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 const GOOGLE_LIBRARIES: ("drawing")[] = ["drawing"];
+const COMMUNITY_CITY_MAP: Record<string, string> = {
+  erin_ridge: "St. Albert",
+  nouveau: "St. Albert",
+  jensen_lakes: "St. Albert",
+  cherot: "St. Albert",
+  riverside: "St. Albert",
 
+  cambrian: "Sherwood Park",
+  hearthstone: "Sherwood Park",
+  hillshire: "Sherwood Park",
+};
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     const [drawingMode, setDrawingMode] = useState<google.maps.drawing.OverlayType | null>(null);
     const { isLoaded } = useLoadScript({
@@ -384,8 +394,10 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
         const results: ExtendedInventoryItem[] = [];
 
         for (const item of allInventory) {
-          const fullAddress = `${item.address}, ${item.communityName}, Edmonton, AB, Canada`;
-          const cacheKey = `geo:${fullAddress}`;
+          const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
+
+          const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
+          const cacheKey = `sales-geo:${fullAddress}`;
 
           const cached = localStorage.getItem(cacheKey);
 

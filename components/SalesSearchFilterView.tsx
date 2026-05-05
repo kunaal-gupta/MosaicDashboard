@@ -148,12 +148,22 @@ const IconDoor = ({ className, accentClass }: { className?: string, accentClass?
 );
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
+const COMMUNITY_CITY_MAP: Record<string, string> = {
+  erin_ridge: "St. Albert",
+  nouveau: "St. Albert",
+  jensen_lakes: "St. Albert",
+  cherot: "St. Albert",
+  riverside: "St. Albert",
+
+  cambrian: "Sherwood Park",
+  hearthstone: "Sherwood Park",
+  hillshire: "Sherwood Park",
+};
 
 export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void; onOpenFilteredList?: (properties: SalesItem[]) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void }> = ({ onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
-    // const mapRef = useRef<google.maps.Map | null>(null);
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawingMode, setDrawingMode] = useState<google.maps.drawing.OverlayType | null>(null);
     const { isLoaded } = useLoadScript({
@@ -172,38 +182,106 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
     const { analyticsData } = useInventoryData();
     const [isLoading, setIsLoading] = useState(true);
+    const [geocodedSales, setGeocodedSales] = useState<ExtendedSalesItem[]>([]);
 
-    const allSales: ExtendedSalesItem[] = useMemo(() => {
-    const items: ExtendedSalesItem[] = [];
+    const allSales = useMemo(() => {
+      const items: (SalesItem & { communityId: string; communityName: string })[] = [];
 
-  Object.entries(analyticsData).forEach(
-    ([communityName, records]: [string, SalesItem[]]) => {
+      Object.entries(analyticsData).forEach(
+        ([communityName, records]: [string, SalesItem[]]) => {
+          const community = COMMUNITIES.find(c => c.name === communityName);
+          if (!community) return;
 
-      const community = COMMUNITIES.find(c => c.name === communityName);
-      if (!community) return;
+          records
+            .filter(r => r.status === 'Sold' && typeof r.soldPrice === 'number')
+            .forEach((r) => {
+              items.push({
+                ...r,
+                communityId: community.id,
+                communityName: community.name,
+              });
+            });
+        }
+      );
 
-      records
-        .filter(r => r.status === 'Sold' && typeof r.soldPrice === 'number')
-        .forEach((r) => {
-            const hash = parseInt(r.id.replace(/\D/g, '').slice(-3) || '0');
-            const offset = (hash % 100) / 10000;
-          items.push({
-            ...r,
-            communityId: community.id,
-            lat: community.lat + offset,
-            lng: community.lng + offset
-          });
-        });
-    }
-  );
+      return items;
+    }, [analyticsData]);
 
-  return items;
-}, [analyticsData]);
+    useEffect(() => {
+      if (!isLoaded || allSales.length === 0) return;
+
+      const geocoder = new google.maps.Geocoder();
+      let cancelled = false;
+
+      const runGeocoding = async () => {
+        setIsLoading(true);
+
+        const results: ExtendedSalesItem[] = [];
+
+        for (const item of allSales) {
+        const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
+
+        const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
+        const cacheKey = `sales-geo:${fullAddress}`;
+
+          const cached = localStorage.getItem(cacheKey);
+
+          if (cached) {
+            const coords = JSON.parse(cached);
+
+            results.push({
+              ...item,
+              community: item.communityName,
+              lat: coords.lat,
+              lng: coords.lng,
+            });
+
+            continue;
+          }
+
+          try {
+            const response = await geocoder.geocode({ address: fullAddress });
+            const location = response.results[0]?.geometry.location;
+
+            if (!location) {
+              console.warn("No geocode result:", fullAddress);
+              continue;
+            }
+
+            const coords = {
+              lat: location.lat(),
+              lng: location.lng(),
+            };
+
+            localStorage.setItem(cacheKey, JSON.stringify(coords));
+
+            results.push({
+              ...item,
+              community: item.communityName,
+              ...coords,
+            });
+          } catch (error) {
+            console.warn("Geocode failed:", fullAddress, error);
+          }
+        }
+
+        if (!cancelled) {
+          setGeocodedSales(results);
+          setIsLoading(false);
+        }
+      };
+
+      runGeocoding();
+
+      return () => {
+        cancelled = true;
+      };
+    }, [isLoaded, allSales]);
 
 
     const filtered = useMemo(() => {
-        return allSales.filter(item => {
-            if (searchTerm) {
+    return geocodedSales.filter(item => {
+    if (searchTerm) {
                 const lower = searchTerm.toLowerCase();
                 if (!item.address.toLowerCase().includes(lower) && !item.community.toLowerCase().includes(lower)) return false;
             }
@@ -230,14 +308,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
             if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
             return true;
         });
-    }, [searchTerm, allSales, priceRange, sqftRange, minBeds, minBaths, selectedTypes, separateEntranceFilter, searchArea]);
+    }, [searchTerm, geocodedSales, priceRange, sqftRange, minBeds, minBaths, selectedTypes, separateEntranceFilter, searchArea]);
 
-    useEffect(() => {
-  // when analytics data is processed into sales records
-  if (allSales.length > 0 || Object.keys(analyticsData).length > 0) {
-    setIsLoading(false);
-  }
-}, [allSales, analyticsData]);
 
     const resetFilters = () => {
         setSearchTerm('');
@@ -584,12 +656,12 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                     <span className="text-xs font-bold uppercase tracking-widest">Clear Area</span>
                   </button>
                 </div>
-                <div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">
-                    <div className="flex items-center gap-3">
-                        <div className="w-2.5 h-2.5 rounded-full bg-pink-600 shadow-sm"></div>
-                        <span className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-widest">Market History</span>
-                    </div>
-                </div>
+                {/*<div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">*/}
+                {/*    <div className="flex items-center gap-3">*/}
+                {/*        <div className="w-2.5 h-2.5 rounded-full bg-pink-600 shadow-sm"></div>*/}
+                {/*        <span className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-widest">Market History</span>*/}
+                {/*    </div>*/}
+                {/*</div>*/}
                 {!searchArea && (
                     <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[400] bg-slate-900/80 backdrop-blur text-white px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
                         <svg className="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
