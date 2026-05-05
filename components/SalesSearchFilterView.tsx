@@ -1,13 +1,16 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
-import {Bath, BedDouble, Heart, Ruler} from "lucide-react";
 import { useInventoryData } from "../components/api/useData";
+import { Bath, BedDouble, Heart, Ruler, Pentagon, Square, X } from "lucide-react";
 import {
   GoogleMap,
   DrawingManager,
   useLoadScript,
+  Marker,
+  Polygon,
 } from "@react-google-maps/api";
+
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -22,7 +25,6 @@ const AreaIcon = () => (
 );
 
 
-declare const L: any;
 
 interface ExtendedSalesItem extends SalesItem {
     lat: number;
@@ -151,10 +153,9 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
-    const mapContainerRef = useRef<HTMLDivElement>(null);
-    const [mapInstance, setMapInstance] = useState<any>(null);
-    const markersRef = useRef<any[]>([]);
-    const drawnItemsRef = useRef<any>(null);
+    // const mapRef = useRef<google.maps.Map | null>(null);
+    const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
+    const [drawingMode, setDrawingMode] = useState<google.maps.drawing.OverlayType | null>(null);
     const { isLoaded } = useLoadScript({
       googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
       libraries: ["drawing"],
@@ -247,7 +248,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         setSelectedTypes([]);
         setSeparateEntranceFilter('Any');
         setSearchArea(null);
-        drawnItemsRef.current?.clearLayers();
+        setDrawnPolygon(null);
+        setDrawingMode(null);
     };
 
     const toggleType = (type: string) => {
@@ -326,36 +328,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
       };
     }, [onSelectCommunity]);
 
-    const markerMapRef = useRef<Map<string, any>>(new Map());
-
-    useEffect(() => {
-      if (!mapInstance) return;
-
-      allSales.forEach(item => {
-        if (markerMapRef.current.has(item.id)) return;
-
-        const icon = L.divIcon({
-          className: 'custom-dot-marker',
-          html: `<div style="background:#ec4899;width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 2px 5px rgba(0,0,0,0.3);"></div>`,
-          iconSize: [14, 14],
-          iconAnchor: [7, 7],
-        });
-
-        const marker = L.marker([item.lat, item.lng], { icon })
-          .bindPopup(/* same popup HTML */)
-          .addTo(mapInstance);
-
-        markerMapRef.current.set(item.id, marker);
-      });
-    }, [mapInstance, allSales]);
-
-    useEffect(() => {
-      const visibleIds = new Set(filtered.map(i => i.id));
-
-      markerMapRef.current.forEach((marker, id) => {
-        marker.setOpacity(visibleIds.has(id) ? 1 : 0);
-      });
-    }, [filtered]);
 
     return (
         <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in relative">
@@ -405,8 +377,12 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                             <div 
                                 key={item.id} 
                                 onClick={() => {
-                                    (window as any).selectSalesProperty(item.communityId, item.id);
-                                }}
+                                    const community = COMMUNITIES.find(c => c.id === item.communityId);
+                                    if (community) {
+                                      onSelectCommunity(community, item.id);
+                                      mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
+                                      mapRef.current?.setZoom(16);
+}                                }}
                                 className="group relative bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-pink-900/5 hover:border-pink-500/50 transition-all duration-300 cursor-pointer"
                             >
                                 <div className="flex justify-between items-start mb-1">
@@ -473,7 +449,141 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
             </div>
 
             <div className="hidden lg:block flex-1 relative bg-slate-100 dark:bg-slate-900">
-                <div ref={mapContainerRef} className="absolute inset-0 z-0" />
+                {isLoaded && (
+                  <GoogleMap
+                    mapContainerClassName="absolute inset-0 z-0"
+                    center={{ lat: 53.5, lng: -113.55 }}
+                    zoom={10}
+                    options={{
+                      minZoom: 8,
+                      maxZoom: 20,
+                      streetViewControl: true,
+                      mapTypeControl: true,
+                      fullscreenControl: true,
+                      gestureHandling: "greedy",
+                      disableDoubleClickZoom: false,
+                      zoomControl: true,
+                      clickableIcons: false,
+                    }}
+                    onLoad={(map) => {
+                      mapRef.current = map;
+                    }}
+                  >
+                    <DrawingManager
+                      options={{
+                        drawingControl: false,
+                        drawingMode,
+                        polygonOptions: {
+                          fillColor: "#ec4899",
+                          fillOpacity: 0.35,
+                          strokeColor: "#db2777",
+                          strokeWeight: 3,
+                          clickable: false,
+                          editable: false,
+                          zIndex: 1,
+                        },
+                        rectangleOptions: {
+                          fillColor: "#ec4899",
+                          fillOpacity: 0.35,
+                          strokeColor: "#db2777",
+                          strokeWeight: 3,
+                          clickable: false,
+                          editable: false,
+                          zIndex: 1,
+                        },
+                      }}
+                      onPolygonComplete={(polygon) => {
+                        const path = polygon.getPath().getArray().map((p) => ({
+                          lat: p.lat(),
+                          lng: p.lng(),
+                        }));
+
+                        polygon.setMap(null);
+
+                        setSearchArea(path);
+                        setDrawnPolygon(path);
+                        setDrawingMode(null);
+                      }}
+                      onRectangleComplete={(rectangle) => {
+                        const bounds = rectangle.getBounds();
+                        if (!bounds) return;
+
+                        const ne = bounds.getNorthEast();
+                        const sw = bounds.getSouthWest();
+
+                        const rectCoords = [
+                          { lat: ne.lat(), lng: sw.lng() },
+                          { lat: ne.lat(), lng: ne.lng() },
+                          { lat: sw.lat(), lng: ne.lng() },
+                          { lat: sw.lat(), lng: sw.lng() },
+                        ];
+
+                        rectangle.setMap(null);
+
+                        setSearchArea(rectCoords);
+                        setDrawnPolygon(rectCoords);
+                        setDrawingMode(null);
+                      }}
+                    />
+
+                    {drawnPolygon && (
+                      <Polygon
+                        paths={drawnPolygon}
+                        options={{
+                          fillColor: "#ec4899",
+                          fillOpacity: 0.35,
+                          strokeColor: "#db2777",
+                          strokeWeight: 3,
+                        }}
+                      />
+                    )}
+
+                    {filtered.map((item) => (
+                      <Marker
+                        key={item.id}
+                        position={{ lat: item.lat, lng: item.lng }}
+                        optimized={true}
+                        onClick={() => {
+                          const community = COMMUNITIES.find(c => c.id === item.communityId);
+                          if (community) {
+                            onSelectCommunity(community, item.id);
+                            mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
+                            mapRef.current?.setZoom(16);
+                          }
+                        }}
+                      />
+                    ))}
+                  </GoogleMap>
+                )}
+                <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
+                  <button
+                    onClick={() => setDrawingMode(google.maps.drawing.OverlayType.POLYGON)}
+                    className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-pink-600 hover:text-white transition-all hover:scale-105"
+                  >
+                    <Pentagon className="w-5 h-5" />
+                    <span className="text-xs font-bold uppercase tracking-widest">Draw Area</span>
+                  </button>
+
+                  <button
+                    onClick={() => setDrawingMode(google.maps.drawing.OverlayType.RECTANGLE)}
+                    className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-pink-600 hover:text-white transition-all hover:scale-105"
+                  >
+                    <Square className="w-5 h-5" />
+                    <span className="text-xs font-bold uppercase tracking-widest">Draw Box</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setSearchArea(null);
+                      setDrawnPolygon(null);
+                      setDrawingMode(null);
+                    }}
+                    className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-rose-600 hover:text-white transition-all hover:scale-105"
+                  >
+                    <X className="w-5 h-5" />
+                    <span className="text-xs font-bold uppercase tracking-widest">Clear Area</span>
+                  </button>
+                </div>
                 <div className="absolute top-4 right-4 z-[400] bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 p-3 rounded-xl shadow-lg">
                     <div className="flex items-center gap-3">
                         <div className="w-2.5 h-2.5 rounded-full bg-pink-600 shadow-sm"></div>
