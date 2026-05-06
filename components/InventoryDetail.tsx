@@ -6,7 +6,6 @@ import autoTable from "jspdf-autotable";
 import { trackReportDownload } from "./api/reportDownloads";
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
-
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
@@ -196,7 +195,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import {BedDouble, Bath, Heart, Ruler, Layers} from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
 import {isInternalThread} from "node:worker_threads";
 
 const BedIcon = () => (
@@ -583,9 +582,16 @@ const getEmbeddableFloorPlanUrl = (url?: string | null) => {
 
 
 // --- Collapsible Row with Animations ---
-const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void }> = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite }) => {
+const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; favoriteKeySet?:
+        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; onAddNote?: (item: InventoryItem) => void; }>
+    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, onAddNote }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [viewFloorPlan, setViewFloorPlan] = useState(false);
+    const [isNoteOpen, setIsNoteOpen] = useState(false);
+    const [noteText, setNoteText] = useState("");
+    const [notesTimeline, setNotesTimeline] = useState<
+      { id: number; note: string; createdAt: string }[]
+    >([]);
   const rowRef = useRef<HTMLTableRowElement>(null);
 
   useEffect(() => {
@@ -605,247 +611,351 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     };
 
 
-const googleMapsUrl =
-  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-    `${item.address}, ${context}`
-  )}`;
+    const googleMapsUrl =
+      `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+        `${item.address}, ${context}`
+      )}`;
 
-  return (
-    <React.Fragment>
-      <tr
-        ref={rowRef}
-        onClick={() => setIsOpen(!isOpen)}
-        className={`
-          group cursor-pointer transition-all duration-200 animate-slide-up
-          ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
-          border-b border-slate-100 dark:border-slate-700 last:border-0
-        `}
-        style={{ animationDelay: `${index * 50}ms` }}
-      >
-        <td className="p-4">
-            <button className={`p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-transform duration-300 ${isOpen ? 'rotate-180 bg-slate-200 dark:bg-slate-700' : ''}`}>
-                <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
-            </button>
-        </td>
-        <td className="p-4">
-          <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(item.status)} shadow-sm`}>
-            {item.status}
-          </span>
-        </td>
-        <td className="p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{item.propertyBuilder}</div>
+      return (
+        <React.Fragment>
+          <tr
+            ref={rowRef}
+            onClick={() => setIsOpen(!isOpen)}
+            className={`
+              group cursor-pointer transition-all duration-200 animate-slide-up
+              ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
+              border-b border-slate-100 dark:border-slate-700 last:border-0
+            `}
+            style={{ animationDelay: `${index * 50}ms` }}
+          >
+            <td className="p-4">
+                <button className={`p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-transform duration-300 ${isOpen ? 'rotate-180 bg-slate-200 dark:bg-slate-700' : ''}`}>
+                    <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
+                </button>
+            </td>
+            <td className="p-4">
+              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(item.status)} shadow-sm`}>
+                {item.status}
+              </span>
+            </td>
+            <td className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{item.propertyBuilder}</div>
+                </div>
+
+              </div>
+            </td>
+            <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle ?? "-"}</td>
+            <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
+            <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
+            <td className="p-4 font-semibold text-slate-900 dark:text-white">
+              ${item.listPrice?.toLocaleString()}
+            </td>
+            <td className="p-4">
+            <div className="flex items-center justify-between">
+
+              {/* Left side stats */}
+              <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
+                <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                  <BedIcon /> {ceilToHalf(item.beds)}
+                </span>
+
+                <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                  <BathIcon /> {ceilToHalf(item.baths)}
+                </span>
+
+                <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                  <AreaIcon /> {item.size}
+                </span>
+
+              </div>
+
+              {/* Right side heart */}
+                <div className="flex items-center gap-2">
+
+                  {/* Add Note Button */}
+                  <button
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setIsNoteOpen(true);
+                    }}
+                    className="p-1.5 rounded-full hover:bg-amber-200 dark:hover:bg-amber-900/30 transition-colors"
+                    title="Add note"
+                  >
+                    <StickyNote
+                      strokeWidth={1.7}
+                      className="w-5 h-5 text-slate-400 hover:text-amber-500 transition-colors duration-200"
+                    />
+                  </button>
+
+                  {/* Favorite Button */}
+                  <button
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onToggleFavorite?.(item.id, 'INVENTORY');
+                    }}
+                    className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"
+                    title="Add to favorites"
+                  >
+                    <Heart
+                      strokeWidth={1.5}
+                      className={`w-5 h-5 transition-all duration-200 ${
+                        favoriteKeySet?.has(`INVENTORY:${item.id}`)
+                          ? 'text-rose-500 fill-rose-500 scale-110'
+                          : 'text-slate-400 fill-transparent hover:text-rose-400'
+                      }`}
+                    />
+                  </button>
+
+                </div>
+
             </div>
 
+            </td>
+          </tr>
+
+          {/* Expanded Detail Row */}
+    {isOpen && (
+      <tr>
+        <td colSpan={8} className="bg-slate-950">
+          <div className="relative mx-4 my-4 p-6 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/80 border border-slate-700/60 shadow-[0_10px_28px_rgba(0,0,0,0.35)] animate-expand">
+            {/* STATUS ACCENT RAIL */}
+            <span className={`
+                absolute left-0 top-4 bottom-4 w-1 rounded-full
+                ${
+                  item.status === 'Active'
+                    ? 'bg-emerald-400'
+                    : item.status === 'Pending'
+                    ? 'bg-amber-400'
+                    : 'bg-slate-500'
+                }
+              `}
+            />
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+
+              {/* PROPERTY DETAILS */}
+              <div className="space-y-4">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Property Details
+                </h4>
+
+                <div className="grid grid-cols-2 gap-y-3 text-sm">
+                  <span className="text-slate-400">Den Level</span>
+                  <span className="font-medium text-slate-100">{item.denLevel?? '-' }</span>
+
+                  <span className="text-slate-400">Side Entry</span>
+                  <span className="font-medium text-slate-100">
+                    {item.separateEntrance === null ? '-' : item.separateEntrance ? 'Yes' : 'No'}
+                  </span>
+
+                  <span className="text-slate-400">Landscaped</span>
+                  <span className="font-medium text-slate-100">
+                    {item.landscaped ?? '—'}
+                  </span>
+
+                  <span className="text-slate-400">Year Built</span>
+                  <span className="font-medium text-slate-100">
+                    {item.yearBuilt ?? '—'}
+                  </span>
+
+                <span className="text-slate-400">Basement</span>
+                  <span className="font-medium text-slate-100">
+                    {item.basement || item.basementDevelopment
+                      ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
+                      : '—'}
+                  </span>
+
+                  <span className="text-slate-400">Jr High School</span>
+                  <span className="font-medium text-slate-100">{item.jrHighSchool ?? '—'}</span>
+
+                  <span className="text-slate-400">Sr High School</span>
+                  <span className="font-medium text-slate-100">{item.srHighSchool ?? '—'}</span>
+                </div>
+
+
+
+            </div>
+
+              {/* POSSESSION */}
+              <div className="space-y-4">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Possession & Status
+                </h4>
+
+                <div className="p-4 rounded-lg bg-slate-900/70 border border-slate-700/60">
+                  <div className="text-xs text-slate-400 mb-1">
+                    Approx. Possession
+                  </div>
+
+                  <div className="text-lg font-bold text-emerald-400 mb-3">
+                    {item.possession}
+                  </div>
+
+                  <div className="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                    <div className="h-full bg-emerald-500 w-2/3 animate-widthGrow" />
+                  </div>
+
+                  <div className="mt-3 text-xs text-slate-500">
+                    Construction in progress
+                  </div>
+                </div>
+              </div>
+
+              {/* ACTIONS */}
+              <div className="space-y-4 flex flex-col justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Quick Actions
+                </h4>
+
+                <div className="flex flex-col gap-2 text-sm">
+
+                  <a
+                    href={googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform"
+                  >
+                    View on Google Maps
+                  </a>
+
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setViewFloorPlan(!viewFloorPlan);
+                    }}
+                    className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform text-left"
+                  >
+                    {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan & Photos'}
+                  </button>
+                </div>
+
+                <button className="mt-4 bg-white/95 text-slate-900 font-bold py-2 rounded-lg hover:scale-[1.02] transition-transform">
+                  Inquire About This Home
+                </button>
+              </div>
+            </div>
+
+            {/* FLOOR PLAN */}
+            {viewFloorPlan && (
+              <div className="mt-8 pt-6 border-t border-slate-700 animate-fade-in">
+                <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-800 border border-slate-700">
+
+                  {getEmbeddableFloorPlanUrl(item.floorPlanUrl) ? (
+                    <iframe
+                      src={getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? undefined}
+                      className="absolute inset-0 w-full h-full"
+                      allow="autoplay"
+                      title={`Floor Plan - ${item.address}`}
+                    />
+                  ) : (
+                    <div className="absolute inset-0 flex items-center justify-center text-slate-400 text-sm">
+                      No floor plan available for this property
+                    </div>
+                  )}
+
+                </div>
+              </div>
+            )}
+
+
           </div>
-        </td>
-        <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle ?? "-"}</td>
-        <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
-        {/* Garage Type moved to main row */}
-        <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
-        <td className="p-4 font-semibold text-slate-900 dark:text-white">
-          ${item.listPrice?.toLocaleString()}
-        </td>
-        <td className="p-4">
-        <div className="flex items-center justify-between">
-
-          {/* Left side stats */}
-          <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
-            <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-              <BedIcon /> {ceilToHalf(item.beds)}
-            </span>
-
-            <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-              <BathIcon /> {ceilToHalf(item.baths)}
-            </span>
-
-            <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-              <AreaIcon /> {item.size}
-            </span>
-
-          </div>
-
-          {/* Right side heart */}
-          <button
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleFavorite?.(item.id, 'INVENTORY');
-            }}
-            className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"
-            title="Add to favorites"
-          >
-        <Heart
-          strokeWidth={1.5}
-          className={`w-5 h-5 transition-all duration-200 ${
-            favoriteKeySet?.has(`INVENTORY:${item.id}`)
-              ? 'text-rose-500 fill-rose-500 scale-110'
-              : 'text-slate-400 fill-transparent hover:text-rose-400'
-          }`}
-        />
-
-          </button>
-
-        </div>
-
         </td>
       </tr>
+    )}
 
-      {/* Expanded Detail Row */}
-{isOpen && (
-  <tr>
-    <td colSpan={8} className="bg-slate-950">
-      <div className="relative mx-4 my-4 p-6 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/80 border border-slate-700/60 shadow-[0_10px_28px_rgba(0,0,0,0.35)] animate-expand">
-        {/* STATUS ACCENT RAIL */}
-        <span className={`
-            absolute left-0 top-4 bottom-4 w-1 rounded-full
-            ${
-              item.status === 'Active'
-                ? 'bg-emerald-400'
-                : item.status === 'Pending'
-                ? 'bg-amber-400'
-                : 'bg-slate-500'
-            }
-          `}
-        />
+        {isNoteOpen && (
+          <div
+            className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/10 backdrop-blur-sm px-4"
+            style={{
+              position: "fixed",
+              top: 0,
+              left: 0,
+              width: "100vw",
+              height: "100vh",
+            }}
+            onClick={() => setIsNoteOpen(false)}
+          >
+            <div
+              className="relative w-[95vw] max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between mb-4">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                    Property Notes
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {item.address}
+                  </p>
+                </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-
-          {/* PROPERTY DETAILS */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Property Details
-            </h4>
-
-            <div className="grid grid-cols-2 gap-y-3 text-sm">
-              <span className="text-slate-400">Den Level</span>
-              <span className="font-medium text-slate-100">{item.denLevel?? '-' }</span>
-
-              <span className="text-slate-400">Side Entry</span>
-              <span className="font-medium text-slate-100">
-                {item.separateEntrance === null ? '-' : item.separateEntrance ? 'Yes' : 'No'}
-              </span>
-
-              <span className="text-slate-400">Landscaped</span>
-              <span className="font-medium text-slate-100">
-                {item.landscaped ?? '—'}
-              </span>
-
-              <span className="text-slate-400">Year Built</span>
-              <span className="font-medium text-slate-100">
-                {item.yearBuilt ?? '—'}
-              </span>
-
-            <span className="text-slate-400">Basement</span>
-              <span className="font-medium text-slate-100">
-                {item.basement || item.basementDevelopment
-                  ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
-                  : '—'}
-              </span>
-
-              <span className="text-slate-400">Jr High School</span>
-              <span className="font-medium text-slate-100">{item.jrHighSchool ?? '—'}</span>
-
-              <span className="text-slate-400">Sr High School</span>
-              <span className="font-medium text-slate-100">{item.srHighSchool ?? '—'}</span>
-            </div>
-
-
-
-        </div>
-
-          {/* POSSESSION */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Possession & Status
-            </h4>
-
-            <div className="p-4 rounded-lg bg-slate-900/70 border border-slate-700/60">
-              <div className="text-xs text-slate-400 mb-1">
-                Approx. Possession
+                <button
+                  onClick={() => setIsNoteOpen(false)}
+                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                >
+                  ✕
+                </button>
               </div>
 
-              <div className="text-lg font-bold text-emerald-400 mb-3">
-                {item.possession}
-              </div>
-
-              <div className="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
-                <div className="h-full bg-emerald-500 w-2/3 animate-widthGrow" />
-              </div>
-
-              <div className="mt-3 text-xs text-slate-500">
-                Construction in progress
-              </div>
-            </div>
-          </div>
-
-          {/* ACTIONS */}
-          <div className="space-y-4 flex flex-col justify-between">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Quick Actions
-            </h4>
-
-            <div className="flex flex-col gap-2 text-sm">
-
-              <a
-                href={googleMapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform"
-              >
-                View on Google Maps
-              </a>
+              <textarea
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                placeholder="Write agent note here..."
+                rows={4}
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
+              />
 
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setViewFloorPlan(!viewFloorPlan);
+                onClick={() => {
+                  if (!noteText.trim()) return;
+
+                  setNotesTimeline((prev) => [
+                    {
+                      id: Date.now(),
+                      note: noteText,
+                      createdAt: new Date().toLocaleString(),
+                    },
+                    ...prev,
+                  ]);
+
+                  setNoteText("");
                 }}
-                className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform text-left"
+                className="mt-3 w-full px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700"
               >
-                {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan & Photos'}
+                Save Note
               </button>
-            </div>
 
-            <button className="mt-4 bg-white/95 text-slate-900 font-bold py-2 rounded-lg hover:scale-[1.02] transition-transform">
-              Inquire About This Home
-            </button>
-          </div>
-        </div>
-
-        {/* FLOOR PLAN */}
-        {viewFloorPlan && (
-          <div className="mt-8 pt-6 border-t border-slate-700 animate-fade-in">
-            <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-800 border border-slate-700">
-
-              {getEmbeddableFloorPlanUrl(item.floorPlanUrl) ? (
-                <iframe
-                  src={getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? undefined}
-                  className="absolute inset-0 w-full h-full"
-                  allow="autoplay"
-                  title={`Floor Plan - ${item.address}`}
-                />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center text-slate-400 text-sm">
-                  No floor plan available for this property
-                </div>
-              )}
-
+              <div className="mt-5 max-h-56 overflow-y-auto space-y-3">
+                {notesTimeline.length === 0 ? (
+                  <p className="text-sm text-slate-400 text-center">
+                    No notes yet.
+                  </p>
+                ) : (
+                  notesTimeline.map((note) => (
+                    <div
+                      key={note.id}
+                      className="border-l-4 border-emerald-500 bg-slate-50 dark:bg-slate-800 rounded-lg p-3"
+                    >
+                      <p className="text-sm text-slate-800 dark:text-slate-100">
+                        {note.note}
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        {note.createdAt}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         )}
 
-
-      </div>
-    </td>
-  </tr>
-)}
-
-
-    </React.Fragment>
-  );
-};
+        </React.Fragment>
+      );
+    };
 
 // --- Sorting Types ---
 type SortKey = 'status' | 'address' | 'propertyStyle' | 'type' | 'garageType' | 'price' | 'size';
