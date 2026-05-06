@@ -12,7 +12,7 @@ const getStringParam = (value: unknown) => {
 
 router.get('/', requireAuth, async (req, res) => {
   const propertyId = getStringParam(req.query.propertyId);
-  const rows = await PropertyNoteRepo.listByUser(req.user!.id, propertyId);
+  const rows = await PropertyNoteRepo.listForViewer(req.user!.id, req.user!.role === 'SuperAdmin', propertyId);
   res.json(rows);
 });
 

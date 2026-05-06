@@ -6,6 +6,9 @@ type PropertyNotesPopoverProps = {
   propertyId: string;
   address: string;
   notes: PropertyNote[];
+  currentUserId?: string;
+  isSuperAdmin?: boolean;
+  anchorTop?: number;
   onClose: () => void;
   onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>;
   onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>;
@@ -28,6 +31,9 @@ export const PropertyNotesPopover: React.FC<PropertyNotesPopoverProps> = ({
   propertyId,
   address,
   notes,
+  currentUserId,
+  isSuperAdmin = false,
+  anchorTop,
   onClose,
   onAddNote,
   onUpdateNote,
@@ -80,6 +86,12 @@ export const PropertyNotesPopover: React.FC<PropertyNotesPopoverProps> = ({
     }
   };
 
+  const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const lowestComfortableTop = Math.max(16, viewportHeight - 560);
+  const popoverTop = typeof anchorTop === 'number'
+    ? Math.max(16, Math.min(anchorTop - 24, lowestComfortableTop))
+    : 96;
+
   const handleDelete = async (noteId: string) => {
     setBusyId(noteId);
     setError(null);
@@ -93,16 +105,17 @@ export const PropertyNotesPopover: React.FC<PropertyNotesPopoverProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-950/25 px-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[99999] bg-slate-950/25 px-4 backdrop-blur-sm" onClick={onClose}>
       <aside
-        className="w-full max-w-md overflow-hidden rounded-3xl border border-white/70 bg-white/95 shadow-[0_24px_80px_rgba(15,23,42,0.24)] ring-1 ring-slate-900/5 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/95 dark:ring-white/10"
+        className="fixed left-1/2 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 overflow-y-auto rounded-3xl border border-white/70 bg-white/95 shadow-[0_24px_80px_rgba(15,23,42,0.24)] ring-1 ring-slate-900/5 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/95 dark:ring-white/10"
+        style={{ top: popoverTop, maxHeight: `calc(100vh - ${popoverTop + 16}px)` }}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4 dark:border-slate-800">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-500">Agent notes</p>
             <h3 className="mt-1 text-base font-bold text-slate-950 dark:text-white">{address}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Private to your account</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{isSuperAdmin ? 'Showing notes from every agent' : 'Private to your account'}</p>
           </div>
           <button onClick={onClose} className="rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="Close notes">
             <X className="h-4 w-4" />
@@ -143,9 +156,17 @@ export const PropertyNotesPopover: React.FC<PropertyNotesPopoverProps> = ({
               notes.map((note) => {
                 const isEditing = editingId === note.id;
                 const isBusy = busyId === note.id;
+                const canManageNote = !currentUserId || note.userId === currentUserId;
 
                 return (
                   <article key={note.id} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-800/80">
+                    {isSuperAdmin && (
+                      <div className="mb-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-900/70 dark:text-slate-300">
+                        <span className="font-bold text-slate-700 dark:text-white">{note.agentName ?? 'Unknown agent'}</span>
+                        <span> · {note.company || 'No company'}</span>
+                        <span> · {note.title || 'No title'}</span>
+                      </div>
+                    )}
                     {isEditing ? (
                       <textarea
                         value={editingDraft}
@@ -160,7 +181,7 @@ export const PropertyNotesPopover: React.FC<PropertyNotesPopoverProps> = ({
                     <div className="mt-3 flex items-center justify-between gap-3">
                       <p className="text-[11px] font-medium text-slate-400">Updated {formatDateTime(note.updatedAt)}</p>
                       <div className="flex items-center gap-1">
-                        {isEditing ? (
+                        {canManageNote && (isEditing ? (
                           <>
                             <button onClick={() => handleUpdate(note.id)} disabled={isBusy || !editingDraft.trim()} className="rounded-full p-2 text-emerald-600 transition hover:bg-emerald-50 disabled:opacity-50 dark:text-emerald-300 dark:hover:bg-emerald-500/10" aria-label="Save note edit">
                               {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
@@ -178,7 +199,7 @@ export const PropertyNotesPopover: React.FC<PropertyNotesPopoverProps> = ({
                               {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                             </button>
                           </>
-                        )}
+                        ))}
                       </div>
                     </div>
                   </article>
