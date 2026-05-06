@@ -86,11 +86,6 @@ const Dashboard: React.FC = () => {
         return prevNotes.map(existingNote => existingNote.id === noteId && existingNote.user_id === currentUser.id ? { ...existingNote, note, updated_at: now } : existingNote);
       }
 
-      const existingNote = prevNotes.find(existingNote => existingNote.property_id === propertyId && existingNote.user_id === currentUser.id);
-      if (existingNote) {
-        return prevNotes.map(item => item.id === existingNote.id ? { ...item, note, updated_at: now } : item);
-      }
-
       return [
         ...prevNotes,
         {
