@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Community, PropertyNote, SalesItem, User } from '../types';
-import { PropertyNoteIcon, PropertyNotesPanel } from './PropertyNotes';
+import { PropertyFavoriteButton, PropertyNotesPopover } from './PropertyNotes';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -241,8 +241,6 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string }[]
 const SalesRow: React.FC<{ item: SalesItem; index: number; currentUser: User; users: User[]; propertyNotes: PropertyNote[]; onSavePropertyNote: (propertyId: string, note: string, noteId?: string) => void; onDeletePropertyNote: (noteId: string) => void }> = ({ item, index, currentUser, users, propertyNotes, onSavePropertyNote, onDeletePropertyNote }) => {
     const [isOpen, setIsOpen] = useState(false);
     const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}, AB`)}`;
-    const visibleNotes = propertyNotes.filter(note => note.property_id === item.id && (currentUser.role === 'SuperAdmin' || note.user_id === currentUser.id));
-    const hasNotes = visibleNotes.length > 0;
 
     return (
         <React.Fragment>
@@ -261,9 +259,18 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; currentUser: User; us
                 </td>
                 <td className="p-4">
                     <div className="flex items-start gap-3">
-                        <button type="button" onClick={(event) => { event.stopPropagation(); setIsOpen(true); }} className="mt-0.5 hover:scale-110 transition-transform">
-                            <PropertyNoteIcon hasNotes={hasNotes} accent="pink" />
-                        </button>
+                        <div className="mt-0.5 flex shrink-0 items-center gap-2">
+                            <PropertyFavoriteButton accent="pink" />
+                            <PropertyNotesPopover
+                                propertyId={item.id}
+                                currentUser={currentUser}
+                                users={users}
+                                notes={propertyNotes}
+                                accent="pink"
+                                onSaveNote={onSavePropertyNote}
+                                onDeleteNote={onDeletePropertyNote}
+                            />
+                        </div>
                         <div>
                             <div className="font-bold text-slate-900 dark:text-white group-hover:text-pink-600 transition-colors">{item.address}</div>
                             <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{item.community}</div>
@@ -338,17 +345,6 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; currentUser: User; us
                                 <a href={googleMapsUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs font-bold text-pink-600 hover:underline"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>Map View</a>
                                 <button className="w-full mt-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-2 rounded-xl text-xs shadow-lg">CMA Report</button>
                             </div>
-                        </div>
-                        <div className="px-6 pb-6">
-                            <PropertyNotesPanel
-                                propertyId={item.id}
-                                currentUser={currentUser}
-                                users={users}
-                                notes={propertyNotes}
-                                accent="pink"
-                                onSaveNote={onSavePropertyNote}
-                                onDeleteNote={onDeletePropertyNote}
-                            />
                         </div>
                     </td>
                 </tr>
