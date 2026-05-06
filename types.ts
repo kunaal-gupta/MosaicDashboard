@@ -40,6 +40,15 @@ export interface InventoryItem {
   possession: string;
 }
 
+export interface PropertyNote {
+  id: string;
+  property_id: string;
+  user_id: string;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface SalesItem {
   id: string;
   community: string;

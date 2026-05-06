@@ -14,7 +14,7 @@ import { LandingPage } from './components/LandingPage';
 import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
-import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
+import { ViewMode, Community, User, PropertyNote } from './types';
 import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA, SALES_DATA } from './constants';
 
 const INITIAL_USERS: User[] = [
@@ -30,6 +30,10 @@ const Dashboard: React.FC = () => {
       return savedUsers ? JSON.parse(savedUsers) : INITIAL_USERS;
   });
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [propertyNotes, setPropertyNotes] = useState<PropertyNote[]>(() => {
+      const savedNotes = localStorage.getItem('mozaic_property_notes');
+      return savedNotes ? JSON.parse(savedNotes) : [];
+  });
   const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'SALES'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
@@ -42,6 +46,7 @@ const Dashboard: React.FC = () => {
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
 
   useEffect(() => { localStorage.setItem('mozaic_users', JSON.stringify(users)); }, [users]);
+  useEffect(() => { localStorage.setItem('mozaic_property_notes', JSON.stringify(propertyNotes)); }, [propertyNotes]);
   useEffect(() => {
     const storedUserJSON = localStorage.getItem('mozaic_user');
     if (storedUserJSON) {
@@ -71,6 +76,39 @@ const Dashboard: React.FC = () => {
 
   const handleLogout = () => { setCurrentUser(null); setIsAdminPanelOpen(false); setCurrentView('LANDING'); localStorage.removeItem('mozaic_user'); };
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
+
+  const handleSavePropertyNote = (propertyId: string, note: string, noteId?: string) => {
+    if (!currentUser) return;
+    const now = new Date().toISOString();
+
+    setPropertyNotes(prevNotes => {
+      if (noteId) {
+        return prevNotes.map(existingNote => existingNote.id === noteId && existingNote.user_id === currentUser.id ? { ...existingNote, note, updated_at: now } : existingNote);
+      }
+
+      const existingNote = prevNotes.find(existingNote => existingNote.property_id === propertyId && existingNote.user_id === currentUser.id);
+      if (existingNote) {
+        return prevNotes.map(item => item.id === existingNote.id ? { ...item, note, updated_at: now } : item);
+      }
+
+      return [
+        ...prevNotes,
+        {
+          id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          property_id: propertyId,
+          user_id: currentUser.id,
+          note,
+          created_at: now,
+          updated_at: now
+        }
+      ];
+    });
+  };
+
+  const handleDeletePropertyNote = (noteId: string) => {
+    if (!currentUser) return;
+    setPropertyNotes(prevNotes => prevNotes.filter(note => note.id !== noteId || note.user_id !== currentUser.id));
+  };
 
   const filteredCommunities = useMemo(() => {
     let result = COMMUNITIES.map(c => ({
@@ -125,7 +163,7 @@ const Dashboard: React.FC = () => {
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
           ) : selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={INVENTORY_DATA[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={SALES_DATA[selectedCommunity.id] || []} />
+            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={INVENTORY_DATA[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} currentUser={currentUser} users={users} propertyNotes={propertyNotes} onSavePropertyNote={handleSavePropertyNote} onDeletePropertyNote={handleDeletePropertyNote} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={SALES_DATA[selectedCommunity.id] || []} currentUser={currentUser} users={users} propertyNotes={propertyNotes} onSavePropertyNote={handleSavePropertyNote} onDeletePropertyNote={handleDeletePropertyNote} />
           ) : (
             <>
               {/* Specialized Hero Content Updated to match photo */}
