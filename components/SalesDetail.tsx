@@ -3,6 +3,8 @@ import { Community, SalesItem, User } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { trackReportDownload } from "./api/reportDownloads";
+import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
+import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
 
@@ -24,7 +26,7 @@ interface SalesSortConfig {
 }
 
 // --- Icons ---
-import {BedDouble, Bath, Heart, Ruler, Layers} from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
 import {DateRangePicker} from "@/components/DateRangePicker.tsx";
 
 const BedIcon = () => (
@@ -376,8 +378,9 @@ const getStatusColor = (status: string) => {
 
 
 // --- Row Component ---
-const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void }> = ({ item, index, favoriteKeySet, onToggleFavorite }) => {
+const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, index, favoriteKeySet, onToggleFavorite, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
     const [isOpen, setIsOpen] = useState(false);
+    const [isNoteOpen, setIsNoteOpen] = useState(false);
     const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}, AB`)}`;
 
     return (
@@ -448,24 +451,45 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                       </span>
                     </div>
 
-                    {/* Right Section - Heart */}
-                    <button
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onToggleFavorite?.(item.id, 'ANALYTICS');
-                      }}
-                      className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"
-                      title="Add to favorites"
-                    >
-                      <Heart
-                        strokeWidth={1.5}
-                        className={`w-5 h-5 transition-all duration-200 ${
-                          favoriteKeySet?.has(`ANALYTICS:${item.id}`)
-                            ? 'text-rose-500 fill-rose-500 scale-110'
-                            : 'text-slate-400 fill-transparent hover:text-rose-400'
-                        }`}
-                      />
-                    </button>
+                    {/* Right Section - Notes and Heart */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setIsNoteOpen(true);
+                        }}
+                        className={`relative p-1.5 rounded-full transition-all duration-200 ${hasNotes ? 'bg-fuchsia-100 text-fuchsia-600 shadow-sm ring-1 ring-fuchsia-200 hover:bg-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:ring-fuchsia-500/30' : 'text-slate-400 hover:bg-fuchsia-100 hover:text-fuchsia-500 dark:hover:bg-fuchsia-900/30'}`}
+                        title={hasNotes ? `${notes.length} saved note${notes.length === 1 ? '' : 's'}` : 'Add note'}
+                      >
+                        <StickyNote
+                          strokeWidth={hasNotes ? 2.4 : 1.6}
+                          className={`w-5 h-5 transition-all duration-200 ${hasNotes ? 'fill-fuchsia-200/70 scale-110 dark:fill-fuchsia-400/20' : ''}`}
+                        />
+                        {hasNotes && (
+                          <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white dark:ring-slate-900">
+                            {Math.min(notes.length, 9)}
+                          </span>
+                        )}
+                      </button>
+
+                      <button
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onToggleFavorite?.(item.id, 'ANALYTICS');
+                        }}
+                        className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"
+                        title="Add to favorites"
+                      >
+                        <Heart
+                          strokeWidth={1.5}
+                          className={`w-5 h-5 transition-all duration-200 ${
+                            favoriteKeySet?.has(`ANALYTICS:${item.id}`)
+                              ? 'text-rose-500 fill-rose-500 scale-110'
+                              : 'text-slate-400 fill-transparent hover:text-rose-400'
+                          }`}
+                        />
+                      </button>
+                    </div>
 
                   </div>
                 </td>
@@ -591,6 +615,18 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                     </td>
                 </tr>
             )}
+            {isNoteOpen && (
+              <PropertyNotesPopover
+                propertyId={item.id}
+                address={item.address}
+                notes={notes}
+                onClose={() => setIsNoteOpen(false)}
+                onAddNote={onAddNote}
+                onUpdateNote={onUpdateNote}
+                onDeleteNote={onDeleteNote}
+              />
+            )}
+
         </React.Fragment>
     );
 };
@@ -792,6 +828,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const [sortConfig, setSortConfig] = useState<SalesSortConfig>({ key: 'soldPrice', direction: 'desc' });
 
   const handleSort = (key: SalesSortKey) => {
@@ -1712,7 +1749,20 @@ const handleDownloadPDF = async () => {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                        {sortedSales.map((item, idx) => (<SalesRow key={item.id} item={item} index={idx} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} />))}
+                        {sortedSales.map((item, idx) => (
+                          <SalesRow
+                            key={item.id}
+                            item={item}
+                            index={idx}
+                            favoriteKeySet={favoriteKeySet}
+                            onToggleFavorite={onToggleFavorite}
+                            hasNotes={notePropertyIdSet.has(item.id)}
+                            notes={notesByPropertyId[item.id] ?? []}
+                            onAddNote={addNote}
+                            onUpdateNote={updateNote}
+                            onDeleteNote={deleteNote}
+                          />
+                        ))}
                     </tbody>
                 </table>
             </div>
