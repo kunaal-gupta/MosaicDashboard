@@ -350,6 +350,27 @@ const initDb = async () => {
       ON public.user_favorites(user_id);
     `);
 
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.property_notes
+      (
+          id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          property_id     UUID NOT NULL REFERENCES public.properties(property_id) ON DELETE CASCADE,
+          user_id         TEXT NOT NULL REFERENCES public.users(userid) ON DELETE CASCADE,
+          note            TEXT NOT NULL,
+          created_at      TIMESTAMP NOT NULL DEFAULT now(),
+          updated_at      TIMESTAMP NOT NULL DEFAULT now()
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_property_notes_user_property
+      ON public.property_notes(user_id, property_id, updated_at DESC);
+
+      CREATE INDEX IF NOT EXISTS idx_property_notes_property_id
+      ON public.property_notes(property_id);
+    `);
+
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_report_download_logs_downloaded_at
       ON public.report_download_logs(downloaded_at DESC);

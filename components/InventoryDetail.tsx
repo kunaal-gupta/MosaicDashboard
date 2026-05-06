@@ -4,6 +4,8 @@ import { Community, InventoryItem, User } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { trackReportDownload } from "./api/reportDownloads";
+import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
+import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
 interface InventoryDetailProps {
@@ -196,7 +198,6 @@ const MultiSelectDropdown = ({
 
 // --- Icons ---
 import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
-import {isInternalThread} from "node:worker_threads";
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -583,15 +584,11 @@ const getEmbeddableFloorPlanUrl = (url?: string | null) => {
 
 // --- Collapsible Row with Animations ---
 const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; favoriteKeySet?:
-        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; onAddNote?: (item: InventoryItem) => void; }>
-    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, onAddNote }) => {
+        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }>
+    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [viewFloorPlan, setViewFloorPlan] = useState(false);
-    const [isNoteOpen, setIsNoteOpen] = useState(false);
-    const [noteText, setNoteText] = useState("");
-    const [notesTimeline, setNotesTimeline] = useState<
-      { id: number; note: string; createdAt: string }[]
-    >([]);
+  const [isNoteOpen, setIsNoteOpen] = useState(false);
   const rowRef = useRef<HTMLTableRowElement>(null);
 
   useEffect(() => {
@@ -681,13 +678,18 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                       event.stopPropagation();
                       setIsNoteOpen(true);
                     }}
-                    className="p-1.5 rounded-full hover:bg-amber-200 dark:hover:bg-amber-900/30 transition-colors"
-                    title="Add note"
+                    className={`relative p-1.5 rounded-full transition-all duration-200 ${hasNotes ? 'bg-amber-100 text-amber-600 shadow-sm ring-1 ring-amber-200 hover:bg-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30' : 'text-slate-400 hover:bg-amber-200 hover:text-amber-500 dark:hover:bg-amber-900/30'}`}
+                    title={hasNotes ? `${notes.length} saved note${notes.length === 1 ? '' : 's'}` : 'Add note'}
                   >
                     <StickyNote
-                      strokeWidth={1.7}
-                      className="w-5 h-5 text-slate-400 hover:text-amber-500 transition-colors duration-200"
+                      strokeWidth={hasNotes ? 2.4 : 1.6}
+                      className={`w-5 h-5 transition-all duration-200 ${hasNotes ? 'fill-amber-200/70 scale-110 dark:fill-amber-400/20' : ''}`}
                     />
+                    {hasNotes && (
+                      <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white dark:ring-slate-900">
+                        {Math.min(notes.length, 9)}
+                      </span>
+                    )}
                   </button>
 
                   {/* Favorite Button */}
@@ -866,91 +868,17 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
       </tr>
     )}
 
+
         {isNoteOpen && (
-          <div
-            className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/10 backdrop-blur-sm px-4"
-            style={{
-              position: "fixed",
-              top: 0,
-              left: 0,
-              width: "100vw",
-              height: "100vh",
-            }}
-            onClick={() => setIsNoteOpen(false)}
-          >
-            <div
-              className="relative w-[95vw] max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-5"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                    Property Notes
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {item.address}
-                  </p>
-                </div>
-
-                <button
-                  onClick={() => setIsNoteOpen(false)}
-                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <textarea
-                value={noteText}
-                onChange={(e) => setNoteText(e.target.value)}
-                placeholder="Write agent note here..."
-                rows={4}
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-
-              <button
-                onClick={() => {
-                  if (!noteText.trim()) return;
-
-                  setNotesTimeline((prev) => [
-                    {
-                      id: Date.now(),
-                      note: noteText,
-                      createdAt: new Date().toLocaleString(),
-                    },
-                    ...prev,
-                  ]);
-
-                  setNoteText("");
-                }}
-                className="mt-3 w-full px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700"
-              >
-                Save Note
-              </button>
-
-              <div className="mt-5 max-h-56 overflow-y-auto space-y-3">
-                {notesTimeline.length === 0 ? (
-                  <p className="text-sm text-slate-400 text-center">
-                    No notes yet.
-                  </p>
-                ) : (
-                  notesTimeline.map((note) => (
-                    <div
-                      key={note.id}
-                      className="border-l-4 border-emerald-500 bg-slate-50 dark:bg-slate-800 rounded-lg p-3"
-                    >
-                      <p className="text-sm text-slate-800 dark:text-slate-100">
-                        {note.note}
-                      </p>
-                      <p className="mt-1 text-[11px] text-slate-400">
-                        {note.createdAt}
-                      </p>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
+          <PropertyNotesPopover
+            propertyId={item.id}
+            address={item.address}
+            notes={notes}
+            onClose={() => setIsNoteOpen(false)}
+            onAddNote={onAddNote}
+            onUpdateNote={onUpdateNote}
+            onDeleteNote={onDeleteNote}
+          />
         )}
 
         </React.Fragment>
@@ -999,6 +927,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
 
   // State for Sorting
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
@@ -2003,6 +1932,11 @@ if (maxPrice !== '') {
                                     defaultOpen={initialExpandedPropertyId === item.id}
                                     favoriteKeySet={favoriteKeySet}
                                     onToggleFavorite={onToggleFavorite}
+                                    hasNotes={notePropertyIdSet.has(item.id)}
+                                    notes={notesByPropertyId[item.id] ?? []}
+                                    onAddNote={addNote}
+                                    onUpdateNote={updateNote}
+                                    onDeleteNote={deleteNote}
                                 />
                             ))
                         ) : (

@@ -15,6 +15,7 @@ import adminDataRoutes from './routes/adminDataRoutes.js';
 import reportDownloadRoutes from './routes/reportDownloadRoutes.js';
 import favoritesRoutes from './routes/favoritesRoutes.js';
 import clientInvitesRoutes from './routes/clientInvitesRoutes.js';
+import propertyNotesRoutes from './routes/propertyNotesRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
 import { executeScheduledBuildbaseSync } from './services/buildbaseSyncService.js';
 
@@ -63,6 +64,7 @@ const startServer = async () => {
     app.use('/api/report-downloads', reportDownloadRoutes);
     app.use('/api/favorites', favoritesRoutes);
     app.use('/api/client-invites', clientInvitesRoutes);
+    app.use('/api/property-notes', propertyNotesRoutes);
 
 
     const PORT = Number(process.env.PORT || 3001);
