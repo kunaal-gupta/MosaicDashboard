@@ -1,7 +1,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Community, InventoryItem, PropertyNote, User } from '../types';
-import { PropertyFavoriteButton, PropertyNotesPopover } from './PropertyNotes';
+import { PropertyNoteIcon, PropertyNotesPanel } from './PropertyNotes';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -514,6 +514,8 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
   };
 
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${context}`)}`;
+  const visibleNotes = propertyNotes.filter(note => note.property_id === item.id && (currentUser.role === 'SuperAdmin' || note.user_id === currentUser.id));
+  const hasNotes = visibleNotes.length > 0;
 
   return (
     <React.Fragment>
@@ -539,18 +541,9 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         </td>
         <td className="p-4">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex shrink-0 items-center gap-2">
-              <PropertyFavoriteButton accent="emerald" />
-              <PropertyNotesPopover
-                propertyId={item.id}
-                currentUser={currentUser}
-                users={users}
-                notes={propertyNotes}
-                accent="emerald"
-                onSaveNote={onSavePropertyNote}
-                onDeleteNote={onDeletePropertyNote}
-              />
-            </div>
+            <button type="button" onClick={(event) => { event.stopPropagation(); setIsOpen(true); }} className="mt-0.5 hover:scale-110 transition-transform">
+              <PropertyNoteIcon hasNotes={hasNotes} accent="emerald" />
+            </button>
             <div>
               <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
               <div className="text-xs text-slate-500 dark:text-slate-400">{item.blockLot}</div>
@@ -646,6 +639,16 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                   </button>
                 </div>
               </div>
+
+              <PropertyNotesPanel
+                propertyId={item.id}
+                currentUser={currentUser}
+                users={users}
+                notes={propertyNotes}
+                accent="emerald"
+                onSaveNote={onSavePropertyNote}
+                onDeleteNote={onDeletePropertyNote}
+              />
 
               {/* Floor Plan Viewer */}
               {viewFloorPlan && (
