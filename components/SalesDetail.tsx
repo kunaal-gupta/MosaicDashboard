@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Community, SalesItem } from '../types';
+import { Community, PropertyNote, SalesItem, User } from '../types';
+import { PropertyNoteIcon, PropertyNotesPanel } from './PropertyNotes';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -7,6 +8,11 @@ interface SalesDetailProps {
   community: Community;
   onBack: () => void;
   salesData: SalesItem[];
+  currentUser: User;
+  users: User[];
+  propertyNotes: PropertyNote[];
+  onSavePropertyNote: (propertyId: string, note: string, noteId?: string) => void;
+  onDeletePropertyNote: (noteId: string) => void;
 }
 
 // --- Sorting Types ---
@@ -232,9 +238,11 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string }[]
 };
 
 // --- Row Component ---
-const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index }) => {
+const SalesRow: React.FC<{ item: SalesItem; index: number; currentUser: User; users: User[]; propertyNotes: PropertyNote[]; onSavePropertyNote: (propertyId: string, note: string, noteId?: string) => void; onDeletePropertyNote: (noteId: string) => void }> = ({ item, index, currentUser, users, propertyNotes, onSavePropertyNote, onDeletePropertyNote }) => {
     const [isOpen, setIsOpen] = useState(false);
     const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}, AB`)}`;
+    const visibleNotes = propertyNotes.filter(note => note.property_id === item.id && (currentUser.role === 'SuperAdmin' || note.user_id === currentUser.id));
+    const hasNotes = visibleNotes.length > 0;
 
     return (
         <React.Fragment>
@@ -252,8 +260,15 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-900 text-white shadow-sm border border-slate-800">SOLD</span>
                 </td>
                 <td className="p-4">
-                    <div className="font-bold text-slate-900 dark:text-white group-hover:text-pink-600 transition-colors">{item.address}</div>
-                    <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{item.community}</div>
+                    <div className="flex items-start gap-3">
+                        <button type="button" onClick={(event) => { event.stopPropagation(); setIsOpen(true); }} className="mt-0.5 hover:scale-110 transition-transform">
+                            <PropertyNoteIcon hasNotes={hasNotes} accent="pink" />
+                        </button>
+                        <div>
+                            <div className="font-bold text-slate-900 dark:text-white group-hover:text-pink-600 transition-colors">{item.address}</div>
+                            <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{item.community}</div>
+                        </div>
+                    </div>
                 </td>
                 <td className="p-4">
                     <div className="font-black text-slate-950 dark:text-white text-base">{item.soldPrice}</div>
@@ -324,6 +339,17 @@ const SalesRow: React.FC<{ item: SalesItem; index: number }> = ({ item, index })
                                 <button className="w-full mt-4 bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-2 rounded-xl text-xs shadow-lg">CMA Report</button>
                             </div>
                         </div>
+                        <div className="px-6 pb-6">
+                            <PropertyNotesPanel
+                                propertyId={item.id}
+                                currentUser={currentUser}
+                                users={users}
+                                notes={propertyNotes}
+                                accent="pink"
+                                onSaveNote={onSavePropertyNote}
+                                onDeleteNote={onDeletePropertyNote}
+                            />
+                        </div>
                     </td>
                 </tr>
             )}
@@ -364,7 +390,7 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
   );
 };
 
-export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData }) => {
+export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, users, propertyNotes, onSavePropertyNote, onDeletePropertyNote }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [priceRange, setPriceRange] = useState<[number, number]>([300000, 1000000]);
   const [sqftRange, setSqftRange] = useState<[number, number]>([500, 4000]);
@@ -549,7 +575,18 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {filteredSales.map((item, idx) => (<SalesRow key={item.id} item={item} index={idx} />))}
+                        {filteredSales.map((item, idx) => (
+                            <SalesRow
+                                key={item.id}
+                                item={item}
+                                index={idx}
+                                currentUser={currentUser}
+                                users={users}
+                                propertyNotes={propertyNotes}
+                                onSavePropertyNote={onSavePropertyNote}
+                                onDeletePropertyNote={onDeletePropertyNote}
+                            />
+                        ))}
                     </tbody>
                 </table>
             </div>

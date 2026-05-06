@@ -1,6 +1,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Community, InventoryItem } from '../types';
+import { Community, InventoryItem, PropertyNote, User } from '../types';
+import { PropertyNoteIcon, PropertyNotesPanel } from './PropertyNotes';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -9,6 +10,11 @@ interface InventoryDetailProps {
   onBack: () => void;
   initialExpandedPropertyId?: string;
   inventoryData: InventoryItem[]; // Changed: specific filtered data passed as prop
+  currentUser: User;
+  users: User[];
+  propertyNotes: PropertyNote[];
+  onSavePropertyNote: (propertyId: string, note: string, noteId?: string) => void;
+  onDeletePropertyNote: (noteId: string) => void;
 }
 
 // --- Custom Dual Range Slider Component ---
@@ -484,7 +490,7 @@ const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; st
 };
 
 // --- Collapsible Row with Animations ---
-const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean }> = ({ item, index, context, defaultOpen = false }) => {
+const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; currentUser: User; users: User[]; propertyNotes: PropertyNote[]; onSavePropertyNote: (propertyId: string, note: string, noteId?: string) => void; onDeletePropertyNote: (noteId: string) => void }> = ({ item, index, context, defaultOpen = false, currentUser, users, propertyNotes, onSavePropertyNote, onDeletePropertyNote }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [viewFloorPlan, setViewFloorPlan] = useState(false);
   const rowRef = useRef<HTMLTableRowElement>(null);
@@ -508,6 +514,8 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
   };
 
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${context}`)}`;
+  const visibleNotes = propertyNotes.filter(note => note.property_id === item.id && (currentUser.role === 'SuperAdmin' || note.user_id === currentUser.id));
+  const hasNotes = visibleNotes.length > 0;
 
   return (
     <React.Fragment>
@@ -532,8 +540,15 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
           </span>
         </td>
         <td className="p-4">
-          <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">{item.blockLot}</div>
+          <div className="flex items-start gap-3">
+            <button type="button" onClick={(event) => { event.stopPropagation(); setIsOpen(true); }} className="mt-0.5 hover:scale-110 transition-transform">
+              <PropertyNoteIcon hasNotes={hasNotes} accent="emerald" />
+            </button>
+            <div>
+              <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">{item.blockLot}</div>
+            </div>
+          </div>
         </td>
         <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.model}</td>
         <td className="p-4 text-slate-600 dark:text-slate-300">{item.type}</td>
@@ -625,6 +640,16 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 </div>
               </div>
 
+              <PropertyNotesPanel
+                propertyId={item.id}
+                currentUser={currentUser}
+                users={users}
+                notes={propertyNotes}
+                accent="emerald"
+                onSaveNote={onSavePropertyNote}
+                onDeleteNote={onDeletePropertyNote}
+              />
+
               {/* Floor Plan Viewer */}
               {viewFloorPlan && (
                   <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700 animate-fade-in">
@@ -664,7 +689,7 @@ interface SortConfig {
   direction: 'asc' | 'desc';
 }
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, users, propertyNotes, onSavePropertyNote, onDeletePropertyNote }) => {
   // State for Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -1249,6 +1274,11 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                                     index={idx} 
                                     context={`${community.name}, AB`} 
                                     defaultOpen={initialExpandedPropertyId === item.id}
+                                    currentUser={currentUser}
+                                    users={users}
+                                    propertyNotes={propertyNotes}
+                                    onSavePropertyNote={onSavePropertyNote}
+                                    onDeletePropertyNote={onDeletePropertyNote}
                                 />
                             ))
                         ) : (
