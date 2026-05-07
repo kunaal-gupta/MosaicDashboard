@@ -114,3 +114,38 @@ export const updateBuildbaseSyncSchedule = (payload: {
     body: JSON.stringify(payload)
   }).then(parseApiResponse);
 };
+
+
+export type AccessRequestRecord = {
+  id: string;
+  email: string;
+  fullName: string;
+  phoneNumber: string;
+  company: string;
+  professionalRole: string;
+  location?: string | null;
+  profilePhoto?: string | null;
+  accessRole: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  createdAt: string;
+  reviewedAt?: string | null;
+  rejectionReason?: string | null;
+};
+
+export const fetchAccessRequests = (): Promise<AccessRequestRecord[]> =>
+  fetch(`${BASE}/access-requests`, {
+    headers: { ...getAuthHeaders() }
+  }).then(parseApiResponse);
+
+export const approveAccessRequest = (id: string): Promise<AccessRequestRecord> =>
+  fetch(`${BASE}/access-requests/${id}/approve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
+  }).then(parseApiResponse);
+
+export const rejectAccessRequest = (id: string, reason?: string): Promise<AccessRequestRecord> =>
+  fetch(`${BASE}/access-requests/${id}/reject`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify({ reason })
+  }).then(parseApiResponse);
