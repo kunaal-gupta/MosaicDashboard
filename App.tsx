@@ -46,7 +46,7 @@ const Dashboard: React.FC = () => {
   const [searchDetailSalesData, setSearchDetailSalesData] = useState<SalesItem[] | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
-  const { notesByPropertyId, notePropertyIdSet } = usePropertyNotes();
+  const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
   const inviteToken = useMemo(() => new URLSearchParams(window.location.search).get('invite'), []);
   console.log('Inventory Data:', inventoryData);
@@ -627,8 +627,12 @@ const Dashboard: React.FC = () => {
               inventoryProperties={myInventoryProperties}
               analyticsProperties={myAnalyticsProperties}
               user={currentUser}
+              notesByPropertyId={notesByPropertyId}
               onToggleFavorite={toggleFavorite}
               onOpenDetailedListView={handleOpenFavoriteDetailedList}
+              onAddNote={addNote}
+              onUpdateNote={updateNote}
+              onDeleteNote={deleteNote}
             />
           ) : viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             dashboardType === 'INVENTORY' ? (

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { User } from '../types';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser, FavoriteDashboardType, FavoriteRecord } from './api/useFavorites';
+import { PropertyNote } from './api/usePropertyNotes';
+import { PropertyNotesPopover } from './PropertyNotesPopover';
 
 const formatPrice = (value?: number | null) => (typeof value === 'number' ? `$${value.toLocaleString()}` : '—');
 
@@ -14,8 +16,12 @@ interface FavoritesViewProps {
   inventoryProperties: MyPropertyRecord[];
   analyticsProperties: MyPropertyRecord[];
   user: User;
+  notesByPropertyId: Record<string, PropertyNote[]>;
   onToggleFavorite: (propertyId: string, dashboardType: FavoriteDashboardType) => void;
   onOpenDetailedListView: (dashboardType: FavoriteDashboardType) => void;
+  onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>;
+  onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>;
+  onDeleteNote: (noteId: string) => Promise<void>;
 }
 
 const getSectionCopy = (section: FavoriteDashboardType) =>
@@ -33,8 +39,9 @@ const getSectionCopy = (section: FavoriteDashboardType) =>
         soft: 'bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200 dark:bg-fuchsia-500/10 dark:text-fuchsia-300 dark:ring-fuchsia-500/25',
       };
 
-export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryProperties, analyticsProperties, user, onToggleFavorite, onOpenDetailedListView }) => {
+export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryProperties, analyticsProperties, user, notesByPropertyId, onToggleFavorite, onOpenDetailedListView, onAddNote, onUpdateNote, onDeleteNote }) => {
   const [adminOverview, setAdminOverview] = useState<FavoritesAdminUser[]>([]);
+  const [openNotesProperty, setOpenNotesProperty] = useState<{ propertyId: string; address: string; anchorTop?: number } | null>(null);
 
   useEffect(() => {
     if (user.role !== 'SuperAdmin') return;
@@ -154,6 +161,27 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                         <p className="mt-1 font-bold text-slate-800 dark:text-slate-100">{[item.beds ? `${item.beds} bd` : null, item.baths ? `${item.baths} ba` : null].filter(Boolean).join(' · ') || '—'}</p>
                       </div>
                     </div>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-100 bg-amber-50/70 p-3 dark:border-amber-500/20 dark:bg-amber-500/10">
+                      <div>
+                        <p className="text-xs font-black uppercase tracking-[0.18em] text-amber-600 dark:text-amber-300">Property notes</p>
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                          {item.hasNotes ? `${item.noteCount} saved note${item.noteCount === 1 ? '' : 's'} on this property` : 'No notes yet — add your first follow-up here.'}
+                        </p>
+                      </div>
+                      <button
+                        onClick={(event) => {
+                          setOpenNotesProperty({
+                            propertyId: item.propertyId,
+                            address: item.address || 'Property notes',
+                            anchorTop: event.currentTarget.getBoundingClientRect().top,
+                          });
+                        }}
+                        className="rounded-full bg-slate-950 px-4 py-2 text-xs font-black text-white shadow-lg shadow-slate-950/15 transition hover:-translate-y-0.5 hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100"
+                      >
+                        {item.hasNotes ? 'Open notes' : 'Add note'}
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
@@ -167,6 +195,21 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
           </section>
         );
       })}
+
+      {openNotesProperty && (
+        <PropertyNotesPopover
+          propertyId={openNotesProperty.propertyId}
+          address={openNotesProperty.address}
+          notes={notesByPropertyId[openNotesProperty.propertyId] ?? []}
+          currentUserId={user.id}
+          isSuperAdmin={user.role === 'SuperAdmin'}
+          anchorTop={openNotesProperty.anchorTop}
+          onClose={() => setOpenNotesProperty(null)}
+          onAddNote={onAddNote}
+          onUpdateNote={onUpdateNote}
+          onDeleteNote={onDeleteNote}
+        />
+      )}
 
       {user.role === 'SuperAdmin' && adminOverview.length > 0 && (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800/90">
