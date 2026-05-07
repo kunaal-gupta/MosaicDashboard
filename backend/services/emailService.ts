@@ -214,3 +214,65 @@ export async function sendClientInviteEmail({
     },
   });
 }
+
+
+export async function sendAccessRequestReceivedEmail({
+  to,
+  fullName,
+}: {
+  to: string;
+  fullName: string;
+}) {
+  const client = getGraphClient();
+
+  await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
+    message: {
+      subject: 'Your Radar profile is awaiting approval',
+      body: {
+        contentType: 'HTML',
+        content: `
+          <div style="font-family:'Segoe UI',sans-serif;background:#f8fafc;padding:32px;">
+            <div style="max-width:560px;margin:0 auto;background:white;border:1px solid #e2e8f0;border-radius:14px;padding:28px;">
+              <p style="margin:0 0 8px;color:#64748b;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">Radar Access Request</p>
+              <h2 style="margin:0 0 16px;color:#0f172a;">Thanks, ${fullName}</h2>
+              <p style="color:#334155;font-size:14px;line-height:1.6;">Your Radar profile has been created and is now awaiting approval from an administrator.</p>
+              <p style="color:#334155;font-size:14px;line-height:1.6;">We will notify you after your access request has been reviewed.</p>
+            </div>
+          </div>
+        `,
+      },
+      toRecipients: [{ emailAddress: { address: to } }],
+    },
+  });
+}
+
+export async function sendAccessRequestDecisionEmail({
+  to,
+  fullName,
+  approved,
+}: {
+  to: string;
+  fullName: string;
+  approved: boolean;
+}) {
+  const client = getGraphClient();
+
+  await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
+    message: {
+      subject: approved ? 'Your Radar profile has been approved' : 'Your Radar access request was not approved',
+      body: {
+        contentType: 'HTML',
+        content: `
+          <div style="font-family:'Segoe UI',sans-serif;background:#f8fafc;padding:32px;">
+            <div style="max-width:560px;margin:0 auto;background:white;border:1px solid #e2e8f0;border-radius:14px;padding:28px;">
+              <p style="margin:0 0 8px;color:#64748b;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">Radar Access Request</p>
+              <h2 style="margin:0 0 16px;color:#0f172a;">Hello ${fullName}</h2>
+              <p style="color:#334155;font-size:14px;line-height:1.6;">${approved ? 'Your Radar profile has been approved. You can now request a secure login code from the sign in page.' : 'Your Radar access request was reviewed and not approved at this time.'}</p>
+            </div>
+          </div>
+        `,
+      },
+      toRecipients: [{ emailAddress: { address: to } }],
+    },
+  });
+}
