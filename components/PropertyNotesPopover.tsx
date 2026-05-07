@@ -87,9 +87,8 @@ export const PropertyNotesPopover: React.FC<PropertyNotesPopoverProps> = ({
   };
 
   const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const lowestComfortableTop = Math.max(16, viewportHeight - 560);
   const popoverTop = typeof anchorTop === 'number'
-    ? Math.max(16, Math.min(anchorTop - 24, lowestComfortableTop))
+    ? Math.max(16, Math.min(anchorTop - 16, viewportHeight - 120))
     : 96;
 
   const handleDelete = async (noteId: string) => {
