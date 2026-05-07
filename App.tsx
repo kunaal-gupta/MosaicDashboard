@@ -16,9 +16,10 @@ import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { InviteAcceptancePage } from './components/InviteAcceptancePage';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { useFavorites } from './components/api/useFavorites';
-import { FavoritesView } from './components/FavoritesView';
+import { FavoritesView, MyPropertyRecord } from './components/FavoritesView';
 import { AGENT_DATA, COMMUNITIES, getCommunityClusterName } from './constants';
 import { useInventoryData } from "./components/api/useData";
+import { usePropertyNotes } from './components/api/usePropertyNotes';
 
 const Dashboard: React.FC = () => {
 
@@ -45,6 +46,7 @@ const Dashboard: React.FC = () => {
   const [searchDetailSalesData, setSearchDetailSalesData] = useState<SalesItem[] | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
+  const { notesByPropertyId, notePropertyIdSet } = usePropertyNotes();
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
   const inviteToken = useMemo(() => new URLSearchParams(window.location.search).get('invite'), []);
   console.log('Inventory Data:', inventoryData);
@@ -343,11 +345,80 @@ const Dashboard: React.FC = () => {
     return map;
   }, [analyticsData]);
 
-  const handleOpenFavoriteDetailedList = (targetDashboardType: 'INVENTORY' | 'ANALYTICS') => {
-    const scopedFavorites = favorites.filter((item) => item.dashboardType === targetDashboardType);
 
+  const myInventoryProperties = useMemo<MyPropertyRecord[]>(() => {
+    const favoriteMap = new Map(
+      favorites
+        .filter((item) => item.dashboardType === 'INVENTORY')
+        .map((item) => [item.propertyId, item])
+    );
+    const propertyIds = new Set<string>([...favoriteMap.keys()]);
+    notePropertyIdSet.forEach((propertyId) => {
+      if (inventoryById.has(propertyId)) propertyIds.add(propertyId);
+    });
+
+    return [...propertyIds].map((propertyId) => {
+      const favorite = favoriteMap.get(propertyId);
+      const property = inventoryById.get(propertyId);
+      return {
+        propertyId,
+        dashboardType: 'INVENTORY' as const,
+        favoritedAt: favorite?.favoritedAt ?? '',
+        community: favorite?.community ?? property?.community ?? '',
+        address: favorite?.address ?? property?.address ?? '',
+        propertyStyle: favorite?.propertyStyle ?? property?.propertyStyle ?? null,
+        buildingType: favorite?.buildingType ?? property?.buildingType ?? null,
+        beds: favorite?.beds ?? property?.beds ?? null,
+        baths: favorite?.baths ?? property?.baths ?? null,
+        size: favorite?.size ?? property?.size ?? null,
+        status: favorite?.status ?? property?.status ?? null,
+        listPrice: favorite?.listPrice ?? property?.listPrice ?? null,
+        soldPrice: favorite?.soldPrice ?? null,
+        isFavorite: Boolean(favorite),
+        hasNotes: notePropertyIdSet.has(propertyId),
+        noteCount: notesByPropertyId[propertyId]?.length ?? 0,
+      };
+    });
+  }, [favorites, inventoryById, notePropertyIdSet, notesByPropertyId]);
+
+  const myAnalyticsProperties = useMemo<MyPropertyRecord[]>(() => {
+    const favoriteMap = new Map(
+      favorites
+        .filter((item) => item.dashboardType === 'ANALYTICS')
+        .map((item) => [item.propertyId, item])
+    );
+    const propertyIds = new Set<string>([...favoriteMap.keys()]);
+    notePropertyIdSet.forEach((propertyId) => {
+      if (analyticsById.has(propertyId)) propertyIds.add(propertyId);
+    });
+
+    return [...propertyIds].map((propertyId) => {
+      const favorite = favoriteMap.get(propertyId);
+      const property = analyticsById.get(propertyId);
+      return {
+        propertyId,
+        dashboardType: 'ANALYTICS' as const,
+        favoritedAt: favorite?.favoritedAt ?? '',
+        community: favorite?.community ?? property?.community ?? '',
+        address: favorite?.address ?? property?.address ?? '',
+        propertyStyle: favorite?.propertyStyle ?? property?.propertyStyle ?? null,
+        buildingType: favorite?.buildingType ?? property?.buildingType ?? null,
+        beds: favorite?.beds ?? property?.beds ?? null,
+        baths: favorite?.baths ?? property?.baths ?? null,
+        size: favorite?.size ?? property?.size ?? null,
+        status: favorite?.status ?? property?.status ?? null,
+        listPrice: favorite?.listPrice ?? property?.listPrice ?? null,
+        soldPrice: favorite?.soldPrice ?? property?.soldPrice ?? null,
+        isFavorite: Boolean(favorite),
+        hasNotes: notePropertyIdSet.has(propertyId),
+        noteCount: notesByPropertyId[propertyId]?.length ?? 0,
+      };
+    });
+  }, [analyticsById, favorites, notePropertyIdSet, notesByPropertyId]);
+
+  const handleOpenFavoriteDetailedList = (targetDashboardType: 'INVENTORY' | 'ANALYTICS') => {
     if (targetDashboardType === 'INVENTORY') {
-      const properties = scopedFavorites
+      const properties = myInventoryProperties
         .map((item) => inventoryById.get(item.propertyId))
         .filter((item): item is InventoryItem => Boolean(item));
 
@@ -357,7 +428,7 @@ const Dashboard: React.FC = () => {
       return;
     }
 
-    const properties = scopedFavorites
+    const properties = myAnalyticsProperties
       .map((item) => analyticsById.get(item.propertyId))
       .filter((item): item is SalesItem => Boolean(item));
 
@@ -553,7 +624,8 @@ const Dashboard: React.FC = () => {
         <main className="flex-grow w-full relative">
           {navigationMode === 'FAVORITES' ? (
             <FavoritesView
-              favorites={favorites}
+              inventoryProperties={myInventoryProperties}
+              analyticsProperties={myAnalyticsProperties}
               user={currentUser}
               onToggleFavorite={toggleFavorite}
               onOpenDetailedListView={handleOpenFavoriteDetailedList}
