@@ -2,9 +2,10 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db.js';
 import { hashOTP, generateOTP } from '../util/otp.js';
-import { sendOTPEmail } from '../services/emailService.js';
+import { sendAccessRequestReceivedEmail, sendOTPEmail } from '../services/emailService.js';
 import { verifyToken } from '../util/jwt.js';
 import { UserRepo } from '../repos/userRepo.js';
+import { upload } from '../middleware/upload.js';
 
 const router = express.Router();
 
@@ -37,6 +38,75 @@ const getClientAccessScope = async (userId: string) => {
     agentEmail: rows[0].agent_email,
   };
 };
+
+
+const validProfessionalRoles = new Set(['Agent', 'Buyer Client', 'Property Builder']);
+const validAccessRoles = new Set(['Agent', 'Builder/Client']);
+
+/* REGISTER ACCESS REQUEST */
+router.post('/register', upload.single('profilePhoto'), async (req, res) => {
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  const fullName = String(req.body?.fullName ?? '').trim();
+  const phoneNumber = String(req.body?.phoneNumber ?? '').trim();
+  const company = String(req.body?.company ?? '').trim();
+  const professionalRole = String(req.body?.professionalRole ?? '').trim();
+  const accessRole = String(req.body?.accessRole ?? '').trim();
+  const location = String(req.body?.location ?? '').trim();
+  const profilePhoto = req.file ? `/uploads/users/${req.file.filename}` : null;
+
+  if (!email || !fullName || !phoneNumber || !company || !professionalRole || !accessRole) {
+    return res.status(400).json({ error: 'Required profile fields are missing' });
+  }
+
+  if (!validProfessionalRoles.has(professionalRole) || !validAccessRoles.has(accessRole)) {
+    return res.status(400).json({ error: 'Invalid role selected' });
+  }
+
+  try {
+    const existingUser = await pool.query('SELECT 1 FROM public.users WHERE LOWER(email) = LOWER($1) LIMIT 1', [email]);
+    if ((existingUser.rowCount ?? 0) > 0) {
+      return res.status(409).json({ error: 'A user with this email already exists' });
+    }
+
+    const { rows } = await pool.query(
+      `
+      INSERT INTO public.access_requests (
+        email, full_name, phone_number, company, professional_role, location, profile_photo, access_role, status
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Pending')
+      ON CONFLICT (email) DO UPDATE
+      SET full_name = EXCLUDED.full_name,
+          phone_number = EXCLUDED.phone_number,
+          company = EXCLUDED.company,
+          professional_role = EXCLUDED.professional_role,
+          location = EXCLUDED.location,
+          profile_photo = COALESCE(EXCLUDED.profile_photo, public.access_requests.profile_photo),
+          access_role = EXCLUDED.access_role,
+          status = 'Pending',
+          reviewed_by = NULL,
+          reviewed_at = NULL,
+          rejection_reason = NULL,
+          updated_at = now()
+      WHERE public.access_requests.status IN ('Pending', 'Rejected')
+      RETURNING request_id, email, full_name AS "fullName", status;
+      `,
+      [email, fullName, phoneNumber, company, professionalRole, location || null, profilePhoto, accessRole]
+    );
+
+    if (!rows.length) {
+      return res.status(409).json({ error: 'This access request is already being processed' });
+    }
+
+    await sendAccessRequestReceivedEmail({ to: email, fullName }).catch((error) => {
+      console.error('Failed to send access request confirmation email', error);
+    });
+
+    return res.status(201).json({ success: true, request: rows[0] });
+  } catch (error: any) {
+    console.error('REGISTER ACCESS REQUEST ERROR', error);
+    return res.status(400).json({ error: error.message ?? 'Unable to submit access request' });
+  }
+});
 
 /* REQUEST OTP */
 router.post('/request-otp', async (req, res) => {
