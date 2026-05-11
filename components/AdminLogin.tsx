@@ -150,21 +150,20 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
         </div>
 
         <div className="w-full lg:w-[50%] flex flex-col items-center justify-center p-8 md:p-12 bg-black relative overflow-y-auto">
-          <div className="w-full max-w-[520px] animate-slide-up">
-            <div className="mb-8">
-              <div className="inline-flex rounded-2xl border border-white/10 bg-white/5 p-1 text-sm font-bold text-slate-300">
-                <button type="button" onClick={() => { setMode('LOGIN'); setError(''); }} className={`rounded-xl px-4 py-2 transition ${mode === 'LOGIN' ? 'bg-white text-slate-950' : 'hover:text-white'}`}>Sign in</button>
-                <button type="button" onClick={() => { setMode('REGISTER'); setError(''); }} className={`rounded-xl px-4 py-2 transition ${mode === 'REGISTER' ? 'bg-white text-slate-950' : 'hover:text-white'}`}>Create profile</button>
+          {mode === 'LOGIN' ? (
+            <div className="w-full max-w-[360px] animate-slide-up">
+              <div className="mb-12">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="h-8 w-px bg-slate-200"></div>
+                  <h2 className="text-3xl font-serif font-black text-white tracking-tight leading-none">
+                    Welcome Back!
+                  </h2>
+                </div>
+                <p className="text-slate-400 font-medium text-sm">
+                  Enter secure credentials to access your analytics dashboard.
+                </p>
               </div>
-              <h2 className="mt-6 text-3xl font-serif font-black text-white tracking-tight leading-none">
-                {mode === 'LOGIN' ? 'Welcome Back!' : 'Request Access'}
-              </h2>
-              <p className="mt-3 text-slate-400 font-medium text-sm">
-                {mode === 'LOGIN' ? 'Enter secure credentials to access your analytics dashboard.' : 'Create your profile and an administrator will review your access request.'}
-              </p>
-            </div>
 
-            {mode === 'LOGIN' ? (
               <form
                 onSubmit={e => {
                   e.preventDefault();
@@ -173,21 +172,37 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
                 className="space-y-6"
               >
                 <div className="space-y-2">
-                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    className="w-full px-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 transition-all text-slate-900 font-bold placeholder-slate-300"
-                    placeholder="email@domain.ca"
-                    required
-                    autoFocus
-                  />
+                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                    Email Address
+                  </label>
+                  <div className="relative group">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-300 group-focus-within:text-slate-900 transition-colors">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2.5"
+                          d="M16 12a4 4 0 10-8 0 4 4 0 008 0z"
+                        />
+                      </svg>
+                    </div>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                      className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:ring-4 focus:ring-slate-900/5 focus:border-slate-900 transition-all text-slate-900 font-bold placeholder-slate-300"
+                      placeholder="email@domain.ca"
+                      required
+                      autoFocus
+                    />
+                  </div>
                 </div>
 
                 {step === 'OTP' && (
                   <div className="space-y-2">
-                    <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">One-Time Passcode</label>
+                    <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                      One-Time Passcode
+                    </label>
                     <input
                       type="text"
                       inputMode="numeric"
@@ -208,20 +223,50 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
                   {loading ? 'Please wait…' : step === 'EMAIL' ? 'Send Login Code' : 'Verify & Sign In'}
                 </button>
               </form>
-            ) : (
+
+              <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center">
+                <p className="text-sm text-slate-400">Do you want to register?</p>
+                <button
+                  type="button"
+                  onClick={() => { setMode('REGISTER'); setError(''); setInfoMsg(''); }}
+                  className="mt-2 text-sm font-black text-white underline decoration-emerald-400/60 underline-offset-4 transition hover:text-emerald-300"
+                >
+                  Create a profile and request access
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="w-full max-w-[620px] animate-slide-up">
+              <button
+                type="button"
+                onClick={() => { setMode('LOGIN'); setError(''); }}
+                className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
+              >
+                <span aria-hidden="true">←</span>
+                Back to sign in
+              </button>
+
+              <div className="mb-6 rounded-[2rem] border border-white/10 bg-white/[0.04] p-6 shadow-2xl shadow-black/30">
+                <p className="text-[11px] font-black uppercase tracking-[0.28em] text-emerald-300">New profile request</p>
+                <h2 className="mt-3 text-3xl font-serif font-black text-white tracking-tight">Create your Radar profile</h2>
+                <p className="mt-3 text-sm leading-6 text-slate-400">
+                  Submit your profile for administrator approval. You will receive an email confirming your request is awaiting review.
+                </p>
+              </div>
+
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
                   submitRegistration();
                 }}
-                className="grid grid-cols-1 gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-5 md:grid-cols-2"
+                className="grid grid-cols-1 gap-4 rounded-[2rem] border border-white/10 bg-white/[0.03] p-5 shadow-2xl shadow-black/20 md:grid-cols-2"
               >
                 <Input label="Email *" type="email" value={registerForm.email} onChange={(value) => updateRegisterField('email', value)} />
                 <Input label="Full Name *" value={registerForm.fullName} onChange={(value) => updateRegisterField('fullName', value)} />
                 <Input label="Phone Number *" value={registerForm.phoneNumber} onChange={(value) => updateRegisterField('phoneNumber', value)} />
                 <Input label="Company *" value={registerForm.company} onChange={(value) => updateRegisterField('company', value)} />
-                <Select label="Professional Role *" value={registerForm.professionalRole} onChange={(value) => updateRegisterField('professionalRole', value as RegisterForm['professionalRole'])} options={[['Agent', 'Agent'], ['Buyer Client', 'Buyer Client'], ['Property Builder', 'Property Builder']]} />
-                <Select label="Access Role *" value={registerForm.accessRole} onChange={(value) => updateRegisterField('accessRole', value as RegisterForm['accessRole'])} options={[['Agent', 'Agent'], ['Builder/Client', 'Buyer Client']]} />
+                <Select label="Professional Role *" value={registerForm.professionalRole} onChange={(value) => updateRegisterField('professionalRole', value as RegisterForm['professionalRole'])} options={[["Agent", "Agent"], ["Buyer Client", "Buyer Client"], ["Property Builder", "Property Builder"]]} />
+                <Select label="Access Role *" value={registerForm.accessRole} onChange={(value) => updateRegisterField('accessRole', value as RegisterForm['accessRole'])} options={[["Agent", "Agent"], ["Builder/Client", "Buyer Client"]]} />
                 <Input label="Location" value={registerForm.location} onChange={(value) => updateRegisterField('location', value)} />
                 <div className="space-y-2">
                   <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Profile Photo</label>
@@ -232,8 +277,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
                   {loading ? 'Submitting…' : 'Create Profile & Request Approval'}
                 </button>
               </form>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
