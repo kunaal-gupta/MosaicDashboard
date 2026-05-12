@@ -8,6 +8,71 @@ interface AdminLoginProps {
   onClose: () => void;
   onLogin: (user: User) => void;
 }
+type RegisterForm = {
+  email: string;
+  fullName: string;
+  phoneNumber: string;
+  company: string;
+  professionalRole: '' | 'Agent' | 'Buyer Client' | 'Property Builder';
+  location: string;
+  accessRole: '' | 'Agent' | 'Builder/Client';
+  profilePhoto: File | null;
+};
+
+const initialRegisterForm: RegisterForm = {
+  email: '',
+  fullName: '',
+  phoneNumber: '',
+  company: '',
+  professionalRole: '',
+  location: '',
+  accessRole: '',
+  profilePhoto: null,
+};
+
+type RegisterForm = {
+  email: string;
+  fullName: string;
+  phoneNumber: string;
+  company: string;
+  professionalRole: 'Agent' | 'Buyer Client' | 'Property Builder';
+  location: string;
+  accessRole: 'Agent' | 'Builder/Client';
+  profilePhoto: File | null;
+};
+
+const initialRegisterForm: RegisterForm = {
+  email: '',
+  fullName: '',
+  phoneNumber: '',
+  company: '',
+  professionalRole: 'Agent',
+  location: '',
+  accessRole: 'Agent',
+  profilePhoto: null,
+};
+
+type RegisterForm = {
+  email: string;
+  fullName: string;
+  phoneNumber: string;
+  company: string;
+  professionalRole: 'Agent' | 'Buyer Client' | 'Property Builder';
+  location: string;
+  accessRole: 'Agent' | 'Builder/Client';
+  profilePhoto: File | null;
+};
+
+const initialRegisterForm: RegisterForm = {
+  email: '',
+  fullName: '',
+  phoneNumber: '',
+  company: '',
+  professionalRole: 'Agent',
+  location: '',
+  accessRole: 'Agent',
+  profilePhoto: null,
+};
 
 type RegisterForm = {
   email: string;
