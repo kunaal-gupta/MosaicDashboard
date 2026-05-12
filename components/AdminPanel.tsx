@@ -3137,7 +3137,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
     const loadAccessRequests = async () => {
         try {
-            const data = await fetchAccessRequests();
+            const data = await fetchAccessRequests(true);
             setAccessRequests(Array.isArray(data) ? data : []);
         } catch (err: any) {
             showToast(err?.message || 'Failed to load access requests', 'error');

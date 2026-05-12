@@ -256,15 +256,21 @@ const toAgencyId = (company: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '') || `agency-${Date.now()}`;
 
-router.get('/access-requests', requireAuth, requireSuperAdmin, async (_req, res) => {
-  const { rows } = await pool.query(`
+router.get('/access-requests', requireAuth, requireSuperAdmin, async (req, res) => {
+  const includeRejected = String(req.query.includeRejected ?? '').toLowerCase() === 'true';
+  const statuses = includeRejected ? ['Pending', 'Rejected'] : ['Pending'];
+
+  const { rows } = await pool.query(
+    `
     SELECT *
     FROM public.access_requests
-    WHERE status IN ('Pending', 'Rejected')
+    WHERE status = ANY($1::text[])
     ORDER BY
       CASE status WHEN 'Pending' THEN 0 ELSE 1 END,
       created_at DESC;
-  `);
+    `,
+    [statuses]
+  );
 
   res.json(rows.map(mapAccessRequest));
 });
@@ -334,7 +340,10 @@ router.post('/access-requests/:id/approve', requireAuth, requireSuperAdmin, asyn
       ]
     );
 
-    await client.query(`DELETE FROM public.access_requests WHERE request_id = $1`, [req.params.id]);
+    await client.query(
+      `DELETE FROM public.access_requests WHERE request_id = $1 OR LOWER(email) = LOWER($2)`,
+      [req.params.id, request.email]
+    );
 
     await client.query('COMMIT');
 
