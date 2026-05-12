@@ -126,7 +126,7 @@ export type AccessRequestRecord = {
   location?: string | null;
   profilePhoto?: string | null;
   accessRole: string;
-  status: 'Pending' | 'Approved' | 'Rejected';
+  status: 'Pending' | 'Rejected';
   createdAt: string;
   reviewedAt?: string | null;
   rejectionReason?: string | null;
@@ -137,7 +137,7 @@ export const fetchAccessRequests = (): Promise<AccessRequestRecord[]> =>
     headers: { ...getAuthHeaders() }
   }).then(parseApiResponse);
 
-export const approveAccessRequest = (id: string): Promise<AccessRequestRecord> =>
+export const approveAccessRequest = (id: string): Promise<{ success: boolean; createdUserId: string }> =>
   fetch(`${BASE}/access-requests/${id}/approve`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }

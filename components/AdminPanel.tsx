@@ -560,7 +560,7 @@ const formatActivityDateTime = (value?: string | null) => {
 const AccessRequestsPanel = ({ requests, onApprove, onReject }: { requests: AccessRequestRecord[]; onApprove: (id: string) => void; onReject: (id: string) => void }) => {
     const [showArchive, setShowArchive] = useState(false);
     const pending = requests.filter((request) => request.status === 'Pending');
-    const archived = requests.filter((request) => request.status !== 'Pending');
+    const archived = requests.filter((request) => request.status === 'Rejected');
     const visibleRequests = showArchive ? archived : pending;
 
     return (
@@ -569,7 +569,7 @@ const AccessRequestsPanel = ({ requests, onApprove, onReject }: { requests: Acce
                 <div>
                     <p className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-600 dark:text-amber-300">Access Requests</p>
                     <h3 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">Profiles awaiting administrator approval</h3>
-                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Pending requests show by default. Approved and rejected requests are kept in the archive.</p>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Pending requests show by default. Rejected requests are kept in the archive.</p>
                 </div>
                 <div className="flex items-center gap-2">
                     <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-amber-700 shadow-sm dark:bg-slate-900 dark:text-amber-300">{pending.length} pending</span>
@@ -577,20 +577,20 @@ const AccessRequestsPanel = ({ requests, onApprove, onReject }: { requests: Acce
                         onClick={() => setShowArchive(prev => !prev)}
                         className={`rounded-full px-3 py-1 text-xs font-bold shadow-sm transition ${showArchive ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950' : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'}`}
                     >
-                        {showArchive ? 'Show pending' : `Archive (${archived.length})`}
+                        {showArchive ? 'Show pending' : `Rejected Archive (${archived.length})`}
                     </button>
                 </div>
             </div>
 
             {visibleRequests.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-amber-200 bg-white/70 p-5 text-sm font-semibold text-slate-500 dark:border-amber-500/20 dark:bg-slate-900/40 dark:text-slate-300">
-                    {showArchive ? 'No archived access requests yet.' : 'No pending profile requests.'}
+                    {showArchive ? 'No rejected access requests yet.' : 'No pending profile requests.'}
                 </div>
             ) : (
-                <div className="overflow-hidden rounded-xl border border-amber-100 bg-white dark:border-amber-500/20 dark:bg-slate-900/80">
+                <div className="max-h-[430px] overflow-y-auto rounded-xl border border-amber-100 bg-white dark:border-amber-500/20 dark:bg-slate-900/80">
                     <table className="w-full text-left border-collapse">
                         <thead>
-                            <tr className="bg-amber-50/70 text-xs uppercase tracking-wider text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                            <tr className="sticky top-0 z-10 bg-amber-50/95 text-xs uppercase tracking-wider text-amber-700 dark:bg-slate-900 dark:text-amber-300">
                                 <th className="p-4 font-bold">Applicant</th>
                                 <th className="p-4 font-bold">Company</th>
                                 <th className="p-4 font-bold">Roles</th>
@@ -617,7 +617,7 @@ const AccessRequestsPanel = ({ requests, onApprove, onReject }: { requests: Acce
                                         <div className="text-xs text-slate-400">{request.professionalRole}</div>
                                     </td>
                                     <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{request.location || '—'}</td>
-                                    <td className="p-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${request.status === 'Pending' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : request.status === 'Approved' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}`}>{request.status}</span></td>
+                                    <td className="p-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${request.status === 'Pending' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}`}>{request.status}</span></td>
                                     <td className="p-4 text-right">
                                         {request.status === 'Pending' ? (
                                             <div className="inline-flex gap-2">

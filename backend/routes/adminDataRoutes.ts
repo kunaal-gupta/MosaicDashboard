@@ -260,8 +260,9 @@ router.get('/access-requests', requireAuth, requireSuperAdmin, async (_req, res)
   const { rows } = await pool.query(`
     SELECT *
     FROM public.access_requests
+    WHERE status IN ('Pending', 'Rejected')
     ORDER BY
-      CASE status WHEN 'Pending' THEN 0 WHEN 'Approved' THEN 1 ELSE 2 END,
+      CASE status WHEN 'Pending' THEN 0 ELSE 1 END,
       created_at DESC;
   `);
 
@@ -282,9 +283,9 @@ router.post('/access-requests/:id/approve', requireAuth, requireSuperAdmin, asyn
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Access request not found' });
     }
-    if (request.status === 'Approved') {
+    if (request.status !== 'Pending') {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'Access request is already approved' });
+      return res.status(409).json({ error: 'Only pending access requests can be approved' });
     }
 
     const existingUser = await client.query(
@@ -333,19 +334,7 @@ router.post('/access-requests/:id/approve', requireAuth, requireSuperAdmin, asyn
       ]
     );
 
-    const { rows } = await client.query(
-      `
-      UPDATE public.access_requests
-      SET status = 'Approved',
-          reviewed_by = $2,
-          reviewed_at = now(),
-          created_user_id = $3,
-          updated_at = now()
-      WHERE request_id = $1
-      RETURNING *;
-      `,
-      [req.params.id, req.user!.id, userId]
-    );
+    await client.query(`DELETE FROM public.access_requests WHERE request_id = $1`, [req.params.id]);
 
     await client.query('COMMIT');
 
@@ -353,7 +342,7 @@ router.post('/access-requests/:id/approve', requireAuth, requireSuperAdmin, asyn
       console.error('Failed to send access approval email', error);
     });
 
-    res.json(mapAccessRequest(rows[0]));
+    res.json({ success: true, createdUserId: userId });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(400).json({ error: getErrorMessage(err) });
