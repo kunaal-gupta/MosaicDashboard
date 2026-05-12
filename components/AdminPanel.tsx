@@ -617,7 +617,7 @@ const AccessRequestsPanel = ({ requests, onApprove, onReject }: { requests: Acce
                                         <div className="text-xs text-slate-400">{request.professionalRole}</div>
                                     </td>
                                     <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{request.location || '—'}</td>
-                                    <td className="p-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${request.status === 'Pending' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : request.status === 'Approved' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}`}>{request.status}</span></td>
+                                    <td className="p-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${request.status === 'Pending' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}`}>{request.status}</span></td>
                                     <td className="p-4 text-right">
                                         {request.status === 'Pending' ? (
                                             <div className="inline-flex gap-2">

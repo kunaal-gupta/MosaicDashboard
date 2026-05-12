@@ -342,13 +342,7 @@ router.post('/access-requests/:id/approve', requireAuth, requireSuperAdmin, asyn
       console.error('Failed to send access approval email', error);
     });
 
-    res.json(mapAccessRequest({
-      ...request,
-      status: 'Approved',
-      reviewed_by: req.user!.id,
-      reviewed_at: new Date().toISOString(),
-      created_user_id: userId,
-    }));
+    res.json({ success: true, createdUserId: userId });
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(400).json({ error: getErrorMessage(err) });
