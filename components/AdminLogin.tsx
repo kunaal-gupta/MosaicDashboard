@@ -262,8 +262,18 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
               >
                 <Input label="Email *" type="email" value={registerForm.email} onChange={(value) => updateRegisterField('email', value)} />
                 <Input label="Full Name *" value={registerForm.fullName} onChange={(value) => updateRegisterField('fullName', value)} />
-                <Input label="Phone Number *" value={registerForm.phoneNumber} onChange={(value) => updateRegisterField('phoneNumber', value)} />
-                <Input label="Company *" value={registerForm.company} onChange={(value) => updateRegisterField('company', value)} />
+                <Input
+                  label="Phone Number *"
+                  type="tel"
+                  value={registerForm.phoneNumber}
+                  onChange={(value) =>
+                    updateRegisterField(
+                      'phoneNumber',
+                      value.replace(/\D/g, '').slice(0, 10)
+                    )
+                  }
+                />
+                  <Input label="Company *" value={registerForm.company} onChange={(value) => updateRegisterField('company', value)} />
                 <Select label="Professional Role *" value={registerForm.professionalRole} onChange={(value) => updateRegisterField('professionalRole', value as RegisterForm['professionalRole'])} options={[["Agent", "Agent"], ["Buyer Client", "Buyer Client"], ["Property Builder", "Property Builder"]]} />
                 <Select label="Access Role *" value={registerForm.accessRole} onChange={(value) => updateRegisterField('accessRole', value as RegisterForm['accessRole'])} options={[["Agent", "Agent"], ["Builder/Client", "Buyer Client"]]} />
                 <Input label="Location" value={registerForm.location} onChange={(value) => updateRegisterField('location', value)} />
@@ -287,15 +297,66 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
 const Input = ({ label, value, onChange, type = 'text' }: { label: string; value: string; onChange: (value: string) => void; type?: string }) => (
   <div className="space-y-2">
     <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">{label}</label>
-    <input type={type} value={value} onChange={(event) => onChange(event.target.value)} required={label.includes('*')} className="w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm font-bold text-white outline-none transition focus:border-white/30 focus:ring-4 focus:ring-white/5" />
+    <input
+      type={type}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      required={label.includes('*')}
+      minLength={label.includes('Phone') ? 10 : undefined}
+      maxLength={label.includes('Phone') ? 10 : undefined}
+      pattern={label.includes('Phone') ? '[0-9]{10}' : undefined}
+        onInvalid={(e) => {
+    if (label.includes('Phone')) {
+      e.currentTarget.setCustomValidity('Please enter a 10 digit phone number');
+    }
+  }}
+  onInput={(e) => {
+    e.currentTarget.setCustomValidity('');
+  }}
+      className="w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm font-bold text-white outline-none transition focus:border-white/30 focus:ring-4 focus:ring-white/5"
+    />
   </div>
 );
 
-const Select = ({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: [string, string][] }) => (
+const Select = ({
+  label,
+  value,
+  onChange,
+  options
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: [string, string][];
+}) => (
   <div className="space-y-2">
-    <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">{label}</label>
-    <select value={value} onChange={(event) => onChange(event.target.value)} className="w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm font-bold text-white outline-none transition focus:border-white/30 focus:ring-4 focus:ring-white/5">
-      {options.map(([valueOption, labelOption]) => <option key={valueOption} value={valueOption}>{labelOption}</option>)}
+    <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">
+      {label}
+    </label>
+
+    <select
+      value={value || ''}
+      onChange={(event) => onChange(event.target.value)}
+      required={label.includes('*')}
+      className={`w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm font-bold outline-none transition focus:border-white/30 focus:ring-4 focus:ring-white/5 ${
+        value ? 'text-white' : 'text-slate-500'
+      }`}
+    >
+      <option value="" disabled>
+        {label.includes('Professional')
+          ? 'Choose Professional Role'
+          : 'Choose Access Role'}
+      </option>
+
+      {options.map(([valueOption, labelOption]) => (
+        <option
+          key={valueOption}
+          value={valueOption}
+          className="bg-slate-900 text-white"
+        >
+          {labelOption}
+        </option>
+      ))}
     </select>
   </div>
 );
