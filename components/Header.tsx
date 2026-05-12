@@ -72,7 +72,7 @@ export const Header: React.FC<HeaderProps> = ({
                     {currentDashboard === 'SALES' ? 'Map Search' : 'Map Search'}
                 </button>
                 <button onClick={() => onNavigate && onNavigate('FAVORITES')} className="px-4 py-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-rose-500 dark:hover:text-rose-400 transition-all">
-                    Favorites
+                    My Properties
                 </button>
                 </nav>
             )}
@@ -159,7 +159,7 @@ export const Header: React.FC<HeaderProps> = ({
                         {currentDashboard === 'SALES' ? 'Market Search' : 'Search'}
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('FAVORITES'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-rose-600 dark:text-rose-400 hover:bg-slate-50 dark:hover:bg-slate-800">
-                        Favorites
+                        My Properties
                     </button>
                 </>
             )}

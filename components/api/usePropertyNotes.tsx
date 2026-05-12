@@ -4,6 +4,9 @@ export type PropertyNote = {
   id: string;
   propertyId: string;
   userId: string;
+  agentName?: string | null;
+  company?: string | null;
+  title?: string | null;
   note: string;
   createdAt: string;
   updatedAt: string;
