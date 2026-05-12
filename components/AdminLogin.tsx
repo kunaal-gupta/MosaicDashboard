@@ -8,15 +8,14 @@ interface AdminLoginProps {
   onClose: () => void;
   onLogin: (user: User) => void;
 }
-
 type RegisterForm = {
   email: string;
   fullName: string;
   phoneNumber: string;
   company: string;
-  professionalRole: 'Agent' | 'Buyer Client' | 'Property Builder';
+  professionalRole: '' | 'Agent' | 'Buyer Client' | 'Property Builder';
   location: string;
-  accessRole: 'Agent' | 'Builder/Client';
+  accessRole: '' | 'Agent' | 'Builder/Client';
   profilePhoto: File | null;
 };
 
@@ -25,9 +24,9 @@ const initialRegisterForm: RegisterForm = {
   fullName: '',
   phoneNumber: '',
   company: '',
-  professionalRole: 'Agent',
+  professionalRole: '',
   location: '',
-  accessRole: 'Agent',
+  accessRole: '',
   profilePhoto: null,
 };
 
@@ -220,20 +219,24 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
                 {error && <div className="bg-red-50 text-red-600 text-xs font-bold px-4 py-3 rounded-xl border border-red-100">{error}</div>}
 
                 <button disabled={loading} className="w-full bg-white text-slate-950 py-4 rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-slate-100 transition-all disabled:opacity-50">
-                  {loading ? 'Please wait…' : step === 'EMAIL' ? 'Send Login Code' : 'Verify & Sign In'}
+                  {loading ? 'Please wait…' : step === 'EMAIL' ? 'Get OTP' : 'Verify & Sign In'}
                 </button>
               </form>
 
-              <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center">
-                <p className="text-sm text-slate-400">Do you want to register?</p>
-                <button
-                  type="button"
-                  onClick={() => { setMode('REGISTER'); setError(''); setInfoMsg(''); }}
-                  className="mt-2 text-sm font-black text-white underline decoration-emerald-400/60 underline-offset-4 transition hover:text-emerald-300"
-                >
-                  Create a profile and request access
-                </button>
-              </div>
+                  <button
+                      type="button"
+                      onClick={() => {
+                        setMode('REGISTER');
+                        setError('');
+                        setInfoMsg('');
+                      }}
+                      className="mt-4 w-full rounded-2xl bg-emerald-500 py-4 text-sm font-black uppercase tracking-widest text-white transition-all hover:bg-emerald-400 disabled:opacity-50"
+                    >
+                      Create Account
+                      <span className="ml-2 transition-transform duration-300 group-hover:translate-x-1">
+                        →
+                      </span>
+                    </button>
             </div>
           ) : (
             <div className="w-full max-w-[620px] animate-slide-up">
@@ -245,38 +248,133 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
                 <span aria-hidden="true">←</span>
                 Back to sign in
               </button>
+                <div className="mb-6 rounded-[2rem] border border-white/10 bg-gradient-to-br from-slate-900/90 to-emerald-950/20 p-5 shadow-2xl backdrop-blur-xl">
+                  <div className="inline-flex items-center rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1">
+                    <p className="text-[9px] font-black uppercase tracking-[0.28em] text-emerald-300">
+                      New Profile Request
+                    </p>
+                  </div>
 
-              <div className="mb-6 rounded-[2rem] border border-white/10 bg-white/[0.04] p-6 shadow-2xl shadow-black/30">
-                <p className="text-[11px] font-black uppercase tracking-[0.28em] text-emerald-300">New profile request</p>
-                <h2 className="mt-3 text-3xl font-serif font-black text-white tracking-tight">Create your Radar profile</h2>
-                <p className="mt-3 text-sm leading-6 text-slate-400">
-                  Submit your profile for administrator approval. You will receive an email confirming your request is awaiting review.
-                </p>
+                  <p className="mt-3 text-sm leading-6 text-slate-400">
+                    Submit your profile for administrator approval. You’ll receive a confirmation email once reviewed.
+                  </p>
+                </div>
+
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                submitRegistration();
+              }}
+              className="grid grid-cols-1 gap-4 rounded-[2.25rem] border border-white/10 bg-white/[0.03] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.35)] backdrop-blur-xl md:grid-cols-2"
+            >
+            <input
+              type="email"
+              required={true}
+              placeholder="john@radarre.com"
+              value={registerForm.email}
+              onChange={(e) => updateRegisterField('email', e.target.value)}
+              className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-sm font-semibold text-white placeholder:text-white/45 outline-none transition focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-400/20"
+            />
+
+            <input
+              placeholder="John Anderson"
+              required={true}
+              value={registerForm.fullName}
+              onChange={(e) => updateRegisterField('fullName', e.target.value)}
+              className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-sm font-semibold text-white placeholder:text-white/45 outline-none transition focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-400/20"
+            />
+
+            <input
+              placeholder="+1  (587) 555-0192"
+              value={registerForm.phoneNumber}
+              required={true}
+              onChange={(e) => updateRegisterField('phoneNumber', e.target.value)}
+              className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-sm font-semibold text-white placeholder:text-white/45 outline-none transition focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-400/20"
+            />
+
+            <input
+              placeholder="Mozaic Realty Group"
+              value={registerForm.company}
+              required={true}
+              onChange={(e) => updateRegisterField('company', e.target.value)}
+              className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-sm font-semibold text-white placeholder:text-white/45 outline-none transition focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-400/20"
+            />
+
+            <select
+              value={registerForm.professionalRole || ''}
+              required
+              onChange={(e) =>
+                updateRegisterField(
+                  'professionalRole',
+                  e.target.value as RegisterForm['professionalRole']
+                )
+              }
+              className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-sm font-bold text-white outline-none transition focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-400/20"
+            >
+              <option value="" disabled hidden>
+                Professional Role *
+              </option>
+              <option value="Agent" className="bg-slate-950 text-white">Agent</option>
+              <option value="Buyer Client" className="bg-slate-950 text-white">Buyer Client</option>
+              <option value="Property Builder" className="bg-slate-950 text-white">Property Builder</option>
+            </select>
+
+            <select
+              required
+              value={registerForm.accessRole}
+              onChange={(e) =>
+                updateRegisterField(
+                  'accessRole',
+                  e.target.value as RegisterForm['accessRole']
+                )
+              }
+              className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-sm font-bold text-white outline-none transition focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-400/20"
+            >
+              <option value="" disabled hidden>
+                Access Role *
+              </option>
+              <option value="Agent" className="bg-slate-950 text-white">
+                Agent
+              </option>
+              <option value="Builder/Client" className="bg-slate-950 text-white">
+                Builder/Client
+              </option>
+            </select>
+              <input
+                placeholder="Location"
+                value={registerForm.location}
+                onChange={(e) => updateRegisterField('location', e.target.value)}
+                className="w-full rounded-2xl border border-white/10 bg-black/30 px-5 py-4 text-sm font-semibold text-white placeholder:text-white/55 outline-none transition focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-400/20"
+              />
+
+              <div className="rounded-2xl border border-dashed border-white/10 bg-black/30 p-3">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(event) =>
+                    updateRegisterField('profilePhoto', event.target.files?.[0] ?? null)
+                  }
+                  className="w-full cursor-pointer text-sm font-semibold text-white/60
+                  file:mr-4 file:rounded-xl file:border-0 file:bg-cyan-500
+                  file:px-4 file:py-2.5 file:text-xs file:font-black
+                  file:uppercase file:tracking-wider file:text-white
+                  hover:file:bg-cyan-400"
+                />
               </div>
 
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  submitRegistration();
-                }}
-                className="grid grid-cols-1 gap-4 rounded-[2rem] border border-white/10 bg-white/[0.03] p-5 shadow-2xl shadow-black/20 md:grid-cols-2"
-              >
-                <Input label="Email *" type="email" value={registerForm.email} onChange={(value) => updateRegisterField('email', value)} />
-                <Input label="Full Name *" value={registerForm.fullName} onChange={(value) => updateRegisterField('fullName', value)} />
-                <Input label="Phone Number *" value={registerForm.phoneNumber} onChange={(value) => updateRegisterField('phoneNumber', value)} />
-                <Input label="Company *" value={registerForm.company} onChange={(value) => updateRegisterField('company', value)} />
-                <Select label="Professional Role *" value={registerForm.professionalRole} onChange={(value) => updateRegisterField('professionalRole', value as RegisterForm['professionalRole'])} options={[["Agent", "Agent"], ["Buyer Client", "Buyer Client"], ["Property Builder", "Property Builder"]]} />
-                <Select label="Access Role *" value={registerForm.accessRole} onChange={(value) => updateRegisterField('accessRole', value as RegisterForm['accessRole'])} options={[["Agent", "Agent"], ["Builder/Client", "Buyer Client"]]} />
-                <Input label="Location" value={registerForm.location} onChange={(value) => updateRegisterField('location', value)} />
-                <div className="space-y-2">
-                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Profile Photo</label>
-                  <input type="file" accept="image/*" onChange={(event) => updateRegisterField('profilePhoto', event.target.files?.[0] ?? null)} className="w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm font-semibold text-slate-200 file:mr-3 file:rounded-full file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-slate-950" />
+              {error && (
+                <div className="md:col-span-2 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-xs font-bold text-red-300">
+                  {error}
                 </div>
-                {error && <div className="md:col-span-2 bg-red-500/10 text-red-300 text-xs font-bold px-4 py-3 rounded-xl border border-red-500/20">{error}</div>}
-                <button disabled={loading} className="md:col-span-2 w-full bg-white text-slate-950 py-4 rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-slate-100 transition-all disabled:opacity-50">
-                  {loading ? 'Submitting…' : 'Create Profile & Request Approval'}
-                </button>
-              </form>
+              )}
+
+              <button
+                disabled={loading}
+                className="md:col-span-2 mt-3 w-full rounded-2xl bg-cyan-500 py-4 text-sm font-black uppercase tracking-[0.2em] text-white shadow-lg shadow-cyan-500/20 transition-all hover:bg-cyan-400 disabled:opacity-50"
+              >
+                {loading ? 'Submitting…' : 'Create Profile & Request Approval'}
+              </button>
+            </form>
             </div>
           )}
         </div>
