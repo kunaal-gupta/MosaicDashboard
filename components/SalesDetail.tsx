@@ -378,9 +378,10 @@ const getStatusColor = (status: string) => {
 
 
 // --- Row Component ---
-const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, index, favoriteKeySet, onToggleFavorite, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
+const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, index, favoriteKeySet, onToggleFavorite, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [isNoteOpen, setIsNoteOpen] = useState(false);
+    const [noteAnchorTop, setNoteAnchorTop] = useState<number>();
     const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}, AB`)}`;
 
     return (
@@ -456,6 +457,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                       <button
                         onClick={(event) => {
                           event.stopPropagation();
+                          setNoteAnchorTop(event.currentTarget.getBoundingClientRect().top);
                           setIsNoteOpen(true);
                         }}
                         className={`relative p-1.5 rounded-full transition-all duration-200 ${hasNotes ? 'bg-fuchsia-100 text-fuchsia-600 shadow-sm ring-1 ring-fuchsia-200 hover:bg-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:ring-fuchsia-500/30' : 'text-slate-400 hover:bg-fuchsia-100 hover:text-fuchsia-500 dark:hover:bg-fuchsia-900/30'}`}
@@ -620,6 +622,9 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                 propertyId={item.id}
                 address={item.address}
                 notes={notes}
+                currentUserId={currentUser?.id}
+                isSuperAdmin={currentUser?.role === 'SuperAdmin'}
+                anchorTop={noteAnchorTop}
                 onClose={() => setIsNoteOpen(false)}
                 onAddNote={onAddNote}
                 onUpdateNote={onUpdateNote}
@@ -1756,6 +1761,7 @@ const handleDownloadPDF = async () => {
                             index={idx}
                             favoriteKeySet={favoriteKeySet}
                             onToggleFavorite={onToggleFavorite}
+                            currentUser={currentUser}
                             hasNotes={notePropertyIdSet.has(item.id)}
                             notes={notesByPropertyId[item.id] ?? []}
                             onAddNote={addNote}

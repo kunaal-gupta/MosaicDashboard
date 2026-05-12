@@ -6,7 +6,7 @@ import { AGENT_DATA, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { applyBuildbaseInventorySync, bulkUploadPropertyTransactions, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchTable, insertRow, previewBuildbaseInventorySync, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { AccessRequestRecord, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchTable, insertRow, previewBuildbaseInventorySync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
@@ -557,13 +557,95 @@ const formatActivityDateTime = (value?: string | null) => {
     return date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 };
 
-const AccessView = ({ users, onEdit, onAdd, onOpenInsights }: { users: User[], onEdit: (u: User) => void, onAdd: () => void, onOpenInsights: (u: User) => void }) => (
+const AccessRequestsPanel = ({ requests, onApprove, onReject }: { requests: AccessRequestRecord[]; onApprove: (id: string) => void; onReject: (id: string) => void }) => {
+    const [showArchive, setShowArchive] = useState(false);
+    const pending = requests.filter((request) => request.status === 'Pending');
+    const archived = requests.filter((request) => request.status === 'Rejected');
+    const visibleRequests = showArchive ? archived : pending;
+
+    return (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50/80 p-5 shadow-sm dark:border-amber-500/20 dark:bg-amber-500/10">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                    <p className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-600 dark:text-amber-300">Access Requests</p>
+                    <h3 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">Profiles awaiting administrator approval</h3>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Pending requests show by default. Rejected requests are kept in the archive.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-amber-700 shadow-sm dark:bg-slate-900 dark:text-amber-300">{pending.length} pending</span>
+                    <button
+                        onClick={() => setShowArchive(prev => !prev)}
+                        className={`rounded-full px-3 py-1 text-xs font-bold shadow-sm transition ${showArchive ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950' : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+                    >
+                        {showArchive ? 'Show pending' : `Rejected Archive (${archived.length})`}
+                    </button>
+                </div>
+            </div>
+
+            {visibleRequests.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-amber-200 bg-white/70 p-5 text-sm font-semibold text-slate-500 dark:border-amber-500/20 dark:bg-slate-900/40 dark:text-slate-300">
+                    {showArchive ? 'No rejected access requests yet.' : 'No pending profile requests.'}
+                </div>
+            ) : (
+                <div className="max-h-[430px] overflow-y-auto rounded-xl border border-amber-100 bg-white dark:border-amber-500/20 dark:bg-slate-900/80">
+                    <table className="w-full text-left border-collapse">
+                        <thead>
+                            <tr className="sticky top-0 z-10 bg-amber-50/95 text-xs uppercase tracking-wider text-amber-700 dark:bg-slate-900 dark:text-amber-300">
+                                <th className="p-4 font-bold">Applicant</th>
+                                <th className="p-4 font-bold">Company</th>
+                                <th className="p-4 font-bold">Roles</th>
+                                <th className="p-4 font-bold">Location</th>
+                                <th className="p-4 font-bold">Status</th>
+                                <th className="p-4 font-bold text-right">Review</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-amber-100 dark:divide-slate-700">
+                            {visibleRequests.map((request) => (
+                                <tr key={request.id} className="hover:bg-amber-50/60 dark:hover:bg-slate-800">
+                                    <td className="p-4">
+                                        <div className="flex items-center gap-3">
+                                            {request.profilePhoto ? <img src={request.profilePhoto} alt={request.fullName} className="h-10 w-10 rounded-full object-cover" /> : <div className="h-10 w-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-sm font-black">{request.fullName.charAt(0)}</div>}
+                                            <div>
+                                                <p className="text-sm font-bold text-slate-900 dark:text-white">{request.fullName}</p>
+                                                <p className="text-xs text-slate-500">{request.email} · {request.phoneNumber}</p>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td className="p-4 text-sm font-semibold text-slate-700 dark:text-slate-200">{request.company}</td>
+                                    <td className="p-4 text-sm text-slate-600 dark:text-slate-300">
+                                        <div className="font-bold">{request.accessRole === 'Builder/Client' ? 'Buyer Client' : request.accessRole}</div>
+                                        <div className="text-xs text-slate-400">{request.professionalRole}</div>
+                                    </td>
+                                    <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{request.location || '—'}</td>
+                                    <td className="p-4"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${request.status === 'Pending' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : request.status === 'Approved' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}`}>{request.status}</span></td>
+                                    <td className="p-4 text-right">
+                                        {request.status === 'Pending' ? (
+                                            <div className="inline-flex gap-2">
+                                                <button onClick={() => onReject(request.id)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-500/10">Reject</button>
+                                                <button onClick={() => onApprove(request.id)} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700">Approve</button>
+                                            </div>
+                                        ) : (
+                                            <span className="text-xs font-semibold text-slate-400">Reviewed</span>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
+    );
+};
+
+const AccessView = ({ users, requests, onEdit, onAdd, onDeleteUser, onOpenInsights, onApproveRequest, onRejectRequest }: { users: User[], requests: AccessRequestRecord[], onEdit: (u: User) => void, onAdd: () => void, onDeleteUser: (u: User) => void, onOpenInsights: (u: User) => void, onApproveRequest: (id: string) => void, onRejectRequest: (id: string) => void }) => (
     <div className="space-y-6">
-        <div className="flex justify-between items-center"><div><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">User Management</h3><p className="text-sm text-slate-500">Manage agents and administrators.</p></div><button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>Add User</button></div>
+        <AccessRequestsPanel requests={requests} onApprove={onApproveRequest} onReject={onRejectRequest} />
+        <div className="flex justify-between items-center"><div><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">User Management</h3><p className="text-sm text-slate-500">Manage agents, clients, builders, and administrators.</p></div><button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>Add User</button></div>
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
             <table className="w-full text-left border-collapse">
-                <thead><tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400"><th className="p-4 font-bold">User</th><th className="p-4 font-bold">Access Role</th><th className="p-4 font-bold">Professional Role</th><th className="p-4 font-bold">Status</th><th className="p-4 font-bold">Last Active</th><th className="p-4 font-bold text-right">Title</th><th className="p-4 font-bold w-20"></th></tr></thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">{users.map((u) => (<tr key={u.id} onClick={() => onOpenInsights(u)} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group cursor-pointer"><td className="p-4"><div className="flex items-center gap-3">{u.profilePhoto ? <img src={u.profilePhoto} alt={u.name} className="w-9 h-9 rounded-full object-cover" /> : <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">{u.name.charAt(0)}</div>}<div><div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div><div className="text-xs text-slate-500">{u.company || u.email}</div></div></div></td><td className="p-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' : u.role === 'Builder/Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>{u.role}</span></td><td className="p-4 text-sm text-slate-600 dark:text-slate-300">{u.professionalRole || 'N/A'}</td><td className="p-4"><span className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400"><span className={`w-2 h-2 rounded-full ${u.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>{u.status}</span></td><td className="p-4 text-xs text-slate-500">{formatActivityDateTime(u.lastActive)}</td><td className="p-4 text-right text-sm text-slate-500">{u.title}</td><td className="p-4 text-right"><button onClick={(e) => { e.stopPropagation(); onEdit(u); }} className="text-slate-400 hover:text-emerald-600 transition-colors" title="Edit user"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg></button></td></tr>))}</tbody>
+                <thead><tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400"><th className="p-4 font-bold">User</th><th className="p-4 font-bold">Access Role</th><th className="p-4 font-bold">Professional Role</th><th className="p-4 font-bold">Status</th><th className="p-4 font-bold">Last Active</th><th className="p-4 font-bold text-right">Title</th><th className="p-4 font-bold text-right w-32">Actions</th></tr></thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">{users.map((u) => (<tr key={u.id} onClick={() => onOpenInsights(u)} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group cursor-pointer"><td className="p-4"><div className="flex items-center gap-3">{u.profilePhoto ? <img src={u.profilePhoto} alt={u.name} className="w-9 h-9 rounded-full object-cover" /> : <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">{u.name.charAt(0)}</div>}<div><div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div><div className="text-xs text-slate-500">{u.company || u.email}</div></div></div></td><td className="p-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' : u.role === 'Builder/Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>{u.role === 'Builder/Client' ? 'Buyer Client' : u.role}</span></td><td className="p-4 text-sm text-slate-600 dark:text-slate-300">{u.professionalRole || 'N/A'}</td><td className="p-4"><span className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>{u.status}</span></td><td className="p-4 text-sm text-slate-500">{u.lastActive}</td><td className="p-4 text-right text-sm text-slate-600 dark:text-slate-400">{u.title || '—'}</td><td className="p-4"><div className="flex justify-end gap-2"><button onClick={(e) => {e.stopPropagation(); onEdit(u);}} className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Edit user"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg></button><button onClick={(e) => {e.stopPropagation(); onDeleteUser(u);}} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete user"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0H7m3-3h4a1 1 0 011 1v2H9V5a1 1 0 011-1z" /></svg></button></div></td></tr>))}</tbody>
             </table>
         </div>
     </div>
@@ -2722,6 +2804,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     const [partners, setPartners] = useState<Partner[]>([]);
     const [reportDownloadLogs, setReportDownloadLogs] = useState<Record<string, any>[]>([]);
     const [favoritesByUsers, setFavoritesByUsers] = useState<FavoritesAdminUser[]>([]);
+    const [accessRequests, setAccessRequests] = useState<AccessRequestRecord[]>([]);
 
     // Modal States
     const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -3052,12 +3135,57 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
     };
 
+    const loadAccessRequests = async () => {
+        try {
+            const data = await fetchAccessRequests();
+            setAccessRequests(Array.isArray(data) ? data : []);
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to load access requests', 'error');
+        }
+    };
+
     useEffect(() => {
         if (!isSuperAdmin) return;
         loadAgencies();
         loadReportDownloadLogs();
         loadFavoritesByUsers();
+        loadAccessRequests();
     }, [isSuperAdmin]);
+
+    const handleApproveAccessRequest = async (id: string) => {
+        try {
+            await approveAccessRequest(id);
+            showToast('Access request approved and user profile created', 'success');
+            await Promise.all([loadAccessRequests(), refetch(), loadAgencies()]);
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to approve access request', 'error');
+        }
+    };
+
+    const handleRejectAccessRequest = async (id: string) => {
+        try {
+            await rejectAccessRequest(id);
+            showToast('Access request rejected', 'success');
+            await loadAccessRequests();
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to reject access request', 'error');
+        }
+    };
+
+    const handleAccessUserDelete = async (user: User) => {
+        const confirmed = window.confirm(`Delete ${user.name}? This action cannot be undone.`);
+        if (!confirmed) return;
+        try {
+            await deleteUser(user.id);
+            showToast('User deleted successfully', 'success');
+            if (selectedAccessUser?.id === user.id) {
+                setSelectedAccessUser(null);
+            }
+            await refetch();
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to delete user', 'error');
+        }
+    };
 
     const isPropertiesTable = (tableId: string) => tableId.startsWith('properties');
 
@@ -3607,9 +3735,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                       ) : (
                         <AccessView
                           users={users}
+                          requests={accessRequests}
                           onEdit={(u) => {setEditingUser(u); setIsUserModalOpen(true);}}
                           onAdd={() => {setEditingUser(null); setIsUserModalOpen(true); }}
+                          onDeleteUser={handleAccessUserDelete}
                           onOpenInsights={setSelectedAccessUser}
+                          onApproveRequest={handleApproveAccessRequest}
+                          onRejectRequest={handleRejectAccessRequest}
                         />
                       )
                     )}

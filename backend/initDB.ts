@@ -39,6 +39,42 @@ const initDb = async () => {
     `);
 
     await client.query(`
+      CREATE TABLE IF NOT EXISTS public.access_requests
+      (
+          request_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          email             TEXT UNIQUE NOT NULL,
+          full_name         TEXT NOT NULL,
+          phone_number      TEXT NOT NULL,
+          company           TEXT NOT NULL,
+          professional_role TEXT NOT NULL,
+          location          TEXT,
+          profile_photo     TEXT,
+          access_role       TEXT NOT NULL,
+          status            TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Rejected')),
+          reviewed_by       TEXT REFERENCES public.users(userid) ON DELETE SET NULL,
+          reviewed_at       TIMESTAMP,
+          created_user_id   TEXT REFERENCES public.users(userid) ON DELETE SET NULL,
+          rejection_reason  TEXT,
+          created_at        TIMESTAMP NOT NULL DEFAULT now(),
+          updated_at        TIMESTAMP NOT NULL DEFAULT now()
+      );
+    `);
+
+    await client.query(`
+      DELETE FROM public.access_requests
+      WHERE status NOT IN ('Pending', 'Rejected');
+    `);
+
+    await client.query(`
+      ALTER TABLE public.access_requests
+      DROP CONSTRAINT IF EXISTS access_requests_status_check;
+
+      ALTER TABLE public.access_requests
+      ADD CONSTRAINT access_requests_status_check
+      CHECK (status IN ('Pending', 'Rejected'));
+    `);
+
+    await client.query(`
       CREATE TABLE IF NOT EXISTS public.agencies (
         agency_id TEXT PRIMARY KEY,
 

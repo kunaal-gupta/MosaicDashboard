@@ -584,11 +584,12 @@ const getEmbeddableFloorPlanUrl = (url?: string | null) => {
 
 // --- Collapsible Row with Animations ---
 const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; favoriteKeySet?:
-        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }>
-    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
+        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }>
+    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [viewFloorPlan, setViewFloorPlan] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(false);
+  const [noteAnchorTop, setNoteAnchorTop] = useState<number>();
   const rowRef = useRef<HTMLTableRowElement>(null);
 
   useEffect(() => {
@@ -676,6 +677,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                   <button
                     onClick={(event) => {
                       event.stopPropagation();
+                      setNoteAnchorTop(event.currentTarget.getBoundingClientRect().top);
                       setIsNoteOpen(true);
                     }}
                     className={`relative p-1.5 rounded-full transition-all duration-200 ${hasNotes ? 'bg-amber-100 text-amber-600 shadow-sm ring-1 ring-amber-200 hover:bg-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30' : 'text-slate-400 hover:bg-amber-200 hover:text-amber-500 dark:hover:bg-amber-900/30'}`}
@@ -874,6 +876,9 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             propertyId={item.id}
             address={item.address}
             notes={notes}
+            currentUserId={currentUser?.id}
+            isSuperAdmin={currentUser?.role === 'SuperAdmin'}
+            anchorTop={noteAnchorTop}
             onClose={() => setIsNoteOpen(false)}
             onAddNote={onAddNote}
             onUpdateNote={onUpdateNote}
@@ -1932,6 +1937,7 @@ if (maxPrice !== '') {
                                     defaultOpen={initialExpandedPropertyId === item.id}
                                     favoriteKeySet={favoriteKeySet}
                                     onToggleFavorite={onToggleFavorite}
+                                    currentUser={currentUser}
                                     hasNotes={notePropertyIdSet.has(item.id)}
                                     notes={notesByPropertyId[item.id] ?? []}
                                     onAddNote={addNote}
