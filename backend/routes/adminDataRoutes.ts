@@ -2,6 +2,7 @@ import express from 'express';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 import { buildInsertQuery, buildUpdateQuery } from '../util/sqlBuilder.js';
+import { sendAccessRequestDecisionEmail } from '../services/emailService.js';
 import {
   applyBuildbasePreviewRows,
   getBuildbaseSyncSchedule,
@@ -224,6 +225,158 @@ router.put(
     }
   }
 );
+
+
+const mapAccessRequest = (row: any) => ({
+  id: row.request_id,
+  email: row.email,
+  fullName: row.full_name,
+  phoneNumber: row.phone_number,
+  company: row.company,
+  professionalRole: row.professional_role,
+  location: row.location,
+  profilePhoto: row.profile_photo,
+  accessRole: row.access_role,
+  status: row.status,
+  createdAt: row.created_at,
+  reviewedAt: row.reviewed_at,
+  rejectionReason: row.rejection_reason,
+});
+
+const generateNextUserId = async (client: any) => {
+  const result = await client.query(`SELECT userid FROM public.users ORDER BY userid DESC LIMIT 1`);
+  if (!result.rows.length) return 'U0000001';
+  const nextNumber = parseInt(result.rows[0].userid.substring(1), 10) + 1;
+  return `U${nextNumber.toString().padStart(7, '0')}`;
+};
+
+const toAgencyId = (company: string) =>
+  company
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '') || `agency-${Date.now()}`;
+
+router.get('/access-requests', requireAuth, requireSuperAdmin, async (_req, res) => {
+  const { rows } = await pool.query(`
+    SELECT *
+    FROM public.access_requests
+    WHERE status IN ('Pending', 'Rejected')
+    ORDER BY
+      CASE status WHEN 'Pending' THEN 0 ELSE 1 END,
+      created_at DESC;
+  `);
+
+  res.json(rows.map(mapAccessRequest));
+});
+
+router.post('/access-requests/:id/approve', requireAuth, requireSuperAdmin, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const requestResult = await client.query(
+      `SELECT * FROM public.access_requests WHERE request_id = $1 FOR UPDATE`,
+      [req.params.id]
+    );
+    const request = requestResult.rows[0];
+    if (!request) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Access request not found' });
+    }
+    if (request.status !== 'Pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Only pending access requests can be accepted' });
+    }
+
+    const existingUser = await client.query(
+      `SELECT userid FROM public.users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+      [request.email]
+    );
+    if (existingUser.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'A user with this email already exists' });
+    }
+
+    const agencyId = toAgencyId(request.company);
+    await client.query(
+      `
+      INSERT INTO public.agencies (agency_id, company_name, email, company_phone, status, internal_notes)
+      VALUES ($1, $2, $3, $4, 'Live', 'Created from access request')
+      ON CONFLICT (agency_id) DO UPDATE
+      SET company_name = EXCLUDED.company_name,
+          email = COALESCE(public.agencies.email, EXCLUDED.email),
+          company_phone = COALESCE(public.agencies.company_phone, EXCLUDED.company_phone),
+          updated_at = now();
+      `,
+      [agencyId, request.company, request.email, request.phone_number]
+    );
+
+    const userId = await generateNextUserId(client);
+    await client.query(
+      `
+      INSERT INTO public.users (
+        userid, email, full_name, phone_number, company, access_role, professional_role, status,
+        job_title, location, license_number, profile_photo, internal_notes
+      )
+      VALUES ($1,$2,$3,$4,$5,$6,$7,'Active',$8,$9,'N/A',$10,'Created from access request')
+      `,
+      [
+        userId,
+        request.email,
+        request.full_name,
+        request.phone_number,
+        request.company,
+        request.access_role,
+        request.professional_role,
+        request.professional_role,
+        request.location,
+        request.profile_photo,
+      ]
+    );
+
+    await client.query(`DELETE FROM public.access_requests WHERE request_id = $1`, [req.params.id]);
+
+    await client.query('COMMIT');
+
+    await sendAccessRequestDecisionEmail({ to: request.email, fullName: request.full_name, approved: true }).catch((error) => {
+      console.error('Failed to send access approval email', error);
+    });
+
+    res.json({ success: true, createdUserId: userId });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(400).json({ error: getErrorMessage(err) });
+  } finally {
+    client.release();
+  }
+});
+
+router.post('/access-requests/:id/reject', requireAuth, requireSuperAdmin, async (req, res) => {
+  const { rows } = await pool.query(
+    `
+    UPDATE public.access_requests
+    SET status = 'Rejected',
+        reviewed_by = $2,
+        reviewed_at = now(),
+        rejection_reason = $3,
+        updated_at = now()
+    WHERE request_id = $1
+      AND status = 'Pending'
+    RETURNING *;
+    `,
+    [req.params.id, req.user!.id, req.body?.reason ?? null]
+  );
+
+  if (!rows.length) {
+    return res.status(404).json({ error: 'Pending access request not found' });
+  }
+
+  await sendAccessRequestDecisionEmail({ to: rows[0].email, fullName: rows[0].full_name, approved: false }).catch((error) => {
+    console.error('Failed to send access rejection email', error);
+  });
+
+  res.json(mapAccessRequest(rows[0]));
+});
 
 /* ---------- READ ALL ---------- */
 router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
