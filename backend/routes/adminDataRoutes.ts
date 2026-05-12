@@ -285,7 +285,7 @@ router.post('/access-requests/:id/approve', requireAuth, requireSuperAdmin, asyn
     }
     if (request.status !== 'Pending') {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'Only pending access requests can be approved' });
+      return res.status(409).json({ error: 'Only pending access requests can be accepted' });
     }
 
     const existingUser = await client.query(
@@ -318,7 +318,7 @@ router.post('/access-requests/:id/approve', requireAuth, requireSuperAdmin, asyn
         userid, email, full_name, phone_number, company, access_role, professional_role, status,
         job_title, location, license_number, profile_photo, internal_notes
       )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,'Active',$8,$9,'N/A',$10,'Approved access request')
+      VALUES ($1,$2,$3,$4,$5,$6,$7,'Active',$8,$9,'N/A',$10,'Created from access request')
       `,
       [
         userId,

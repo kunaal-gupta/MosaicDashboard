@@ -53,7 +53,6 @@ const initDb = async () => {
           status            TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Rejected')),
           reviewed_by       TEXT REFERENCES public.users(userid) ON DELETE SET NULL,
           reviewed_at       TIMESTAMP,
-          created_user_id   TEXT REFERENCES public.users(userid) ON DELETE SET NULL,
           rejection_reason  TEXT,
           created_at        TIMESTAMP NOT NULL DEFAULT now(),
           updated_at        TIMESTAMP NOT NULL DEFAULT now()
@@ -68,6 +67,9 @@ const initDb = async () => {
     await client.query(`
       ALTER TABLE public.access_requests
       DROP CONSTRAINT IF EXISTS access_requests_status_check;
+
+      ALTER TABLE public.access_requests
+      DROP COLUMN IF EXISTS created_user_id;
 
       ALTER TABLE public.access_requests
       ADD CONSTRAINT access_requests_status_check
