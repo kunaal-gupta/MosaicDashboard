@@ -132,10 +132,12 @@ export type AccessRequestRecord = {
   rejectionReason?: string | null;
 };
 
-export const fetchAccessRequests = (): Promise<AccessRequestRecord[]> =>
-  fetch(`${BASE}/access-requests`, {
+export const fetchAccessRequests = (includeRejected = false): Promise<AccessRequestRecord[]> => {
+  const query = includeRejected ? '?includeRejected=true' : '';
+  return fetch(`${BASE}/access-requests${query}`, {
     headers: { ...getAuthHeaders() }
   }).then(parseApiResponse);
+};
 
 export const approveAccessRequest = (id: string): Promise<{ success: boolean; createdUserId: string }> =>
   fetch(`${BASE}/access-requests/${id}/approve`, {
