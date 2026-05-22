@@ -1,8 +1,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
-import { User, Partner, BrandConfig, AgentProfile } from '../types';
-import { AGENT_DATA, TERMS_TEXT } from '../constants';
+import { User, Partner, BrandConfig, AgentProfile, CommunitySchoolConfig } from '../types';
+import { AGENT_DATA, TERMS_TEXT, COMMUNITIES } from '../constants';
 
 // --- Constants ---
 
@@ -78,6 +78,8 @@ interface AdminPanelProps {
     user: User;
     users: User[];
     setUsers: (users: User[]) => void;
+    communitySchools: CommunitySchoolConfig[];
+    setCommunitySchools: (schools: CommunitySchoolConfig[]) => void;
     onUpdateUser: (user: User) => void;
     onExit: () => void;
 }
@@ -623,7 +625,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
     );
 };
 
-const ContentView = ({ localConfig, handleUpdateLocal }: any) => (
+const ContentView = ({ localConfig, handleUpdateLocal, communitySchools, setCommunitySchools }: any) => (
     <div className="max-w-4xl mx-auto space-y-8 overflow-y-auto custom-scrollbar h-full pb-32">
             <div className="flex justify-between items-center">
                 <div><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Site Content</h3><p className="text-sm text-slate-500">Edit text displayed on the dashboard.</p></div>
@@ -635,6 +637,33 @@ const ContentView = ({ localConfig, handleUpdateLocal }: any) => (
             <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
                 <div className="flex justify-between items-center mb-6 border-b border-slate-100 dark:border-slate-700 pb-2"><h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Terms & Conditions</h4><button onClick={() => handleUpdateLocal({ terms: [...localConfig.terms, "New condition..."] })} className="text-xs font-bold text-emerald-600 hover:underline">+ Add Row</button></div>
                 <div className="space-y-3">{localConfig.terms.map((term: string, idx: number) => (<div key={idx} className="flex gap-3"><div className="w-8 h-10 flex items-center justify-center bg-slate-50 dark:bg-slate-950 rounded-lg text-slate-400 font-mono text-xs font-bold">{idx + 1}</div><input type="text" value={term} onChange={(e) => { const newTerms = [...localConfig.terms]; newTerms[idx] = e.target.value; handleUpdateLocal({ terms: newTerms }); }} className="flex-1 px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500" /><button onClick={() => handleUpdateLocal({ terms: localConfig.terms.filter((_: string, i: number) => i !== idx) })} className="p-2 text-slate-300 hover:text-red-500 transition-colors"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button></div>))}</div>
+            </div>
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Community Schools (Inventory Autofill)</h4>
+                <div className="space-y-4">
+                    {COMMUNITIES.map((community) => {
+                        const existing = communitySchools.find((item: CommunitySchoolConfig) => item.communityId === community.id) || { communityId: community.id, jrHighSchools: [], srHighSchools: [] };
+                        return <div key={community.id} className="p-4 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white mb-3">{community.name}</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Jr High Schools (comma separated)</label>
+                                    <input className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm" value={existing.jrHighSchools.join(', ')} onChange={(e) => {
+                                        const updated = { ...existing, jrHighSchools: e.target.value.split(',').map(v => v.trim()).filter(Boolean) };
+                                        setCommunitySchools([...communitySchools.filter((item: CommunitySchoolConfig) => item.communityId !== community.id), updated]);
+                                    }} />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">Sr High Schools (comma separated)</label>
+                                    <input className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm" value={existing.srHighSchools.join(', ')} onChange={(e) => {
+                                        const updated = { ...existing, srHighSchools: e.target.value.split(',').map(v => v.trim()).filter(Boolean) };
+                                        setCommunitySchools([...communitySchools.filter((item: CommunitySchoolConfig) => item.communityId !== community.id), updated]);
+                                    }} />
+                                </div>
+                            </div>
+                        </div>;
+                    })}
+                </div>
             </div>
     </div>
 );
@@ -659,7 +688,7 @@ const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: U
 
 // --- Main Component ---
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, onUpdateUser, onExit }) => {
+export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, communitySchools, setCommunitySchools, onUpdateUser, onExit }) => {
     const { config, updateConfig } = useConfig();
     
     // Access Control
@@ -928,7 +957,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                     
                     {/* Public Views (Only for SuperAdmin in this setup) */}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
-                    {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
+                    {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} communitySchools={communitySchools} setCommunitySchools={setCommunitySchools} />}
                     
                     {/* Profile View - Visible to SuperAdmin AND Client */}
                     {(isSuperAdmin || isClient) && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}
