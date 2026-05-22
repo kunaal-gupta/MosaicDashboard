@@ -15,20 +15,27 @@ import {
 
 const router = express.Router();
 
-type AdminTable = 'users' | 'agencies' | 'properties' | 'transactions';
+type AdminTable =
+  | 'users'
+  | 'agencies'
+  | 'properties'
+  | 'transactions'
+  | 'community_schools';
 
 const ALLOWED_TABLES: AdminTable[] = [
   'users',
   'agencies',
   'properties',
-  'transactions'
+  'transactions',
+  'community_schools'
 ];
 
 const pkMap: Record<AdminTable, string> = {
   users: 'userid',
   agencies: 'agency_id',
   properties: 'property_id',
-  transactions: 'transaction_id'
+  transactions: 'transaction_id',
+  community_schools: 'school_id'
 };
 
 const getErrorMessage = (err: unknown) =>
@@ -406,6 +413,9 @@ router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
 router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
   try {
     const table = req.params.table as AdminTable;
+    if (!ALLOWED_TABLES.includes(table)) {
+      return res.status(400).json({ error: 'Invalid table' });
+    }
     const { query, values } = buildInsertQuery(table, req.body);
     const result = await pool.query(query, values);
     res.json(result.rows[0]);
@@ -421,6 +431,9 @@ router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
 router.put('/:table/:id', requireAuth, requireSuperAdmin, async (req, res) => {
   try {
     const table = req.params.table as AdminTable;
+    if (!ALLOWED_TABLES.includes(table)) {
+      return res.status(400).json({ error: 'Invalid table' });
+    }
 const id = Array.isArray(req.params.id)
   ? req.params.id[0]
   : req.params.id;
