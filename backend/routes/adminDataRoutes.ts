@@ -789,4 +789,57 @@ router.post(
   }
 );
 
+router.get('/community-schools', requireAuth, requireSuperAdmin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT community, school_type, school_name
+       FROM community_schools
+       ORDER BY community ASC, school_type ASC, school_name ASC`
+    );
+    res.json({ success: true, rows });
+  } catch (err) {
+    res.status(500).json({ error: getErrorMessage(err) });
+  }
+});
+
+router.put('/community-schools/:community', requireAuth, requireSuperAdmin, async (req, res) => {
+  const community = String(req.params.community ?? '').trim();
+  const jrHighSchools = Array.isArray(req.body?.jrHighSchools) ? req.body.jrHighSchools : [];
+  const srHighSchools = Array.isArray(req.body?.srHighSchools) ? req.body.srHighSchools : [];
+  if (!community) {
+    res.status(400).json({ error: 'Community is required' });
+    return;
+  }
+  const normalizeSchools = (schools: any[]) =>
+    [...new Set(schools.map((item) => String(item ?? '').trim()).filter(Boolean))];
+
+  const normalizedJr = normalizeSchools(jrHighSchools);
+  const normalizedSr = normalizeSchools(srHighSchools);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`DELETE FROM community_schools WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))`, [community]);
+    for (const schoolName of normalizedJr) {
+      await client.query(
+        `INSERT INTO community_schools (community, school_type, school_name) VALUES ($1, 'jr_high', $2)`,
+        [community, schoolName]
+      );
+    }
+    for (const schoolName of normalizedSr) {
+      await client.query(
+        `INSERT INTO community_schools (community, school_type, school_name) VALUES ($1, 'sr_high', $2)`,
+        [community, schoolName]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ success: true, community, jrHighSchools: normalizedJr, srHighSchools: normalizedSr });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: getErrorMessage(err) });
+  } finally {
+    client.release();
+  }
+});
+
 export default router;

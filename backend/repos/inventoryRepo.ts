@@ -32,8 +32,14 @@ export const fetchActiveInventory = async () => {
       p.occupancy                   AS "occupancy",
       p.condo_fees                  AS "condoFees",
       p.possession                  AS "possession",
-      p.jr_high_school              AS "jrHighSchool",
-      p.sr_high_school              AS "srHighSchool",
+      COALESCE(
+        schools.jr_high_school,
+        p.jr_high_school
+      )                             AS "jrHighSchool",
+      COALESCE(
+        schools.sr_high_school,
+        p.sr_high_school
+      )                             AS "srHighSchool",
       p.flooring                    AS "flooring",
       p.appliances_included         AS "appliancesIncluded",
       p.floor_plan_url              AS "floorPlanUrl",
@@ -61,6 +67,13 @@ export const fetchActiveInventory = async () => {
       ORDER BY updated_on DESC
       LIMIT 1
     ) t ON true
+    LEFT JOIN LATERAL (
+      SELECT
+        string_agg(school_name, ', ' ORDER BY school_name) FILTER (WHERE school_type = 'jr_high') AS jr_high_school,
+        string_agg(school_name, ', ' ORDER BY school_name) FILTER (WHERE school_type = 'sr_high') AS sr_high_school
+      FROM community_schools
+      WHERE LOWER(TRIM(community)) = LOWER(TRIM(p.community))
+    ) schools ON true
 
     WHERE
       t.sold_date IS NULL
