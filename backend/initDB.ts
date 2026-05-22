@@ -185,6 +185,23 @@ const initDb = async () => {
       ON public.properties(baths);
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.community_schools (
+        school_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        community TEXT NOT NULL,
+        school_type TEXT NOT NULL CHECK (school_type IN ('jr_high', 'sr_high')),
+        school_name TEXT NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT now(),
+        updated_at TIMESTAMP NOT NULL DEFAULT now(),
+        UNIQUE (community, school_type, school_name)
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_community_schools_community
+      ON public.community_schools(community);
+    `);
+
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS login_otps (

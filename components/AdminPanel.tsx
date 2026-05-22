@@ -2,11 +2,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
-import { AGENT_DATA, TERMS_TEXT } from '../constants';
+import { AGENT_DATA, COMMUNITIES, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { AccessRequestRecord, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchTable, insertRow, previewBuildbaseInventorySync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { AccessRequestRecord, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchTable, insertRow, previewBuildbaseInventorySync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
@@ -86,7 +86,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'BUILDBASE' | 'MY_SETTINGS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -2805,6 +2805,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     const [reportDownloadLogs, setReportDownloadLogs] = useState<Record<string, any>[]>([]);
     const [favoritesByUsers, setFavoritesByUsers] = useState<FavoritesAdminUser[]>([]);
     const [accessRequests, setAccessRequests] = useState<AccessRequestRecord[]>([]);
+    const [communitySchools, setCommunitySchools] = useState<Record<string, { jrHighSchools: string[]; srHighSchools: string[] }>>({});
 
     // Modal States
     const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -3143,6 +3144,42 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             showToast(err?.message || 'Failed to load access requests', 'error');
         }
     };
+    const ensureSchoolShape = (value?: { jrHighSchools?: string[]; srHighSchools?: string[] }) => ({
+        jrHighSchools: Array.isArray(value?.jrHighSchools) ? value!.jrHighSchools : [],
+        srHighSchools: Array.isArray(value?.srHighSchools) ? value!.srHighSchools : []
+    });
+
+    const allCommunityNames = useMemo(() => {
+        const fromConstants = COMMUNITIES.map((community) => community.name);
+        const fromProperties = properties.map((property) => String(property.community ?? '').trim()).filter(Boolean);
+        return [...new Set([...fromConstants, ...fromProperties])].sort((a, b) => a.localeCompare(b));
+    }, [properties]);
+
+    const loadCommunitySchools = async () => {
+        try {
+            const payload = await fetchCommunitySchools();
+            const grouped: Record<string, { jrHighSchools: string[]; srHighSchools: string[] }> = {};
+            for (const row of payload?.rows ?? []) {
+                const community = String(row.community ?? '').trim();
+                if (!community) continue;
+                grouped[community] = grouped[community] ?? { jrHighSchools: [], srHighSchools: [] };
+                if (row.school_type === 'jr_high') grouped[community].jrHighSchools.push(row.school_name);
+                if (row.school_type === 'sr_high') grouped[community].srHighSchools.push(row.school_name);
+            }
+            setCommunitySchools((prev) => {
+                const merged: Record<string, { jrHighSchools: string[]; srHighSchools: string[] }> = {};
+                for (const community of allCommunityNames) {
+                    merged[community] = ensureSchoolShape(grouped[community] ?? prev[community]);
+                }
+                for (const [community, values] of Object.entries(grouped)) {
+                    if (!merged[community]) merged[community] = ensureSchoolShape(values);
+                }
+                return merged;
+            });
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to load community schools', 'error');
+        }
+    };
 
     useEffect(() => {
         if (!isSuperAdmin) return;
@@ -3150,7 +3187,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         loadReportDownloadLogs();
         loadFavoritesByUsers();
         loadAccessRequests();
-    }, [isSuperAdmin]);
+        loadCommunitySchools();
+    }, [isSuperAdmin, allCommunityNames]);
 
     const handleApproveAccessRequest = async (id: string) => {
         try {
@@ -3592,6 +3630,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
                                 <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
+                                <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
                                   </>
                                 )}
 
@@ -3762,6 +3801,25 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     )}
                     {activeTab === 'BUILDBASE' && isSuperAdmin && (
                         <BuildbaseSyncView showToast={showToast} onApplied={async () => { await Promise.all([refetchProperties(), refetchTransactions()]); }} />
+                    )}
+                    {activeTab === 'SCHOOLS' && isSuperAdmin && (
+                        <div className="space-y-4">
+                            {Object.keys(communitySchools).length === 0 && (
+                                <div className="rounded-xl border border-slate-200 p-4 bg-white dark:bg-slate-900 dark:border-slate-700 text-sm text-slate-500">
+                                    No communities found yet. Add properties first, or verify community constants are loaded.
+                                </div>
+                            )}
+                            {Object.entries(communitySchools).map(([community, schoolSet]) => (
+                                <div key={community} className="rounded-xl border border-slate-200 p-4 bg-white dark:bg-slate-900 dark:border-slate-700">
+                                    <h3 className="font-semibold mb-2">{community}</h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <input className="px-3 py-2 border rounded" value={schoolSet.jrHighSchools.join(', ')} onChange={(e) => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], jrHighSchools: e.target.value.split(',').map(v => v.trim()).filter(Boolean) } }))} placeholder="Jr High (comma separated)" />
+                                        <input className="px-3 py-2 border rounded" value={schoolSet.srHighSchools.join(', ')} onChange={(e) => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], srHighSchools: e.target.value.split(',').map(v => v.trim()).filter(Boolean) } }))} placeholder="Sr High (comma separated)" />
+                                    </div>
+                                    <button className="mt-3 px-3 py-2 rounded bg-emerald-600 text-white text-sm" onClick={async () => { try { await updateCommunitySchools(community, schoolSet); showToast(`Saved schools for ${community}`, 'success'); await Promise.all([loadCommunitySchools(), refetchProperties()]); } catch (err: any) { showToast(err?.message || 'Failed to save schools', 'error'); } }}>Save</button>
+                                </div>
+                            ))}
+                        </div>
                     )}
                     
                     {/* Personal Settings (For everyone inside admin panel, but mostly for non-superadmins who have limited tabs) */}
