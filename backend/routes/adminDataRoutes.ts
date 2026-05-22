@@ -15,20 +15,27 @@ import {
 
 const router = express.Router();
 
-type AdminTable = 'users' | 'agencies' | 'properties' | 'transactions';
+type AdminTable =
+  | 'users'
+  | 'agencies'
+  | 'properties'
+  | 'transactions'
+  | 'community_schools';
 
 const ALLOWED_TABLES: AdminTable[] = [
   'users',
   'agencies',
   'properties',
-  'transactions'
+  'transactions',
+  'community_schools'
 ];
 
 const pkMap: Record<AdminTable, string> = {
   users: 'userid',
   agencies: 'agency_id',
   properties: 'property_id',
-  transactions: 'transaction_id'
+  transactions: 'transaction_id',
+  community_schools: 'school_id'
 };
 
 const getErrorMessage = (err: unknown) =>
@@ -387,6 +394,59 @@ router.post('/access-requests/:id/reject', requireAuth, requireSuperAdmin, async
   res.json(mapAccessRequest(rows[0]));
 });
 
+router.get('/community-schools', requireAuth, requireSuperAdmin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT community, school_type, school_name
+       FROM community_schools
+       ORDER BY community ASC, school_type ASC, school_name ASC`
+    );
+    res.json({ success: true, rows });
+  } catch (err) {
+    res.status(500).json({ error: getErrorMessage(err) });
+  }
+});
+
+router.put('/community-schools/:community', requireAuth, requireSuperAdmin, async (req, res) => {
+  const community = String(req.params.community ?? '').trim();
+  const jrHighSchools = Array.isArray(req.body?.jrHighSchools) ? req.body.jrHighSchools : [];
+  const srHighSchools = Array.isArray(req.body?.srHighSchools) ? req.body.srHighSchools : [];
+  if (!community) {
+    res.status(400).json({ error: 'Community is required' });
+    return;
+  }
+  const normalizeSchools = (schools: any[]) =>
+    [...new Set(schools.map((item) => String(item ?? '').trim()).filter(Boolean))];
+
+  const normalizedJr = normalizeSchools(jrHighSchools);
+  const normalizedSr = normalizeSchools(srHighSchools);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`DELETE FROM community_schools WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))`, [community]);
+    for (const schoolName of normalizedJr) {
+      await client.query(
+        `INSERT INTO community_schools (community, school_type, school_name) VALUES ($1, 'jr_high', $2)`,
+        [community, schoolName]
+      );
+    }
+    for (const schoolName of normalizedSr) {
+      await client.query(
+        `INSERT INTO community_schools (community, school_type, school_name) VALUES ($1, 'sr_high', $2)`,
+        [community, schoolName]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ success: true, community, jrHighSchools: normalizedJr, srHighSchools: normalizedSr });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: getErrorMessage(err) });
+  } finally {
+    client.release();
+  }
+});
+
 /* ---------- READ ALL ---------- */
 router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
   const table = req.params.table as AdminTable;
@@ -406,6 +466,9 @@ router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
 router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
   try {
     const table = req.params.table as AdminTable;
+    if (!ALLOWED_TABLES.includes(table)) {
+      return res.status(400).json({ error: 'Invalid table' });
+    }
     const { query, values } = buildInsertQuery(table, req.body);
     const result = await pool.query(query, values);
     res.json(result.rows[0]);
@@ -421,6 +484,9 @@ router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
 router.put('/:table/:id', requireAuth, requireSuperAdmin, async (req, res) => {
   try {
     const table = req.params.table as AdminTable;
+    if (!ALLOWED_TABLES.includes(table)) {
+      return res.status(400).json({ error: 'Invalid table' });
+    }
 const id = Array.isArray(req.params.id)
   ? req.params.id[0]
   : req.params.id;
