@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
-import { AGENT_DATA, TERMS_TEXT } from '../constants';
+import { AGENT_DATA, COMMUNITIES, TERMS_TEXT } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
@@ -3144,6 +3144,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             showToast(err?.message || 'Failed to load access requests', 'error');
         }
     };
+    const ensureSchoolShape = (value?: { jrHighSchools?: string[]; srHighSchools?: string[] }) => ({
+        jrHighSchools: Array.isArray(value?.jrHighSchools) ? value!.jrHighSchools : [],
+        srHighSchools: Array.isArray(value?.srHighSchools) ? value!.srHighSchools : []
+    });
+
+    const allCommunityNames = useMemo(() => {
+        const fromConstants = COMMUNITIES.map((community) => community.name);
+        const fromProperties = properties.map((property) => String(property.community ?? '').trim()).filter(Boolean);
+        return [...new Set([...fromConstants, ...fromProperties])].sort((a, b) => a.localeCompare(b));
+    }, [properties]);
+
     const loadCommunitySchools = async () => {
         try {
             const payload = await fetchCommunitySchools();
@@ -3155,7 +3166,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 if (row.school_type === 'jr_high') grouped[community].jrHighSchools.push(row.school_name);
                 if (row.school_type === 'sr_high') grouped[community].srHighSchools.push(row.school_name);
             }
-            setCommunitySchools(grouped);
+            setCommunitySchools((prev) => {
+                const merged: Record<string, { jrHighSchools: string[]; srHighSchools: string[] }> = {};
+                for (const community of allCommunityNames) {
+                    merged[community] = ensureSchoolShape(grouped[community] ?? prev[community]);
+                }
+                for (const [community, values] of Object.entries(grouped)) {
+                    if (!merged[community]) merged[community] = ensureSchoolShape(values);
+                }
+                return merged;
+            });
         } catch (err: any) {
             showToast(err?.message || 'Failed to load community schools', 'error');
         }
@@ -3168,7 +3188,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         loadFavoritesByUsers();
         loadAccessRequests();
         loadCommunitySchools();
-    }, [isSuperAdmin]);
+    }, [isSuperAdmin, allCommunityNames]);
 
     const handleApproveAccessRequest = async (id: string) => {
         try {
@@ -3784,6 +3804,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     )}
                     {activeTab === 'SCHOOLS' && isSuperAdmin && (
                         <div className="space-y-4">
+                            {Object.keys(communitySchools).length === 0 && (
+                                <div className="rounded-xl border border-slate-200 p-4 bg-white dark:bg-slate-900 dark:border-slate-700 text-sm text-slate-500">
+                                    No communities found yet. Add properties first, or verify community constants are loaded.
+                                </div>
+                            )}
                             {Object.entries(communitySchools).map(([community, schoolSet]) => (
                                 <div key={community} className="rounded-xl border border-slate-200 p-4 bg-white dark:bg-slate-900 dark:border-slate-700">
                                     <h3 className="font-semibold mb-2">{community}</h3>
