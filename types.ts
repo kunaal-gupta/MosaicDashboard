@@ -138,3 +138,10 @@ export interface Partner {
   description?: string;
   notes?: string;
 }
+
+
+export interface CommunitySchoolConfig {
+  communityId: string;
+  jrHighSchools: string[];
+  srHighSchools: string[];
+}

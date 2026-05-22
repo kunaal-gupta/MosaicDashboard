@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Community, InventoryItem, PropertyNote, User } from '../types';
+import { Community, InventoryItem, PropertyNote, User, CommunitySchoolConfig } from '../types';
 import { PropertyNoteIcon, PropertyNotesPanel } from './PropertyNotes';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -10,6 +10,7 @@ interface InventoryDetailProps {
   onBack: () => void;
   initialExpandedPropertyId?: string;
   inventoryData: InventoryItem[]; // Changed: specific filtered data passed as prop
+  communitySchools: CommunitySchoolConfig[];
   currentUser: User;
   users: User[];
   propertyNotes: PropertyNote[];
@@ -689,7 +690,7 @@ interface SortConfig {
   direction: 'asc' | 'desc';
 }
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, users, propertyNotes, onSavePropertyNote, onDeletePropertyNote }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, communitySchools, currentUser, users, propertyNotes, onSavePropertyNote, onDeletePropertyNote }) => {
   // State for Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -1026,6 +1027,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     </th>
   );
 
+  const schoolConfig = communitySchools.find((item) => item.communityId === community.id);
+
   return (
     <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       {/* Top Navigation Bar */}
@@ -1177,6 +1180,21 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
       </div>
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {schoolConfig && (schoolConfig.jrHighSchools.length > 0 || schoolConfig.srHighSchools.length > 0) && (
+            <div className="bg-white dark:bg-slate-800 rounded-xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">Community School Zones</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div>
+                        <p className="font-bold text-slate-900 dark:text-white mb-1">Jr High</p>
+                        <p className="text-slate-600 dark:text-slate-300">{schoolConfig.jrHighSchools.join(', ') || 'Not set'}</p>
+                    </div>
+                    <div>
+                        <p className="font-bold text-slate-900 dark:text-white mb-1">Sr High</p>
+                        <p className="text-slate-600 dark:text-slate-300">{schoolConfig.srHighSchools.join(', ') || 'Not set'}</p>
+                    </div>
+                </div>
+            </div>
+        )}
         
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">

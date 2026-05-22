@@ -14,7 +14,7 @@ import { LandingPage } from './components/LandingPage';
 import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
-import { ViewMode, Community, User, PropertyNote } from './types';
+import { ViewMode, Community, User, PropertyNote, CommunitySchoolConfig } from './types';
 import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA, SALES_DATA } from './constants';
 
 const INITIAL_USERS: User[] = [
@@ -34,6 +34,10 @@ const Dashboard: React.FC = () => {
       const savedNotes = localStorage.getItem('mozaic_property_notes');
       return savedNotes ? JSON.parse(savedNotes) : [];
   });
+  const [communitySchools, setCommunitySchools] = useState<CommunitySchoolConfig[]>(() => {
+      const savedSchools = localStorage.getItem('mozaic_community_schools');
+      return savedSchools ? JSON.parse(savedSchools) : [];
+  });
   const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'SALES'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
@@ -47,6 +51,7 @@ const Dashboard: React.FC = () => {
 
   useEffect(() => { localStorage.setItem('mozaic_users', JSON.stringify(users)); }, [users]);
   useEffect(() => { localStorage.setItem('mozaic_property_notes', JSON.stringify(propertyNotes)); }, [propertyNotes]);
+  useEffect(() => { localStorage.setItem('mozaic_community_schools', JSON.stringify(communitySchools)); }, [communitySchools]);
   useEffect(() => {
     const storedUserJSON = localStorage.getItem('mozaic_user');
     if (storedUserJSON) {
@@ -147,7 +152,7 @@ const Dashboard: React.FC = () => {
   }, [dashboardType]);
 
   if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}><AdminLogin isOpen={true} users={users} onClose={() => {}} onLogin={u => { setCurrentUser(u); setCurrentView('LANDING'); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} /></div>;
-  if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} />;
+  if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} communitySchools={communitySchools} setCommunitySchools={setCommunitySchools} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} />;
   if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} /><LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} /></div>;
 
   return (
@@ -163,7 +168,7 @@ const Dashboard: React.FC = () => {
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
           ) : selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={INVENTORY_DATA[selectedCommunity.id] || []} initialExpandedPropertyId={selectedPropertyId} currentUser={currentUser} users={users} propertyNotes={propertyNotes} onSavePropertyNote={handleSavePropertyNote} onDeletePropertyNote={handleDeletePropertyNote} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={SALES_DATA[selectedCommunity.id] || []} currentUser={currentUser} users={users} propertyNotes={propertyNotes} onSavePropertyNote={handleSavePropertyNote} onDeletePropertyNote={handleDeletePropertyNote} />
+            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={INVENTORY_DATA[selectedCommunity.id] || []} communitySchools={communitySchools} initialExpandedPropertyId={selectedPropertyId} currentUser={currentUser} users={users} propertyNotes={propertyNotes} onSavePropertyNote={handleSavePropertyNote} onDeletePropertyNote={handleDeletePropertyNote} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={SALES_DATA[selectedCommunity.id] || []} currentUser={currentUser} users={users} propertyNotes={propertyNotes} onSavePropertyNote={handleSavePropertyNote} onDeletePropertyNote={handleDeletePropertyNote} />
           ) : (
             <>
               {/* Specialized Hero Content Updated to match photo */}
