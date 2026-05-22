@@ -151,3 +151,18 @@ export const rejectAccessRequest = (id: string, reason?: string): Promise<Access
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
     body: JSON.stringify({ reason })
   }).then(parseApiResponse);
+
+export const fetchCommunitySchools = () =>
+  fetch(`${BASE}/community-schools`, {
+    headers: { ...getAuthHeaders() }
+  }).then(parseApiResponse);
+
+export const updateCommunitySchools = (
+  community: string,
+  payload: { jrHighSchools: string[]; srHighSchools: string[] }
+) =>
+  fetch(`${BASE}/community-schools/${encodeURIComponent(community)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify(payload)
+  }).then(parseApiResponse);
