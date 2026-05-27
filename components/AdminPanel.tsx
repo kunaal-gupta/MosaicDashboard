@@ -3813,33 +3813,33 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                         <BuildbaseSyncView showToast={showToast} onApplied={async () => { await Promise.all([refetchProperties(), refetchTransactions()]); }} />
                     )}
                     {activeTab === 'SCHOOLS' && isSuperAdmin && (
-                        <div className="space-y-6 animate-fade-in">
-                            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-sm">
+                        <div className="space-y-4 animate-fade-in">
+                            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-gradient-to-br from-white to-slate-50 dark:from-slate-900 dark:to-slate-800 p-4 shadow-md shadow-slate-200/50 dark:shadow-slate-900/30">
                                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                                     <div>
-                                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">Community School Directory</h3>
-                                        <p className="text-sm text-slate-500 dark:text-slate-400">Manage Jr High and Sr High schools by community. Saved data auto-populates inventory school fields on frontend listings.</p>
+                                        <h3 className="text-xl font-bold text-slate-950 dark:text-slate-100">Community School Directory</h3>
+                                        <p className="text-sm text-slate-700 dark:text-slate-300">Manage Jr High and Sr High schools by community. Saved data auto-populates inventory school fields on frontend listings.</p>
                                     </div>
-                                    <div className="text-xs font-semibold px-3 py-1.5 rounded-full bg-cyan-50 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300">
+                                    <div className="text-xs font-semibold px-3 py-1.5 rounded-full bg-cyan-100 text-cyan-900 dark:bg-cyan-900/30 dark:text-cyan-200">
                                         {Object.keys(communitySchools).length} communities
                                     </div>
                                 </div>
-                                <div className="mt-4 flex flex-col md:flex-row gap-3">
+                                <div className="mt-3 flex flex-col md:flex-row gap-2.5">
                                     <input
                                         value={schoolsSearch}
                                         onChange={(e) => setSchoolsSearch(e.target.value)}
                                         placeholder="Search community…"
-                                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm"
+                                        className="flex-1 px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                                     />
                                     <div className="flex gap-2">
                                         <input
                                             value={newCommunityName}
                                             onChange={(e) => setNewCommunityName(e.target.value)}
                                             placeholder="Add custom community"
-                                            className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm"
+                                            className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                                         />
                                         <button
-                                            className="px-4 py-2 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-sm font-semibold"
+                                            className="px-4 py-2 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-sm font-semibold shadow-sm"
                                             onClick={() => {
                                                 const name = newCommunityName.trim();
                                                 if (!name) return;
@@ -3858,26 +3858,61 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                 </div>
                             )}
                             {filteredCommunityEntries.map(([community, schoolSet]) => (
-                                <div key={community} className="rounded-2xl border border-slate-200 p-5 bg-white dark:bg-slate-900 dark:border-slate-700 shadow-sm">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <h3 className="font-bold text-slate-900 dark:text-white">{community}</h3>
-                                        <span className="text-xs text-slate-500">{(schoolSet.jrHighSchools?.length ?? 0) + (schoolSet.srHighSchools?.length ?? 0)} schools</span>
-                                    </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <details key={community} className="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm" open={schoolsSearch.trim().length > 0}>
+                                    <summary className="list-none cursor-pointer select-none px-4 py-3 flex items-center justify-between gap-3">
+                                        <div className="flex items-center gap-2">
+                                            <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold group-open:rotate-90 transition-transform">›</span>
+                                            <h3 className="font-semibold text-slate-950 dark:text-slate-100">{community}</h3>
+                                        </div>
+                                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{(schoolSet.jrHighSchools?.length ?? 0) + (schoolSet.srHighSchools?.length ?? 0)} schools</span>
+                                    </summary>
+                                    <div className="px-4 pb-4 border-t border-slate-100 dark:border-slate-800">
+                                    <div className="pt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
                                         <div>
-                                            <label className="block text-xs font-semibold text-slate-500 mb-1">Jr High Schools</label>
-                                            <textarea rows={3} className="w-full px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm" value={schoolSet.jrHighSchools.join(', ')} onChange={(e) => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], jrHighSchools: e.target.value.split(',').map(v => v.trim()).filter(Boolean) } }))} placeholder="Comma-separated names" />
+                                            <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-2">Jr High Schools</label>
+                                            <div className="space-y-2">
+                                                {(schoolSet.jrHighSchools.length ? schoolSet.jrHighSchools : ['']).map((school, idx) => (
+                                                    <div key={`jr-${community}-${idx}`} className="flex gap-2">
+                                                        <input
+                                                            value={school}
+                                                            onChange={(e) => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], jrHighSchools: (prev[community]?.jrHighSchools ?? []).map((name, i) => i === idx ? e.target.value : name) } }))}
+                                                            placeholder={`Jr High School ${idx + 1}`}
+                                                            className="w-full px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                                                        />
+                                                        {(schoolSet.jrHighSchools?.length ?? 0) > 1 && (
+                                                            <button className="px-3 rounded-lg border border-slate-300 text-slate-800 dark:text-slate-100 dark:border-slate-600 text-sm" onClick={() => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], jrHighSchools: (prev[community]?.jrHighSchools ?? []).filter((_, i) => i !== idx) } }))}>Remove</button>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                                <button className="px-3 py-1.5 rounded-lg border border-cyan-300 text-cyan-800 dark:text-cyan-200 dark:border-cyan-700 text-xs font-semibold" onClick={() => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], jrHighSchools: [...(prev[community]?.jrHighSchools ?? []), ''] } }))}>+ Add Jr High School</button>
+                                            </div>
                                         </div>
                                         <div>
-                                            <label className="block text-xs font-semibold text-slate-500 mb-1">Sr High Schools</label>
-                                            <textarea rows={3} className="w-full px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm" value={schoolSet.srHighSchools.join(', ')} onChange={(e) => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], srHighSchools: e.target.value.split(',').map(v => v.trim()).filter(Boolean) } }))} placeholder="Comma-separated names" />
+                                            <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-2">Sr High Schools</label>
+                                            <div className="space-y-2">
+                                                {(schoolSet.srHighSchools.length ? schoolSet.srHighSchools : ['']).map((school, idx) => (
+                                                    <div key={`sr-${community}-${idx}`} className="flex gap-2">
+                                                        <input
+                                                            value={school}
+                                                            onChange={(e) => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], srHighSchools: (prev[community]?.srHighSchools ?? []).map((name, i) => i === idx ? e.target.value : name) } }))}
+                                                            placeholder={`Sr High School ${idx + 1}`}
+                                                            className="w-full px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                                                        />
+                                                        {(schoolSet.srHighSchools?.length ?? 0) > 1 && (
+                                                            <button className="px-3 rounded-lg border border-slate-300 text-slate-800 dark:text-slate-100 dark:border-slate-600 text-sm" onClick={() => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], srHighSchools: (prev[community]?.srHighSchools ?? []).filter((_, i) => i !== idx) } }))}>Remove</button>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                                <button className="px-3 py-1.5 rounded-lg border border-cyan-300 text-cyan-800 dark:text-cyan-200 dark:border-cyan-700 text-xs font-semibold" onClick={() => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], srHighSchools: [...(prev[community]?.srHighSchools ?? []), ''] } }))}>+ Add Sr High School</button>
+                                            </div>
                                         </div>
                                     </div>
-                                    <div className="mt-4 flex items-center gap-2">
-                                        <button className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-60" disabled={savingCommunity === community} onClick={async () => { try { setSavingCommunity(community); await updateCommunitySchools(community, schoolSet); showToast(`Saved schools for ${community}`, 'success'); await Promise.all([loadCommunitySchools(), refetchProperties()]); } catch (err: any) { showToast(err?.message || 'Failed to save schools', 'error'); } finally { setSavingCommunity(null); } }}>{savingCommunity === community ? 'Saving…' : 'Save Changes'}</button>
+                                    <div className="mt-3 flex items-center gap-2">
+                                        <button className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-60" disabled={savingCommunity === community} onClick={async () => { try { setSavingCommunity(community); const sanitizedSchoolSet = { jrHighSchools: schoolSet.jrHighSchools.map(v => v.trim()).filter(Boolean), srHighSchools: schoolSet.srHighSchools.map(v => v.trim()).filter(Boolean) }; setCommunitySchools(prev => ({ ...prev, [community]: sanitizedSchoolSet })); await updateCommunitySchools(community, sanitizedSchoolSet); showToast(`Saved schools for ${community}`, 'success'); await Promise.all([loadCommunitySchools(), refetchProperties()]); } catch (err: any) { showToast(err?.message || 'Failed to save schools', 'error'); } finally { setSavingCommunity(null); } }}>{savingCommunity === community ? 'Saving…' : 'Save Changes'}</button>
                                         <button className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm" onClick={() => setCommunitySchools(prev => ({ ...prev, [community]: { jrHighSchools: [], srHighSchools: [] } }))}>Clear</button>
                                     </div>
-                                </div>
+                                    </div>
+                                </details>
                             ))}
                             {filteredCommunityEntries.length === 0 && Object.keys(communitySchools).length > 0 && (
                                 <div className="rounded-xl border border-slate-200 p-4 bg-white dark:bg-slate-900 dark:border-slate-700 text-sm text-slate-500">
