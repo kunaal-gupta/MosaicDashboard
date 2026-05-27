@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
-import { AGENT_DATA, COMMUNITIES, TERMS_TEXT } from '../constants';
+import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCommunityIdByName } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
@@ -2808,7 +2808,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     const [communitySchools, setCommunitySchools] = useState<Record<string, { jrHighSchools: string[]; srHighSchools: string[] }>>({});
     const [schoolsSearch, setSchoolsSearch] = useState('');
     const [savingCommunity, setSavingCommunity] = useState<string | null>(null);
-    const [newCommunityName, setNewCommunityName] = useState('');
 
     // Modal States
     const [isUserModalOpen, setIsUserModalOpen] = useState(false);
@@ -3164,6 +3163,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             ),
         [communitySchools, schoolsSearch]
     );
+    const clusteredCommunityEntries = useMemo(() => {
+        const grouped = new Map<string, Array<[string, { jrHighSchools: string[]; srHighSchools: string[] }]>>();
+        for (const [community, schoolSet] of filteredCommunityEntries) {
+            const communityId = resolveCommunityIdByName(community) ?? '';
+            const clusterName = getCommunityClusterName(communityId);
+            if (!grouped.has(clusterName)) grouped.set(clusterName, []);
+            grouped.get(clusterName)!.push([community, schoolSet]);
+        }
+        return Array.from(grouped.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    }, [filteredCommunityEntries]);
 
     const loadCommunitySchools = async () => {
         try {
@@ -3831,25 +3840,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                         placeholder="Search community…"
                                         className="flex-1 px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                                     />
-                                    <div className="flex gap-2">
-                                        <input
-                                            value={newCommunityName}
-                                            onChange={(e) => setNewCommunityName(e.target.value)}
-                                            placeholder="Add custom community"
-                                            className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                                        />
-                                        <button
-                                            className="px-4 py-2 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-sm font-semibold shadow-sm"
-                                            onClick={() => {
-                                                const name = newCommunityName.trim();
-                                                if (!name) return;
-                                                setCommunitySchools((prev) => ({ ...prev, [name]: prev[name] ?? { jrHighSchools: [], srHighSchools: [] } }));
-                                                setNewCommunityName('');
-                                            }}
-                                        >
-                                            Add
-                                        </button>
-                                    </div>
                                 </div>
                             </div>
                             {Object.keys(communitySchools).length === 0 && (
@@ -3857,7 +3847,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                     No communities found yet. Add properties first, or verify community constants are loaded.
                                 </div>
                             )}
-                            {filteredCommunityEntries.map(([community, schoolSet]) => (
+                            {clusteredCommunityEntries.map(([clusterName, entries]) => (
+                                <div key={clusterName} className="space-y-2">
+                                    <div className="px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-cyan-800 dark:text-cyan-200">{clusterName}</div>
+                                    {entries.map(([community, schoolSet]) => (
                                 <details key={community} className="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm" open={schoolsSearch.trim().length > 0}>
                                     <summary className="list-none cursor-pointer select-none px-4 py-3 flex items-center justify-between gap-3">
                                         <div className="flex items-center gap-2">
@@ -3875,7 +3868,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                                     <div key={`jr-${community}-${idx}`} className="flex gap-2">
                                                         <input
                                                             value={school}
-                                                            onChange={(e) => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], jrHighSchools: (prev[community]?.jrHighSchools ?? []).map((name, i) => i === idx ? e.target.value : name) } }))}
+                                                            onChange={(e) => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], jrHighSchools: ((prev[community]?.jrHighSchools?.length ?? 0) ? (prev[community]?.jrHighSchools ?? []) : ['']).map((name, i) => i === idx ? e.target.value : name) } }))}
                                                             placeholder={`Jr High School ${idx + 1}`}
                                                             className="w-full px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                                                         />
@@ -3894,7 +3887,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                                     <div key={`sr-${community}-${idx}`} className="flex gap-2">
                                                         <input
                                                             value={school}
-                                                            onChange={(e) => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], srHighSchools: (prev[community]?.srHighSchools ?? []).map((name, i) => i === idx ? e.target.value : name) } }))}
+                                                            onChange={(e) => setCommunitySchools(prev => ({ ...prev, [community]: { ...prev[community], srHighSchools: ((prev[community]?.srHighSchools?.length ?? 0) ? (prev[community]?.srHighSchools ?? []) : ['']).map((name, i) => i === idx ? e.target.value : name) } }))}
                                                             placeholder={`Sr High School ${idx + 1}`}
                                                             className="w-full px-3 py-2 border rounded-lg border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
                                                         />
@@ -3913,6 +3906,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                     </div>
                                     </div>
                                 </details>
+                                    ))}
+                                </div>
                             ))}
                             {filteredCommunityEntries.length === 0 && Object.keys(communitySchools).length > 0 && (
                                 <div className="rounded-xl border border-slate-200 p-4 bg-white dark:bg-slate-900 dark:border-slate-700 text-sm text-slate-500">
