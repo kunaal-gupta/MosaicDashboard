@@ -9,6 +9,7 @@ export type PropertyPayload = {
   propertyClass?: string;
   buildingType?: string;
   propertyStyle?: string;
+  model?: string;
   blockLot?: string;
   legalPlan?: string;
   occupancy?: string;
