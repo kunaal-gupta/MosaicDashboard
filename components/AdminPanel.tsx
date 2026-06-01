@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
-import { User, Partner, BrandConfig, AgentProfile, CommunitySchoolConfig } from '../types';
+import { User, Partner, BrandConfig, AgentProfile, CommunitySchoolConfig, InventoryItem, SalesItem, ModelPropertyDefault, ModelSyncIssue } from '../types';
 import { AGENT_DATA, TERMS_TEXT, COMMUNITIES } from '../constants';
 
 // --- Constants ---
@@ -80,11 +80,17 @@ interface AdminPanelProps {
     setUsers: (users: User[]) => void;
     communitySchools: CommunitySchoolConfig[];
     setCommunitySchools: (schools: CommunitySchoolConfig[]) => void;
+    modelDefaults: ModelPropertyDefault[];
+    setModelDefaults: (defaults: ModelPropertyDefault[]) => void;
+    inventoryData: Record<string, InventoryItem[]>;
+    setInventoryData: (data: Record<string, InventoryItem[]>) => void;
+    salesData: Record<string, SalesItem[]>;
+    setSalesData: (data: Record<string, SalesItem[]>) => void;
     onUpdateUser: (user: User) => void;
     onExit: () => void;
 }
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'PARTNERS' | 'MY_SETTINGS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'MODEL_DEFAULTS' | 'ACCESS' | 'PARTNERS' | 'MY_SETTINGS';
 
 // --- Shared Components ---
 
@@ -668,6 +674,224 @@ const ContentView = ({ localConfig, handleUpdateLocal, communitySchools, setComm
     </div>
 );
 
+const normalizeSyncValue = (value: string | number | undefined | null) => String(value ?? '').trim().toLowerCase();
+
+const buildModelSyncPreview = (
+    inventoryData: Record<string, InventoryItem[]>,
+    salesData: Record<string, SalesItem[]>,
+    modelDefaults: ModelPropertyDefault[]
+): ModelSyncIssue[] => {
+    const defaultsByModel = new Map(modelDefaults.map(item => [normalizeSyncValue(item.modelType), item]));
+    const issues: ModelSyncIssue[] = [];
+
+    Object.entries(inventoryData).forEach(([communityId, properties]) => {
+        properties.forEach(property => {
+            const defaultValues = defaultsByModel.get(normalizeSyncValue(property.model || 'null'));
+            if (!defaultValues) {
+                issues.push({ source: 'Inventory', communityId, propertyId: property.id, address: property.address, modelType: property.model || 'null', missingDefault: true, differences: [] });
+                return;
+            }
+            const differences = [
+                { field: 'Beds', current: property.bed, expected: defaultValues.beds },
+                { field: 'Bath', current: String(property.bath), expected: defaultValues.bath },
+                { field: 'Size', current: property.sqft, expected: defaultValues.size },
+                { field: 'Garage', current: property.garageType || '', expected: defaultValues.garage },
+                { field: 'PropType', current: property.type || '', expected: defaultValues.propType },
+                { field: 'Den Level', current: property.denLevel || '', expected: defaultValues.denLevel },
+                { field: 'Side Entry', current: property.sideEntry || '', expected: defaultValues.sideEntry },
+                { field: 'Landscaped', current: property.landscaped || '', expected: defaultValues.landscaped },
+                { field: 'Basement', current: property.basement || '', expected: defaultValues.basement },
+            ].filter(diff => normalizeSyncValue(diff.current) !== normalizeSyncValue(diff.expected));
+
+            if (differences.length) {
+                issues.push({ source: 'Inventory', communityId, propertyId: property.id, address: property.address, modelType: property.model || 'null', differences });
+            }
+        });
+    });
+
+    Object.entries(salesData).forEach(([communityId, properties]) => {
+        properties.forEach(property => {
+            const modelType = property.model || '';
+            const defaultValues = defaultsByModel.get(normalizeSyncValue(modelType));
+            if (!defaultValues) {
+                issues.push({ source: 'Analytics', communityId, propertyId: property.id, address: property.address, modelType: modelType || 'Missing model', missingDefault: true, differences: [] });
+                return;
+            }
+            const differences = [
+                { field: 'Beds', current: property.beds, expected: defaultValues.beds },
+                { field: 'Bath', current: property.baths, expected: defaultValues.bath },
+                { field: 'Size', current: property.sqft, expected: defaultValues.size },
+                { field: 'Garage', current: property.garageType || '', expected: defaultValues.garage },
+                { field: 'PropType', current: property.propertyType || property.buildingType || '', expected: defaultValues.propType },
+                { field: 'Den Level', current: property.denLevel || '', expected: defaultValues.denLevel },
+                { field: 'Side Entry', current: property.separateEntrance || '', expected: defaultValues.sideEntry },
+                { field: 'Landscaped', current: property.landscaped || '', expected: defaultValues.landscaped },
+                { field: 'Basement', current: property.basement || '', expected: defaultValues.basement },
+            ].filter(diff => normalizeSyncValue(diff.current) !== normalizeSyncValue(diff.expected));
+
+            if (differences.length) {
+                issues.push({ source: 'Analytics', communityId, propertyId: property.id, address: property.address, modelType, differences });
+            }
+        });
+    });
+
+    return issues;
+};
+
+const ModelDefaultsView = ({ modelDefaults, setModelDefaults, inventoryData, setInventoryData, salesData, setSalesData, onSynced }: {
+    modelDefaults: ModelPropertyDefault[];
+    setModelDefaults: (defaults: ModelPropertyDefault[]) => void;
+    inventoryData: Record<string, InventoryItem[]>;
+    setInventoryData: (data: Record<string, InventoryItem[]>) => void;
+    salesData: Record<string, SalesItem[]>;
+    setSalesData: (data: Record<string, SalesItem[]>) => void;
+    onSynced: () => void;
+}) => {
+    const [previewIssues, setPreviewIssues] = useState<ModelSyncIssue[]>([]);
+    const [hasPreview, setHasPreview] = useState(false);
+
+    const updateDefault = (id: string, changes: Partial<ModelPropertyDefault>) => {
+        setModelDefaults(modelDefaults.map(item => item.id === id ? { ...item, ...changes } : item));
+        setHasPreview(false);
+    };
+
+    const addModelDefault = () => {
+        const id = `model-${Date.now()}`;
+        setModelDefaults([...modelDefaults, { id, modelType: 'New Model', beds: 0, bath: '', size: 0, garage: '', propType: '', denLevel: '', sideEntry: '', landscaped: '', basement: '' }]);
+        setHasPreview(false);
+    };
+
+    const removeModelDefault = (id: string) => {
+        setModelDefaults(modelDefaults.filter(item => item.id !== id));
+        setHasPreview(false);
+    };
+
+    const handlePreview = () => {
+        setPreviewIssues(buildModelSyncPreview(inventoryData, salesData, modelDefaults));
+        setHasPreview(true);
+    };
+
+    const handleApply = () => {
+        const defaultsByModel = new Map(modelDefaults.map(item => [normalizeSyncValue(item.modelType), item]));
+        const updatedInventory = Object.fromEntries(Object.entries(inventoryData).map(([communityId, properties]) => [
+            communityId,
+            properties.map(property => {
+                const defaultValues = defaultsByModel.get(normalizeSyncValue(property.model || 'null'));
+                if (!defaultValues) return property;
+                return {
+                    ...property,
+                    bed: defaultValues.beds,
+                    bath: Number(defaultValues.bath) || property.bath,
+                    sqft: defaultValues.size || property.sqft,
+                    garageType: defaultValues.garage,
+                    type: defaultValues.propType,
+                    denLevel: defaultValues.denLevel,
+                    sideEntry: defaultValues.sideEntry,
+                    landscaped: defaultValues.landscaped,
+                    basement: defaultValues.basement
+                };
+            })
+        ]));
+        const updatedSales = Object.fromEntries(Object.entries(salesData).map(([communityId, properties]) => [
+            communityId,
+            properties.map(property => {
+                const defaultValues = defaultsByModel.get(normalizeSyncValue(property.model));
+                if (!defaultValues) return property;
+                return {
+                    ...property,
+                    beds: defaultValues.beds,
+                    baths: defaultValues.bath,
+                    sqft: defaultValues.size || property.sqft,
+                    garageType: defaultValues.garage,
+                    propertyType: defaultValues.propType,
+                    buildingType: defaultValues.propType || property.buildingType,
+                    denLevel: defaultValues.denLevel,
+                    separateEntrance: defaultValues.sideEntry,
+                    landscaped: defaultValues.landscaped,
+                    basement: defaultValues.basement
+                };
+            })
+        ]));
+        setInventoryData(updatedInventory as Record<string, InventoryItem[]>);
+        setSalesData(updatedSales as Record<string, SalesItem[]>);
+        setPreviewIssues(buildModelSyncPreview(updatedInventory as Record<string, InventoryItem[]>, updatedSales as Record<string, SalesItem[]>, modelDefaults));
+        setHasPreview(true);
+        onSynced();
+    };
+
+    return (
+        <div className="max-w-7xl mx-auto h-full overflow-y-auto custom-scrollbar pb-32 space-y-8">
+            <div className="flex items-center justify-between gap-4">
+                <div>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Model Property Defaults</h3>
+                    <p className="text-sm text-slate-500">This local database table stores default values for model type, beds, bath, size, garage, property type, den level, side entry, landscaping, and basement.</p>
+                </div>
+                <div className="flex gap-3">
+                    <button onClick={addModelDefault} className="px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-700 dark:text-slate-200 hover:border-emerald-500">+ Add Model</button>
+                    <button onClick={handlePreview} className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-bold">Preview Sync</button>
+                    <button onClick={handleApply} disabled={!hasPreview} className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed">Approve & Sync</button>
+                </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm min-w-[1200px]">
+                        <thead className="bg-slate-50 dark:bg-slate-950 text-[10px] uppercase tracking-widest text-slate-500">
+                            <tr>{['ModelType', 'Beds', 'Bath', 'Size', 'Garage', 'PropType', 'Den Level', 'Side Entry', 'Landscaped', 'Basement', ''].map(header => <th key={header} className="p-3 text-left font-bold">{header}</th>)}</tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {modelDefaults.map(item => (
+                                <tr key={item.id}>
+                                    <td className="p-2"><input value={item.modelType} onChange={e => updateDefault(item.id, { modelType: e.target.value })} className="w-32 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></td>
+                                    <td className="p-2"><input type="number" value={item.beds} onChange={e => updateDefault(item.id, { beds: Number(e.target.value) })} className="w-20 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></td>
+                                    <td className="p-2"><input value={item.bath} onChange={e => updateDefault(item.id, { bath: e.target.value })} className="w-20 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></td>
+                                    <td className="p-2"><input type="number" value={item.size} onChange={e => updateDefault(item.id, { size: Number(e.target.value) })} className="w-24 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></td>
+                                    <td className="p-2"><input value={item.garage} onChange={e => updateDefault(item.id, { garage: e.target.value })} className="w-40 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></td>
+                                    <td className="p-2"><input value={item.propType} onChange={e => updateDefault(item.id, { propType: e.target.value })} className="w-44 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></td>
+                                    <td className="p-2"><input value={item.denLevel} onChange={e => updateDefault(item.id, { denLevel: e.target.value })} className="w-28 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></td>
+                                    <td className="p-2"><input value={item.sideEntry} onChange={e => updateDefault(item.id, { sideEntry: e.target.value })} className="w-28 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></td>
+                                    <td className="p-2"><input value={item.landscaped} onChange={e => updateDefault(item.id, { landscaped: e.target.value })} className="w-28 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></td>
+                                    <td className="p-2"><input value={item.basement} onChange={e => updateDefault(item.id, { basement: e.target.value })} className="w-36 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></td>
+                                    <td className="p-2"><button onClick={() => removeModelDefault(item.id)} className="text-xs font-bold text-red-500 hover:underline">Remove</button></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <div>
+                        <h4 className="font-bold text-slate-900 dark:text-white">Sync Preview</h4>
+                        <p className="text-xs text-slate-500">Properties missing one or more values, or with values that differ from their model defaults.</p>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">{hasPreview ? previewIssues.length : 0} flagged</span>
+                </div>
+                <div className="overflow-x-auto max-h-[420px]">
+                    <table className="w-full text-sm min-w-[900px]">
+                        <thead className="bg-slate-50 dark:bg-slate-950 text-[10px] uppercase tracking-widest text-slate-500 sticky top-0"><tr><th className="p-3 text-left">Source</th><th className="p-3 text-left">Community</th><th className="p-3 text-left">Property</th><th className="p-3 text-left">Model</th><th className="p-3 text-left">Changes</th></tr></thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {!hasPreview && <tr><td colSpan={5} className="p-8 text-center text-slate-500">Click Preview Sync to review changes before approving.</td></tr>}
+                            {hasPreview && previewIssues.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-emerald-600 font-bold">All inventory and analytics properties match model defaults.</td></tr>}
+                            {previewIssues.map(issue => (
+                                <tr key={`${issue.source}-${issue.communityId}-${issue.propertyId}`}>
+                                    <td className="p-3 font-bold text-slate-700 dark:text-slate-200">{issue.source}</td>
+                                    <td className="p-3 text-slate-500">{issue.communityId}</td>
+                                    <td className="p-3"><div className="font-medium text-slate-900 dark:text-white">{issue.address}</div><div className="text-xs text-slate-500">{issue.propertyId}</div></td>
+                                    <td className="p-3 text-slate-700 dark:text-slate-200">{issue.modelType}</td>
+                                    <td className="p-3 text-xs text-slate-500">{issue.missingDefault ? 'Missing model default row' : issue.differences.map(diff => `${diff.field}: ${diff.current || 'Blank'} → ${diff.expected || 'Blank'}`).join('; ')}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+
 const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: User, users: User[], setUsers: (u: User[]) => void, onUpdateUser: (u: User) => void }) => {
     // Kept for SuperAdmin personal settings
     const [formData, setFormData] = useState<User>(user);
@@ -688,7 +912,7 @@ const PersonalSettingsView = ({ user, users, setUsers, onUpdateUser }: { user: U
 
 // --- Main Component ---
 
-export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, communitySchools, setCommunitySchools, onUpdateUser, onExit }) => {
+export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users, setUsers, communitySchools, setCommunitySchools, modelDefaults, setModelDefaults, inventoryData, setInventoryData, salesData, setSalesData, onUpdateUser, onExit }) => {
     const { config, updateConfig } = useConfig();
     
     // Access Control
@@ -880,6 +1104,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                                 <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
                                 <SidebarItem tab="PROFILE" label="Agent Profile (Site)" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
                                 <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
+                                <SidebarItem tab="MODEL_DEFAULTS" label="Model Defaults" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M3 14h18M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z" /></svg>} />
                                 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
                                 <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
@@ -958,6 +1183,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                     {/* Public Views (Only for SuperAdmin in this setup) */}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} communitySchools={communitySchools} setCommunitySchools={setCommunitySchools} />}
+                    {isSuperAdmin && activeTab === 'MODEL_DEFAULTS' && <ModelDefaultsView modelDefaults={modelDefaults} setModelDefaults={setModelDefaults} inventoryData={inventoryData} setInventoryData={setInventoryData} salesData={salesData} setSalesData={setSalesData} onSynced={() => { setShowToast(true); setTimeout(() => setShowToast(false), 3000); }} />}
                     
                     {/* Profile View - Visible to SuperAdmin AND Client */}
                     {(isSuperAdmin || isClient) && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}

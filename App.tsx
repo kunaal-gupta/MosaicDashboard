@@ -14,8 +14,8 @@ import { LandingPage } from './components/LandingPage';
 import { SalesMap } from './components/SalesMap';
 import { SalesDetail } from './components/SalesDetail';
 import { SalesSearchFilterView } from './components/SalesSearchFilterView';
-import { ViewMode, Community, User, PropertyNote, CommunitySchoolConfig } from './types';
-import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA, SALES_DATA } from './constants';
+import { ViewMode, Community, User, PropertyNote, CommunitySchoolConfig, InventoryItem, SalesItem, ModelPropertyDefault } from './types';
+import { COMMUNITIES, AGENT_DATA, INVENTORY_DATA, SALES_DATA, MODEL_PROPERTY_DEFAULTS } from './constants';
 
 const INITIAL_USERS: User[] = [
     { id: '1', username: 'admin', password: 'password', role: 'SuperAdmin', name: 'George Fahmy', email: 'g.fahmy@mozaic.ca', status: 'Active', lastActive: 'Now', phone: '587-555-0101', company: 'Mozaic Realty', professionalRole: 'Broker', brokerageName: 'Mozaic Realty Group', title: 'Broker, Team Lead', location: 'Edmonton, AB' },
@@ -38,6 +38,18 @@ const Dashboard: React.FC = () => {
       const savedSchools = localStorage.getItem('mozaic_community_schools');
       return savedSchools ? JSON.parse(savedSchools) : [];
   });
+  const [modelDefaults, setModelDefaults] = useState<ModelPropertyDefault[]>(() => {
+      const savedDefaults = localStorage.getItem('mozaic_model_property_defaults');
+      return savedDefaults ? JSON.parse(savedDefaults) : MODEL_PROPERTY_DEFAULTS;
+  });
+  const [inventoryData, setInventoryData] = useState<Record<string, InventoryItem[]>>(() => {
+      const savedInventory = localStorage.getItem('mozaic_inventory_data');
+      return savedInventory ? JSON.parse(savedInventory) : INVENTORY_DATA;
+  });
+  const [salesData, setSalesData] = useState<Record<string, SalesItem[]>>(() => {
+      const savedSales = localStorage.getItem('mozaic_sales_data');
+      return savedSales ? JSON.parse(savedSales) : SALES_DATA;
+  });
   const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'SALES'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
@@ -52,6 +64,9 @@ const Dashboard: React.FC = () => {
   useEffect(() => { localStorage.setItem('mozaic_users', JSON.stringify(users)); }, [users]);
   useEffect(() => { localStorage.setItem('mozaic_property_notes', JSON.stringify(propertyNotes)); }, [propertyNotes]);
   useEffect(() => { localStorage.setItem('mozaic_community_schools', JSON.stringify(communitySchools)); }, [communitySchools]);
+  useEffect(() => { localStorage.setItem('mozaic_model_property_defaults', JSON.stringify(modelDefaults)); }, [modelDefaults]);
+  useEffect(() => { localStorage.setItem('mozaic_inventory_data', JSON.stringify(inventoryData)); }, [inventoryData]);
+  useEffect(() => { localStorage.setItem('mozaic_sales_data', JSON.stringify(salesData)); }, [salesData]);
   useEffect(() => {
     const storedUserJSON = localStorage.getItem('mozaic_user');
     if (storedUserJSON) {
@@ -152,7 +167,7 @@ const Dashboard: React.FC = () => {
   }, [dashboardType]);
 
   if (!currentUser) return <div className={isDarkMode ? 'dark' : ''}><AdminLogin isOpen={true} users={users} onClose={() => {}} onLogin={u => { setCurrentUser(u); setCurrentView('LANDING'); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} /></div>;
-  if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} communitySchools={communitySchools} setCommunitySchools={setCommunitySchools} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} />;
+  if (isAdminPanelOpen) return <AdminPanel user={currentUser} users={users} setUsers={setUsers} communitySchools={communitySchools} setCommunitySchools={setCommunitySchools} modelDefaults={modelDefaults} setModelDefaults={setModelDefaults} inventoryData={inventoryData} setInventoryData={setInventoryData} salesData={salesData} setSalesData={setSalesData} onUpdateUser={u => { setCurrentUser(u); localStorage.setItem('mozaic_user', JSON.stringify(u)); }} onExit={() => setIsAdminPanelOpen(false)} />;
   if (currentView === 'LANDING') return <div className={isDarkMode ? 'dark' : ''}><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} /><LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} /></div>;
 
   return (
@@ -166,9 +181,9 @@ const Dashboard: React.FC = () => {
         />
         <main className="flex-grow w-full relative">
           {viewMode === ViewMode.SEARCH && !selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} />
+            dashboardType === 'INVENTORY' ? <SearchFilterView isDarkMode={isDarkMode} onSelectCommunity={handleSelectCommunity} inventoryData={inventoryData} /> : <SalesSearchFilterView onSelectCommunity={handleSelectCommunity} salesData={salesData} />
           ) : selectedCommunity ? (
-            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={INVENTORY_DATA[selectedCommunity.id] || []} communitySchools={communitySchools} initialExpandedPropertyId={selectedPropertyId} currentUser={currentUser} users={users} propertyNotes={propertyNotes} onSavePropertyNote={handleSavePropertyNote} onDeletePropertyNote={handleDeletePropertyNote} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={SALES_DATA[selectedCommunity.id] || []} currentUser={currentUser} users={users} propertyNotes={propertyNotes} onSavePropertyNote={handleSavePropertyNote} onDeletePropertyNote={handleDeletePropertyNote} />
+            dashboardType === 'INVENTORY' ? <InventoryDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} inventoryData={inventoryData[selectedCommunity.id] || []} communitySchools={communitySchools} initialExpandedPropertyId={selectedPropertyId} currentUser={currentUser} users={users} propertyNotes={propertyNotes} onSavePropertyNote={handleSavePropertyNote} onDeletePropertyNote={handleDeletePropertyNote} /> : <SalesDetail community={selectedCommunity} onBack={() => setSelectedCommunity(null)} salesData={salesData[selectedCommunity.id] || []} currentUser={currentUser} users={users} propertyNotes={propertyNotes} onSavePropertyNote={handleSavePropertyNote} onDeletePropertyNote={handleDeletePropertyNote} />
           ) : (
             <>
               {/* Specialized Hero Content Updated to match photo */}

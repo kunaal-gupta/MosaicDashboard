@@ -1,5 +1,5 @@
 
-import { AgentProfile, Community, InventoryItem, Landmark, SalesItem } from './types';
+import { AgentProfile, Community, InventoryItem, Landmark, ModelPropertyDefault, SalesItem } from './types';
 
 export const AGENT_DATA: AgentProfile = {
   name: "George Fahmy",
@@ -38,15 +38,15 @@ const RAW_COMMUNITIES: Omit<Community, 'landmarks' | 'soldCount' | 'avgSoldPrice
 
 export const SALES_DATA: Record<string, SalesItem[]> = {
   cherot: [
-    { id: 's1', community: 'Cherot', address: '3617 5A Avenue', listPrice: '$649,900', soldPrice: '$620,000', dom: 267, beds: 4, baths: '3', sqft: 2087, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: 'Yes', denLevel: '' },
-    { id: 's2', community: 'Cherot', address: '460 29 Street', listPrice: '$499,900', soldPrice: '$490,000', dom: 49, beds: 3, baths: '2.1', sqft: 1642, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: 'Yes', denLevel: 'Main' },
+    { id: 's1', model: 'Landon', community: 'Cherot', address: '3617 5A Avenue', listPrice: '$649,900', soldPrice: '$620,000', dom: 267, beds: 4, baths: '3', sqft: 2087, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: 'Yes', denLevel: '' },
+    { id: 's2', model: 'Willow', community: 'Cherot', address: '460 29 Street', listPrice: '$499,900', soldPrice: '$490,000', dom: 49, beds: 3, baths: '2.1', sqft: 1642, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: 'Yes', denLevel: 'Main' },
   ],
   cambrian: [
-    { id: 's3', community: 'Cambrian', address: '112 29 Street', listPrice: '$769,000', soldPrice: '$745,000', dom: 54, beds: 4, baths: '4', sqft: 2241, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Fully Finished', separateEntrance: 'Yes', denLevel: '' },
-    { id: 's4', community: 'Cambrian', address: '131 61 Street', listPrice: '$449,900', soldPrice: '$445,000', dom: 36, beds: 3, baths: '2.1', sqft: 1431, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: '', denLevel: '' },
+    { id: 's3', model: 'Sydney', community: 'Cambrian', address: '112 29 Street', listPrice: '$769,000', soldPrice: '$745,000', dom: 54, beds: 4, baths: '4', sqft: 2241, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Fully Finished', separateEntrance: 'Yes', denLevel: '' },
+    { id: 's4', model: 'Hudson', community: 'Cambrian', address: '131 61 Street', listPrice: '$449,900', soldPrice: '$445,000', dom: 36, beds: 3, baths: '2.1', sqft: 1431, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Unfinished', separateEntrance: '', denLevel: '' },
   ],
   keswick: [
-     { id: 's5', community: 'Keswick', address: '5155 1A Avenue', listPrice: '$484,900', soldPrice: '$470,000', dom: 67, beds: 3, baths: '2.1', sqft: 1622, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Partly Finished', separateEntrance: 'No', denLevel: 'Main' },
+     { id: 's5', model: 'Maison', community: 'Keswick', address: '5155 1A Avenue', listPrice: '$484,900', soldPrice: '$470,000', dom: 67, beds: 3, baths: '2.1', sqft: 1622, buildingType: 'Detached Single Family', style: '2 Storey', basement: 'Partly Finished', separateEntrance: 'No', denLevel: 'Main' },
   ]
 };
 
@@ -128,6 +128,54 @@ export const INVENTORY_DATA: Record<string, InventoryItem[]> = {
     { id: 'he10', status: 'Available', blockLot: '4-35', address: '1033 Hearthstone Blvd', builder: 'Excel Homes', model: 'Ripley End', interior: 'Standard', type: 'Single Family', sqft: 1458, bed: 3, bath: 2, sideEntry: 'Yes', landscaped: 'Front Yard', garageType: 'Rear Double Attached', price: '$419,990', possession: 'Feb 15, 2026' }
   ]
 };
+
+
+const REQUESTED_MODEL_TYPES = [
+  'Fen', 'Hudson', 'null', 'Birch', 'Luminoso', 'Sydney', 'Sicily', 'Cedar', 'Lozano', 'Cooper', 'Dallas', 'Maison', 'Lusso', 'Easton', 'Willow', 'Landon', 'Grayson', 'Talo'
+];
+
+const inventoryDefaultsByModel = Object.values(INVENTORY_DATA)
+  .flat()
+  .reduce<Record<string, ModelPropertyDefault>>((acc, item) => {
+    const modelType = item.model?.trim() || 'null';
+    if (!acc[modelType]) {
+      acc[modelType] = {
+        id: modelType.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        modelType,
+        beds: item.bed,
+        bath: String(item.bath),
+        size: item.sqft,
+        garage: item.garageType || '',
+        propType: item.type || '',
+        denLevel: item.denLevel || '',
+        sideEntry: item.sideEntry || '',
+        landscaped: item.landscaped || '',
+        basement: item.basement || 'Unfinished'
+      };
+    }
+    return acc;
+  }, {});
+
+REQUESTED_MODEL_TYPES.forEach(modelType => {
+  if (!inventoryDefaultsByModel[modelType]) {
+    inventoryDefaultsByModel[modelType] = {
+      id: modelType.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'null',
+      modelType,
+      beds: 0,
+      bath: '',
+      size: 0,
+      garage: '',
+      propType: '',
+      denLevel: '',
+      sideEntry: '',
+      landscaped: '',
+      basement: ''
+    };
+  }
+});
+
+export const MODEL_PROPERTY_DEFAULTS: ModelPropertyDefault[] = Object.values(inventoryDefaultsByModel)
+  .sort((a, b) => a.modelType.localeCompare(b.modelType));
 
 export const COMMUNITIES: Community[] = RAW_COMMUNITIES.map(c => {
   const inventory = INVENTORY_DATA[c.id] || [];

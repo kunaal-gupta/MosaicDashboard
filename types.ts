@@ -36,6 +36,8 @@ export interface InventoryItem {
   sideEntry: string;
   landscaped: string;
   garageType: string;
+  denLevel?: string;
+  basement?: string;
   price: string;
   possession: string;
 }
@@ -56,10 +58,14 @@ export interface SalesItem {
   listPrice: string;
   soldPrice: string;
   dom: number; // Days On Market
+  model?: string;
   beds: number;
   baths: string; // 2.1 etc
   sqft: number;
   buildingType: string;
+  garageType?: string;
+  propertyType?: string;
+  landscaped?: string;
   style: string;
   basement: string;
   separateEntrance: string;
@@ -144,4 +150,33 @@ export interface CommunitySchoolConfig {
   communityId: string;
   jrHighSchools: string[];
   srHighSchools: string[];
+}
+
+
+export interface ModelPropertyDefault {
+  id: string;
+  modelType: string;
+  beds: number;
+  bath: string;
+  size: number;
+  garage: string;
+  propType: string;
+  denLevel: string;
+  sideEntry: string;
+  landscaped: string;
+  basement: string;
+}
+
+export interface ModelSyncIssue {
+  source: 'Inventory' | 'Analytics';
+  communityId: string;
+  propertyId: string;
+  address: string;
+  modelType: string;
+  missingDefault?: boolean;
+  differences: {
+    field: string;
+    current: string | number;
+    expected: string | number;
+  }[];
 }
