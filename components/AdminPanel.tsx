@@ -6,7 +6,7 @@ import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCo
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { AccessRequestRecord, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchTable, insertRow, previewBuildbaseInventorySync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { AccessRequestRecord, ModelDefaultsSyncRow, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, uploadModelDefaultFloorPlan, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
@@ -86,7 +86,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -98,6 +98,7 @@ type DataField = {
     readOnlyOnEdit?: boolean;
     placeholder?: string;
     defaultValue?: string | number;
+    accept?: string;
 };
 
 type DataTable = {
@@ -151,6 +152,7 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
     { key: 'propertyClass', label: 'Property Class' },
     { key: 'buildingType', label: 'Building Type' },
     { key: 'propertyStyle', label: 'Property Style' },
+    { key: 'model', label: 'Model' },
     { key: 'blockLot', label: 'Block/Lot' },
     { key: 'legalPlan', label: 'Legal Plan' },
     { key: 'occupancy', label: 'Occupancy' },
@@ -176,6 +178,92 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
     { key: 'floorPlanUrl', label: 'Floor Plan URL' },
     { key: 'addedDate', label: 'Added Date', type: 'date', readOnly: true },
     { key: 'isOurInventory', label: 'Is Our Inventory', type: 'select', options: ['true', 'false'] }
+];
+
+
+const MODEL_TYPE_OPTIONS = [
+    'Fen',
+    'Hudson',
+    'Birch',
+    'Luminoso',
+    'Sydney',
+    'Sicily',
+    'Cedar',
+    'Lozano',
+    'Cooper',
+    'Dallas',
+    'Maison',
+    'Lusso',
+    'Easton',
+    'Willow',
+    'Landon',
+    'Grayson',
+    'Talo'
+];
+
+const GARAGE_TYPE_OPTIONS = [
+    'No Garage',
+    'Double Garage Attached',
+    'Double Garage Detached',
+    'Single Garage Attached',
+    'Single Garage Detached',
+    'Triple Garage Attached',
+    'Triple Garage Detached'
+];
+
+const DEN_LEVEL_OPTIONS = [
+    'Upper Level(s)',
+    'ab',
+    'Main',
+    'null',
+    'Above Grade',
+    'Basement',
+    'Lower Level(s)'
+];
+
+const PROPERTY_CLASS_OPTIONS = ['Condo', 'Single Family'];
+
+const BUILDING_TYPE_OPTIONS = [
+    'Townhouse',
+    'Detached Single Family',
+    'Residential Attached',
+    'Half Duplex'
+];
+
+const PROPERTY_STYLE_OPTIONS = [
+    '2 Storey Split',
+    'Bi-Level',
+    '3 Storey',
+    '3 Level Split',
+    '2 and Half Storey',
+    '5 Level Split',
+    '2 Storey',
+    'Bungalow',
+    '4 Level Split'
+];
+
+const BASEMENT_OPTIONS = ['Full', 'None', 'Part'];
+
+const BOOLEAN_OPTIONS = ['true', 'false'];
+
+const nullableSelectValue = (value: any) =>
+    value === 'null' || value === '' || value === undefined ? null : value;
+
+const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
+    { key: 'id', label: 'ID', readOnly: true },
+    { key: 'modelType', label: 'Model Type', type: 'select', options: MODEL_TYPE_OPTIONS, required: true, placeholder: 'Fen' },
+    { key: 'beds', label: 'Beds', type: 'number' },
+    { key: 'baths', label: 'Bath', type: 'number' },
+    { key: 'size', label: 'Size', type: 'number' },
+    { key: 'garageType', label: 'Garage', type: 'select', options: GARAGE_TYPE_OPTIONS },
+    { key: 'propertyClass', label: 'Property Class', type: 'select', options: PROPERTY_CLASS_OPTIONS },
+    { key: 'buildingType', label: 'Building Type', type: 'select', options: BUILDING_TYPE_OPTIONS },
+    { key: 'propertyStyle', label: 'Property Style', type: 'select', options: PROPERTY_STYLE_OPTIONS },
+    { key: 'denLevel', label: 'Den Level', type: 'select', options: DEN_LEVEL_OPTIONS },
+    { key: 'sideEntry', label: 'Side Entry', type: 'select', options: BOOLEAN_OPTIONS },
+    { key: 'landscaped', label: 'Landscaped', type: 'select', options: BOOLEAN_OPTIONS },
+    { key: 'basement', label: 'Basement', type: 'select', options: BASEMENT_OPTIONS },
+    { key: 'floorPlanPdf', label: 'Floor Plan & Photos PDF', type: 'file', accept: 'application/pdf,.pdf' }
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
@@ -869,19 +957,31 @@ const DataRowModal = ({
                             ) : field.type === 'file' ? (
                                 <div className="space-y-2">
                                     {typeof formData[field.key] === 'string' && formData[field.key] && (
-                                        <div className="flex items-center gap-3">
-                                            <img
-                                                src={formData[field.key]}
-                                                alt={`${field.label} preview`}
-                                                className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700"
-                                            />
-                                            <span className="text-[11px] text-slate-500 truncate">
-                                                {formData[field.key]}
-                                            </span>
+                                        <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                                            {field.accept?.includes('pdf') ? (
+                                                <a
+                                                    href={formData[field.key]}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-emerald-600 hover:underline"
+                                                >
+                                                    View current PDF
+                                                </a>
+                                            ) : (
+                                                <>
+                                                    <img
+                                                        src={formData[field.key]}
+                                                        alt={`${field.label} preview`}
+                                                        className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                                                    />
+                                                    <span className="truncate">{formData[field.key]}</span>
+                                                </>
+                                            )}
                                         </div>
                                     )}
                                     <input
                                         type="file"
+                                        accept={field.accept}
                                         onChange={(e) =>
                                             setFormData(prev => ({
                                                 ...prev,
@@ -944,7 +1044,8 @@ const DataManagerView = ({
     onUpdateRow,
     onDeleteRow,
     onBulkUpload,
-    showToast
+    showToast,
+    onModelDefaultsApplied
 }: {
     tables: DataTable[];
     onCreateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
@@ -952,6 +1053,7 @@ const DataManagerView = ({
     onDeleteRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onBulkUpload: (tableId: string, rows: Record<string, any>[]) => Promise<{ added: number; skipped: number }>;
     showToast: (msg: string, type: 'success' | 'error') => void;
+    onModelDefaultsApplied?: () => Promise<void>;
 }) => {
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
     const [isTablePending, startTableTransition] = React.useTransition();
@@ -973,6 +1075,8 @@ const DataManagerView = ({
     const [tableZoom, setTableZoom] = useState(1);
     const [selectedProperty, setSelectedProperty] = useState<Record<string, any> | null>(null);
     const [transactionModal, setTransactionModal] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
+    const [modelSyncPreview, setModelSyncPreview] = useState<ModelDefaultsSyncRow[] | null>(null);
+    const [isModelSyncing, setIsModelSyncing] = useState(false);
 
     const activeTable = useMemo(() => tables.find(table => table.id === activeTableId) ?? tables[0], [activeTableId, tables]);
 
@@ -1112,6 +1216,10 @@ const DataManagerView = ({
             if (!propertyIdPattern.test(normalizedId)) {
                 errors.id = 'Property ID must match P0000001 format';
             }
+        }
+
+        if (table.id === 'model-defaults' && !String(row.modelType ?? '').trim()) {
+            errors.modelType = 'Model Type is required';
         }
 
         if (table.id === 'transactions') {
@@ -1375,6 +1483,37 @@ const DataManagerView = ({
         URL.revokeObjectURL(url);
     };
 
+
+    const handlePreviewModelDefaultsSync = async () => {
+        setIsModelSyncing(true);
+        try {
+            const payload = await previewModelDefaultsSync();
+            setModelSyncPreview(payload.rows ?? []);
+            showToast(`Found ${payload.total ?? 0} properties to sync from model defaults`, 'success');
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to preview model defaults sync', 'error');
+        } finally {
+            setIsModelSyncing(false);
+        }
+    };
+
+    const handleApplyModelDefaultsSync = async () => {
+        if (!modelSyncPreview?.length) return;
+        const confirmed = window.confirm(`Apply model defaults to ${modelSyncPreview.length} properties? This updates the shared property records used by both analytics and inventory.`);
+        if (!confirmed) return;
+        setIsModelSyncing(true);
+        try {
+            const payload = await applyModelDefaultsSync();
+            showToast(`Updated ${payload.updated ?? 0} properties from model defaults`, 'success');
+            setModelSyncPreview(null);
+            await onModelDefaultsApplied?.();
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to apply model defaults sync', 'error');
+        } finally {
+            setIsModelSyncing(false);
+        }
+    };
+
     if (!activeTable) {
         return <div className="text-slate-400">No data tables available.</div>;
     }
@@ -1409,6 +1548,15 @@ const DataManagerView = ({
                             )}
                         </div>
                         <div className="flex flex-wrap gap-2">
+                            {activeTable.id === 'model-defaults' && (
+                                <button
+                                    onClick={handlePreviewModelDefaultsSync}
+                                    disabled={isModelSyncing}
+                                    className="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-cyan-600/20 transition-all disabled:opacity-60"
+                                >
+                                    {isModelSyncing ? 'Checking…' : 'Sync Properties'}
+                                </button>
+                            )}
                             <button onClick={() => setModalState({ mode: 'create', row: buildDefaultRow() })} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/20 transition-all">
                                 + Add Record
                             </button>
@@ -1653,6 +1801,62 @@ const DataManagerView = ({
                     isSaving={isSaving}
                     customValidation={(values) => validateRow(activeTable, values).errors}
                 />
+            )}
+
+            {modelSyncPreview && (
+                <div className="fixed inset-0 z-[10002] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="w-full max-w-6xl max-h-[85vh] bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
+                        <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
+                            <div>
+                                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Model Defaults Sync Preview</h3>
+                                <p className="text-sm text-slate-500">Properties below have missing or different model-controlled fields. Approving updates the shared property records used by both analytics and inventory views.</p>
+                            </div>
+                            <button onClick={() => setModelSyncPreview(null)} className="text-slate-400 hover:text-slate-600">✕</button>
+                        </div>
+                        <div className="p-6 overflow-auto custom-scrollbar">
+                            {modelSyncPreview.length === 0 ? (
+                                <div className="text-center py-12 text-slate-500">All properties already match their configured model defaults.</div>
+                            ) : (
+                                <table className="w-full text-left text-xs">
+                                    <thead className="text-[10px] uppercase tracking-widest text-slate-400 bg-slate-50 dark:bg-slate-900 sticky top-0">
+                                        <tr>
+                                            <th className="px-3 py-2">Property</th>
+                                            <th className="px-3 py-2">Community</th>
+                                            <th className="px-3 py-2">Model</th>
+                                            <th className="px-3 py-2">Inventory</th>
+                                            <th className="px-3 py-2">Changes</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                        {modelSyncPreview.map(row => (
+                                            <tr key={row.propertyId}>
+                                                <td className="px-3 py-3 font-semibold text-slate-800 dark:text-slate-100">{row.address}<br /><span className="text-[10px] text-slate-400">{row.propertyId}</span></td>
+                                                <td className="px-3 py-3 text-slate-500">{row.community}</td>
+                                                <td className="px-3 py-3 font-semibold text-slate-700 dark:text-slate-200">{row.model}</td>
+                                                <td className="px-3 py-3 text-slate-500">{row.isOurInventory ? 'Yes' : 'No'}</td>
+                                                <td className="px-3 py-3">
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {row.differences.map(diff => (
+                                                            <span key={`${row.propertyId}-${diff.field}`} className="px-2 py-1 rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                                                                {diff.field}: {String(diff.currentValue ?? '—')} → {String(diff.defaultValue ?? '—')}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            )}
+                        </div>
+                        <div className="p-6 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-3">
+                            <button onClick={() => setModelSyncPreview(null)} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
+                            <button onClick={handleApplyModelDefaultsSync} disabled={isModelSyncing || modelSyncPreview.length === 0} className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-60">
+                                {isModelSyncing ? 'Applying…' : `Approve & Update ${modelSyncPreview.length}`}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
 
             {selectedProperty && transactionsTable && (
@@ -2803,6 +3007,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     // Initial Data
     const [partners, setPartners] = useState<Partner[]>([]);
     const [reportDownloadLogs, setReportDownloadLogs] = useState<Record<string, any>[]>([]);
+    const [modelDefaults, setModelDefaults] = useState<Record<string, any>[]>([]);
     const [favoritesByUsers, setFavoritesByUsers] = useState<FavoritesAdminUser[]>([]);
     const [accessRequests, setAccessRequests] = useState<AccessRequestRecord[]>([]);
     const [communitySchools, setCommunitySchools] = useState<Record<string, { jrHighSchools: string[]; srHighSchools: string[] }>>({});
@@ -3001,6 +3206,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             allowBulkUpload: false
         },
         {
+            id: 'model-defaults',
+            name: 'Model Defaults',
+            description: 'Default property attributes by model used to sync analytics and inventory property records.',
+            fields: MODEL_DEFAULT_TABLE_FIELDS,
+            rows: modelDefaults,
+            allowBulkUpload: false
+        },
+        {
             id: 'transactions',
             name: 'Transactions',
             description: 'Transaction history records tied to individual properties.',
@@ -3016,7 +3229,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             rows: reportDownloadLogs,
             allowBulkUpload: false
         }
-    ]), [partners, propertyAnalyticsRows, propertyInventoryRows, reportDownloadLogs, transactions, users]);
+    ]), [modelDefaults, partners, propertyAnalyticsRows, propertyInventoryRows, reportDownloadLogs, transactions, users]);
+
+
+    const modelDefaultsTables = useMemo<DataTable[]>(() => ([
+        {
+            id: 'model-defaults',
+            name: 'Model Defaults',
+            description: 'Enter default fields for each home model, then preview and sync mismatched properties.',
+            fields: MODEL_DEFAULT_TABLE_FIELDS,
+            rows: modelDefaults,
+            allowBulkUpload: false
+        }
+    ]), [modelDefaults]);
 
     const normalizeUserRole = (value: string | undefined): User['role'] => {
         if (value === 'SuperAdmin' || value === 'Builder/Client' || value === 'Agent') {
@@ -3104,6 +3329,60 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         }
     };
 
+
+
+    const mapModelDefaultRow = (row: Record<string, any>) => ({
+        id: row.model_default_id ?? row.id,
+        modelType: row.model_type ?? row.modelType ?? '',
+        beds: row.beds ?? '',
+        baths: row.baths ?? '',
+        size: row.size ?? '',
+        garageType: row.garage_type ?? row.garageType ?? '',
+        propertyClass: row.property_class ?? row.propertyClass ?? '',
+        buildingType: row.building_type ?? row.buildingType ?? '',
+        propertyStyle: row.property_style ?? row.propertyStyle ?? '',
+        denLevel: row.den_level ?? row.denLevel ?? '',
+        sideEntry: row.side_entry === null || row.side_entry === undefined ? (row.sideEntry ?? '') : String(row.side_entry),
+        landscaped: row.landscaped === null || row.landscaped === undefined ? '' : String(row.landscaped),
+        basement: row.basement ?? '',
+        floorPlanPdf: row.floor_plan_pdf_path || row.floorPlanPdf
+            ? `/api/admin-data/model-defaults/${row.model_default_id ?? row.id}/floor-plan/view#toolbar=0&navpanes=0`
+            : ''
+    });
+
+    const buildModelDefaultPayload = (row: Record<string, any>) => ({
+        model_type: row.modelType ?? '',
+        beds: normalizeNumber(row.beds),
+        baths: normalizeNumber(row.baths),
+        size: normalizeNumber(row.size),
+        garage_type: row.garageType || null,
+        property_class: row.propertyClass || null,
+        building_type: row.buildingType || null,
+        property_style: row.propertyStyle || null,
+        den_level: nullableSelectValue(row.denLevel),
+        side_entry: normalizeBoolean(row.sideEntry),
+        landscaped: normalizeBoolean(row.landscaped),
+        basement: row.basement || null
+    });
+
+
+    const uploadModelDefaultPdfIfSelected = async (modelDefaultId: string, row: Record<string, any>) => {
+        if (row.floorPlanPdf instanceof File) {
+            const updated = assertAdminResponse(await uploadModelDefaultFloorPlan(modelDefaultId, row.floorPlanPdf));
+            setModelDefaults(prev => prev.map(item => item.id === modelDefaultId ? mapModelDefaultRow(updated) : item));
+            return mapModelDefaultRow(updated);
+        }
+        return null;
+    };
+
+    const loadModelDefaults = async () => {
+        try {
+            const data = assertAdminResponse(await fetchTable('model_defaults'));
+            setModelDefaults(Array.isArray(data) ? data.map(mapModelDefaultRow) : []);
+        } catch (err: any) {
+            showToast(err?.message || 'Failed to load model defaults', 'error');
+        }
+    };
 
     const loadReportDownloadLogs = async () => {
         try {
@@ -3207,6 +3486,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         loadFavoritesByUsers();
         loadAccessRequests();
         loadCommunitySchools();
+        loadModelDefaults();
     }, [isSuperAdmin, allCommunityNames]);
 
     const handleApproveAccessRequest = async (id: string) => {
@@ -3257,6 +3537,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             propertyClass: row.propertyClass ?? '',
             buildingType: row.buildingType ?? '',
             propertyStyle: row.propertyStyle ?? '',
+            model: row.model ?? '',
             blockLot: row.blockLot ?? '',
             legalPlan: row.legalPlan ?? '',
             occupancy: row.occupancy ?? '',
@@ -3338,6 +3619,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             return;
         }
 
+        if (tableId === 'model-defaults') {
+            const created = assertAdminResponse(await insertRow('model_defaults', buildModelDefaultPayload(row)));
+            const normalized = mapModelDefaultRow(created);
+            setModelDefaults(prev => [normalized, ...prev]);
+            await uploadModelDefaultPdfIfSelected(normalized.id, row);
+            return;
+        }
+
         if (tableId === 'transactions') {
             if (!row.propertyId) {
                 throw new Error('Property ID is required for transactions.');
@@ -3403,6 +3692,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             return;
         }
 
+        if (tableId === 'model-defaults') {
+            const updated = assertAdminResponse(await updateAdminRow('model_defaults', row.id, buildModelDefaultPayload(row)));
+            const normalized = mapModelDefaultRow(updated);
+            setModelDefaults(prev => prev.map(item => item.id === normalized.id ? normalized : item));
+            await uploadModelDefaultPdfIfSelected(normalized.id, row);
+            return;
+        }
+
         if (tableId === 'transactions') {
             if (!row.propertyId) {
                 throw new Error('Property ID is required for transactions.');
@@ -3443,6 +3740,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 throw new Error(payload?.error || 'Failed to delete agency');
             }
             setPartners(prev => prev.filter(partner => partner.id !== row.id));
+            return;
+        }
+
+        if (tableId === 'model-defaults') {
+            if (!row.id) throw new Error('Missing model default id');
+            const response = await deleteAdminRow('model_defaults', row.id);
+            if (!response.ok) {
+                const payload = await response.json().catch(() => ({}));
+                throw new Error(payload?.error || 'Failed to delete model default');
+            }
+            setModelDefaults(prev => prev.filter(item => item.id !== row.id));
             return;
         }
 
@@ -3648,6 +3956,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
+                                <SidebarItem tab="MODEL_DEFAULTS" label="Model Defaults" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
                                 <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
                                 <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
                                   </>
@@ -3816,6 +4125,18 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                             onDeleteRow={handleDataDelete}
                             onBulkUpload={handleBulkUpload}
                             showToast={showToast}
+                            onModelDefaultsApplied={async () => { await Promise.all([refetchProperties(), loadModelDefaults()]); }}
+                        />
+                    )}
+                    {activeTab === 'MODEL_DEFAULTS' && isSuperAdmin && (
+                        <DataManagerView
+                            tables={modelDefaultsTables}
+                            onCreateRow={handleDataCreate}
+                            onUpdateRow={handleDataUpdate}
+                            onDeleteRow={handleDataDelete}
+                            onBulkUpload={handleBulkUpload}
+                            showToast={showToast}
+                            onModelDefaultsApplied={async () => { await Promise.all([refetchProperties(), loadModelDefaults()]); }}
                         />
                     )}
                     {activeTab === 'BUILDBASE' && isSuperAdmin && (
