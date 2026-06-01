@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { COMMUNITIES, INVENTORY_DATA } from '../constants';
+import { COMMUNITIES } from '../constants';
 import { InventoryItem, Community } from '../types';
 
 import { loadGoogleMaps } from './googleMaps';
@@ -8,6 +8,7 @@ import { loadGoogleMaps } from './googleMaps';
 interface SearchFilterViewProps {
   isDarkMode: boolean;
   onSelectCommunity?: (community: Community, propertyId?: string) => void;
+  inventoryData: Record<string, InventoryItem[]>;
 }
 
 // Extension to InventoryItem to include location for map placement
@@ -222,7 +223,7 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity }) => {
+export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, inventoryData }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<any>(null);
   const drawingManagerRef = useRef<any>(null);
@@ -269,7 +270,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const allInventory: ExtendedInventoryItem[] = useMemo(() => {
     let items: ExtendedInventoryItem[] = [];
     COMMUNITIES.forEach(comm => {
-      const commInventory = INVENTORY_DATA[comm.id] || [];
+      const commInventory = inventoryData[comm.id] || [];
       commInventory.forEach((item, index) => {
         const latOffset = (Math.random() - 0.5) * 0.02; 
         const lngOffset = (Math.random() - 0.5) * 0.02;
@@ -282,7 +283,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       });
     });
     return items;
-  }, []);
+  }, [inventoryData]);
 
   const uniqueModels = useMemo(() => {
     const models = new Set(allInventory.map(item => item.model).filter(Boolean));

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { SALES_DATA, COMMUNITIES } from '../constants';
+import { COMMUNITIES } from '../constants';
 import { Community, SalesItem } from '../types';
 
 import { loadGoogleMaps } from './googleMaps';
@@ -127,7 +127,7 @@ const IconDoor = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void }> = ({ onSelectCommunity }) => {
+export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void, salesData: Record<string, SalesItem[]> }> = ({ onSelectCommunity, salesData }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -148,10 +148,11 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
     const allSales: ExtendedSalesItem[] = useMemo(() => {
         let items: ExtendedSalesItem[] = [];
-        Object.entries(SALES_DATA).forEach(([commId, commSales]) => {
+        Object.entries(salesData).forEach(([commId, commSales]) => {
+            const typedSales = commSales as SalesItem[];
             const community = COMMUNITIES.find(c => c.id === commId);
             if (!community) return;
-            commSales.forEach((item) => {
+            typedSales.forEach((item) => {
                 const latOffset = (Math.random() - 0.5) * 0.015;
                 const lngOffset = (Math.random() - 0.5) * 0.015;
                 items.push({
