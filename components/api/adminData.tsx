@@ -116,6 +116,38 @@ export const updateBuildbaseSyncSchedule = (payload: {
 };
 
 
+
+export type ModelDefaultsSyncDifference = {
+  field: string;
+  propertyColumn: string;
+  defaultColumn: string;
+  currentValue: any;
+  defaultValue: any;
+};
+
+export type ModelDefaultsSyncRow = {
+  propertyId: string;
+  address: string;
+  community: string;
+  model: string;
+  isOurInventory: boolean | null;
+  differences: ModelDefaultsSyncDifference[];
+};
+
+export const previewModelDefaultsSync = (): Promise<{ success: boolean; total: number; rows: ModelDefaultsSyncRow[] }> => {
+  return fetch(`${BASE}/model-defaults/sync-preview`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
+  }).then(parseApiResponse);
+};
+
+export const applyModelDefaultsSync = (): Promise<{ success: boolean; updated: number; rows: ModelDefaultsSyncRow[] }> => {
+  return fetch(`${BASE}/model-defaults/sync-apply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
+  }).then(parseApiResponse);
+};
+
 export type AccessRequestRecord = {
   id: string;
   email: string;
