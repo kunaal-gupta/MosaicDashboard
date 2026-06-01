@@ -178,6 +178,8 @@ const initDb = async () => {
         beds INT,
         baths NUMERIC(3, 1),
         size NUMERIC(10, 2),
+        flooring TEXT DEFAULT 'Carpet, Vinyl Plank',
+        condo_fees NUMERIC(10, 2),
         garage_type TEXT,
         property_class TEXT,
         building_type TEXT,
@@ -186,6 +188,7 @@ const initDb = async () => {
         side_entry BOOLEAN,
         landscaped BOOLEAN,
         basement TEXT,
+        zero_lot_line BOOLEAN,
         floor_plan_pdf_path TEXT,
         floor_plan_pdf_name TEXT,
         created_at TIMESTAMP DEFAULT now(),
@@ -198,6 +201,9 @@ const initDb = async () => {
       ADD COLUMN IF NOT EXISTS property_class TEXT,
       ADD COLUMN IF NOT EXISTS building_type TEXT,
       ADD COLUMN IF NOT EXISTS property_style TEXT,
+      ADD COLUMN IF NOT EXISTS flooring TEXT DEFAULT 'Carpet, Vinyl Plank',
+      ADD COLUMN IF NOT EXISTS condo_fees NUMERIC(10, 2),
+      ADD COLUMN IF NOT EXISTS zero_lot_line BOOLEAN,
       ADD COLUMN IF NOT EXISTS floor_plan_pdf_path TEXT,
       ADD COLUMN IF NOT EXISTS floor_plan_pdf_name TEXT;
 

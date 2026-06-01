@@ -198,28 +198,27 @@ const MODEL_TYPE_OPTIONS = [
     'Willow',
     'Landon',
     'Grayson',
+    'Bergen',
+    'Cali',
+    'Ferrera',
+    'Jasper',
+    'Parker',
+    'Premio',
     'Talo'
 ];
 
 const GARAGE_TYPE_OPTIONS = [
-    'No Garage',
     'Double Garage Attached',
     'Double Garage Detached',
     'Single Garage Attached',
     'Single Garage Detached',
     'Triple Garage Attached',
-    'Triple Garage Detached'
+    'Triple Garage Detached',
+    'Stall',
+    'Parking Pad'
 ];
 
-const DEN_LEVEL_OPTIONS = [
-    'Upper Level(s)',
-    'ab',
-    'Main',
-    'null',
-    'Above Grade',
-    'Basement',
-    'Lower Level(s)'
-];
+const DEN_LEVEL_OPTIONS = ['Upper', 'Lower', 'Main'];
 
 const PROPERTY_CLASS_OPTIONS = ['Condo', 'Single Family'];
 
@@ -255,6 +254,8 @@ const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
     { key: 'beds', label: 'Beds', type: 'number' },
     { key: 'baths', label: 'Bath', type: 'number' },
     { key: 'size', label: 'Size', type: 'number' },
+    { key: 'flooring', label: 'Flooring', defaultValue: 'Carpet, Vinyl Plank' },
+    { key: 'condoFees', label: 'Condo Fees', type: 'number' },
     { key: 'garageType', label: 'Garage', type: 'select', options: GARAGE_TYPE_OPTIONS },
     { key: 'propertyClass', label: 'Property Class', type: 'select', options: PROPERTY_CLASS_OPTIONS },
     { key: 'buildingType', label: 'Building Type', type: 'select', options: BUILDING_TYPE_OPTIONS },
@@ -262,6 +263,7 @@ const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
     { key: 'denLevel', label: 'Den Level', type: 'select', options: DEN_LEVEL_OPTIONS },
     { key: 'sideEntry', label: 'Side Entry', type: 'select', options: BOOLEAN_OPTIONS },
     { key: 'landscaped', label: 'Landscaped', type: 'select', options: BOOLEAN_OPTIONS },
+    { key: 'zeroLotLine', label: 'Zero Lot Line', type: 'select', options: BOOLEAN_OPTIONS },
     { key: 'basement', label: 'Basement', type: 'select', options: BASEMENT_OPTIONS },
     { key: 'floorPlanPdf', label: 'Floor Plan & Photos PDF', type: 'file', accept: 'application/pdf,.pdf' }
 ];
@@ -3337,6 +3339,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         beds: row.beds ?? '',
         baths: row.baths ?? '',
         size: row.size ?? '',
+        flooring: row.flooring ?? 'Carpet, Vinyl Plank',
+        condoFees: row.condo_fees ?? row.condoFees ?? '',
         garageType: row.garage_type ?? row.garageType ?? '',
         propertyClass: row.property_class ?? row.propertyClass ?? '',
         buildingType: row.building_type ?? row.buildingType ?? '',
@@ -3344,6 +3348,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         denLevel: row.den_level ?? row.denLevel ?? '',
         sideEntry: row.side_entry === null || row.side_entry === undefined ? (row.sideEntry ?? '') : String(row.side_entry),
         landscaped: row.landscaped === null || row.landscaped === undefined ? '' : String(row.landscaped),
+        zeroLotLine: row.zero_lot_line === null || row.zero_lot_line === undefined ? '' : String(row.zero_lot_line),
         basement: row.basement ?? '',
         floorPlanPdf: row.floor_plan_pdf_path || row.floorPlanPdf
             ? `/api/admin-data/model-defaults/${row.model_default_id ?? row.id}/floor-plan/view#toolbar=0&navpanes=0`
@@ -3355,6 +3360,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         beds: normalizeNumber(row.beds),
         baths: normalizeNumber(row.baths),
         size: normalizeNumber(row.size),
+        flooring: row.flooring || 'Carpet, Vinyl Plank',
+        condo_fees: normalizeNumber(row.condoFees),
         garage_type: row.garageType || null,
         property_class: row.propertyClass || null,
         building_type: row.buildingType || null,
@@ -3362,6 +3369,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         den_level: nullableSelectValue(row.denLevel),
         side_entry: normalizeBoolean(row.sideEntry),
         landscaped: normalizeBoolean(row.landscaped),
+        zero_lot_line: normalizeBoolean(row.zeroLotLine),
         basement: row.basement || null
     });
 

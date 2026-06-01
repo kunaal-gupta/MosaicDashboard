@@ -428,6 +428,8 @@ const MODEL_SYNC_FIELDS = [
   { propertyColumn: 'beds', defaultColumn: 'beds', label: 'Beds' },
   { propertyColumn: 'baths', defaultColumn: 'baths', label: 'Baths' },
   { propertyColumn: 'size', defaultColumn: 'size', label: 'Size' },
+  { propertyColumn: 'flooring', defaultColumn: 'flooring', label: 'Flooring' },
+  { propertyColumn: 'condo_fees', defaultColumn: 'condo_fees', label: 'Condo Fees' },
   { propertyColumn: 'garage_type', defaultColumn: 'garage_type', label: 'Garage' },
   { propertyColumn: 'property_class', defaultColumn: 'property_class', label: 'Property Class' },
   { propertyColumn: 'building_type', defaultColumn: 'building_type', label: 'Building Type' },
@@ -435,6 +437,7 @@ const MODEL_SYNC_FIELDS = [
   { propertyColumn: 'den_level', defaultColumn: 'den_level', label: 'Den Level' },
   { propertyColumn: 'separate_entrance', defaultColumn: 'side_entry', label: 'Side Entry' },
   { propertyColumn: 'landscaped', defaultColumn: 'landscaped', label: 'Landscaped' },
+  { propertyColumn: 'zero_lot_line', defaultColumn: 'zero_lot_line', label: 'Zero Lot Line' },
   { propertyColumn: 'basement', defaultColumn: 'basement', label: 'Basement' }
 ] as const;
 
@@ -489,6 +492,10 @@ const getModelDefaultsSyncRows = async (client = pool) => {
       md.baths AS default_baths,
       p.size AS current_size,
       md.size AS default_size,
+      p.flooring AS current_flooring,
+      md.flooring AS default_flooring,
+      p.condo_fees AS current_condo_fees,
+      md.condo_fees AS default_condo_fees,
       p.garage_type AS current_garage_type,
       md.garage_type AS default_garage_type,
       p.property_class AS current_property_class,
@@ -503,6 +510,8 @@ const getModelDefaultsSyncRows = async (client = pool) => {
       md.side_entry AS default_side_entry,
       p.landscaped AS current_landscaped,
       md.landscaped AS default_landscaped,
+      p.zero_lot_line AS current_zero_lot_line,
+      md.zero_lot_line AS default_zero_lot_line,
       p.basement AS current_basement,
       md.basement AS default_basement
     FROM public.properties p
@@ -513,6 +522,8 @@ const getModelDefaultsSyncRows = async (client = pool) => {
         (md.beds IS NOT NULL AND p.beds IS DISTINCT FROM md.beds) OR
         (md.baths IS NOT NULL AND p.baths IS DISTINCT FROM md.baths) OR
         (md.size IS NOT NULL AND p.size IS DISTINCT FROM md.size) OR
+        (md.flooring IS NOT NULL AND p.flooring IS DISTINCT FROM md.flooring) OR
+        (md.condo_fees IS NOT NULL AND p.condo_fees IS DISTINCT FROM md.condo_fees) OR
         (md.garage_type IS NOT NULL AND p.garage_type IS DISTINCT FROM md.garage_type) OR
         (md.property_class IS NOT NULL AND p.property_class IS DISTINCT FROM md.property_class) OR
         (md.building_type IS NOT NULL AND p.building_type IS DISTINCT FROM md.building_type) OR
@@ -520,6 +531,7 @@ const getModelDefaultsSyncRows = async (client = pool) => {
         (md.den_level IS NOT NULL AND p.den_level IS DISTINCT FROM md.den_level) OR
         (md.side_entry IS NOT NULL AND p.separate_entrance IS DISTINCT FROM md.side_entry) OR
         (md.landscaped IS NOT NULL AND p.landscaped IS DISTINCT FROM md.landscaped::text) OR
+        (md.zero_lot_line IS NOT NULL AND p.zero_lot_line IS DISTINCT FROM md.zero_lot_line) OR
         (md.basement IS NOT NULL AND p.basement IS DISTINCT FROM md.basement)
       )
     ORDER BY p.community ASC, p.model ASC, p.address ASC;
@@ -548,6 +560,8 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
         beds = COALESCE(md.beds, p.beds),
         baths = COALESCE(md.baths, p.baths),
         size = COALESCE(md.size, p.size),
+        flooring = COALESCE(md.flooring, p.flooring),
+        condo_fees = COALESCE(md.condo_fees, p.condo_fees),
         garage_type = COALESCE(md.garage_type, p.garage_type),
         property_class = COALESCE(md.property_class, p.property_class),
         building_type = COALESCE(md.building_type, p.building_type),
@@ -555,6 +569,7 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
         den_level = COALESCE(md.den_level, p.den_level),
         separate_entrance = COALESCE(md.side_entry, p.separate_entrance),
         landscaped = COALESCE(md.landscaped::text, p.landscaped),
+        zero_lot_line = COALESCE(md.zero_lot_line, p.zero_lot_line),
         basement = COALESCE(md.basement, p.basement)
       FROM public.model_defaults md
       WHERE LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
@@ -563,6 +578,8 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
           (md.beds IS NOT NULL AND p.beds IS DISTINCT FROM md.beds) OR
           (md.baths IS NOT NULL AND p.baths IS DISTINCT FROM md.baths) OR
           (md.size IS NOT NULL AND p.size IS DISTINCT FROM md.size) OR
+          (md.flooring IS NOT NULL AND p.flooring IS DISTINCT FROM md.flooring) OR
+          (md.condo_fees IS NOT NULL AND p.condo_fees IS DISTINCT FROM md.condo_fees) OR
           (md.garage_type IS NOT NULL AND p.garage_type IS DISTINCT FROM md.garage_type) OR
           (md.property_class IS NOT NULL AND p.property_class IS DISTINCT FROM md.property_class) OR
           (md.building_type IS NOT NULL AND p.building_type IS DISTINCT FROM md.building_type) OR
@@ -570,6 +587,7 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
           (md.den_level IS NOT NULL AND p.den_level IS DISTINCT FROM md.den_level) OR
           (md.side_entry IS NOT NULL AND p.separate_entrance IS DISTINCT FROM md.side_entry) OR
           (md.landscaped IS NOT NULL AND p.landscaped IS DISTINCT FROM md.landscaped::text) OR
+          (md.zero_lot_line IS NOT NULL AND p.zero_lot_line IS DISTINCT FROM md.zero_lot_line) OR
           (md.basement IS NOT NULL AND p.basement IS DISTINCT FROM md.basement)
         );
     `);
