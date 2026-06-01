@@ -180,18 +180,88 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
 ];
 
 
+const MODEL_TYPE_OPTIONS = [
+    'Fen',
+    'Hudson',
+    'Birch',
+    'Luminoso',
+    'Sydney',
+    'Sicily',
+    'Cedar',
+    'Lozano',
+    'Cooper',
+    'Dallas',
+    'Maison',
+    'Lusso',
+    'Easton',
+    'Willow',
+    'Landon',
+    'Grayson',
+    'Talo'
+];
+
+const GARAGE_TYPE_OPTIONS = [
+    'No Garage',
+    'Double Garage Attached',
+    'Double Garage Detached',
+    'Single Garage Attached',
+    'Single Garage Detached',
+    'Triple Garage Attached',
+    'Triple Garage Detached'
+];
+
+const DEN_LEVEL_OPTIONS = [
+    'Upper Level(s)',
+    'ab',
+    'Main',
+    'null',
+    'Above Grade',
+    'Basement',
+    'Lower Level(s)'
+];
+
+const PROPERTY_CLASS_OPTIONS = ['Condo', 'Single Family'];
+
+const BUILDING_TYPE_OPTIONS = [
+    'Townhouse',
+    'Detached Single Family',
+    'Residential Attached',
+    'Half Duplex'
+];
+
+const PROPERTY_STYLE_OPTIONS = [
+    '2 Storey Split',
+    'Bi-Level',
+    '3 Storey',
+    '3 Level Split',
+    '2 and Half Storey',
+    '5 Level Split',
+    '2 Storey',
+    'Bungalow',
+    '4 Level Split'
+];
+
+const BASEMENT_OPTIONS = ['Full', 'None', 'Part'];
+
+const BOOLEAN_OPTIONS = ['true', 'false'];
+
+const nullableSelectValue = (value: any) =>
+    value === 'null' || value === '' || value === undefined ? null : value;
+
 const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'ID', readOnly: true },
-    { key: 'modelType', label: 'Model Type', required: true, placeholder: 'Fen' },
+    { key: 'modelType', label: 'Model Type', type: 'select', options: MODEL_TYPE_OPTIONS, required: true, placeholder: 'Fen' },
     { key: 'beds', label: 'Beds', type: 'number' },
     { key: 'baths', label: 'Bath', type: 'number' },
     { key: 'size', label: 'Size', type: 'number' },
-    { key: 'garageType', label: 'Garage' },
-    { key: 'propertyType', label: 'PropType' },
-    { key: 'denLevel', label: 'Den Level' },
-    { key: 'sideEntry', label: 'Side Entry', type: 'select', options: ['true', 'false'] },
-    { key: 'landscaped', label: 'Landscaped' },
-    { key: 'basement', label: 'Basement' }
+    { key: 'garageType', label: 'Garage', type: 'select', options: GARAGE_TYPE_OPTIONS },
+    { key: 'propertyClass', label: 'Property Class', type: 'select', options: PROPERTY_CLASS_OPTIONS },
+    { key: 'buildingType', label: 'Building Type', type: 'select', options: BUILDING_TYPE_OPTIONS },
+    { key: 'propertyStyle', label: 'Property Style', type: 'select', options: PROPERTY_STYLE_OPTIONS },
+    { key: 'denLevel', label: 'Den Level', type: 'select', options: DEN_LEVEL_OPTIONS },
+    { key: 'sideEntry', label: 'Side Entry', type: 'select', options: BOOLEAN_OPTIONS },
+    { key: 'landscaped', label: 'Landscaped', type: 'select', options: BOOLEAN_OPTIONS },
+    { key: 'basement', label: 'Basement', type: 'select', options: BASEMENT_OPTIONS }
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
@@ -3254,10 +3324,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         baths: row.baths ?? '',
         size: row.size ?? '',
         garageType: row.garage_type ?? row.garageType ?? '',
-        propertyType: row.property_type ?? row.propertyType ?? '',
+        propertyClass: row.property_class ?? row.propertyClass ?? '',
+        buildingType: row.building_type ?? row.buildingType ?? '',
+        propertyStyle: row.property_style ?? row.propertyStyle ?? '',
         denLevel: row.den_level ?? row.denLevel ?? '',
-        sideEntry: row.side_entry ?? row.sideEntry ?? '',
-        landscaped: row.landscaped ?? '',
+        sideEntry: row.side_entry === null || row.side_entry === undefined ? (row.sideEntry ?? '') : String(row.side_entry),
+        landscaped: row.landscaped === null || row.landscaped === undefined ? '' : String(row.landscaped),
         basement: row.basement ?? ''
     });
 
@@ -3267,10 +3339,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         baths: normalizeNumber(row.baths),
         size: normalizeNumber(row.size),
         garage_type: row.garageType || null,
-        property_type: row.propertyType || null,
-        den_level: row.denLevel || null,
+        property_class: row.propertyClass || null,
+        building_type: row.buildingType || null,
+        property_style: row.propertyStyle || null,
+        den_level: nullableSelectValue(row.denLevel),
         side_entry: normalizeBoolean(row.sideEntry),
-        landscaped: row.landscaped || null,
+        landscaped: normalizeBoolean(row.landscaped),
         basement: row.basement || null
     });
 

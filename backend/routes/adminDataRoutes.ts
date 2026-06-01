@@ -402,7 +402,9 @@ const MODEL_SYNC_FIELDS = [
   { propertyColumn: 'baths', defaultColumn: 'baths', label: 'Baths' },
   { propertyColumn: 'size', defaultColumn: 'size', label: 'Size' },
   { propertyColumn: 'garage_type', defaultColumn: 'garage_type', label: 'Garage' },
-  { propertyColumn: 'property_style', defaultColumn: 'property_type', label: 'PropType' },
+  { propertyColumn: 'property_class', defaultColumn: 'property_class', label: 'Property Class' },
+  { propertyColumn: 'building_type', defaultColumn: 'building_type', label: 'Building Type' },
+  { propertyColumn: 'property_style', defaultColumn: 'property_style', label: 'Property Style' },
   { propertyColumn: 'den_level', defaultColumn: 'den_level', label: 'Den Level' },
   { propertyColumn: 'separate_entrance', defaultColumn: 'side_entry', label: 'Side Entry' },
   { propertyColumn: 'landscaped', defaultColumn: 'landscaped', label: 'Landscaped' },
@@ -462,8 +464,12 @@ const getModelDefaultsSyncRows = async (client = pool) => {
       md.size AS default_size,
       p.garage_type AS current_garage_type,
       md.garage_type AS default_garage_type,
+      p.property_class AS current_property_class,
+      md.property_class AS default_property_class,
+      p.building_type AS current_building_type,
+      md.building_type AS default_building_type,
       p.property_style AS current_property_style,
-      md.property_type AS default_property_type,
+      md.property_style AS default_property_style,
       p.den_level AS current_den_level,
       md.den_level AS default_den_level,
       p.separate_entrance AS current_separate_entrance,
@@ -481,10 +487,12 @@ const getModelDefaultsSyncRows = async (client = pool) => {
         (md.baths IS NOT NULL AND p.baths IS DISTINCT FROM md.baths) OR
         (md.size IS NOT NULL AND p.size IS DISTINCT FROM md.size) OR
         (md.garage_type IS NOT NULL AND p.garage_type IS DISTINCT FROM md.garage_type) OR
-        (md.property_type IS NOT NULL AND p.property_style IS DISTINCT FROM md.property_type) OR
+        (md.property_class IS NOT NULL AND p.property_class IS DISTINCT FROM md.property_class) OR
+        (md.building_type IS NOT NULL AND p.building_type IS DISTINCT FROM md.building_type) OR
+        (md.property_style IS NOT NULL AND p.property_style IS DISTINCT FROM md.property_style) OR
         (md.den_level IS NOT NULL AND p.den_level IS DISTINCT FROM md.den_level) OR
         (md.side_entry IS NOT NULL AND p.separate_entrance IS DISTINCT FROM md.side_entry) OR
-        (md.landscaped IS NOT NULL AND p.landscaped IS DISTINCT FROM md.landscaped) OR
+        (md.landscaped IS NOT NULL AND p.landscaped IS DISTINCT FROM md.landscaped::text) OR
         (md.basement IS NOT NULL AND p.basement IS DISTINCT FROM md.basement)
       )
     ORDER BY p.community ASC, p.model ASC, p.address ASC;
@@ -514,10 +522,12 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
         baths = COALESCE(md.baths, p.baths),
         size = COALESCE(md.size, p.size),
         garage_type = COALESCE(md.garage_type, p.garage_type),
-        property_style = COALESCE(md.property_type, p.property_style),
+        property_class = COALESCE(md.property_class, p.property_class),
+        building_type = COALESCE(md.building_type, p.building_type),
+        property_style = COALESCE(md.property_style, p.property_style),
         den_level = COALESCE(md.den_level, p.den_level),
         separate_entrance = COALESCE(md.side_entry, p.separate_entrance),
-        landscaped = COALESCE(md.landscaped, p.landscaped),
+        landscaped = COALESCE(md.landscaped::text, p.landscaped),
         basement = COALESCE(md.basement, p.basement)
       FROM public.model_defaults md
       WHERE LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
@@ -527,10 +537,12 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
           (md.baths IS NOT NULL AND p.baths IS DISTINCT FROM md.baths) OR
           (md.size IS NOT NULL AND p.size IS DISTINCT FROM md.size) OR
           (md.garage_type IS NOT NULL AND p.garage_type IS DISTINCT FROM md.garage_type) OR
-          (md.property_type IS NOT NULL AND p.property_style IS DISTINCT FROM md.property_type) OR
+          (md.property_class IS NOT NULL AND p.property_class IS DISTINCT FROM md.property_class) OR
+          (md.building_type IS NOT NULL AND p.building_type IS DISTINCT FROM md.building_type) OR
+          (md.property_style IS NOT NULL AND p.property_style IS DISTINCT FROM md.property_style) OR
           (md.den_level IS NOT NULL AND p.den_level IS DISTINCT FROM md.den_level) OR
           (md.side_entry IS NOT NULL AND p.separate_entrance IS DISTINCT FROM md.side_entry) OR
-          (md.landscaped IS NOT NULL AND p.landscaped IS DISTINCT FROM md.landscaped) OR
+          (md.landscaped IS NOT NULL AND p.landscaped IS DISTINCT FROM md.landscaped::text) OR
           (md.basement IS NOT NULL AND p.basement IS DISTINCT FROM md.basement)
         );
     `);

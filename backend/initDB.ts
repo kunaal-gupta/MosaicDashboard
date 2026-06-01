@@ -179,14 +179,35 @@ const initDb = async () => {
         baths NUMERIC(3, 1),
         size NUMERIC(10, 2),
         garage_type TEXT,
-        property_type TEXT,
+        property_class TEXT,
+        building_type TEXT,
+        property_style TEXT,
         den_level TEXT,
         side_entry BOOLEAN,
-        landscaped TEXT,
+        landscaped BOOLEAN,
         basement TEXT,
         created_at TIMESTAMP DEFAULT now(),
         updated_at TIMESTAMP DEFAULT now()
       );
+    `);
+
+    await client.query(`
+      ALTER TABLE public.model_defaults
+      ADD COLUMN IF NOT EXISTS property_class TEXT,
+      ADD COLUMN IF NOT EXISTS building_type TEXT,
+      ADD COLUMN IF NOT EXISTS property_style TEXT;
+
+      ALTER TABLE public.model_defaults
+      DROP COLUMN IF EXISTS property_type;
+
+      ALTER TABLE public.model_defaults
+      ALTER COLUMN landscaped TYPE BOOLEAN
+      USING CASE
+        WHEN landscaped IS NULL THEN NULL
+        WHEN LOWER(TRIM(landscaped::TEXT)) IN ('true', 't', '1', 'yes', 'y') THEN TRUE
+        WHEN LOWER(TRIM(landscaped::TEXT)) IN ('false', 'f', '0', 'no', 'n') THEN FALSE
+        ELSE NULL
+      END;
     `);
 
     await client.query(`
