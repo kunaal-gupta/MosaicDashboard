@@ -19,28 +19,6 @@ import {
 const router = express.Router();
 
 
-const modelDefaultUploadDir = path.join(process.cwd(), 'uploads', 'model-defaults');
-fs.mkdirSync(modelDefaultUploadDir, { recursive: true });
-
-const modelDefaultFloorPlanUpload = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, modelDefaultUploadDir),
-    filename: (_req, file, cb) => {
-      const safeExt = path.extname(file.originalname).toLowerCase() || '.pdf';
-      cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${safeExt}`);
-    }
-  }),
-  limits: { fileSize: 25 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    const isPdf = file.mimetype === 'application/pdf' || path.extname(file.originalname).toLowerCase() === '.pdf';
-    if (!isPdf) {
-      cb(new Error('Only PDF files are allowed'));
-      return;
-    }
-    cb(null, true);
-  }
-});
-
 
 type AdminTable =
   | 'users'
@@ -602,69 +580,6 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
 });
 
 
-
-router.get('/model-defaults/:id/floor-plan/view', async (req, res) => {
-  try {
-    const { rows } = await pool.query(
-      `SELECT floor_plan_pdf_path, floor_plan_pdf_name FROM public.model_defaults WHERE model_default_id = $1`,
-      [req.params.id]
-    );
-    const floorPlan = rows[0];
-    if (!floorPlan?.floor_plan_pdf_path) {
-      return res.status(404).json({ error: 'Floor plan PDF not found' });
-    }
-
-    const resolvedPath = path.resolve(floorPlan.floor_plan_pdf_path);
-    if (!resolvedPath.startsWith(path.resolve(modelDefaultUploadDir))) {
-      return res.status(400).json({ error: 'Invalid floor plan path' });
-    }
-    if (!fs.existsSync(resolvedPath)) {
-      return res.status(404).json({ error: 'Floor plan PDF not found' });
-    }
-
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${floorPlan.floor_plan_pdf_name || 'floor-plan.pdf'}"`);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.sendFile(resolvedPath);
-  } catch (err) {
-    res.status(500).json({ error: getErrorMessage(err) });
-  }
-});
-
-router.post(
-  '/model-defaults/:id/floor-plan',
-  requireAuth,
-  requireSuperAdmin,
-  modelDefaultFloorPlanUpload.single('floorPlanPdf'),
-  async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ error: 'Floor plan PDF is required' });
-      }
-
-      const { rows } = await pool.query(
-        `UPDATE public.model_defaults
-         SET floor_plan_pdf_path = $2,
-             floor_plan_pdf_name = $3,
-             updated_at = now()
-         WHERE model_default_id = $1
-         RETURNING *;`,
-        [req.params.id, req.file.path, req.file.originalname]
-      );
-
-      if (!rows.length) {
-        fs.unlink(req.file.path, () => undefined);
-        return res.status(404).json({ error: 'Model default not found' });
-      }
-
-      res.json(rows[0]);
-    } catch (err) {
-      if (req.file?.path) fs.unlink(req.file.path, () => undefined);
-      res.status(500).json({ error: getErrorMessage(err) });
-    }
-  }
-);
 
 router.get('/community-schools', requireAuth, requireSuperAdmin, async (_req, res) => {
   try {

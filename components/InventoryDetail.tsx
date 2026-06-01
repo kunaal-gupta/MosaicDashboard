@@ -569,9 +569,6 @@ const getEmbeddableFloorPlanUrl = (url?: string | null) => {
     // If already preview link, return as-is
     if (url.includes('/preview')) return url;
 
-    if (url.includes('/api/admin-data/model-defaults/') && url.includes('/floor-plan/view')) {
-      return `${url}${url.includes('#') ? '' : '#toolbar=0&navpanes=0&scrollbar=1'}`;
-    }
 
     // Extract file ID from Google Drive URL
     const match = url.match(/\/file\/d\/([^/]+)/);

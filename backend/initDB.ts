@@ -189,6 +189,7 @@ const initDb = async () => {
         landscaped BOOLEAN,
         basement TEXT,
         zero_lot_line BOOLEAN,
+        floor_plan_url TEXT,
         floor_plan_pdf_path TEXT,
         floor_plan_pdf_name TEXT,
         created_at TIMESTAMP DEFAULT now(),
@@ -204,6 +205,7 @@ const initDb = async () => {
       ADD COLUMN IF NOT EXISTS flooring TEXT DEFAULT 'Carpet, Vinyl Plank',
       ADD COLUMN IF NOT EXISTS condo_fees NUMERIC(10, 2),
       ADD COLUMN IF NOT EXISTS zero_lot_line BOOLEAN,
+      ADD COLUMN IF NOT EXISTS floor_plan_url TEXT,
       ADD COLUMN IF NOT EXISTS floor_plan_pdf_path TEXT,
       ADD COLUMN IF NOT EXISTS floor_plan_pdf_name TEXT;
 

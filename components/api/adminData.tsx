@@ -149,15 +149,6 @@ export const applyModelDefaultsSync = (): Promise<{ success: boolean; updated: n
 };
 
 
-export const uploadModelDefaultFloorPlan = (id: string, file: File) => {
-  const formData = new FormData();
-  formData.append('floorPlanPdf', file);
-  return fetch(`${BASE}/model-defaults/${encodeURIComponent(id)}/floor-plan`, {
-    method: 'POST',
-    headers: { ...getAuthHeaders() },
-    body: formData
-  }).then(parseApiResponse);
-};
 
 export type AccessRequestRecord = {
   id: string;

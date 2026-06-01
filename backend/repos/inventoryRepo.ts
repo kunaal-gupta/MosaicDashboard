@@ -44,10 +44,7 @@ export const fetchActiveInventory = async () => {
       p.appliances_included         AS "appliancesIncluded",
       COALESCE(
         p.floor_plan_url,
-        CASE
-          WHEN md.floor_plan_pdf_path IS NOT NULL THEN '/api/admin-data/model-defaults/' || md.model_default_id || '/floor-plan/view'
-          ELSE NULL
-        END
+        md.floor_plan_url
       )                             AS "floorPlanUrl",
       p.added_date                  AS "addedDate",
       p.is_our_inventory            AS "isOurInventory",

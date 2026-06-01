@@ -6,7 +6,7 @@ import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCo
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { AccessRequestRecord, ModelDefaultsSyncRow, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, uploadModelDefaultFloorPlan, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { AccessRequestRecord, ModelDefaultsSyncRow, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
@@ -243,7 +243,7 @@ const PROPERTY_STYLE_OPTIONS = [
 
 const BASEMENT_OPTIONS = ['Full', 'None', 'Part'];
 
-const BOOLEAN_OPTIONS = ['true', 'false'];
+const BOOLEAN_OPTIONS = ['True', 'False'];
 
 const nullableSelectValue = (value: any) =>
     value === 'null' || value === '' || value === undefined ? null : value;
@@ -265,7 +265,7 @@ const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
     { key: 'landscaped', label: 'Landscaped', type: 'select', options: BOOLEAN_OPTIONS },
     { key: 'zeroLotLine', label: 'Zero Lot Line', type: 'select', options: BOOLEAN_OPTIONS },
     { key: 'basement', label: 'Basement', type: 'select', options: BASEMENT_OPTIONS },
-    { key: 'floorPlanPdf', label: 'Floor Plan & Photos PDF', type: 'file', accept: 'application/pdf,.pdf' }
+    { key: 'floorPlanUrl', label: 'Floor Plan & Photos Google Drive Link', placeholder: 'https://drive.google.com/file/d/...' }
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
@@ -3268,8 +3268,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     };
 
     const normalizeBoolean = (value: any) => {
-        if (value === true || value === 'true') return true;
-        if (value === false || value === 'false') return false;
+        if (value === true) return true;
+        if (value === false) return false;
+        const normalized = String(value ?? '').trim().toLowerCase();
+        if (normalized === 'true') return true;
+        if (normalized === 'false') return false;
         return null;
     };
 
@@ -3346,13 +3349,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         buildingType: row.building_type ?? row.buildingType ?? '',
         propertyStyle: row.property_style ?? row.propertyStyle ?? '',
         denLevel: row.den_level ?? row.denLevel ?? '',
-        sideEntry: row.side_entry === null || row.side_entry === undefined ? (row.sideEntry ?? '') : String(row.side_entry),
-        landscaped: row.landscaped === null || row.landscaped === undefined ? '' : String(row.landscaped),
-        zeroLotLine: row.zero_lot_line === null || row.zero_lot_line === undefined ? '' : String(row.zero_lot_line),
+        sideEntry: row.side_entry === null || row.side_entry === undefined ? (row.sideEntry ?? '') : (row.side_entry ? 'True' : 'False'),
+        landscaped: row.landscaped === null || row.landscaped === undefined ? '' : (row.landscaped ? 'True' : 'False'),
+        zeroLotLine: row.zero_lot_line === null || row.zero_lot_line === undefined ? '' : (row.zero_lot_line ? 'True' : 'False'),
         basement: row.basement ?? '',
-        floorPlanPdf: row.floor_plan_pdf_path || row.floorPlanPdf
-            ? `/api/admin-data/model-defaults/${row.model_default_id ?? row.id}/floor-plan/view#toolbar=0&navpanes=0`
-            : ''
+        floorPlanUrl: row.floor_plan_url ?? row.floorPlanUrl ?? ''
     });
 
     const buildModelDefaultPayload = (row: Record<string, any>) => ({
@@ -3370,18 +3371,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         side_entry: normalizeBoolean(row.sideEntry),
         landscaped: normalizeBoolean(row.landscaped),
         zero_lot_line: normalizeBoolean(row.zeroLotLine),
-        basement: row.basement || null
+        basement: row.basement || null,
+        floor_plan_url: row.floorPlanUrl || null
     });
 
-
-    const uploadModelDefaultPdfIfSelected = async (modelDefaultId: string, row: Record<string, any>) => {
-        if (row.floorPlanPdf instanceof File) {
-            const updated = assertAdminResponse(await uploadModelDefaultFloorPlan(modelDefaultId, row.floorPlanPdf));
-            setModelDefaults(prev => prev.map(item => item.id === modelDefaultId ? mapModelDefaultRow(updated) : item));
-            return mapModelDefaultRow(updated);
-        }
-        return null;
-    };
 
     const loadModelDefaults = async () => {
         try {
@@ -3631,7 +3624,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             const created = assertAdminResponse(await insertRow('model_defaults', buildModelDefaultPayload(row)));
             const normalized = mapModelDefaultRow(created);
             setModelDefaults(prev => [normalized, ...prev]);
-            await uploadModelDefaultPdfIfSelected(normalized.id, row);
             return;
         }
 
@@ -3704,7 +3696,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             const updated = assertAdminResponse(await updateAdminRow('model_defaults', row.id, buildModelDefaultPayload(row)));
             const normalized = mapModelDefaultRow(updated);
             setModelDefaults(prev => prev.map(item => item.id === normalized.id ? normalized : item));
-            await uploadModelDefaultPdfIfSelected(normalized.id, row);
             return;
         }
 
