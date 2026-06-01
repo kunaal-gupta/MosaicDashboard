@@ -5,6 +5,8 @@ const pkMap: Record<string, string> = {
   agencies: 'agency_id',
   properties: 'property_id',
   transactions: 'transaction_id',
+  community_schools: 'school_id',
+  model_defaults: 'model_default_id',
 };
 
 export const buildInsertQuery = (table: string, data: Record<string, any>) => {

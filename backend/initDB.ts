@@ -172,6 +172,29 @@ const initDb = async () => {
     // `);
 
     await client.query(`
+      CREATE TABLE IF NOT EXISTS public.model_defaults (
+        model_default_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        model_type TEXT NOT NULL UNIQUE,
+        beds INT,
+        baths NUMERIC(3, 1),
+        size NUMERIC(10, 2),
+        garage_type TEXT,
+        property_type TEXT,
+        den_level TEXT,
+        side_entry BOOLEAN,
+        landscaped TEXT,
+        basement TEXT,
+        created_at TIMESTAMP DEFAULT now(),
+        updated_at TIMESTAMP DEFAULT now()
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_model_defaults_model_type
+      ON public.model_defaults(LOWER(TRIM(model_type)));
+    `);
+
+    await client.query(`
       CREATE INDEX IF NOT EXISTS idx_properties_community
       ON public.properties(community);
     
