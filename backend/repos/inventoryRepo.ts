@@ -42,7 +42,13 @@ export const fetchActiveInventory = async () => {
       )                             AS "srHighSchool",
       p.flooring                    AS "flooring",
       p.appliances_included         AS "appliancesIncluded",
-      p.floor_plan_url              AS "floorPlanUrl",
+      COALESCE(
+        p.floor_plan_url,
+        CASE
+          WHEN md.floor_plan_pdf_path IS NOT NULL THEN '/api/admin-data/model-defaults/' || md.model_default_id || '/floor-plan/view'
+          ELSE NULL
+        END
+      )                             AS "floorPlanUrl",
       p.added_date                  AS "addedDate",
       p.is_our_inventory            AS "isOurInventory",
 
@@ -74,6 +80,8 @@ export const fetchActiveInventory = async () => {
       FROM community_schools
       WHERE LOWER(TRIM(community)) = LOWER(TRIM(p.community))
     ) schools ON true
+    LEFT JOIN model_defaults md
+      ON LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
 
     WHERE
       t.sold_date IS NULL

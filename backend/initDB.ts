@@ -186,6 +186,8 @@ const initDb = async () => {
         side_entry BOOLEAN,
         landscaped BOOLEAN,
         basement TEXT,
+        floor_plan_pdf_path TEXT,
+        floor_plan_pdf_name TEXT,
         created_at TIMESTAMP DEFAULT now(),
         updated_at TIMESTAMP DEFAULT now()
       );
@@ -195,7 +197,9 @@ const initDb = async () => {
       ALTER TABLE public.model_defaults
       ADD COLUMN IF NOT EXISTS property_class TEXT,
       ADD COLUMN IF NOT EXISTS building_type TEXT,
-      ADD COLUMN IF NOT EXISTS property_style TEXT;
+      ADD COLUMN IF NOT EXISTS property_style TEXT,
+      ADD COLUMN IF NOT EXISTS floor_plan_pdf_path TEXT,
+      ADD COLUMN IF NOT EXISTS floor_plan_pdf_name TEXT;
 
       ALTER TABLE public.model_defaults
       DROP COLUMN IF EXISTS property_type;

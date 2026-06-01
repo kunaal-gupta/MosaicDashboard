@@ -6,7 +6,7 @@ import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCo
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { AccessRequestRecord, ModelDefaultsSyncRow, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { AccessRequestRecord, ModelDefaultsSyncRow, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, uploadModelDefaultFloorPlan, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
@@ -98,6 +98,7 @@ type DataField = {
     readOnlyOnEdit?: boolean;
     placeholder?: string;
     defaultValue?: string | number;
+    accept?: string;
 };
 
 type DataTable = {
@@ -261,7 +262,8 @@ const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
     { key: 'denLevel', label: 'Den Level', type: 'select', options: DEN_LEVEL_OPTIONS },
     { key: 'sideEntry', label: 'Side Entry', type: 'select', options: BOOLEAN_OPTIONS },
     { key: 'landscaped', label: 'Landscaped', type: 'select', options: BOOLEAN_OPTIONS },
-    { key: 'basement', label: 'Basement', type: 'select', options: BASEMENT_OPTIONS }
+    { key: 'basement', label: 'Basement', type: 'select', options: BASEMENT_OPTIONS },
+    { key: 'floorPlanPdf', label: 'Floor Plan & Photos PDF', type: 'file', accept: 'application/pdf,.pdf' }
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
@@ -955,19 +957,31 @@ const DataRowModal = ({
                             ) : field.type === 'file' ? (
                                 <div className="space-y-2">
                                     {typeof formData[field.key] === 'string' && formData[field.key] && (
-                                        <div className="flex items-center gap-3">
-                                            <img
-                                                src={formData[field.key]}
-                                                alt={`${field.label} preview`}
-                                                className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700"
-                                            />
-                                            <span className="text-[11px] text-slate-500 truncate">
-                                                {formData[field.key]}
-                                            </span>
+                                        <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                                            {field.accept?.includes('pdf') ? (
+                                                <a
+                                                    href={formData[field.key]}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-emerald-600 hover:underline"
+                                                >
+                                                    View current PDF
+                                                </a>
+                                            ) : (
+                                                <>
+                                                    <img
+                                                        src={formData[field.key]}
+                                                        alt={`${field.label} preview`}
+                                                        className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                                                    />
+                                                    <span className="truncate">{formData[field.key]}</span>
+                                                </>
+                                            )}
                                         </div>
                                     )}
                                     <input
                                         type="file"
+                                        accept={field.accept}
                                         onChange={(e) =>
                                             setFormData(prev => ({
                                                 ...prev,
@@ -3330,7 +3344,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         denLevel: row.den_level ?? row.denLevel ?? '',
         sideEntry: row.side_entry === null || row.side_entry === undefined ? (row.sideEntry ?? '') : String(row.side_entry),
         landscaped: row.landscaped === null || row.landscaped === undefined ? '' : String(row.landscaped),
-        basement: row.basement ?? ''
+        basement: row.basement ?? '',
+        floorPlanPdf: row.floor_plan_pdf_path || row.floorPlanPdf
+            ? `/api/admin-data/model-defaults/${row.model_default_id ?? row.id}/floor-plan/view#toolbar=0&navpanes=0`
+            : ''
     });
 
     const buildModelDefaultPayload = (row: Record<string, any>) => ({
@@ -3347,6 +3364,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         landscaped: normalizeBoolean(row.landscaped),
         basement: row.basement || null
     });
+
+
+    const uploadModelDefaultPdfIfSelected = async (modelDefaultId: string, row: Record<string, any>) => {
+        if (row.floorPlanPdf instanceof File) {
+            const updated = assertAdminResponse(await uploadModelDefaultFloorPlan(modelDefaultId, row.floorPlanPdf));
+            setModelDefaults(prev => prev.map(item => item.id === modelDefaultId ? mapModelDefaultRow(updated) : item));
+            return mapModelDefaultRow(updated);
+        }
+        return null;
+    };
 
     const loadModelDefaults = async () => {
         try {
@@ -3594,7 +3621,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
         if (tableId === 'model-defaults') {
             const created = assertAdminResponse(await insertRow('model_defaults', buildModelDefaultPayload(row)));
-            setModelDefaults(prev => [mapModelDefaultRow(created), ...prev]);
+            const normalized = mapModelDefaultRow(created);
+            setModelDefaults(prev => [normalized, ...prev]);
+            await uploadModelDefaultPdfIfSelected(normalized.id, row);
             return;
         }
 
@@ -3667,6 +3696,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             const updated = assertAdminResponse(await updateAdminRow('model_defaults', row.id, buildModelDefaultPayload(row)));
             const normalized = mapModelDefaultRow(updated);
             setModelDefaults(prev => prev.map(item => item.id === normalized.id ? normalized : item));
+            await uploadModelDefaultPdfIfSelected(normalized.id, row);
             return;
         }
 
