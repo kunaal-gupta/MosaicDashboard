@@ -9,6 +9,7 @@ export type DBProperty = {
   property_class: string | null;
   building_type: string | null;
   property_style: string | null;
+  model: string | null;
   block_lot: string | null;
   legal_plan: string;
   occupancy: string | null;
@@ -48,6 +49,7 @@ export const PropertyRepo = {
         p.property_class AS "propertyClass",
         p.building_type AS "buildingType",
         p.property_style AS "propertyStyle",
+        p.model AS "model",
         p.block_lot AS "blockLot",
         p.legal_plan AS "legalPlan",
         p.occupancy AS "occupancy",
@@ -112,6 +114,7 @@ export const PropertyRepo = {
           property_class,
           building_type,
           property_style,
+          model,
           block_lot,
           legal_plan,
           occupancy,
@@ -157,6 +160,7 @@ export const PropertyRepo = {
         p.property_class AS "propertyClass",
         p.building_type AS "buildingType",
         p.property_style AS "propertyStyle",
+        p.model AS "model",
         p.block_lot AS "blockLot",
         p.legal_plan AS "legalPlan",
         p.occupancy AS "occupancy",
@@ -222,6 +226,7 @@ export const PropertyRepo = {
         property_class,
         building_type,
         property_style,
+        model,
         block_lot,
         legal_plan,
         occupancy,
@@ -247,7 +252,7 @@ export const PropertyRepo = {
         floor_plan_url,
         added_date,
         is_our_inventory
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34)
       RETURNING *;
       `,
       [
@@ -259,6 +264,7 @@ export const PropertyRepo = {
         payload.property_class,
         payload.building_type,
         payload.property_style,
+        payload.model,
         payload.block_lot,
         payload.legal_plan,
         payload.occupancy,
@@ -301,31 +307,32 @@ export const PropertyRepo = {
         property_class = $6,
         building_type = $7,
         property_style = $8,
-        block_lot = $9,
-        legal_plan = $10,
-        occupancy = $11,
-        condo_fees = $12,
-        c_dom = $13,
-        dom = $14,
-        flooring = $15,
-        appliances_included = $16,
-        jr_high_school = $17,
-        sr_high_school = $18,
-        garage_type = $19,
-        beds = $20,
-        baths = $21,
-        size = $22,
-        floors = $23,
-        basement = $24,
-        basement_dev = $25,
-        separate_entrance = $26,
-        possession = $27,
-        landscaped = $28,
-        den_level = $29,
-        zero_lot_line = $30,
-        floor_plan_url = $31,
-        added_date = $32,
-        is_our_inventory = $33
+        model = $9,
+        block_lot = $10,
+        legal_plan = $11,
+        occupancy = $12,
+        condo_fees = $13,
+        c_dom = $14,
+        dom = $15,
+        flooring = $16,
+        appliances_included = $17,
+        jr_high_school = $18,
+        sr_high_school = $19,
+        garage_type = $20,
+        beds = $21,
+        baths = $22,
+        size = $23,
+        floors = $24,
+        basement = $25,
+        basement_dev = $26,
+        separate_entrance = $27,
+        possession = $28,
+        landscaped = $29,
+        den_level = $30,
+        zero_lot_line = $31,
+        floor_plan_url = $32,
+        added_date = $33,
+        is_our_inventory = $34
       WHERE property_id = $1
       RETURNING *;
       `,
@@ -338,6 +345,7 @@ export const PropertyRepo = {
         payload.property_class,
         payload.building_type,
         payload.property_style,
+        payload.model,
         payload.block_lot,
         payload.legal_plan,
         payload.occupancy,
