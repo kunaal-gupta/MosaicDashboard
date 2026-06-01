@@ -15,19 +15,23 @@ import {
 
 const router = express.Router();
 
+
+
 type AdminTable =
   | 'users'
   | 'agencies'
   | 'properties'
   | 'transactions'
-  | 'community_schools';
+  | 'community_schools'
+  | 'model_defaults';
 
 const ALLOWED_TABLES: AdminTable[] = [
   'users',
   'agencies',
   'properties',
   'transactions',
-  'community_schools'
+  'community_schools',
+  'model_defaults'
 ];
 
 const pkMap: Record<AdminTable, string> = {
@@ -35,7 +39,8 @@ const pkMap: Record<AdminTable, string> = {
   agencies: 'agency_id',
   properties: 'property_id',
   transactions: 'transaction_id',
-  community_schools: 'school_id'
+  community_schools: 'school_id',
+  model_defaults: 'model_default_id'
 };
 
 const getErrorMessage = (err: unknown) =>
@@ -394,6 +399,185 @@ router.post('/access-requests/:id/reject', requireAuth, requireSuperAdmin, async
   res.json(mapAccessRequest(rows[0]));
 });
 
+const MODEL_SYNC_FIELDS = [
+  { propertyColumn: 'beds', defaultColumn: 'beds', label: 'Beds' },
+  { propertyColumn: 'baths', defaultColumn: 'baths', label: 'Baths' },
+  { propertyColumn: 'size', defaultColumn: 'size', label: 'Size' },
+  { propertyColumn: 'flooring', defaultColumn: 'flooring', label: 'Flooring' },
+  { propertyColumn: 'condo_fees', defaultColumn: 'condo_fees', label: 'Condo Fees' },
+  { propertyColumn: 'garage_type', defaultColumn: 'garage_type', label: 'Garage' },
+  { propertyColumn: 'property_class', defaultColumn: 'property_class', label: 'Property Class' },
+  { propertyColumn: 'building_type', defaultColumn: 'building_type', label: 'Building Type' },
+  { propertyColumn: 'property_style', defaultColumn: 'property_style', label: 'Property Style' },
+  { propertyColumn: 'den_level', defaultColumn: 'den_level', label: 'Den Level' },
+  { propertyColumn: 'separate_entrance', defaultColumn: 'side_entry', label: 'Side Entry' },
+  { propertyColumn: 'landscaped', defaultColumn: 'landscaped', label: 'Landscaped' },
+  { propertyColumn: 'zero_lot_line', defaultColumn: 'zero_lot_line', label: 'Zero Lot Line' },
+  { propertyColumn: 'basement', defaultColumn: 'basement', label: 'Basement' }
+] as const;
+
+const normalizeComparable = (value: any) => {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number(value);
+  const trimmed = String(value).trim();
+  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+  const lowered = trimmed.toLowerCase();
+  if (['true', 'yes', 'y', '1'].includes(lowered)) return true;
+  if (['false', 'no', 'n', '0'].includes(lowered)) return false;
+  return lowered;
+};
+
+const mapModelSyncRow = (row: any) => {
+  const differences = MODEL_SYNC_FIELDS
+    .filter(({ propertyColumn, defaultColumn }) => {
+      const currentValue = normalizeComparable(row[`current_${propertyColumn}`]);
+      const defaultValue = normalizeComparable(row[`default_${defaultColumn}`]);
+      return defaultValue !== null && currentValue !== defaultValue;
+    })
+    .map(({ propertyColumn, defaultColumn, label }) => ({
+      field: label,
+      propertyColumn,
+      defaultColumn,
+      currentValue: row[`current_${propertyColumn}`],
+      defaultValue: row[`default_${defaultColumn}`]
+    }));
+
+  return {
+    propertyId: row.property_id,
+    address: row.address,
+    community: row.community,
+    model: row.model,
+    isOurInventory: row.is_our_inventory,
+    differences
+  };
+};
+
+const getModelDefaultsSyncRows = async (client = pool) => {
+  const { rows } = await client.query(`
+    SELECT
+      p.property_id,
+      p.address,
+      p.community,
+      p.model,
+      p.is_our_inventory,
+      p.beds AS current_beds,
+      md.beds AS default_beds,
+      p.baths AS current_baths,
+      md.baths AS default_baths,
+      p.size AS current_size,
+      md.size AS default_size,
+      p.flooring AS current_flooring,
+      md.flooring AS default_flooring,
+      p.condo_fees AS current_condo_fees,
+      md.condo_fees AS default_condo_fees,
+      p.garage_type AS current_garage_type,
+      md.garage_type AS default_garage_type,
+      p.property_class AS current_property_class,
+      md.property_class AS default_property_class,
+      p.building_type AS current_building_type,
+      md.building_type AS default_building_type,
+      p.property_style AS current_property_style,
+      md.property_style AS default_property_style,
+      p.den_level AS current_den_level,
+      md.den_level AS default_den_level,
+      p.separate_entrance AS current_separate_entrance,
+      md.side_entry AS default_side_entry,
+      p.landscaped AS current_landscaped,
+      md.landscaped AS default_landscaped,
+      p.zero_lot_line AS current_zero_lot_line,
+      md.zero_lot_line AS default_zero_lot_line,
+      p.basement AS current_basement,
+      md.basement AS default_basement
+    FROM public.properties p
+    JOIN public.model_defaults md
+      ON LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
+    WHERE NULLIF(TRIM(COALESCE(p.model, '')), '') IS NOT NULL
+      AND (
+        (md.beds IS NOT NULL AND p.beds IS DISTINCT FROM md.beds) OR
+        (md.baths IS NOT NULL AND p.baths IS DISTINCT FROM md.baths) OR
+        (md.size IS NOT NULL AND p.size IS DISTINCT FROM md.size) OR
+        (md.flooring IS NOT NULL AND p.flooring IS DISTINCT FROM md.flooring) OR
+        (md.condo_fees IS NOT NULL AND p.condo_fees IS DISTINCT FROM md.condo_fees) OR
+        (md.garage_type IS NOT NULL AND p.garage_type IS DISTINCT FROM md.garage_type) OR
+        (md.property_class IS NOT NULL AND p.property_class IS DISTINCT FROM md.property_class) OR
+        (md.building_type IS NOT NULL AND p.building_type IS DISTINCT FROM md.building_type) OR
+        (md.property_style IS NOT NULL AND p.property_style IS DISTINCT FROM md.property_style) OR
+        (md.den_level IS NOT NULL AND p.den_level IS DISTINCT FROM md.den_level) OR
+        (md.side_entry IS NOT NULL AND p.separate_entrance IS DISTINCT FROM md.side_entry) OR
+        (md.landscaped IS NOT NULL AND p.landscaped IS DISTINCT FROM md.landscaped::text) OR
+        (md.zero_lot_line IS NOT NULL AND p.zero_lot_line IS DISTINCT FROM md.zero_lot_line) OR
+        (md.basement IS NOT NULL AND p.basement IS DISTINCT FROM md.basement)
+      )
+    ORDER BY p.community ASC, p.model ASC, p.address ASC;
+  `);
+
+  return rows.map(mapModelSyncRow);
+};
+
+router.post('/model-defaults/sync-preview', requireAuth, requireSuperAdmin, async (_req, res) => {
+  try {
+    const rows = await getModelDefaultsSyncRows();
+    res.json({ success: true, rows, total: rows.length });
+  } catch (err) {
+    res.status(500).json({ error: getErrorMessage(err) });
+  }
+});
+
+router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async (_req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const previewRows = await getModelDefaultsSyncRows(client);
+    const result = await client.query(`
+      UPDATE public.properties p
+      SET
+        beds = COALESCE(md.beds, p.beds),
+        baths = COALESCE(md.baths, p.baths),
+        size = COALESCE(md.size, p.size),
+        flooring = COALESCE(md.flooring, p.flooring),
+        condo_fees = COALESCE(md.condo_fees, p.condo_fees),
+        garage_type = COALESCE(md.garage_type, p.garage_type),
+        property_class = COALESCE(md.property_class, p.property_class),
+        building_type = COALESCE(md.building_type, p.building_type),
+        property_style = COALESCE(md.property_style, p.property_style),
+        den_level = COALESCE(md.den_level, p.den_level),
+        separate_entrance = COALESCE(md.side_entry, p.separate_entrance),
+        landscaped = COALESCE(md.landscaped::text, p.landscaped),
+        zero_lot_line = COALESCE(md.zero_lot_line, p.zero_lot_line),
+        basement = COALESCE(md.basement, p.basement)
+      FROM public.model_defaults md
+      WHERE LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
+        AND NULLIF(TRIM(COALESCE(p.model, '')), '') IS NOT NULL
+        AND (
+          (md.beds IS NOT NULL AND p.beds IS DISTINCT FROM md.beds) OR
+          (md.baths IS NOT NULL AND p.baths IS DISTINCT FROM md.baths) OR
+          (md.size IS NOT NULL AND p.size IS DISTINCT FROM md.size) OR
+          (md.flooring IS NOT NULL AND p.flooring IS DISTINCT FROM md.flooring) OR
+          (md.condo_fees IS NOT NULL AND p.condo_fees IS DISTINCT FROM md.condo_fees) OR
+          (md.garage_type IS NOT NULL AND p.garage_type IS DISTINCT FROM md.garage_type) OR
+          (md.property_class IS NOT NULL AND p.property_class IS DISTINCT FROM md.property_class) OR
+          (md.building_type IS NOT NULL AND p.building_type IS DISTINCT FROM md.building_type) OR
+          (md.property_style IS NOT NULL AND p.property_style IS DISTINCT FROM md.property_style) OR
+          (md.den_level IS NOT NULL AND p.den_level IS DISTINCT FROM md.den_level) OR
+          (md.side_entry IS NOT NULL AND p.separate_entrance IS DISTINCT FROM md.side_entry) OR
+          (md.landscaped IS NOT NULL AND p.landscaped IS DISTINCT FROM md.landscaped::text) OR
+          (md.zero_lot_line IS NOT NULL AND p.zero_lot_line IS DISTINCT FROM md.zero_lot_line) OR
+          (md.basement IS NOT NULL AND p.basement IS DISTINCT FROM md.basement)
+        );
+    `);
+    await client.query('COMMIT');
+    res.json({ success: true, updated: result.rowCount ?? 0, rows: previewRows });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: getErrorMessage(err) });
+  } finally {
+    client.release();
+  }
+});
+
+
+
 router.get('/community-schools', requireAuth, requireSuperAdmin, async (_req, res) => {
   try {
     const { rows } = await pool.query(
@@ -602,6 +786,7 @@ router.post(
           property_style: toNullableText(
             getNormalizedValue(row, ['property_style', 'propertystyle'])
           ),
+          model: toNullableText(getNormalizedValue(row, ['model', 'model_type', 'modeltype'])),
           block_lot: blockLot,
           legal_plan: legalPlan,
           community,
@@ -662,33 +847,34 @@ router.post(
                 property_class = $4,
                 building_type = $5,
                 property_style = $6,
-                block_lot = $7,
-                legal_plan = $8,
-                community = $9,
-                address = $10,
-                occupancy = $11,
-                condo_fees = $12,
-                c_dom = $13,
-                dom = $14,
-                flooring = $15,
-                appliances_included = $16,
-                jr_high_school = $17,
-                sr_high_school = $18,
-                garage_type = $19,
-                beds = $20,
-                baths = $21,
-                size = $22,
-                floors = $23,
-                basement = $24,
-                basement_dev = $25,
-                separate_entrance = $26,
-                possession = $27,
-                landscaped = $28,
-                den_level = $29,
-                zero_lot_line = $30,
-                floor_plan_url = $31,
-                added_date = $32,
-                is_our_inventory = $33
+                model = $7,
+                block_lot = $8,
+                legal_plan = $9,
+                community = $10,
+                address = $11,
+                occupancy = $12,
+                condo_fees = $13,
+                c_dom = $14,
+                dom = $15,
+                flooring = $16,
+                appliances_included = $17,
+                jr_high_school = $18,
+                sr_high_school = $19,
+                garage_type = $20,
+                beds = $21,
+                baths = $22,
+                size = $23,
+                floors = $24,
+                basement = $25,
+                basement_dev = $26,
+                separate_entrance = $27,
+                possession = $28,
+                landscaped = $29,
+                den_level = $30,
+                zero_lot_line = $31,
+                floor_plan_url = $32,
+                added_date = $33,
+                is_our_inventory = $34
               WHERE property_id = $1;
             `,
             [
@@ -698,6 +884,7 @@ router.post(
               propertyPayload.property_class,
               propertyPayload.building_type,
               propertyPayload.property_style,
+              propertyPayload.model,
               propertyPayload.block_lot,
               propertyPayload.legal_plan,
               propertyPayload.community,
@@ -737,6 +924,7 @@ router.post(
                 property_class,
                 building_type,
                 property_style,
+                model,
                 block_lot,
                 legal_plan,
                 community,
@@ -766,7 +954,7 @@ router.post(
                 is_our_inventory
               ) VALUES (
                 $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
-                $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32
+                $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33
               )
               RETURNING property_id;
             `,
@@ -776,6 +964,7 @@ router.post(
               propertyPayload.property_class,
               propertyPayload.building_type,
               propertyPayload.property_style,
+              propertyPayload.model,
               propertyPayload.block_lot,
               propertyPayload.legal_plan,
               propertyPayload.community,
@@ -854,6 +1043,7 @@ router.post(
     }
   }
 );
+
 
 router.get('/community-schools', requireAuth, requireSuperAdmin, async (_req, res) => {
   try {

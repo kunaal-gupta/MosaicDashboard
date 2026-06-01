@@ -569,6 +569,7 @@ const getEmbeddableFloorPlanUrl = (url?: string | null) => {
     // If already preview link, return as-is
     if (url.includes('/preview')) return url;
 
+
     // Extract file ID from Google Drive URL
     const match = url.match(/\/file\/d\/([^/]+)/);
     if (match && match[1]) {
@@ -852,6 +853,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                       src={getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? undefined}
                       className="absolute inset-0 w-full h-full"
                       allow="autoplay"
+                      sandbox="allow-same-origin allow-scripts"
                       title={`Floor Plan - ${item.address}`}
                     />
                   ) : (
