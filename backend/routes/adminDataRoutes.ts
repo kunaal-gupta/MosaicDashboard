@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import fs from 'fs';
 import path from 'path';
+import type { Pool, PoolClient } from 'pg';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 import { buildInsertQuery, buildUpdateQuery } from '../util/sqlBuilder.js';
@@ -456,7 +457,7 @@ const mapModelSyncRow = (row: any) => {
   };
 };
 
-const getModelDefaultsSyncRows = async (client = pool) => {
+const getModelDefaultsSyncRows = async (client: Pool | PoolClient = pool) => {
   const { rows } = await client.query(`
     SELECT
       p.property_id,

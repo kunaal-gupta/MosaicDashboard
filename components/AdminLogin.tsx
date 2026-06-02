@@ -223,7 +223,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
                 </button>
               </form>
 
-              <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center">
+              <div className="mt-8 rounded-2xl border border-white/10 bg-red/[0.03] p-4 text-center">
                 <p className="text-sm text-slate-400">Do you want to register?</p>
                 <button
                   type="button"
