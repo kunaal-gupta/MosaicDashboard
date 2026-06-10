@@ -223,12 +223,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
                 </button>
               </form>
 
-              <div className="mt-8 rounded-2xl border border-white/10 bg-red/[0.03] p-4 text-center">
-                <p className="text-sm text-slate-400">Do you want to register?</p>
+              <div className="mt-8 rounded-2xl border-2 border-white/40 bg-red/[0.03] p-4 text-center">
+                <p className="base text-slate-400">Do you want to register?</p>
                 <button
                   type="button"
                   onClick={() => { setMode('REGISTER'); setError(''); setInfoMsg(''); }}
-                  className="mt-2 text-sm font-black text-white underline decoration-emerald-400/60 underline-offset-4 transition hover:text-emerald-300"
+                  className="mt-2 text-base font-black text-white underline decoration-emerald-400/60 underline-offset-4 transition hover:text-emerald-300"
                 >
                   Create a profile and request access
                 </button>
