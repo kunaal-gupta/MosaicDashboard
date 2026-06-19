@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { useGoogleMapsApi } from './useGoogleMapsApi';
+import { useLoadScript } from '@react-google-maps/api';
 import { Community } from '../types';
 
 
@@ -7,6 +7,8 @@ interface SalesMapProps {
   onSelectCommunity: (community: Community) => void;
   communities: Community[];
 }
+
+const GOOGLE_LIBRARIES: ("drawing" | "marker")[] = ["drawing", "marker"];
 
 const MAP_STYLES = `
   .leaflet-pane { z-index: 10; }
@@ -69,7 +71,10 @@ export const SalesMap: React.FC<SalesMapProps> = ({
   const infoWindowRef = useRef<any>(null);
 
   const mapInstanceRef = useRef<any>(null);
-  const { isLoaded } = useGoogleMapsApi();
+  const { isLoaded } = useLoadScript({
+    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+    libraries: GOOGLE_LIBRARIES,
+  });
 
   useEffect(() => {
     if (!isLoaded || !mapContainerRef.current || mapRef.current) return;

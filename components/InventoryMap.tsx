@@ -1,5 +1,5 @@
 import React, {useEffect, useRef} from 'react';
-import { useGoogleMapsApi } from './useGoogleMapsApi';
+import { useLoadScript } from '@react-google-maps/api';
 import { Community } from '../types';
 
 interface InventoryMapProps {
@@ -12,6 +12,8 @@ declare global {
     google?: any;
   }
 }
+
+const GOOGLE_LIBRARIES: ("drawing" | "marker")[] = ["drawing", "marker"];
 
 const MARKER_COLORS = {
   high: '#1d4ed8',
@@ -59,7 +61,10 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
-  const { isLoaded } = useGoogleMapsApi();
+  const { isLoaded } = useLoadScript({
+    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+    libraries: GOOGLE_LIBRARIES,
+  });
 
   useEffect(() => {
     if (!isLoaded || !mapContainerRef.current || mapRef.current) return;
