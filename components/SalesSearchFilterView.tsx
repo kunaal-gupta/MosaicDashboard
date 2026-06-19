@@ -148,6 +148,7 @@ const IconDoor = ({ className, accentClass }: { className?: string, accentClass?
 );
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
+const GOOGLE_LIBRARIES: ("drawing" | "marker")[] = ["drawing", "marker"];
 const COMMUNITY_CITY_MAP: Record<string, string> = {
   erin_ridge: "St. Albert",
   nouveau: "St. Albert",
@@ -168,7 +169,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const [drawingMode, setDrawingMode] = useState<google.maps.drawing.OverlayType | null>(null);
     const { isLoaded } = useLoadScript({
       googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-      libraries: ["drawing"],
+      libraries: GOOGLE_LIBRARIES,
     });
 
     // --- Filter States ---
