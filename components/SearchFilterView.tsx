@@ -307,16 +307,16 @@ const COMMUNITY_CITY_MAP: Record<string, string> = {
   hillshire: "Sherwood Park",
 };
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
-    const [drawingMode, setDrawingMode] = useState<google.maps.drawing.OverlayType | null>(null);
+    const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
     const [isMapReady, setIsMapReady] = useState(false);
     const { isLoaded } = useGoogleMapsApi();
     const startPolygonDrawing = () => {
-      if (!window.google?.maps?.drawing) return;
-      setDrawingMode(window.google.maps.drawing.OverlayType.POLYGON);
+      if (!window.google?.maps) return;
+      setDrawingMode('polygon');
     };
     const startRectangleDrawing = () => {
-      if (!window.google?.maps?.drawing) return;
-      setDrawingMode(window.google.maps.drawing.OverlayType.RECTANGLE);
+      if (!window.google?.maps) return;
+      setDrawingMode('rectangle');
     };
     const [geocodedInventory, setGeocodedInventory] = useState<ExtendedInventoryItem[]>([]);
 
@@ -473,79 +473,106 @@ const mapContainerRef = useRef<HTMLDivElement | null>(null);
 const mapRef = useRef<google.maps.Map | null>(null);
 const mapMarkersRef = useRef<google.maps.Marker[]>([]);
 const drawnPolygonRef = useRef<google.maps.Polygon | null>(null);
-const drawingManagerRef = useRef<google.maps.drawing.DrawingManager | null>(null);
 const drawingListenersRef = useRef<google.maps.MapsEventListener[]>([]);
+const draftPolygonRef = useRef<google.maps.Polygon | null>(null);
+const draftRectangleRef = useRef<google.maps.Rectangle | null>(null);
+const draftPolygonPathRef = useRef<google.maps.LatLngLiteral[]>([]);
+const rectangleStartRef = useRef<google.maps.LatLngLiteral | null>(null);
 
 useEffect(() => {
-  if (!isLoaded || !isMapReady || !mapRef.current || !window.google?.maps?.drawing?.DrawingManager) return;
+  if (!isLoaded || !isMapReady || !drawingMode || !mapRef.current || !window.google?.maps) return;
 
+  const map = mapRef.current;
+  map.setOptions({ draggableCursor: 'crosshair', disableDoubleClickZoom: true });
   drawingListenersRef.current.forEach((listener) => listener.remove());
   drawingListenersRef.current = [];
+  draftPolygonPathRef.current = [];
+  rectangleStartRef.current = null;
 
-  const drawingManager = new window.google.maps.drawing.DrawingManager({
-    map: mapRef.current,
-    drawingControl: false,
-    drawingMode,
-    polygonOptions: {
-      fillColor: "#10b981",
-      fillOpacity: 0.35,
-      strokeColor: "#059669",
+  const clearDrafts = () => {
+    draftPolygonRef.current?.setMap(null);
+    draftPolygonRef.current = null;
+    draftRectangleRef.current?.setMap(null);
+    draftRectangleRef.current = null;
+  };
+
+  const completeRectangle = (start: google.maps.LatLngLiteral, end: google.maps.LatLngLiteral) => {
+    const bounds = new window.google.maps.LatLngBounds(start, end);
+    const ne = bounds.getNorthEast();
+    const sw = bounds.getSouthWest();
+    const rectCoords = [
+      { lat: ne.lat(), lng: sw.lng() },
+      { lat: ne.lat(), lng: ne.lng() },
+      { lat: sw.lat(), lng: ne.lng() },
+      { lat: sw.lat(), lng: sw.lng() },
+    ];
+
+    setSearchArea(rectCoords);
+    setDrawnPolygon(rectCoords);
+    setDrawingMode(null);
+  };
+
+  if (drawingMode === 'polygon') {
+    draftPolygonRef.current = new window.google.maps.Polygon({
+      map,
+      paths: [],
+      fillColor: '#10b981',
+      fillOpacity: 0.2,
+      strokeColor: '#059669',
       strokeWeight: 3,
       clickable: false,
-      editable: false,
-      zIndex: 1,
-    },
-    rectangleOptions: {
-      fillColor: "#10b981",
-      fillOpacity: 0.35,
-      strokeColor: "#059669",
-      strokeWeight: 3,
-      clickable: false,
-      editable: false,
-      zIndex: 1,
-    },
-  });
+    });
 
-  drawingManagerRef.current = drawingManager;
-  drawingListenersRef.current = [
-    window.google.maps.event.addListener(drawingManager, 'polygoncomplete', (polygon: google.maps.Polygon) => {
-      const path = polygon.getPath().getArray().map((point) => ({
-        lat: point.lat(),
-        lng: point.lng(),
-      }));
+    drawingListenersRef.current = [
+      window.google.maps.event.addListener(map, 'click', (event: google.maps.MapMouseEvent) => {
+        if (!event.latLng) return;
+        draftPolygonPathRef.current = [...draftPolygonPathRef.current, { lat: event.latLng.lat(), lng: event.latLng.lng() }];
+        draftPolygonRef.current?.setPath(draftPolygonPathRef.current);
+      }),
+      window.google.maps.event.addListener(map, 'dblclick', () => {
+        if (draftPolygonPathRef.current.length < 3) return;
+        setSearchArea(draftPolygonPathRef.current);
+        setDrawnPolygon(draftPolygonPathRef.current);
+        setDrawingMode(null);
+      }),
+    ];
+  } else {
+    drawingListenersRef.current = [
+      window.google.maps.event.addListener(map, 'click', (event: google.maps.MapMouseEvent) => {
+        if (!event.latLng) return;
+        const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
 
-      polygon.setMap(null);
-      setSearchArea(path);
-      setDrawnPolygon(path);
-      setDrawingMode(null);
-    }),
-    window.google.maps.event.addListener(drawingManager, 'rectanglecomplete', (rectangle: google.maps.Rectangle) => {
-      const bounds = rectangle.getBounds();
-      if (!bounds) return;
+        if (!rectangleStartRef.current) {
+          rectangleStartRef.current = point;
+          draftRectangleRef.current = new window.google.maps.Rectangle({
+            map,
+            bounds: new window.google.maps.LatLngBounds(point, point),
+            fillColor: '#10b981',
+            fillOpacity: 0.2,
+            strokeColor: '#059669',
+            strokeWeight: 3,
+            clickable: false,
+          });
+          return;
+        }
 
-      const ne = bounds.getNorthEast();
-      const sw = bounds.getSouthWest();
-      const rectCoords = [
-        { lat: ne.lat(), lng: sw.lng() },
-        { lat: ne.lat(), lng: ne.lng() },
-        { lat: sw.lat(), lng: ne.lng() },
-        { lat: sw.lat(), lng: sw.lng() },
-      ];
-
-      rectangle.setMap(null);
-      setSearchArea(rectCoords);
-      setDrawnPolygon(rectCoords);
-      setDrawingMode(null);
-    }),
-  ];
+        completeRectangle(rectangleStartRef.current, point);
+      }),
+      window.google.maps.event.addListener(map, 'mousemove', (event: google.maps.MapMouseEvent) => {
+        if (!event.latLng || !rectangleStartRef.current || !draftRectangleRef.current) return;
+        const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
+        draftRectangleRef.current.setBounds(new window.google.maps.LatLngBounds(rectangleStartRef.current, point));
+      }),
+    ];
+  }
 
   return () => {
     drawingListenersRef.current.forEach((listener) => listener.remove());
     drawingListenersRef.current = [];
-    drawingManager.setMap(null);
-    if (drawingManagerRef.current === drawingManager) {
-      drawingManagerRef.current = null;
-    }
+    draftPolygonPathRef.current = [];
+    rectangleStartRef.current = null;
+    clearDrafts();
+    map.setOptions({ draggableCursor: null, disableDoubleClickZoom: false });
   };
 }, [drawingMode, isLoaded, isMapReady]);
 
