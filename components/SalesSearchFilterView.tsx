@@ -3,13 +3,7 @@ import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
 import { useInventoryData } from "../components/api/useData";
 import { Bath, BedDouble, Heart, Ruler, Pentagon, Square, X } from "lucide-react";
-import {
-  GoogleMap,
-  DrawingManager,
-  useLoadScript,
-  Marker,
-  Polygon,
-} from "@react-google-maps/api";
+import { useGoogleMapsApi } from './useGoogleMapsApi';
 
 
 const BedIcon = () => (
@@ -148,7 +142,6 @@ const IconDoor = ({ className, accentClass }: { className?: string, accentClass?
 );
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
-const GOOGLE_LIBRARIES: ("drawing" | "marker")[] = ["drawing", "marker"];
 const COMMUNITY_CITY_MAP: Record<string, string> = {
   erin_ridge: "St. Albert",
   nouveau: "St. Albert",
@@ -166,11 +159,17 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
-    const [drawingMode, setDrawingMode] = useState<google.maps.drawing.OverlayType | null>(null);
-    const { isLoaded } = useLoadScript({
-      googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-      libraries: GOOGLE_LIBRARIES,
-    });
+    const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
+    const [isMapReady, setIsMapReady] = useState(false);
+    const { isLoaded } = useGoogleMapsApi();
+    const startPolygonDrawing = () => {
+      if (!window.google?.maps) return;
+      setDrawingMode('polygon');
+    };
+    const startRectangleDrawing = () => {
+      if (!window.google?.maps) return;
+      setDrawingMode('rectangle');
+    };
 
     // --- Filter States ---
     const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000000]);
@@ -371,8 +370,16 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         </div>
     );
 
+    const mapContainerRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<google.maps.Map | null>(null);
+    const mapMarkersRef = useRef<google.maps.Marker[]>([]);
+    const drawnPolygonRef = useRef<google.maps.Polygon | null>(null);
     const drawnShapeRef = useRef<google.maps.Polygon | google.maps.Rectangle | null>(null);
+    const drawingListenersRef = useRef<google.maps.MapsEventListener[]>([]);
+    const draftPolygonRef = useRef<google.maps.Polygon | null>(null);
+    const draftRectangleRef = useRef<google.maps.Rectangle | null>(null);
+    const draftPolygonPathRef = useRef<google.maps.LatLngLiteral[]>([]);
+    const rectangleStartRef = useRef<google.maps.LatLngLiteral | null>(null);
 
     const center = { lat: 53.5, lng: -113.55 };
 
@@ -386,6 +393,184 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
       editable: true,
       draggable: false,
     };
+
+    useEffect(() => {
+      if (!isLoaded || !isMapReady || !drawingMode || !mapRef.current || !window.google?.maps) return;
+
+      const map = mapRef.current;
+      map.setOptions({ draggableCursor: 'crosshair', disableDoubleClickZoom: true });
+      drawingListenersRef.current.forEach((listener) => listener.remove());
+      drawingListenersRef.current = [];
+      draftPolygonPathRef.current = [];
+      rectangleStartRef.current = null;
+
+      const clearDrafts = () => {
+        draftPolygonRef.current?.setMap(null);
+        draftPolygonRef.current = null;
+        draftRectangleRef.current?.setMap(null);
+        draftRectangleRef.current = null;
+      };
+
+      const completeRectangle = (start: google.maps.LatLngLiteral, end: google.maps.LatLngLiteral) => {
+        const bounds = new window.google.maps.LatLngBounds(start, end);
+        const ne = bounds.getNorthEast();
+        const sw = bounds.getSouthWest();
+        const rectCoords = [
+          { lat: ne.lat(), lng: sw.lng() },
+          { lat: ne.lat(), lng: ne.lng() },
+          { lat: sw.lat(), lng: ne.lng() },
+          { lat: sw.lat(), lng: sw.lng() },
+        ];
+
+        setSearchArea(rectCoords);
+        setDrawnPolygon(rectCoords);
+        setDrawingMode(null);
+      };
+
+      if (drawingMode === 'polygon') {
+        draftPolygonRef.current = new window.google.maps.Polygon({
+          map,
+          paths: [],
+          fillColor: '#ec4899',
+          fillOpacity: 0.2,
+          strokeColor: '#db2777',
+          strokeWeight: 3,
+          clickable: false,
+        });
+
+        drawingListenersRef.current = [
+          window.google.maps.event.addListener(map, 'click', (event: google.maps.MapMouseEvent) => {
+            if (!event.latLng) return;
+            draftPolygonPathRef.current = [...draftPolygonPathRef.current, { lat: event.latLng.lat(), lng: event.latLng.lng() }];
+            draftPolygonRef.current?.setPath(draftPolygonPathRef.current);
+          }),
+          window.google.maps.event.addListener(map, 'dblclick', () => {
+            if (draftPolygonPathRef.current.length < 3) return;
+            setSearchArea(draftPolygonPathRef.current);
+            setDrawnPolygon(draftPolygonPathRef.current);
+            setDrawingMode(null);
+          }),
+        ];
+      } else {
+        drawingListenersRef.current = [
+          window.google.maps.event.addListener(map, 'click', (event: google.maps.MapMouseEvent) => {
+            if (!event.latLng) return;
+            const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
+
+            if (!rectangleStartRef.current) {
+              rectangleStartRef.current = point;
+              draftRectangleRef.current = new window.google.maps.Rectangle({
+                map,
+                bounds: new window.google.maps.LatLngBounds(point, point),
+                fillColor: '#ec4899',
+                fillOpacity: 0.2,
+                strokeColor: '#db2777',
+                strokeWeight: 3,
+                clickable: false,
+              });
+              return;
+            }
+
+            completeRectangle(rectangleStartRef.current, point);
+          }),
+          window.google.maps.event.addListener(map, 'mousemove', (event: google.maps.MapMouseEvent) => {
+            if (!event.latLng || !rectangleStartRef.current || !draftRectangleRef.current) return;
+            const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
+            draftRectangleRef.current.setBounds(new window.google.maps.LatLngBounds(rectangleStartRef.current, point));
+          }),
+        ];
+      }
+
+      return () => {
+        drawingListenersRef.current.forEach((listener) => listener.remove());
+        drawingListenersRef.current = [];
+        draftPolygonPathRef.current = [];
+        rectangleStartRef.current = null;
+        clearDrafts();
+        map.setOptions({ draggableCursor: null, disableDoubleClickZoom: false });
+      };
+    }, [drawingMode, isLoaded, isMapReady]);
+
+
+    useEffect(() => {
+      if (!isLoaded || !mapContainerRef.current || mapRef.current || !window.google?.maps) return;
+
+      mapRef.current = new window.google.maps.Map(mapContainerRef.current, {
+        center: { lat: 53.5, lng: -113.55 },
+        zoom: 10,
+        minZoom: 8,
+        maxZoom: 20,
+        streetViewControl: true,
+        mapTypeControl: true,
+        fullscreenControl: true,
+        gestureHandling: 'greedy',
+        disableDoubleClickZoom: false,
+        zoomControl: true,
+        clickableIcons: false,
+      });
+      setIsMapReady(true);
+
+      return () => {
+        mapMarkersRef.current.forEach((marker) => marker.setMap(null));
+        mapMarkersRef.current = [];
+        drawnPolygonRef.current?.setMap(null);
+        drawnPolygonRef.current = null;
+        mapRef.current = null;
+        setIsMapReady(false);
+      };
+    }, [isLoaded]);
+
+    useEffect(() => {
+      if (!isMapReady || !mapRef.current || !window.google?.maps) return;
+
+      mapMarkersRef.current.forEach((marker) => marker.setMap(null));
+      mapMarkersRef.current = filtered.map((item) => {
+        const marker = new window.google.maps.Marker({
+          map: mapRef.current,
+          position: { lat: item.lat, lng: item.lng },
+          optimized: true,
+        });
+
+        marker.addListener('click', () => {
+          const community = COMMUNITIES.find(c => c.id === item.communityId);
+          if (community) {
+            onSelectCommunity(community, item.id);
+            mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
+            mapRef.current?.setZoom(16);
+          }
+        });
+
+        return marker;
+      });
+
+      return () => {
+        mapMarkersRef.current.forEach((marker) => marker.setMap(null));
+        mapMarkersRef.current = [];
+      };
+    }, [filtered, isMapReady, onSelectCommunity]);
+
+    useEffect(() => {
+      if (!isMapReady || !mapRef.current || !window.google?.maps) return;
+
+      drawnPolygonRef.current?.setMap(null);
+      drawnPolygonRef.current = null;
+
+      if (drawnPolygon) {
+        drawnPolygonRef.current = new window.google.maps.Polygon({
+          map: mapRef.current,
+          paths: drawnPolygon,
+          fillColor: '#ec4899',
+          fillOpacity: 0.35,
+          strokeColor: '#db2777',
+          strokeWeight: 3,
+        });
+      }
+
+      return () => {
+        drawnPolygonRef.current?.setMap(null);
+        drawnPolygonRef.current = null;
+      };
+    }, [drawnPolygon, isMapReady]);
 
     useEffect(() => {
       (window as any).selectSalesProperty = (
@@ -523,114 +708,12 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
             <div className="hidden lg:block flex-1 relative bg-slate-100 dark:bg-slate-900">
                 {isLoaded && (
-                  <GoogleMap
-                    mapContainerClassName="absolute inset-0 z-0"
-                    center={{ lat: 53.5, lng: -113.55 }}
-                    zoom={10}
-                    options={{
-                      minZoom: 8,
-                      maxZoom: 20,
-                      streetViewControl: true,
-                      mapTypeControl: true,
-                      fullscreenControl: true,
-                      gestureHandling: "greedy",
-                      disableDoubleClickZoom: false,
-                      zoomControl: true,
-                      clickableIcons: false,
-                    }}
-                    onLoad={(map) => {
-                      mapRef.current = map;
-                    }}
-                  >
-                    <DrawingManager
-                      options={{
-                        drawingControl: false,
-                        drawingMode,
-                        polygonOptions: {
-                          fillColor: "#ec4899",
-                          fillOpacity: 0.35,
-                          strokeColor: "#db2777",
-                          strokeWeight: 3,
-                          clickable: false,
-                          editable: false,
-                          zIndex: 1,
-                        },
-                        rectangleOptions: {
-                          fillColor: "#ec4899",
-                          fillOpacity: 0.35,
-                          strokeColor: "#db2777",
-                          strokeWeight: 3,
-                          clickable: false,
-                          editable: false,
-                          zIndex: 1,
-                        },
-                      }}
-                      onPolygonComplete={(polygon) => {
-                        const path = polygon.getPath().getArray().map((p) => ({
-                          lat: p.lat(),
-                          lng: p.lng(),
-                        }));
-
-                        polygon.setMap(null);
-
-                        setSearchArea(path);
-                        setDrawnPolygon(path);
-                        setDrawingMode(null);
-                      }}
-                      onRectangleComplete={(rectangle) => {
-                        const bounds = rectangle.getBounds();
-                        if (!bounds) return;
-
-                        const ne = bounds.getNorthEast();
-                        const sw = bounds.getSouthWest();
-
-                        const rectCoords = [
-                          { lat: ne.lat(), lng: sw.lng() },
-                          { lat: ne.lat(), lng: ne.lng() },
-                          { lat: sw.lat(), lng: ne.lng() },
-                          { lat: sw.lat(), lng: sw.lng() },
-                        ];
-
-                        rectangle.setMap(null);
-
-                        setSearchArea(rectCoords);
-                        setDrawnPolygon(rectCoords);
-                        setDrawingMode(null);
-                      }}
-                    />
-
-                    {drawnPolygon && (
-                      <Polygon
-                        paths={drawnPolygon}
-                        options={{
-                          fillColor: "#ec4899",
-                          fillOpacity: 0.35,
-                          strokeColor: "#db2777",
-                          strokeWeight: 3,
-                        }}
-                      />
-                    )}
-
-                    {filtered.map((item) => (
-                      <Marker
-                        key={item.id}
-                        position={{ lat: item.lat, lng: item.lng }}
-                        optimized={true}
-                        onClick={() => {
-                          const community = COMMUNITIES.find(c => c.id === item.communityId);
-                          if (community) {
-                            onSelectCommunity(community, item.id);
-                            mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
-                            mapRef.current?.setZoom(16);
-                          }
-                        }}
-                      />
-                    ))}
-                  </GoogleMap>
+                  <div ref={mapContainerRef} className="absolute inset-0 z-0" />
                 )}
                 <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
                   <button
-                    onClick={() => setDrawingMode(google.maps.drawing.OverlayType.POLYGON)}
+                    onClick={startPolygonDrawing}
+                    disabled={!isLoaded}
                     className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-pink-600 hover:text-white transition-all hover:scale-105"
                   >
                     <Pentagon className="w-5 h-5" />
@@ -638,7 +721,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                   </button>
 
                   <button
-                    onClick={() => setDrawingMode(google.maps.drawing.OverlayType.RECTANGLE)}
+                    onClick={startRectangleDrawing}
+                    disabled={!isLoaded}
                     className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-pink-600 hover:text-white transition-all hover:scale-105"
                   >
                     <Square className="w-5 h-5" />
