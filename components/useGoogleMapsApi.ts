@@ -5,19 +5,46 @@ const GOOGLE_MAPS_SCRIPT_SRC = `https://maps.googleapis.com/maps/api/js?key=${en
 
 let googleMapsLoadPromise: Promise<void> | null = null;
 
+const ensureGoogleMapsLibraries = async () => {
+  if (!window.google?.maps) return;
+
+  if (window.google.maps.importLibrary) {
+    await Promise.all([
+      window.google.maps.importLibrary('maps'),
+      window.google.maps.importLibrary('marker'),
+      window.google.maps.importLibrary('geocoding'),
+    ]);
+  }
+};
+
+const isGoogleMapsReady = () => Boolean(
+  window.google?.maps?.Map &&
+  window.google?.maps?.Marker &&
+  window.google?.maps?.Geocoder
+);
+
 const loadGoogleMapsScript = () => {
   if (googleMapsLoadPromise) return googleMapsLoadPromise;
 
   googleMapsLoadPromise = new Promise<void>((resolve, reject) => {
+    const resolveWhenReady = () => {
+      ensureGoogleMapsLibraries()
+        .then(() => {
+          if (isGoogleMapsReady()) resolve();
+          else reject(new Error('Google Maps core libraries failed to load'));
+        })
+        .catch(reject);
+    };
+
     if (window.google?.maps) {
-      resolve();
+      resolveWhenReady();
       return;
     }
 
     const existingScript = document.getElementById(GOOGLE_MAPS_SCRIPT_ID) as HTMLScriptElement | null;
 
     if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(), { once: true });
+      existingScript.addEventListener('load', resolveWhenReady, { once: true });
       existingScript.addEventListener('error', () => reject(new Error('Google Maps failed to load')), { once: true });
       return;
     }
@@ -27,7 +54,7 @@ const loadGoogleMapsScript = () => {
     script.src = GOOGLE_MAPS_SCRIPT_SRC;
     script.async = true;
     script.defer = true;
-    script.onload = () => resolve();
+    script.onload = resolveWhenReady;
     script.onerror = () => reject(new Error('Google Maps failed to load'));
 
     document.head.appendChild(script);
@@ -45,7 +72,7 @@ export const useGoogleMapsApi = () => {
 
     loadGoogleMapsScript()
       .then(() => {
-        if (!cancelled) setIsLoaded(Boolean(window.google?.maps));
+        if (!cancelled) setIsLoaded(isGoogleMapsReady());
       })
       .catch((error) => {
         if (!cancelled) setLoadError(error instanceof Error ? error : new Error('Google Maps failed to load'));
