@@ -6,12 +6,11 @@ import { useInventoryData } from "../components/api/useData";
 import { BedDouble, Bath, Heart, Ruler, Pentagon, Square, X } from 'lucide-react';
 import {
   GoogleMap,
-  useLoadScript,
   Marker,
   Polygon,
-  DrawingManager,
-  MarkerClusterer
+  DrawingManager
 } from "@react-google-maps/api";
+import { useGoogleMapsApi } from './useGoogleMapsApi';
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
@@ -302,7 +301,6 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 );
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
-const GOOGLE_LIBRARIES: ("drawing" | "marker")[] = ["drawing", "marker"];
 const COMMUNITY_CITY_MAP: Record<string, string> = {
   erin_ridge: "St. Albert",
   nouveau: "St. Albert",
@@ -316,9 +314,15 @@ const COMMUNITY_CITY_MAP: Record<string, string> = {
 };
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     const [drawingMode, setDrawingMode] = useState<google.maps.drawing.OverlayType | null>(null);
-    const { isLoaded } = useLoadScript({
-      googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-        libraries: GOOGLE_LIBRARIES,    });
+    const { isLoaded } = useGoogleMapsApi();
+    const startPolygonDrawing = () => {
+      if (!window.google?.maps?.drawing) return;
+      setDrawingMode(window.google.maps.drawing.OverlayType.POLYGON);
+    };
+    const startRectangleDrawing = () => {
+      if (!window.google?.maps?.drawing) return;
+      setDrawingMode(window.google.maps.drawing.OverlayType.RECTANGLE);
+    };
     const [geocodedInventory, setGeocodedInventory] = useState<ExtendedInventoryItem[]>([]);
 
   // --- UI State ---
@@ -849,7 +853,8 @@ const mapRef = useRef<google.maps.Map | null>(null);
 
             <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
               <button
-                onClick={() => setDrawingMode(google.maps.drawing.OverlayType.POLYGON)}
+                onClick={startPolygonDrawing}
+                disabled={!isLoaded}
                 className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-emerald-600 hover:text-white transition-all hover:scale-105"
               >
                 <Pentagon className="w-5 h-5" />
@@ -857,7 +862,8 @@ const mapRef = useRef<google.maps.Map | null>(null);
               </button>
 
               <button
-                onClick={() => setDrawingMode(google.maps.drawing.OverlayType.RECTANGLE)}
+                onClick={startRectangleDrawing}
+                disabled={!isLoaded}
                 className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-emerald-600 hover:text-white transition-all hover:scale-105"
               >
                 <Square className="w-5 h-5" />
