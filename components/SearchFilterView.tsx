@@ -306,6 +306,20 @@ const COMMUNITY_CITY_MAP: Record<string, string> = {
   hearthstone: "Sherwood Park",
   hillshire: "Sherwood Park",
 };
+
+const getFallbackCoordinates = (item: { communityId: string; address?: string }, index: number) => {
+  const community = COMMUNITIES.find((c) => c.id === item.communityId);
+  const baseLat = community?.lat ?? 53.5;
+  const baseLng = community?.lng ?? -113.55;
+  const seed = `${item.communityId}:${item.address ?? index}`.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const angle = (seed % 360) * (Math.PI / 180);
+  const radius = 0.0015 + (index % 8) * 0.00035;
+
+  return {
+    lat: baseLat + Math.cos(angle) * radius,
+    lng: baseLng + Math.sin(angle) * radius,
+  };
+};
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
     const [isMapReady, setIsMapReady] = useState(false);
@@ -382,64 +396,65 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     }, [inventoryData]);
 
     useEffect(() => {
-      if (!isLoaded || allInventory.length === 0) return;
+      if (!isLoaded) return;
+      if (allInventory.length === 0) {
+        setGeocodedInventory([]);
+        setIsLoading(false);
+        return;
+      }
 
-      const geocoder = new google.maps.Geocoder();
       let cancelled = false;
 
+      const getCachedOrFallbackItem = (item: InventoryItem & { communityId: string; communityName: string }, index: number): ExtendedInventoryItem => {
+        const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
+        const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
+        const cacheKey = `inventory-geo:${fullAddress}`;
+        const cached = localStorage.getItem(cacheKey) || localStorage.getItem(`sales-geo:${fullAddress}`);
+
+        if (cached) {
+          const coords = JSON.parse(cached);
+          return { ...item, lat: coords.lat, lng: coords.lng };
+        }
+
+        return { ...item, ...getFallbackCoordinates(item, index) };
+      };
+
+      setGeocodedInventory(allInventory.map(getCachedOrFallbackItem));
+      setIsLoading(false);
+
       const runGeocoding = async () => {
-        setIsLoading(true);
+        await window.google?.maps?.importLibrary?.('geocoding');
+        if (cancelled) return;
 
-        const results: ExtendedInventoryItem[] = [];
-
-        for (const item of allInventory) {
+        const geocoder = new google.maps.Geocoder();
+        const uncachedItems = allInventory.filter((item) => {
           const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
-
           const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
-          const cacheKey = `sales-geo:${fullAddress}`;
+          return !localStorage.getItem(`inventory-geo:${fullAddress}`) && !localStorage.getItem(`sales-geo:${fullAddress}`);
+        });
 
-          const cached = localStorage.getItem(cacheKey);
-
-          if (cached) {
-            const coords = JSON.parse(cached);
-
-            results.push({
-              ...item,
-              lat: coords.lat,
-              lng: coords.lng,
-            });
-
-            continue;
-          }
+        const geocodeItem = async (item: InventoryItem & { communityId: string; communityName: string }) => {
+          const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
+          const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
+          const cacheKey = `inventory-geo:${fullAddress}`;
 
           try {
             const response = await geocoder.geocode({ address: fullAddress });
             const location = response.results[0]?.geometry.location;
+            if (!location || cancelled) return;
 
-            if (!location) {
-              console.warn("No geocode result:", fullAddress);
-              continue;
-            }
-
-            const coords = {
-              lat: location.lat(),
-              lng: location.lng(),
-            };
-
+            const coords = { lat: location.lat(), lng: location.lng() };
             localStorage.setItem(cacheKey, JSON.stringify(coords));
-
-            results.push({
-              ...item,
-              ...coords,
-            });
+            setGeocodedInventory((current) => current.map((currentItem) => (
+              currentItem.id === item.id ? { ...currentItem, ...coords } : currentItem
+            )));
           } catch (error) {
             console.warn("Geocode failed:", fullAddress, error);
           }
-        }
+        };
 
-        if (!cancelled) {
-          setGeocodedInventory(results);
-          setIsLoading(false);
+        for (let index = 0; index < uncachedItems.length && !cancelled; index += 4) {
+          await Promise.all(uncachedItems.slice(index, index + 4).map(geocodeItem));
         }
       };
 

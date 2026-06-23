@@ -154,6 +154,20 @@ const COMMUNITY_CITY_MAP: Record<string, string> = {
   hillshire: "Sherwood Park",
 };
 
+const getFallbackCoordinates = (item: { communityId: string; address?: string }, index: number) => {
+  const community = COMMUNITIES.find((c) => c.id === item.communityId);
+  const baseLat = community?.lat ?? 53.5;
+  const baseLng = community?.lng ?? -113.55;
+  const seed = `${item.communityId}:${item.address ?? index}`.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const angle = (seed % 360) * (Math.PI / 180);
+  const radius = 0.0015 + (index % 8) * 0.00035;
+
+  return {
+    lat: baseLat + Math.cos(angle) * radius,
+    lng: baseLng + Math.sin(angle) * radius,
+  };
+};
+
 export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void; onOpenFilteredList?: (properties: SalesItem[]) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void }> = ({ onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -208,66 +222,65 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     }, [analyticsData]);
 
     useEffect(() => {
-      if (!isLoaded || allSales.length === 0) return;
+      if (!isLoaded) return;
+      if (allSales.length === 0) {
+        setGeocodedSales([]);
+        setIsLoading(false);
+        return;
+      }
 
-      const geocoder = new google.maps.Geocoder();
       let cancelled = false;
 
-      const runGeocoding = async () => {
-        setIsLoading(true);
-
-        const results: ExtendedSalesItem[] = [];
-
-        for (const item of allSales) {
+      const getCachedOrFallbackItem = (item: SalesItem & { communityId: string; communityName: string }, index: number): ExtendedSalesItem => {
         const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
-
         const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
         const cacheKey = `sales-geo:${fullAddress}`;
+        const cached = localStorage.getItem(cacheKey);
 
-          const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          const coords = JSON.parse(cached);
+          return { ...item, community: item.communityName, lat: coords.lat, lng: coords.lng };
+        }
 
-          if (cached) {
-            const coords = JSON.parse(cached);
+        return { ...item, community: item.communityName, ...getFallbackCoordinates(item, index) };
+      };
 
-            results.push({
-              ...item,
-              community: item.communityName,
-              lat: coords.lat,
-              lng: coords.lng,
-            });
+      setGeocodedSales(allSales.map(getCachedOrFallbackItem));
+      setIsLoading(false);
 
-            continue;
-          }
+      const runGeocoding = async () => {
+        await window.google?.maps?.importLibrary?.('geocoding');
+        if (cancelled) return;
+
+        const geocoder = new google.maps.Geocoder();
+        const uncachedItems = allSales.filter((item) => {
+          const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
+          const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
+          return !localStorage.getItem(`sales-geo:${fullAddress}`);
+        });
+
+        const geocodeItem = async (item: SalesItem & { communityId: string; communityName: string }) => {
+          const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
+          const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
+          const cacheKey = `sales-geo:${fullAddress}`;
 
           try {
             const response = await geocoder.geocode({ address: fullAddress });
             const location = response.results[0]?.geometry.location;
+            if (!location || cancelled) return;
 
-            if (!location) {
-              console.warn("No geocode result:", fullAddress);
-              continue;
-            }
-
-            const coords = {
-              lat: location.lat(),
-              lng: location.lng(),
-            };
-
+            const coords = { lat: location.lat(), lng: location.lng() };
             localStorage.setItem(cacheKey, JSON.stringify(coords));
-
-            results.push({
-              ...item,
-              community: item.communityName,
-              ...coords,
-            });
+            setGeocodedSales((current) => current.map((currentItem) => (
+              currentItem.id === item.id ? { ...currentItem, ...coords } : currentItem
+            )));
           } catch (error) {
             console.warn("Geocode failed:", fullAddress, error);
           }
-        }
+        };
 
-        if (!cancelled) {
-          setGeocodedSales(results);
-          setIsLoading(false);
+        for (let index = 0; index < uncachedItems.length && !cancelled; index += 4) {
+          await Promise.all(uncachedItems.slice(index, index + 4).map(geocodeItem));
         }
       };
 

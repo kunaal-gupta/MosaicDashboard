@@ -12,15 +12,13 @@ const ensureGoogleMapsLibraries = async () => {
     await Promise.all([
       window.google.maps.importLibrary('maps'),
       window.google.maps.importLibrary('marker'),
-      window.google.maps.importLibrary('geocoding'),
     ]);
   }
 };
 
 const isGoogleMapsReady = () => Boolean(
   window.google?.maps?.Map &&
-  window.google?.maps?.Marker &&
-  window.google?.maps?.Geocoder
+  window.google?.maps?.Marker
 );
 
 const loadGoogleMapsScript = () => {
