@@ -5,7 +5,6 @@ import { useInventoryData } from "../components/api/useData";
 import { Bath, BedDouble, Heart, Ruler, Pentagon, Square, X } from "lucide-react";
 import {
   GoogleMap,
-  DrawingManager,
   Marker,
   Polygon,
 } from "@react-google-maps/api";
@@ -166,6 +165,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const [searchTerm, setSearchTerm] = useState('');
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawingMode, setDrawingMode] = useState<google.maps.drawing.OverlayType | null>(null);
+    const [isMapReady, setIsMapReady] = useState(false);
     const { isLoaded } = useGoogleMapsApi();
     const startPolygonDrawing = () => {
       if (!window.google?.maps?.drawing) return;
@@ -377,6 +377,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
     const mapRef = useRef<google.maps.Map | null>(null);
     const drawnShapeRef = useRef<google.maps.Polygon | google.maps.Rectangle | null>(null);
+    const drawingManagerRef = useRef<google.maps.drawing.DrawingManager | null>(null);
+    const drawingListenersRef = useRef<google.maps.MapsEventListener[]>([]);
 
     const center = { lat: 53.5, lng: -113.55 };
 
@@ -390,6 +392,79 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
       editable: true,
       draggable: false,
     };
+
+    useEffect(() => {
+      if (!isLoaded || !isMapReady || !mapRef.current || !window.google?.maps?.drawing?.DrawingManager) return;
+
+      drawingListenersRef.current.forEach((listener) => listener.remove());
+      drawingListenersRef.current = [];
+
+      const drawingManager = new window.google.maps.drawing.DrawingManager({
+        map: mapRef.current,
+        drawingControl: false,
+        drawingMode,
+        polygonOptions: {
+          fillColor: "#ec4899",
+          fillOpacity: 0.35,
+          strokeColor: "#db2777",
+          strokeWeight: 3,
+          clickable: false,
+          editable: false,
+          zIndex: 1,
+        },
+        rectangleOptions: {
+          fillColor: "#ec4899",
+          fillOpacity: 0.35,
+          strokeColor: "#db2777",
+          strokeWeight: 3,
+          clickable: false,
+          editable: false,
+          zIndex: 1,
+        },
+      });
+
+      drawingManagerRef.current = drawingManager;
+      drawingListenersRef.current = [
+        window.google.maps.event.addListener(drawingManager, 'polygoncomplete', (polygon: google.maps.Polygon) => {
+          const path = polygon.getPath().getArray().map((point) => ({
+            lat: point.lat(),
+            lng: point.lng(),
+          }));
+
+          polygon.setMap(null);
+          setSearchArea(path);
+          setDrawnPolygon(path);
+          setDrawingMode(null);
+        }),
+        window.google.maps.event.addListener(drawingManager, 'rectanglecomplete', (rectangle: google.maps.Rectangle) => {
+          const bounds = rectangle.getBounds();
+          if (!bounds) return;
+
+          const ne = bounds.getNorthEast();
+          const sw = bounds.getSouthWest();
+          const rectCoords = [
+            { lat: ne.lat(), lng: sw.lng() },
+            { lat: ne.lat(), lng: ne.lng() },
+            { lat: sw.lat(), lng: ne.lng() },
+            { lat: sw.lat(), lng: sw.lng() },
+          ];
+
+          rectangle.setMap(null);
+          setSearchArea(rectCoords);
+          setDrawnPolygon(rectCoords);
+          setDrawingMode(null);
+        }),
+      ];
+
+      return () => {
+        drawingListenersRef.current.forEach((listener) => listener.remove());
+        drawingListenersRef.current = [];
+        drawingManager.setMap(null);
+        if (drawingManagerRef.current === drawingManager) {
+          drawingManagerRef.current = null;
+        }
+      };
+    }, [drawingMode, isLoaded, isMapReady]);
 
     useEffect(() => {
       (window as any).selectSalesProperty = (
@@ -544,65 +619,13 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                     }}
                     onLoad={(map) => {
                       mapRef.current = map;
+                      setIsMapReady(true);
+                    }}
+                    onUnmount={() => {
+                      mapRef.current = null;
+                      setIsMapReady(false);
                     }}
                   >
-                    <DrawingManager
-                      options={{
-                        drawingControl: false,
-                        drawingMode,
-                        polygonOptions: {
-                          fillColor: "#ec4899",
-                          fillOpacity: 0.35,
-                          strokeColor: "#db2777",
-                          strokeWeight: 3,
-                          clickable: false,
-                          editable: false,
-                          zIndex: 1,
-                        },
-                        rectangleOptions: {
-                          fillColor: "#ec4899",
-                          fillOpacity: 0.35,
-                          strokeColor: "#db2777",
-                          strokeWeight: 3,
-                          clickable: false,
-                          editable: false,
-                          zIndex: 1,
-                        },
-                      }}
-                      onPolygonComplete={(polygon) => {
-                        const path = polygon.getPath().getArray().map((p) => ({
-                          lat: p.lat(),
-                          lng: p.lng(),
-                        }));
-
-                        polygon.setMap(null);
-
-                        setSearchArea(path);
-                        setDrawnPolygon(path);
-                        setDrawingMode(null);
-                      }}
-                      onRectangleComplete={(rectangle) => {
-                        const bounds = rectangle.getBounds();
-                        if (!bounds) return;
-
-                        const ne = bounds.getNorthEast();
-                        const sw = bounds.getSouthWest();
-
-                        const rectCoords = [
-                          { lat: ne.lat(), lng: sw.lng() },
-                          { lat: ne.lat(), lng: ne.lng() },
-                          { lat: sw.lat(), lng: ne.lng() },
-                          { lat: sw.lat(), lng: sw.lng() },
-                        ];
-
-                        rectangle.setMap(null);
-
-                        setSearchArea(rectCoords);
-                        setDrawnPolygon(rectCoords);
-                        setDrawingMode(null);
-                      }}
-                    />
-
                     {drawnPolygon && (
                       <Polygon
                         paths={drawnPolygon}
