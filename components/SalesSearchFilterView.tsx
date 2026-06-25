@@ -292,7 +292,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
             const sqft = Number(item.size) || 0;
             if (sqft < sqftRange[0] || sqft > sqftRange[1]) return false;
             if ((item.beds ?? 0) < minBeds) return false;
-            
+
             const bathsNum = Number(item.baths) || 0;
             if (bathsNum < minBaths) return false;
 
@@ -328,7 +328,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     };
 
     const toggleType = (type: string) => {
-        if (selectedTypes.includes(type)) { setSelectedTypes(selectedTypes.filter(t => t !== type)); } 
+        if (selectedTypes.includes(type)) { setSelectedTypes(selectedTypes.filter(t => t !== type)); }
         else { setSelectedTypes([...selectedTypes, type]); }
     };
 
@@ -497,8 +497,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 <div className="flex-1 overflow-y-auto custom-scrollbar p-4 bg-slate-50 dark:bg-slate-900/50">
                     <div className="space-y-4">
                         {filtered.map(item => (
-                            <div 
-                                key={item.id} 
+                            <div
+                                key={item.id}
                                 onClick={() => {
                                     const community = COMMUNITIES.find(c => c.id === item.communityId);
                                     if (community) {
@@ -530,7 +530,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                                         </span>
                                     </div>
                                 </div>
-                                
+
                                 <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-pink-600 transition-colors">
                                     {item.address}
                                 </h4>
@@ -553,7 +553,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                                             <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.size ?? '—'}</span>
                                         </div>
                                     </div>
-                                    
+
                                     <div className="text-right">
                                         <span className="block text-xs text-slate-400 font-bold line-through mb-1 opacity-60 decoration-pink-500/50">{typeof item.listPrice === 'number' ? `$${item.listPrice.toLocaleString()}` : '—'}</span>
                                         <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{typeof item.soldPrice === 'number' ? `$${item.soldPrice.toLocaleString()}` : '—'}</span>
@@ -708,7 +708,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 )}
             </div>
 
-            <button 
+            <button
                 onClick={() => setIsFilterModalOpen(true)}
                 className="absolute bottom-10 right-10 z-[500] w-16 h-16 bg-pink-600 text-white rounded-full shadow-2xl hover:scale-110 hover:shadow-pink-500/20 active:scale-95 transition-all flex items-center justify-center group"
             >
