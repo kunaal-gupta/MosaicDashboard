@@ -167,6 +167,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
     const [drawingPath, setDrawingPath] = useState<{ lat: number; lng: number }[]>([]);
+    const drawingPreviewRef = useRef<google.maps.Polygon | null>(null);
     const { isLoaded } = useLoadScript({
       googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
       libraries: GOOGLE_LIBRARIES,
@@ -380,23 +381,35 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
       { lat: second.lat, lng: first.lng },
     ];
 
+    const updateDrawingPreview = (path: { lat: number; lng: number }[]) => {
+      drawingPreviewRef.current?.setPath(path);
+    };
+
     const handleMapClick = (event: google.maps.MapMouseEvent) => {
       if (!drawingMode || !event.latLng) return;
 
       const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
 
       if (drawingMode === 'polygon') {
-        setDrawingPath((currentPath) => [...currentPath, point]);
+        setDrawingPath((currentPath) => {
+          const nextPath = [...currentPath, point];
+          updateDrawingPreview(nextPath);
+          return nextPath;
+        });
         return;
       }
 
       setDrawingPath((currentPath) => {
-        if (currentPath.length === 0) return [point];
+        if (currentPath.length === 0) {
+          updateDrawingPreview([point]);
+          return [point];
+        }
 
         const rectCoords = rectangleFromBounds(currentPath[0], point);
         setSearchArea(rectCoords);
         setDrawnPolygon(rectCoords);
         setDrawingMode(null);
+        updateDrawingPreview([]);
         return [];
       });
     };
@@ -405,7 +418,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
       if (drawingMode !== 'rectangle' || drawingPath.length === 0 || !event.latLng) return;
 
       const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
-      setDrawingPath([drawingPath[0], ...rectangleFromBounds(drawingPath[0], point).slice(1)]);
+      updateDrawingPreview(rectangleFromBounds(drawingPath[0], point));
     };
 
     const finishPolygonDrawing = () => {
@@ -415,11 +428,13 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
       setDrawnPolygon(drawingPath);
       setDrawingMode(null);
       setDrawingPath([]);
+      updateDrawingPreview([]);
     };
 
     const cancelDrawing = () => {
       setDrawingMode(null);
       setDrawingPath([]);
+      updateDrawingPreview([]);
     };
 
     useEffect(() => {
@@ -581,9 +596,15 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                     onMouseMove={handleMapMouseMove}
                     onDblClick={finishPolygonDrawing}
                   >
-                    {drawingPath.length > 0 && (
+                    {drawingMode && (
                       <Polygon
                         paths={drawingPath}
+                        onLoad={(polygon) => {
+                          drawingPreviewRef.current = polygon;
+                        }}
+                        onUnmount={() => {
+                          drawingPreviewRef.current = null;
+                        }}
                         options={{
                           fillColor: "#ec4899",
                           fillOpacity: 0.15,
@@ -625,7 +646,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 )}
                 <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
                   <button
-                    onClick={() => { setDrawingMode('polygon'); setDrawingPath([]); }}
+                    onClick={() => { setDrawingMode('polygon'); setDrawingPath([]); updateDrawingPreview([]); }}
                     className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-pink-600 hover:text-white transition-all hover:scale-105"
                   >
                     <Pentagon className="w-5 h-5" />
@@ -633,7 +654,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                   </button>
 
                   <button
-                    onClick={() => { setDrawingMode('rectangle'); setDrawingPath([]); }}
+                    onClick={() => { setDrawingMode('rectangle'); setDrawingPath([]); updateDrawingPreview([]); }}
                     className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-pink-600 hover:text-white transition-all hover:scale-105"
                   >
                     <Square className="w-5 h-5" />
