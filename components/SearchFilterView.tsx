@@ -341,6 +341,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     const [searchArea, setSearchArea] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawingPath, setDrawingPath] = useState<{ lat: number; lng: number }[]>([]);
+    const drawingPreviewRef = useRef<google.maps.Polygon | null>(null);
 
   // --- Reset Function ---
   const resetFilters = () => {
@@ -566,33 +567,44 @@ const mapRef = useRef<google.maps.Map | null>(null);
       { lat: second.lat, lng: first.lng },
     ];
 
+    const updateDrawingPreview = (path: { lat: number; lng: number }[]) => {
+      drawingPreviewRef.current?.setPath(path);
+    };
+
     const handleMapClick = (event: google.maps.MapMouseEvent) => {
       if (!drawingMode || !event.latLng) return;
 
       const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
 
       if (drawingMode === 'polygon') {
-        setDrawingPath((currentPath) => [...currentPath, point]);
+        setDrawingPath((currentPath) => {
+          const nextPath = [...currentPath, point];
+          updateDrawingPreview(nextPath);
+          return nextPath;
+        });
         return;
       }
 
       setDrawingPath((currentPath) => {
-        if (currentPath.length === 0) return [point];
+        if (currentPath.length === 0) {
+          updateDrawingPreview([point]);
+          return [point];
+        }
 
         const rectCoords = rectangleFromBounds(currentPath[0], point);
         setSearchArea(rectCoords);
         setDrawnPolygon(rectCoords);
         setDrawingMode(null);
+        updateDrawingPreview([]);
         return [];
       });
     };
-
 
     const handleMapMouseMove = (event: google.maps.MapMouseEvent) => {
       if (drawingMode !== 'rectangle' || drawingPath.length === 0 || !event.latLng) return;
 
       const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
-      setDrawingPath([drawingPath[0], ...rectangleFromBounds(drawingPath[0], point).slice(1)]);
+      updateDrawingPreview(rectangleFromBounds(drawingPath[0], point));
     };
 
     const finishPolygonDrawing = () => {
@@ -602,11 +614,13 @@ const mapRef = useRef<google.maps.Map | null>(null);
       setDrawnPolygon(drawingPath);
       setDrawingMode(null);
       setDrawingPath([]);
+      updateDrawingPreview([]);
     };
 
     const cancelDrawing = () => {
       setDrawingMode(null);
       setDrawingPath([]);
+      updateDrawingPreview([]);
     };
 
   // --- Map Logic ---
@@ -801,9 +815,15 @@ const mapRef = useRef<google.maps.Map | null>(null);
   onMouseMove={handleMapMouseMove}
   onDblClick={finishPolygonDrawing}
               >
-                {drawingPath.length > 0 && (
+                {drawingMode && (
                   <Polygon
                     paths={drawingPath}
+                    onLoad={(polygon) => {
+                      drawingPreviewRef.current = polygon;
+                    }}
+                    onUnmount={() => {
+                      drawingPreviewRef.current = null;
+                    }}
                     options={{
                       fillColor: "#10b981",
                       fillOpacity: 0.15,
@@ -851,7 +871,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
 
             <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
               <button
-                onClick={() => { setDrawingMode('polygon'); setDrawingPath([]); }}
+                onClick={() => { setDrawingMode('polygon'); setDrawingPath([]); updateDrawingPreview([]); }}
                 className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-emerald-600 hover:text-white transition-all hover:scale-105"
               >
                 <Pentagon className="w-5 h-5" />
@@ -859,7 +879,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
               </button>
 
               <button
-                onClick={() => { setDrawingMode('rectangle'); setDrawingPath([]); }}
+                onClick={() => { setDrawingMode('rectangle'); setDrawingPath([]); updateDrawingPreview([]); }}
                 className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-emerald-600 hover:text-white transition-all hover:scale-105"
               >
                 <Square className="w-5 h-5" />
