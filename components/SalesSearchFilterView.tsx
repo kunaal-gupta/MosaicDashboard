@@ -5,7 +5,6 @@ import { useInventoryData } from "../components/api/useData";
 import { Bath, BedDouble, Heart, Ruler, Pentagon, Square, X } from "lucide-react";
 import {
   GoogleMap,
-  DrawingManager,
   useLoadScript,
   Marker,
   Polygon,
@@ -148,7 +147,7 @@ const IconDoor = ({ className, accentClass }: { className?: string, accentClass?
 );
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
-const GOOGLE_LIBRARIES: ("drawing" | "marker")[] = ["drawing", "marker"];
+const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
 const COMMUNITY_CITY_MAP: Record<string, string> = {
   erin_ridge: "St. Albert",
   nouveau: "St. Albert",
@@ -166,7 +165,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
-    const [drawingMode, setDrawingMode] = useState<google.maps.drawing.OverlayType | null>(null);
+    const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
+    const [drawingPath, setDrawingPath] = useState<{ lat: number; lng: number }[]>([]);
     const { isLoaded } = useLoadScript({
       googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
       libraries: GOOGLE_LIBRARIES,
@@ -323,6 +323,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
         setSearchArea(null);
         setDrawnPolygon(null);
         setDrawingMode(null);
+        setDrawingPath([]);
     };
 
     const toggleType = (type: string) => {
@@ -372,19 +373,53 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     );
 
     const mapRef = useRef<google.maps.Map | null>(null);
-    const drawnShapeRef = useRef<google.maps.Polygon | google.maps.Rectangle | null>(null);
+    const rectangleFromBounds = (first: { lat: number; lng: number }, second: { lat: number; lng: number }) => [
+      { lat: first.lat, lng: first.lng },
+      { lat: first.lat, lng: second.lng },
+      { lat: second.lat, lng: second.lng },
+      { lat: second.lat, lng: first.lng },
+    ];
 
-    const center = { lat: 53.5, lng: -113.55 };
+    const handleMapClick = (event: google.maps.MapMouseEvent) => {
+      if (!drawingMode || !event.latLng) return;
 
-    const drawOptions = {
-      fillColor: "#ec4899",
-      fillOpacity: 0.5,
-      strokeColor: "#ec4899",
-      strokeOpacity: 1,
-      strokeWeight: 6,
-      clickable: true,
-      editable: true,
-      draggable: false,
+      const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
+
+      if (drawingMode === 'polygon') {
+        setDrawingPath((currentPath) => [...currentPath, point]);
+        return;
+      }
+
+      setDrawingPath((currentPath) => {
+        if (currentPath.length === 0) return [point];
+
+        const rectCoords = rectangleFromBounds(currentPath[0], point);
+        setSearchArea(rectCoords);
+        setDrawnPolygon(rectCoords);
+        setDrawingMode(null);
+        return [];
+      });
+    };
+
+    const handleMapMouseMove = (event: google.maps.MapMouseEvent) => {
+      if (drawingMode !== 'rectangle' || drawingPath.length === 0 || !event.latLng) return;
+
+      const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
+      setDrawingPath([drawingPath[0], ...rectangleFromBounds(drawingPath[0], point).slice(1)]);
+    };
+
+    const finishPolygonDrawing = () => {
+      if (drawingMode !== 'polygon' || drawingPath.length < 3) return;
+
+      setSearchArea(drawingPath);
+      setDrawnPolygon(drawingPath);
+      setDrawingMode(null);
+      setDrawingPath([]);
+    };
+
+    const cancelDrawing = () => {
+      setDrawingMode(null);
+      setDrawingPath([]);
     };
 
     useEffect(() => {
@@ -534,70 +569,30 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                       mapTypeControl: true,
                       fullscreenControl: true,
                       gestureHandling: "greedy",
-                      disableDoubleClickZoom: false,
+                      disableDoubleClickZoom: drawingMode === "polygon",
                       zoomControl: true,
                       clickableIcons: false,
+                      draggableCursor: drawingMode ? "crosshair" : undefined,
                     }}
                     onLoad={(map) => {
                       mapRef.current = map;
                     }}
+                    onClick={handleMapClick}
+                    onMouseMove={handleMapMouseMove}
+                    onDblClick={finishPolygonDrawing}
                   >
-                    <DrawingManager
-                      options={{
-                        drawingControl: false,
-                        drawingMode,
-                        polygonOptions: {
+                    {drawingPath.length > 0 && (
+                      <Polygon
+                        paths={drawingPath}
+                        options={{
                           fillColor: "#ec4899",
-                          fillOpacity: 0.35,
+                          fillOpacity: 0.15,
                           strokeColor: "#db2777",
-                          strokeWeight: 3,
+                          strokeWeight: 2,
                           clickable: false,
-                          editable: false,
-                          zIndex: 1,
-                        },
-                        rectangleOptions: {
-                          fillColor: "#ec4899",
-                          fillOpacity: 0.35,
-                          strokeColor: "#db2777",
-                          strokeWeight: 3,
-                          clickable: false,
-                          editable: false,
-                          zIndex: 1,
-                        },
-                      }}
-                      onPolygonComplete={(polygon) => {
-                        const path = polygon.getPath().getArray().map((p) => ({
-                          lat: p.lat(),
-                          lng: p.lng(),
-                        }));
-
-                        polygon.setMap(null);
-
-                        setSearchArea(path);
-                        setDrawnPolygon(path);
-                        setDrawingMode(null);
-                      }}
-                      onRectangleComplete={(rectangle) => {
-                        const bounds = rectangle.getBounds();
-                        if (!bounds) return;
-
-                        const ne = bounds.getNorthEast();
-                        const sw = bounds.getSouthWest();
-
-                        const rectCoords = [
-                          { lat: ne.lat(), lng: sw.lng() },
-                          { lat: ne.lat(), lng: ne.lng() },
-                          { lat: sw.lat(), lng: ne.lng() },
-                          { lat: sw.lat(), lng: sw.lng() },
-                        ];
-
-                        rectangle.setMap(null);
-
-                        setSearchArea(rectCoords);
-                        setDrawnPolygon(rectCoords);
-                        setDrawingMode(null);
-                      }}
-                    />
+                        }}
+                      />
+                    )}
 
                     {drawnPolygon && (
                       <Polygon
@@ -630,7 +625,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 )}
                 <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
                   <button
-                    onClick={() => setDrawingMode(google.maps.drawing.OverlayType.POLYGON)}
+                    onClick={() => { setDrawingMode('polygon'); setDrawingPath([]); }}
                     className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-pink-600 hover:text-white transition-all hover:scale-105"
                   >
                     <Pentagon className="w-5 h-5" />
@@ -638,18 +633,39 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                   </button>
 
                   <button
-                    onClick={() => setDrawingMode(google.maps.drawing.OverlayType.RECTANGLE)}
+                    onClick={() => { setDrawingMode('rectangle'); setDrawingPath([]); }}
                     className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-pink-600 hover:text-white transition-all hover:scale-105"
                   >
                     <Square className="w-5 h-5" />
                     <span className="text-xs font-bold uppercase tracking-widest">Draw Box</span>
                   </button>
 
+                  {drawingMode === 'polygon' && (
+                    <button
+                      onClick={finishPolygonDrawing}
+                      disabled={drawingPath.length < 3}
+                      className="group flex items-center gap-3 rounded-2xl bg-pink-600 px-4 py-3 shadow-xl border border-pink-700 text-white transition-all hover:scale-105 disabled:opacity-50 disabled:hover:scale-100"
+                    >
+                      <span className="text-xs font-bold uppercase tracking-widest">Finish Area</span>
+                    </button>
+                  )}
+
+                  {drawingMode && (
+                    <button
+                      onClick={cancelDrawing}
+                      className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-slate-700 hover:text-white transition-all hover:scale-105"
+                    >
+                      <X className="w-5 h-5" />
+                      <span className="text-xs font-bold uppercase tracking-widest">Cancel Draw</span>
+                    </button>
+                  )}
+
                   <button
                     onClick={() => {
                       setSearchArea(null);
                       setDrawnPolygon(null);
                       setDrawingMode(null);
+                      setDrawingPath([]);
                     }}
                     className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-rose-600 hover:text-white transition-all hover:scale-105"
                   >

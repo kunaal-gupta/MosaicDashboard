@@ -587,6 +587,14 @@ const mapRef = useRef<google.maps.Map | null>(null);
       });
     };
 
+
+    const handleMapMouseMove = (event: google.maps.MapMouseEvent) => {
+      if (drawingMode !== 'rectangle' || drawingPath.length === 0 || !event.latLng) return;
+
+      const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
+      setDrawingPath([drawingPath[0], ...rectangleFromBounds(drawingPath[0], point).slice(1)]);
+    };
+
     const finishPolygonDrawing = () => {
       if (drawingMode !== 'polygon' || drawingPath.length < 3) return;
 
@@ -790,6 +798,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
                                 }}
   onLoad={(map) => (mapRef.current = map)}
   onClick={handleMapClick}
+  onMouseMove={handleMapMouseMove}
   onDblClick={finishPolygonDrawing}
               >
                 {drawingPath.length > 0 && (
