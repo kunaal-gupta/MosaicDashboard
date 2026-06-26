@@ -833,6 +833,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>('list');
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const [sortConfig, setSortConfig] = useState<SalesSortConfig>({ key: 'soldPrice', direction: 'desc' });
 
@@ -1381,7 +1382,11 @@ const handleDownloadPDF = async () => {
                     <p className="text-xs text-slate-500">Market Intelligence • {community.type}</p>
                 </div>
             </div>
-            <div className="flex gap-3 w-full md:w-auto">
+            <div className="flex flex-wrap gap-3 w-full md:w-auto">
+                <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">
+                  <button type="button" onClick={() => setResultsLayout('list')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
+                  <button type="button" onClick={() => setResultsLayout('tiles')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Tiles</button>
+                </div>
                 <button
                   onClick={() => setShowFilters(v => !v)}
                   className={`
@@ -1737,6 +1742,31 @@ const handleDownloadPDF = async () => {
         </div>
 
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
+          {resultsLayout === 'tiles' ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-4 bg-slate-50/70 dark:bg-slate-900/40">
+              {sortedSales.map((item) => (
+                <div key={item.id} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm hover:-translate-y-0.5 hover:shadow-lg transition-all">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
+                      <h3 className="mt-3 font-bold text-slate-950 dark:text-white">{item.address}</h3>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.propertyStyle || 'Style unavailable'} • {item.buildingType || 'Type unavailable'}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sold Price</p>
+                      <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.soldPrice || 0).toLocaleString()}</p>
+                    </div>
+                  </div>
+                  <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
+                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{item.dom ?? '—'} DOM</span><span>{item.soldDateLabel || item.soldDate || 'Sold date unavailable'}</span></div>
+                </div>
+              ))}
+            </div>
+          ) : (
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
@@ -1772,6 +1802,7 @@ const handleDownloadPDF = async () => {
                     </tbody>
                 </table>
             </div>
+          )}
         </div>
       </div>
     </div>

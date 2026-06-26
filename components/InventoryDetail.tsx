@@ -934,6 +934,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>('list');
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
 
   // State for Sorting
@@ -1598,7 +1599,23 @@ if (maxPrice !== '') {
                 </div>
             </div>
 
-            <div className="flex gap-3 w-full md:w-auto animate-slide-up delay-100">
+            <div className="flex flex-wrap gap-3 w-full md:w-auto animate-slide-up delay-100">
+                <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
+                  <button
+                    type="button"
+                    onClick={() => setResultsLayout('list')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
+                  >
+                    List
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResultsLayout('tiles')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
+                  >
+                    Tiles
+                  </button>
+                </div>
                 <button
                   onClick={() => setShowFilters(!showFilters)}
                   className={`flex-1 md:flex-none flex items-center justify-center px-4 py-2 border rounded-lg text-sm font-medium transition-all hover:shadow-md active:scale-95 ${showFilters ? 'bg-slate-100 border-slate-300 dark:bg-slate-800 dark:border-slate-500' : 'border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'} text-slate-700 dark:text-slate-200`}
@@ -1912,8 +1929,36 @@ if (maxPrice !== '') {
             </div>
         </div>
 
-        {/* Results Table */}
+        {/* Results */}
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
+          {resultsLayout === 'tiles' ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-4 bg-slate-50/70 dark:bg-slate-900/40">
+              {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
+                <div key={item.id} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm hover:-translate-y-0.5 hover:shadow-lg transition-all">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
+                      <h3 className="mt-3 font-bold text-slate-950 dark:text-white">{item.address}</h3>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.propertyStyle || 'Model unavailable'} • {item.buildingType || 'Type unavailable'}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
+                      <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
+                    </div>
+                  </div>
+                  <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
+                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+                  </div>
+                  <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>{normalizeGarageType(item.garageType)}</span>
+                    <span>{item.possession || 'Possession TBD'}</span>
+                  </div>
+                </div>
+              )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
+            </div>
+          ) : (
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
@@ -1957,8 +2002,9 @@ if (maxPrice !== '') {
                     </tbody>
                 </table>
             </div>
+          )}
 
-            {/* Footer / Pagination Placeholder */}
+            {/* Footer / Pagination */}
             <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
               <span>
                 Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}
