@@ -421,7 +421,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                 </td>
                 <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
 
-                <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
+                <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
                 <td className="p-4">
                 <div className="text-sm font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
                   {item.soldDateLabel ?? '—'}
@@ -805,19 +805,25 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
 
 
     const normalizeGarageType = (g?: string) => {
-  if (!g) return 'No Garage';
+  if (!g) return 'None';
 
   const v = g.toLowerCase();
+  const isAttached = v.includes('attach');
+  const isDetached = v.includes('detach') || v.includes('detatch');
 
-  if (v.includes('single') && v.includes('attached')) return 'Single Attached';
-  if (v.includes('single') && v.includes('detached')) return 'Single Detached';
+  if (v.includes('single') && isDetached) return 'Single Detached';
+  if (v.includes('single') && isAttached) return 'Single Attached';
 
-  if (v.includes('double') && v.includes('attached')) return 'Double Attached';
-  if (v.includes('double') && v.includes('detached')) return 'Double Detached';
+  if (v.includes('double') && isDetached) return 'Double Detached';
+  if (v.includes('double') && isAttached) return 'Double Attached';
 
-  if (v.includes('triple')) return 'Triple Garage';
+  if (v.includes('triple') && isDetached) return 'Triple Detached';
+  if (v.includes('triple') && isAttached) return 'Triple Attached';
+  if (v.includes('triple')) return 'Triple';
+  if (v.includes('parking pad')) return 'Parking Pad';
+  if (v.includes('surface')) return 'Surface';
 
-  return 'No Garage';
+  return 'None';
 };
 
 
