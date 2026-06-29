@@ -39,7 +39,7 @@ const PriceDropBadge = ({ item }: { item: Pick<InventoryItem, 'listPrice' | 'pre
   if (!delta) return null;
 
   return (
-    <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+    <span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-red-700 shadow-sm dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
       Save ${delta.toLocaleString()}
     </span>
   );
