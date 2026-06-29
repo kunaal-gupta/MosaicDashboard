@@ -197,7 +197,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle } from 'lucide-react';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -215,6 +215,67 @@ const FloorsIcon = () => (
   <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
 );
 
+
+
+
+const getListPriceDrop = (item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>) => {
+  const current = Number(item.listPrice ?? 0);
+  const previous = Number(item.previousListPrice ?? 0);
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || current <= 0 || previous <= current) return null;
+  return previous - current;
+};
+
+const PriceDropBadge = ({ item }: { item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'> }) => {
+  const delta = getListPriceDrop(item);
+  if (!delta) return null;
+
+  return (
+    <span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-red-700 shadow-sm dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+      Save ${delta.toLocaleString()}
+    </span>
+  );
+};
+
+
+const CollapsibleChartCard = ({ title, children }: { title: string; children: React.ReactNode }) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-200">
+      <button
+        type="button"
+        onClick={() => setIsOpen((open) => !open)}
+        className="flex w-full items-center justify-between gap-4 p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors"
+        aria-expanded={isOpen}
+      >
+        <div>
+          <p className="text-xs font-black uppercase tracking-widest text-slate-400">Analytics</p>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
+        </div>
+        <span className={`text-slate-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>⌄</span>
+      </button>
+      {isOpen && <div className="space-y-6 border-t border-slate-100 p-4 dark:border-slate-700">{children}</div>}
+    </div>
+  );
+};
+
+const getPropertyClassBadge = (propertyClass?: string | null) => {
+  const normalized = String(propertyClass ?? '').trim().toLowerCase();
+  if (normalized === 'condo') return 'C';
+  if (normalized === 'single family') return 'SF';
+  return null;
+};
+
+const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }) => {
+  const label = getPropertyClassBadge(propertyClass);
+  if (!label) return null;
+
+  return (
+    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-slate-300 bg-slate-100 px-1.5 text-[10px] font-black uppercase leading-none tracking-wide text-slate-600 dark:border-slate-600 dark:bg-slate-700/70 dark:text-slate-200">
+      {label}
+    </span>
+  );
+};
 
 const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) => (
   <svg className={`w-3 h-3 ml-1 transition-all transform ${active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100'} ${active && direction === 'desc' ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -615,6 +676,19 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         `${item.address}, ${context}`
       )}`;
 
+
+    const DetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
+      <div className="flex items-start gap-3 rounded-xl border border-slate-700/50 bg-slate-900/45 p-3">
+        <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
+          <Icon className="h-4 w-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{label}</p>
+          <div className="mt-1 text-sm font-semibold text-slate-100">{value}</div>
+        </div>
+      </div>
+    );
+
       return (
         <React.Fragment>
           <tr
@@ -640,17 +714,26 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             <td className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
+                  <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">{item.community || 'Community unavailable'}</div>
                 </div>
 
               </div>
             </td>
-            <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle ?? "-"}</td>
-            <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
-            <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
+            <td className="p-4 font-medium text-slate-700 dark:text-slate-200">
+              <div className="font-semibold text-slate-900 dark:text-white">{item.model ?? '-'}</div>
+              <div className="text-[10px] text-slate-400 font-bold">{item.yearBuilt ?? 'Year unavailable'}</div>
+            </td>
+            <td className="p-4 text-slate-600 dark:text-slate-300">
+              <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType ?? 'Type unavailable'}</div>
+              <div className="text-[10px] text-slate-400 font-bold">{item.propertyStyle ?? 'Style unavailable'}</div>
+            </td>
+            <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
-              ${item.listPrice?.toLocaleString()}
+              <div className="flex flex-col items-start gap-1">
+                <span>${item.listPrice?.toLocaleString()}</span>
+                <PriceDropBadge item={item} />
+              </div>
             </td>
             <td className="p-4">
             <div className="flex items-center justify-between">
@@ -739,110 +822,84 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               `}
             />
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.25fr_0.85fr_1fr]">
 
               {/* PROPERTY DETAILS */}
-              <div className="space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Property Details
-                </h4>
-
-                <div className="grid grid-cols-2 gap-y-3 text-sm">
-                  <span className="text-slate-400">Builder</span>
-                  <span className="font-medium text-slate-100">{item.propertyBuilder || '—'}</span>
-
-                  <span className="text-slate-400">Den Level</span>
-                  <span className="font-medium text-slate-100">{item.denLevel?? '-' }</span>
-
-                  <span className="text-slate-400">Side Entry</span>
-                  <span className="font-medium text-slate-100">
-                    {item.separateEntrance === null ? '-' : item.separateEntrance ? 'Yes' : 'No'}
-                  </span>
-
-                  <span className="text-slate-400">Landscaped</span>
-                  <span className="font-medium text-slate-100">
-                    {item.landscaped ?? '—'}
-                  </span>
-
-                  <span className="text-slate-400">Year Built</span>
-                  <span className="font-medium text-slate-100">
-                    {item.yearBuilt ?? '—'}
-                  </span>
-
-                <span className="text-slate-400">Basement</span>
-                  <span className="font-medium text-slate-100">
-                    {item.basement || item.basementDevelopment
-                      ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
-                      : '—'}
-                  </span>
-
-                  <span className="text-slate-400">Jr High School</span>
-                  <span className="font-medium text-slate-100">{item.jrHighSchool ?? '—'}</span>
-
-                  <span className="text-slate-400">Sr High School</span>
-                  <span className="font-medium text-slate-100">{item.srHighSchool ?? '—'}</span>
+              <div className="rounded-2xl border border-slate-700/60 bg-slate-900/35 p-5 shadow-inner shadow-black/10">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">Property Details</p>
+                    <h4 className="mt-1 text-lg font-bold text-white">Home profile</h4>
+                  </div>
+                  <span className="rounded-full border border-slate-700 px-3 py-1 text-[10px] font-bold uppercase text-slate-400">{item.model || 'Model TBD'}</span>
                 </div>
 
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <DetailField icon={Building2} label="Builder" value={item.propertyBuilder || '—'} />
+                  <DetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? '—'} />
+                  <DetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance === null ? '—' : item.separateEntrance ? 'Yes' : 'No'} />
+                  <DetailField icon={Home} label="Den Level" value={item.denLevel ?? '—'} />
+                  <DetailField icon={Trees} label="Landscaped" value={item.landscaped ?? '—'} />
+                  <DetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') : '—'} />
+                  <DetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? '—'} />
+                  <DetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? '—'} />
+                </div>
+              </div>
 
-
-            </div>
-
-              {/* POSSESSION */}
+              {/* POSSESSION + ACTIONS */}
               <div className="space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Possession & Status
-                </h4>
-
-                <div className="p-4 rounded-lg bg-slate-900/70 border border-slate-700/60">
-                  <div className="text-xs text-slate-400 mb-1">
-                    Approx. Possession
+                <div className="rounded-2xl border border-slate-700/60 bg-slate-900/35 p-5">
+                  <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Possession & Status</p>
+                  <div className="mt-4 space-y-3 text-sm">
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
+                      <span className="text-slate-400">Possession</span>
+                      <span className="font-medium text-slate-100">{item.possession || 'TBD'}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
+                      <span className="text-slate-400">Status</span>
+                      <span className="font-medium text-slate-100">{item.status}</span>
+                    </div>
                   </div>
+                </div>
 
-                  <div className="text-lg font-bold text-emerald-400 mb-3">
-                    {item.possession}
-                  </div>
+                <div className="rounded-2xl border border-slate-700/60 bg-slate-900/35 p-5">
+                  <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Quick Actions</p>
+                  <div className="mt-4 grid gap-2">
+                    <a
+                      href={googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+                    >
+                      <Navigation className="h-4 w-4" /> Directions
+                    </a>
 
-                  <div className="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-500 w-2/3 animate-widthGrow" />
-                  </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setViewFloorPlan(!viewFloorPlan);
+                      }}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950/30 px-3 py-2 text-sm font-bold text-slate-200 transition hover:bg-slate-800"
+                    >
+                      <ImageIcon className="h-4 w-4" /> {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan & Photos'}
+                    </button>
 
-                  <div className="mt-3 text-xs text-slate-500">
-                    Construction in progress
+                    <button className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-black text-slate-950 transition hover:scale-[1.01]">
+                      <MessageCircle className="h-4 w-4" /> Inquire About This Home
+                    </button>
                   </div>
                 </div>
               </div>
 
-              {/* ACTIONS */}
-              <div className="space-y-4 flex flex-col justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Quick Actions
-                </h4>
-
-                <div className="flex flex-col gap-2 text-sm">
-
-                  <a
-                    href={googleMapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform"
-                  >
-                    View on Google Maps
-                  </a>
-
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setViewFloorPlan(!viewFloorPlan);
-                    }}
-                    className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform text-left"
-                  >
-                    {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan & Photos'}
-                  </button>
+              {/* IMAGE CAROUSEL PLACEHOLDER */}
+              <div className="flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-600/80 bg-slate-900/30 p-6 text-center">
+                <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-slate-300 ring-1 ring-slate-700">
+                  <ImageIcon className="h-6 w-6" />
                 </div>
-
-                <button className="mt-4 bg-white/95 text-slate-900 font-bold py-2 rounded-lg hover:scale-[1.02] transition-transform">
-                  Inquire About This Home
-                </button>
+                <h4 className="text-base font-bold text-white">Image carousel space</h4>
+                <p className="mt-2 max-w-xs text-sm leading-6 text-slate-400">
+                  Reserved for property photos, elevation images, and carousel media.
+                </p>
               </div>
             </div>
 
@@ -903,21 +960,26 @@ interface SortConfig {
 }
 
 const normalizeGarageType = (g?: string) => {
-      if (!g) return 'No Garage';
+  if (!g) return 'None';
 
-      const v = g.toLowerCase();
+  const v = g.toLowerCase();
+  const isAttached = v.includes('attach');
+  const isDetached = v.includes('detach') || v.includes('detatch');
 
-      if (v.includes('single') && v.includes('attached')) return 'Single Attached';
-      if (v.includes('single') && v.includes('detached')) return 'Single Detached';
+  if (v.includes('single') && isDetached) return 'Single Detached';
+  if (v.includes('single') && isAttached) return 'Single Attached';
 
-      if (v.includes('double') && v.includes('attached')) return 'Double Attached';
-      if (v.includes('double') && v.includes('detached')) return 'Double Detached';
+  if (v.includes('double') && isDetached) return 'Double Detached';
+  if (v.includes('double') && isAttached) return 'Double Attached';
 
-      if (v.includes('triple')) return 'Triple Garage';
+  if (v.includes('triple') && isDetached) return 'Triple Detached';
+  if (v.includes('triple') && isAttached) return 'Triple Attached';
+  if (v.includes('triple')) return 'Triple';
+  if (v.includes('parking pad')) return 'Parking Pad';
+  if (v.includes('surface')) return 'Surface';
 
-      return 'No Garage';
-    };
-
+  return 'None';
+};
 
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite }) => {
 
@@ -978,7 +1040,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         const lowerTerm = searchTerm.toLowerCase();
         result = result.filter(item =>
             item.address.toLowerCase().includes(lowerTerm) ||
-            (item.propertyStyle??null).toLowerCase().includes(lowerTerm)
+            (item.model ?? '').toLowerCase().includes(lowerTerm) ||
+            (item.propertyStyle ?? '').toLowerCase().includes(lowerTerm)
         );
     }
 
@@ -1049,8 +1112,8 @@ if (maxPrice !== '') {
                     bValue = b.address.toLowerCase();
                     break;
                 case 'propertyStyle':
-                    aValue = (a.propertyStyle ?? '').toLowerCase();
-                    bValue = (b.propertyStyle ?? '').toLowerCase();
+                    aValue = (a.model ?? '').toLowerCase();
+                    bValue = (b.model ?? '').toLowerCase();
                     break;
                 case 'type':
                     aValue = a.buildingType.toLowerCase();
@@ -1170,7 +1233,7 @@ if (maxPrice !== '') {
         return {
             x: item.size,
             y: p,
-            label: item.propertyStyle,
+            label: item.model ?? 'Model unavailable',
             status: item.status
         };
     }).filter(d => !isNaN(d.x) && !isNaN(d.y) && d.y > 0);
@@ -1441,7 +1504,7 @@ if (maxPrice !== '') {
         const tableRows = filteredInventory.map(item => [
           { content: item.status ?? '—', styles: { fontStyle: 'bold', textColor: [16, 185, 129] } },
           { content: item.address ?? '—', styles: { fontStyle: 'bold' } },
-          item.propertyStyle ?? '—',
+          item.model ?? '—',
           item.buildingType ?? '—',
           normalizeGarageType(item.garageType),
           item.propertyBuilder ?? '—',
@@ -1847,6 +1910,7 @@ if (maxPrice !== '') {
           </div>
         )}
 
+        <CollapsibleChartCard title="Charts & market analytics">
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
             {/* Card 1: Key Metrics */}
@@ -1932,6 +1996,8 @@ if (maxPrice !== '') {
             </div>
         </div>
 
+        </CollapsibleChartCard>
+
         {/* Results */}
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
           {resultsLayout === 'tiles' ? (
@@ -1941,12 +2007,14 @@ if (maxPrice !== '') {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
-                      <h3 className="mt-3 font-bold text-slate-950 dark:text-white">{item.address}</h3>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.propertyStyle || 'Model unavailable'} • {item.buildingType || 'Type unavailable'}</p>
+                      <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
                       <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
+                      <div className="mt-1 flex justify-end"><PriceDropBadge item={item} /></div>
                     </div>
                   </div>
                   <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
