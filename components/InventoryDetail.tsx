@@ -647,7 +647,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               </div>
             </td>
             <td className="p-4 font-medium text-slate-700 dark:text-slate-200">
-              <div className="font-semibold text-slate-900 dark:text-white">{item.model ?? item.propertyStyle ?? '-'}</div>
+              <div className="font-semibold text-slate-900 dark:text-white">{item.model ?? '-'}</div>
               <div className="text-[10px] text-slate-400 font-bold">{item.yearBuilt ?? 'Year unavailable'}</div>
             </td>
             <td className="p-4 text-slate-600 dark:text-slate-300">
@@ -1061,8 +1061,8 @@ if (maxPrice !== '') {
                     bValue = b.address.toLowerCase();
                     break;
                 case 'propertyStyle':
-                    aValue = (a.model ?? a.propertyStyle ?? '').toLowerCase();
-                    bValue = (b.model ?? b.propertyStyle ?? '').toLowerCase();
+                    aValue = (a.model ?? '').toLowerCase();
+                    bValue = (b.model ?? '').toLowerCase();
                     break;
                 case 'type':
                     aValue = a.buildingType.toLowerCase();
@@ -1182,7 +1182,7 @@ if (maxPrice !== '') {
         return {
             x: item.size,
             y: p,
-            label: item.model ?? item.propertyStyle,
+            label: item.model ?? 'Model unavailable',
             status: item.status
         };
     }).filter(d => !isNaN(d.x) && !isNaN(d.y) && d.y > 0);
@@ -1453,7 +1453,7 @@ if (maxPrice !== '') {
         const tableRows = filteredInventory.map(item => [
           { content: item.status ?? '—', styles: { fontStyle: 'bold', textColor: [16, 185, 129] } },
           { content: item.address ?? '—', styles: { fontStyle: 'bold' } },
-          item.model ?? item.propertyStyle ?? '—',
+          item.model ?? '—',
           item.buildingType ?? '—',
           normalizeGarageType(item.garageType),
           item.propertyBuilder ?? '—',
@@ -1954,7 +1954,7 @@ if (maxPrice !== '') {
                     <div>
                       <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
                       <h3 className="mt-3 font-bold text-slate-950 dark:text-white">{item.address}</h3>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || item.propertyStyle || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
                     </div>
                     <div className="text-right">

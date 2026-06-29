@@ -1762,7 +1762,7 @@ const handleDownloadPDF = async () => {
                     <div>
                       <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
                       <h3 className="mt-3 font-bold text-slate-950 dark:text-white">{item.address}</h3>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || item.propertyStyle || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
                     </div>
                     <div className="text-right">
