@@ -26,6 +26,25 @@ interface ExtendedInventoryItem extends InventoryItem {
   communityId: string;
 }
 
+
+const getListPriceDrop = (item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>) => {
+  const current = Number(item.listPrice ?? 0);
+  const previous = Number(item.previousListPrice ?? 0);
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || current <= 0 || previous <= current) return null;
+  return previous - current;
+};
+
+const PriceDropBadge = ({ item }: { item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'> }) => {
+  const delta = getListPriceDrop(item);
+  if (!delta) return null;
+
+  return (
+    <span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-red-700 shadow-sm dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+      Save ${delta.toLocaleString()}
+    </span>
+  );
+};
+
 const formatPrice = (value: number | null | undefined) => {
   if (value === null || value === undefined) return '—';
   return `$${value.toLocaleString('en-CA')}`;
@@ -776,6 +795,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
 
                                 <div className="text-right">
                                     <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{formatPrice(item.listPrice)}</span>
+                                    <div className="mt-1 flex justify-end"><PriceDropBadge item={item} /></div>
                                 </div>
                             </div>
                         </div>
