@@ -176,17 +176,20 @@ const normalizeGarageType = (listing: BuildbaseListing): string | null => {
   const normalized = source.trim().toLowerCase().replace(/[_-]+/g, ' ');
   if (!normalized) return null;
 
-  if (normalized.includes('surface')) return 'No Garage - Surface';
-  if (normalized.includes('parking pad')) return 'No Garage - Parking Pad';
+  if (normalized.includes('surface')) return 'Surface';
+  if (normalized.includes('parking pad')) return 'Parking Pad';
 
-  if (normalized.includes('double') && normalized.includes('attached')) return 'Double Garage Attached';
-  if (normalized.includes('double') && normalized.includes('detached')) return 'Double Garage Detached';
-  if (normalized.includes('single') && normalized.includes('attached')) return 'Single Garage Attached';
-  if (normalized.includes('single') && normalized.includes('detached')) return 'Single Garage Detached';
-  if (normalized.includes('triple') && normalized.includes('attached')) return 'Triple Garage Attached';
-  if (normalized.includes('triple') && normalized.includes('detached')) return 'Triple Garage Detached';
+  const isAttached = normalized.includes('attach');
+  const isDetached = normalized.includes('detach') || normalized.includes('detatch');
 
-  return toTitleCase(normalized);
+  if (normalized.includes('double') && isDetached) return 'Double Detached';
+  if (normalized.includes('double') && isAttached) return 'Double Attached';
+  if (normalized.includes('single') && isDetached) return 'Single Detached';
+  if (normalized.includes('single') && isAttached) return 'Single Attached';
+  if (normalized.includes('triple') && isDetached) return 'Triple Detached';
+  if (normalized.includes('triple') && isAttached) return 'Triple Attached';
+
+  return toTitleCase(normalized.replace(/\bgarage\b/g, ' ').replace(/\s+/g, ' ').trim());
 };
 
 const getPossessionLabel = (group: BuildbaseGroup): string | null => {

@@ -646,9 +646,15 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
 
               </div>
             </td>
-            <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle ?? "-"}</td>
-            <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
-            <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
+            <td className="p-4 font-medium text-slate-700 dark:text-slate-200">
+              <div className="font-semibold text-slate-900 dark:text-white">{item.model ?? item.propertyStyle ?? '-'}</div>
+              <div className="text-[10px] text-slate-400 font-bold">{item.yearBuilt ?? 'Year unavailable'}</div>
+            </td>
+            <td className="p-4 text-slate-600 dark:text-slate-300">
+              <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType ?? 'Type unavailable'}</div>
+              <div className="text-[10px] text-slate-400 font-bold">{item.propertyStyle ?? 'Style unavailable'}</div>
+            </td>
+            <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
               ${item.listPrice?.toLocaleString()}
             </td>
@@ -903,21 +909,26 @@ interface SortConfig {
 }
 
 const normalizeGarageType = (g?: string) => {
-      if (!g) return 'No Garage';
+  if (!g) return 'None';
 
-      const v = g.toLowerCase();
+  const v = g.toLowerCase();
+  const isAttached = v.includes('attach');
+  const isDetached = v.includes('detach') || v.includes('detatch');
 
-      if (v.includes('single') && v.includes('attached')) return 'Single Attached';
-      if (v.includes('single') && v.includes('detached')) return 'Single Detached';
+  if (v.includes('single') && isDetached) return 'Single Detached';
+  if (v.includes('single') && isAttached) return 'Single Attached';
 
-      if (v.includes('double') && v.includes('attached')) return 'Double Attached';
-      if (v.includes('double') && v.includes('detached')) return 'Double Detached';
+  if (v.includes('double') && isDetached) return 'Double Detached';
+  if (v.includes('double') && isAttached) return 'Double Attached';
 
-      if (v.includes('triple')) return 'Triple Garage';
+  if (v.includes('triple') && isDetached) return 'Triple Detached';
+  if (v.includes('triple') && isAttached) return 'Triple Attached';
+  if (v.includes('triple')) return 'Triple';
+  if (v.includes('parking pad')) return 'Parking Pad';
+  if (v.includes('surface')) return 'Surface';
 
-      return 'No Garage';
-    };
-
+  return 'None';
+};
 
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite }) => {
 
@@ -978,7 +989,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         const lowerTerm = searchTerm.toLowerCase();
         result = result.filter(item =>
             item.address.toLowerCase().includes(lowerTerm) ||
-            (item.propertyStyle??null).toLowerCase().includes(lowerTerm)
+            (item.model ?? '').toLowerCase().includes(lowerTerm) ||
+            (item.propertyStyle ?? '').toLowerCase().includes(lowerTerm)
         );
     }
 
@@ -1049,8 +1061,8 @@ if (maxPrice !== '') {
                     bValue = b.address.toLowerCase();
                     break;
                 case 'propertyStyle':
-                    aValue = (a.propertyStyle ?? '').toLowerCase();
-                    bValue = (b.propertyStyle ?? '').toLowerCase();
+                    aValue = (a.model ?? a.propertyStyle ?? '').toLowerCase();
+                    bValue = (b.model ?? b.propertyStyle ?? '').toLowerCase();
                     break;
                 case 'type':
                     aValue = a.buildingType.toLowerCase();
@@ -1170,7 +1182,7 @@ if (maxPrice !== '') {
         return {
             x: item.size,
             y: p,
-            label: item.propertyStyle,
+            label: item.model ?? item.propertyStyle,
             status: item.status
         };
     }).filter(d => !isNaN(d.x) && !isNaN(d.y) && d.y > 0);
@@ -1441,7 +1453,7 @@ if (maxPrice !== '') {
         const tableRows = filteredInventory.map(item => [
           { content: item.status ?? '—', styles: { fontStyle: 'bold', textColor: [16, 185, 129] } },
           { content: item.address ?? '—', styles: { fontStyle: 'bold' } },
-          item.propertyStyle ?? '—',
+          item.model ?? item.propertyStyle ?? '—',
           item.buildingType ?? '—',
           normalizeGarageType(item.garageType),
           item.propertyBuilder ?? '—',
@@ -1942,7 +1954,8 @@ if (maxPrice !== '') {
                     <div>
                       <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
                       <h3 className="mt-3 font-bold text-slate-950 dark:text-white">{item.address}</h3>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.propertyStyle || 'Model unavailable'} • {item.buildingType || 'Type unavailable'}</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || item.propertyStyle || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
