@@ -28,7 +28,7 @@ export const useInventoryData = () => {
         propertyClass: r.propertyClass ?? null,
         buildingType: r.buildingType ?? null,
         propertyStyle: r.propertyStyle ?? null,
-        model: r.model ?? null,
+        model: r.model ?? r.propertyStyle ?? null,
 
         /* location */
         community: canonicalCommunity,
