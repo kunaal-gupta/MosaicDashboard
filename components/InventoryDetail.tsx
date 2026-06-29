@@ -19,7 +19,7 @@ interface InventoryDetailProps {
 }
 
 // --- Custom Dual Range Slider Component ---
-const DualRangeSlider = ({ min, max, step = 1, value, onChange, formatLabel }: {
+  const DualRangeSlider = ({ min, max, step = 1, value, onChange, formatLabel }: {
   min: number,
   max: number,
   step?: number,
@@ -1948,65 +1948,40 @@ if (maxPrice !== '') {
             </div>
 
             {/* Card 2: Status Distribution */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-100">
-                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Inventory Status
-                  <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
-                </h3>
+            <CollapsibleChartCard title="Inventory Status" className="hover:-translate-y-1 animate-scale-in delay-100">
                 <StatusPieChart data={stats.statusData} />
-            </div>
+            </CollapsibleChartCard>
 
              {/* Card 3: Type Distribution */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-100">
-                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">
-                  Property Types
-                  <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
-                </h3>
+            <CollapsibleChartCard title="Property Types" className="hover:-translate-y-1 animate-scale-in delay-100">
                 <StatusPieChart data={stats.typeData} />
-            </div>
-
-
+            </CollapsibleChartCard>
 
             {/* Card 4: Garage Distribution */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-300">
-                                <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Garage Types</h3>
+            <CollapsibleChartCard title="Garage Types" className="hover:-translate-y-1 animate-scale-in delay-300">
                 <StatusPieChart data={stats.garageTypeData} />
-            </div>
+            </CollapsibleChartCard>
         </div>
 
         {/* Analytics Section - Two Columns */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-slide-up delay-200">
             {/* Scatter Plot Card */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                    <div>
-                                        <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Price vs Square Footage</h3>
-                        <p className="text-xs text-slate-400 mt-1">Identify value outliers and sizing trends across inventory.</p>
+            <CollapsibleChartCard title="Price vs Square Footage" subtitle="Identify value outliers and sizing trends across inventory.">
+                <div className="mb-6 flex gap-3">
+                    <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Active
                     </div>
-                    {/* Legend */}
-                    <div className="flex gap-3">
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Active
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                            <span className="w-2 h-2 rounded-full bg-amber-500"></span> Pending
-                        </div>
-
-
+                    <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                        <span className="w-2 h-2 rounded-full bg-amber-500"></span> Pending
                     </div>
                 </div>
                 <ScatterPlot data={stats.scatterData} />
-            </div>
+            </CollapsibleChartCard>
 
             {/* Price Histogram Card */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                <div className="flex justify-between items-center mb-6">
-                    <div>
-                                        <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Price Distribution</h3>
-                        <p className="text-xs text-slate-400 mt-1">Frequency of homes within price ranges.</p>
-                    </div>
-                </div>
+            <CollapsibleChartCard title="Price Distribution" subtitle="Frequency of homes within price ranges.">
                 <PriceHistogram data={stats.prices} />
-            </div>
+            </CollapsibleChartCard>
         </div>
 
         </CollapsibleAnalyticsRow>
