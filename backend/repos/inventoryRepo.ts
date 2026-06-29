@@ -52,6 +52,7 @@ export const fetchActiveInventory = async () => {
       t.dom                         AS "dom",
       t.status                      AS "status",
       t.list_price                  AS "listPrice",
+      t.previous_list_price         AS "previousListPrice",
       t.sold_price                  AS "soldPrice",
       t.updated_on                  AS "lastTransactionUpdate",
       t.sold_date                   AS "soldDate"
@@ -62,12 +63,13 @@ export const fetchActiveInventory = async () => {
         status,
         dom,
         list_price,
+        LEAD(list_price) OVER (ORDER BY updated_on DESC, transaction_id DESC) AS previous_list_price,
         sold_price,
         sold_date,
         updated_on
       FROM transactions
       WHERE property_id = p.property_id
-      ORDER BY updated_on DESC
+      ORDER BY updated_on DESC, transaction_id DESC
       LIMIT 1
     ) t ON true
     LEFT JOIN LATERAL (

@@ -79,14 +79,25 @@ export const PropertyRepo = {
         t.status AS "lastTransactionStatus",
         t.updated_on AS "lastTransactionUpdate",
         t.list_price AS "listPrice",
+        t.previous_list_price AS "previousListPrice",
         t.sold_price AS "soldPrice",
         t.sold_date AS "soldDate"
       FROM properties p
       LEFT JOIN LATERAL (
-        SELECT transaction_id, status, list_price, sold_price, sold_date, updated_on
-        FROM transactions
-        WHERE property_id = p.property_id
-        ORDER BY updated_on DESC
+        SELECT transaction_id, status, list_price, previous_list_price, sold_price, sold_date, updated_on
+        FROM (
+          SELECT
+            transaction_id,
+            status,
+            list_price,
+            LEAD(list_price) OVER (ORDER BY updated_on DESC, transaction_id DESC) AS previous_list_price,
+            sold_price,
+            sold_date,
+            updated_on
+          FROM transactions
+          WHERE property_id = p.property_id
+        ) ranked_transactions
+        ORDER BY updated_on DESC, transaction_id DESC
         LIMIT 1
       ) t ON true
       LEFT JOIN LATERAL (
@@ -190,14 +201,25 @@ export const PropertyRepo = {
         t.status AS "lastTransactionStatus",
         t.updated_on AS "lastTransactionUpdate",
         t.list_price AS "listPrice",
+        t.previous_list_price AS "previousListPrice",
         t.sold_price AS "soldPrice",
         t.sold_date AS "soldDate"
       FROM properties p
       LEFT JOIN LATERAL (
-        SELECT transaction_id, status, list_price, sold_price, sold_date, updated_on
-        FROM transactions
-        WHERE property_id = p.property_id
-        ORDER BY updated_on DESC
+        SELECT transaction_id, status, list_price, previous_list_price, sold_price, sold_date, updated_on
+        FROM (
+          SELECT
+            transaction_id,
+            status,
+            list_price,
+            LEAD(list_price) OVER (ORDER BY updated_on DESC, transaction_id DESC) AS previous_list_price,
+            sold_price,
+            sold_date,
+            updated_on
+          FROM transactions
+          WHERE property_id = p.property_id
+        ) ranked_transactions
+        ORDER BY updated_on DESC, transaction_id DESC
         LIMIT 1
       ) t ON true
       LEFT JOIN LATERAL (
