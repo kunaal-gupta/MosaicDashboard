@@ -60,16 +60,26 @@ export const fetchActiveInventory = async () => {
     FROM properties p
     JOIN LATERAL (
       SELECT
-        status,
-        dom,
-        list_price,
-        LEAD(list_price) OVER (ORDER BY updated_on DESC, transaction_id DESC) AS previous_list_price,
-        sold_price,
-        sold_date,
-        updated_on
-      FROM transactions
-      WHERE property_id = p.property_id
-      ORDER BY updated_on DESC, transaction_id DESC
+        latest.status,
+        latest.dom,
+        latest.list_price,
+        (
+          SELECT previous.list_price
+          FROM transactions previous
+          WHERE previous.property_id = latest.property_id
+            AND previous.transaction_id <> latest.transaction_id
+            AND previous.list_price IS NOT NULL
+            AND previous.list_price IS DISTINCT FROM latest.list_price
+            AND previous.updated_on <= latest.updated_on
+          ORDER BY previous.updated_on DESC, previous.transaction_id DESC
+          LIMIT 1
+        ) AS previous_list_price,
+        latest.sold_price,
+        latest.sold_date,
+        latest.updated_on
+      FROM transactions latest
+      WHERE latest.property_id = p.property_id
+      ORDER BY latest.updated_on DESC, latest.transaction_id DESC
       LIMIT 1
     ) t ON true
     LEFT JOIN LATERAL (
