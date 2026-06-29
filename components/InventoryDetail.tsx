@@ -237,7 +237,7 @@ const PriceDropBadge = ({ item }: { item: Pick<InventoryItem, 'listPrice' | 'pre
 };
 
 
-const CollapsibleAnalyticsRow = ({ title, children }: { title: string; children: React.ReactNode }) => {
+const CollapsibleChartCard = ({ title, children }: { title: string; children: React.ReactNode }) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -1923,7 +1923,7 @@ if (maxPrice !== '') {
           </div>
         )}
 
-        <CollapsibleAnalyticsRow title="Charts & market analytics">
+        <CollapsibleChartCard title="Charts & market analytics">
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
             {/* Card 1: Key Metrics */}
@@ -1984,7 +1984,7 @@ if (maxPrice !== '') {
             </CollapsibleChartCard>
         </div>
 
-        </CollapsibleAnalyticsRow>
+        </CollapsibleChartCard>
 
         {/* Results */}
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">

@@ -49,7 +49,7 @@ const ceilToHalf = (value: number) => Math.ceil(value * 2) / 2;
 
 
 
-const CollapsibleAnalyticsRow = ({ title, children }: { title: string; children: React.ReactNode }) => {
+const CollapsibleChartCard = ({ title, children }: { title: string; children: React.ReactNode }) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -1731,7 +1731,7 @@ const handleDownloadPDF = async () => {
   </div>
 )}
 
-        <CollapsibleAnalyticsRow title="Charts & sales analytics">
+        <CollapsibleChartCard title="Charts & sales analytics">
         {/* 4 Card Summary Layout like InventoryDetail */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
@@ -1783,7 +1783,7 @@ const handleDownloadPDF = async () => {
             </CollapsibleChartCard>
         </div>
 
-        </CollapsibleAnalyticsRow>
+        </CollapsibleChartCard>
 
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
           {resultsLayout === 'tiles' ? (
