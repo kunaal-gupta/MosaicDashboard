@@ -436,6 +436,27 @@ const fetchPreviousSnapshot = async (
   return result.rows[0] ?? null;
 };
 
+
+const prunePropertyTransactions = async (client: any, propertyId: string) => {
+  await client.query(
+    `
+      DELETE FROM transactions
+      WHERE transaction_id IN (
+        SELECT transaction_id
+        FROM (
+          SELECT
+            transaction_id,
+            ROW_NUMBER() OVER (PARTITION BY property_id ORDER BY updated_on DESC, transaction_id DESC) AS row_number
+          FROM transactions
+          WHERE property_id = $1
+        ) ranked_transactions
+        WHERE row_number > 5
+      );
+    `,
+    [propertyId]
+  );
+};
+
 const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   const propertyPayload = row.property;
   const transactionPayload = row.transaction;
@@ -532,6 +553,8 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
       'Buildbase API'
     ]
   );
+
+  await prunePropertyTransactions(client, propertyId);
 
   return {
     inserted,

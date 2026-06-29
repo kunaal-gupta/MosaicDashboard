@@ -71,6 +71,7 @@ export interface InventoryItem {
   /* transaction snapshot */
   status: 'Active' | 'Pending' | 'Sold' | 'Expired' ;
   listPrice: number | null;
+  previousListPrice?: number | null;
   soldPrice: number | null;
   soldDate: string | null;
   soldDateLabel?: string | null;
@@ -130,6 +131,7 @@ export interface SalesItem {
     /* transaction snapshot */
     status: 'Active' | 'Pending' | 'Sold' | 'Expired';
     listPrice: number | null;
+    previousListPrice?: number | null;
     soldPrice: number | null;
     soldDate: string | null;
     soldDateLabel?: string | null;

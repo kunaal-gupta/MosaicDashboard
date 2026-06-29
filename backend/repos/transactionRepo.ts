@@ -20,6 +20,27 @@ const toNullableTimestamp = (v?: unknown): string | null => {
 
 
 
+
+const prunePropertyTransactions = async (propertyId: string) => {
+  await pool.query(
+    `
+      DELETE FROM transactions
+      WHERE transaction_id IN (
+        SELECT transaction_id
+        FROM (
+          SELECT
+            transaction_id,
+            ROW_NUMBER() OVER (PARTITION BY property_id ORDER BY updated_on DESC, transaction_id DESC) AS row_number
+          FROM transactions
+          WHERE property_id = $1
+        ) ranked_transactions
+        WHERE row_number > 5
+      );
+    `,
+    [propertyId]
+  );
+};
+
 export type DBTransaction = {
   transaction_id: string;
   property_id: string;
@@ -147,6 +168,7 @@ export const TransactionRepo = {
         cleanSoldDate
       ]
     );
+    await prunePropertyTransactions(payload.property_id);
     return rows[0];
   },
 

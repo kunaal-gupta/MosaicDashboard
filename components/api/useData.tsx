@@ -82,6 +82,10 @@ export const useInventoryData = () => {
           r.listPrice !== null && r.listPrice !== undefined
             ? Number(r.listPrice)
             : null,
+        previousListPrice:
+          r.previousListPrice !== null && r.previousListPrice !== undefined
+            ? Number(r.previousListPrice)
+            : null,
         soldPrice:
           r.soldPrice !== null && r.soldPrice !== undefined
             ? Number(r.soldPrice)

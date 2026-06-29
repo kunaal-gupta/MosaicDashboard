@@ -217,6 +217,25 @@ const FloorsIcon = () => (
 
 
 
+
+const getListPriceDrop = (item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>) => {
+  const current = Number(item.listPrice ?? 0);
+  const previous = Number(item.previousListPrice ?? 0);
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || current <= 0 || previous <= current) return null;
+  return previous - current;
+};
+
+const PriceDropBadge = ({ item }: { item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'> }) => {
+  const delta = getListPriceDrop(item);
+  if (!delta) return null;
+
+  return (
+    <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+      Save ${delta.toLocaleString()}
+    </span>
+  );
+};
+
 const getPropertyClassBadge = (propertyClass?: string | null) => {
   const normalized = String(propertyClass ?? '').trim().toLowerCase();
   if (normalized === 'condo') return 'C';
@@ -675,7 +694,8 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             </td>
             <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
-              ${item.listPrice?.toLocaleString()}
+              <div>${item.listPrice?.toLocaleString()}</div>
+              <PriceDropBadge item={item} />
             </td>
             <td className="p-4">
             <div className="flex items-center justify-between">
@@ -1979,6 +1999,7 @@ if (maxPrice !== '') {
                     <div className="text-right">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
                       <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
+                      <div className="mt-1 flex justify-end"><PriceDropBadge item={item} /></div>
                     </div>
                   </div>
                   <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
