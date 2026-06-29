@@ -27,7 +27,8 @@ export const useInventoryData = () => {
         propertyBuilder: r.propertyBuilder ?? null,
         propertyClass: r.propertyClass ?? null,
         buildingType: r.buildingType ?? null,
-        propertyStyle: r.model ?? r.propertyStyle ?? null,
+        propertyStyle: r.propertyStyle ?? null,
+        model: r.model ?? null,
 
         /* location */
         community: canonicalCommunity,
@@ -80,6 +81,10 @@ export const useInventoryData = () => {
         listPrice:
           r.listPrice !== null && r.listPrice !== undefined
             ? Number(r.listPrice)
+            : null,
+        previousListPrice:
+          r.previousListPrice !== null && r.previousListPrice !== undefined
+            ? Number(r.previousListPrice)
             : null,
         soldPrice:
           r.soldPrice !== null && r.soldPrice !== undefined
