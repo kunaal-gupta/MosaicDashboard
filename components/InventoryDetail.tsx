@@ -19,7 +19,7 @@ interface InventoryDetailProps {
 }
 
 // --- Custom Dual Range Slider Component ---
-const DualRangeSlider = ({ min, max, step = 1, value, onChange, formatLabel }: {
+  const DualRangeSlider = ({ min, max, step = 1, value, onChange, formatLabel }: {
   min: number,
   max: number,
   step?: number,
