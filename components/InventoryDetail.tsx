@@ -675,6 +675,22 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
       `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
         `${item.address}, ${context}`
       )}`;
+    const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
+    const inquiryEmail = currentUser?.email || '';
+    const inquiryHref = `mailto:${inquiryEmail}?subject=${encodeURIComponent(`Inquiry about ${item.address}`)}&body=${encodeURIComponent(`Hi, I would like more information about ${item.address} in ${item.community}.`)}`;
+
+
+    const DetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
+      <div className="flex items-start gap-3 rounded-lg border border-slate-700/50 bg-slate-900/45 p-2">
+        <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{label}</p>
+          <div className="mt-0.5 text-xs font-semibold text-slate-100">{value}</div>
+        </div>
+      </div>
+    );
 
 
     const DetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
@@ -822,19 +838,19 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               `}
             />
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.25fr_0.85fr_1fr]">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.25fr_0.78fr_0.9fr]">
 
               {/* PROPERTY DETAILS */}
-              <div className="rounded-2xl border border-slate-700/60 bg-slate-900/35 p-5 shadow-inner shadow-black/10">
-                <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="rounded-xl border border-slate-700/60 bg-slate-900/35 p-4 shadow-inner shadow-black/10">
+                <div className="mb-3 flex items-center justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">Property Details</p>
-                    <h4 className="mt-1 text-lg font-bold text-white">Home profile</h4>
+                    <h4 className="mt-1 text-sm font-bold text-white">Home profile</h4>
                   </div>
                   <span className="rounded-full border border-slate-700 px-3 py-1 text-[10px] font-bold uppercase text-slate-400">{item.model || 'Model TBD'}</span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <DetailField icon={Building2} label="Builder" value={item.propertyBuilder || '—'} />
                   <DetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? '—'} />
                   <DetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance === null ? '—' : item.separateEntrance ? 'Yes' : 'No'} />
@@ -847,57 +863,67 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               </div>
 
               {/* POSSESSION + ACTIONS */}
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-slate-700/60 bg-slate-900/35 p-5">
+              <div className="space-y-3">
+                <div className="rounded-xl border border-slate-700/60 bg-slate-900/35 p-4">
                   <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Possession & Status</p>
-                  <div className="mt-4 space-y-3 text-sm">
-                    <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
+                  <div className="mt-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
                       <span className="text-slate-400">Possession</span>
                       <span className="font-medium text-slate-100">{item.possession || 'TBD'}</span>
                     </div>
-                    <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
+                    <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
                       <span className="text-slate-400">Status</span>
                       <span className="font-medium text-slate-100">{item.status}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-700/60 bg-slate-900/35 p-5">
+                <div className="rounded-xl border border-slate-700/60 bg-slate-900/35 p-4">
                   <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Quick Actions</p>
-                  <div className="mt-4 grid gap-2">
+                  <div className="mt-3 grid gap-2">
                     <a
                       href={googleMapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/20"
                     >
-                      <Navigation className="h-4 w-4" /> Directions
+                      <Navigation className="h-3.5 w-3.5" /> Directions
                     </a>
 
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setViewFloorPlan(!viewFloorPlan);
-                      }}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950/30 px-3 py-2 text-sm font-bold text-slate-200 transition hover:bg-slate-800"
-                    >
-                      <ImageIcon className="h-4 w-4" /> {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan & Photos'}
-                    </button>
+                    {floorPlanUrl ? (
+                      <a
+                        href={floorPlanUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950/30 px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-800"
+                      >
+                        <ImageIcon className="h-3.5 w-3.5" /> Open Floor Plan
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950/30 px-3 py-2 text-xs font-bold text-slate-500">
+                        <ImageIcon className="h-3.5 w-3.5" /> No Floor Plan
+                      </span>
+                    )}
 
-                    <button className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-black text-slate-950 transition hover:scale-[1.01]">
-                      <MessageCircle className="h-4 w-4" /> Inquire About This Home
-                    </button>
+                    <a
+                      href={inquiryHref}
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-black text-slate-950 transition hover:scale-[1.01]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" /> Email Inquiry
+                    </a>
                   </div>
                 </div>
               </div>
 
               {/* IMAGE CAROUSEL PLACEHOLDER */}
-              <div className="flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-600/80 bg-slate-900/30 p-6 text-center">
-                <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-slate-300 ring-1 ring-slate-700">
-                  <ImageIcon className="h-6 w-6" />
+              <div className="flex min-h-[190px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-600/80 bg-slate-900/30 p-6 text-center">
+                <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-800 text-slate-300 ring-1 ring-slate-700">
+                  <ImageIcon className="h-5 w-5" />
                 </div>
-                <h4 className="text-base font-bold text-white">Image carousel space</h4>
-                <p className="mt-2 max-w-xs text-sm leading-6 text-slate-400">
+                <h4 className="text-sm font-bold text-white">Image carousel space</h4>
+                <p className="mt-1 max-w-xs text-xs leading-5 text-slate-400">
                   Reserved for property photos, elevation images, and carousel media.
                 </p>
               </div>
@@ -1696,7 +1722,7 @@ if (maxPrice !== '') {
                 >
                     {isGeneratingPdf ? (
                         <>
-                           <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                           <svg className="animate-spin -ml-1 mr-2 h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                            Generating...
                         </>
                     ) : (
