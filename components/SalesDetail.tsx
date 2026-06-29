@@ -410,7 +410,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">{item.propertyBuilder}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{item.community || 'Community unavailable'}</div>
                     </div>
 
                   </div>
@@ -511,6 +511,9 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                                 </h4>
 
                                 <div className="grid grid-cols-2 gap-y-3 text-sm">
+                                  <span className="text-slate-400">Builder</span>
+                                  <span className="font-medium text-slate-100">{item.propertyBuilder || '—'}</span>
+
                                   <span className="text-slate-400">Den Level</span>
                                   <span className="font-medium text-slate-100">{item.denLevel ?? '—'}</span>
 
