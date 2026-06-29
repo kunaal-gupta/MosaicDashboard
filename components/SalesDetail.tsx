@@ -47,6 +47,63 @@ const FloorsIcon = () => (
 
 const ceilToHalf = (value: number) => Math.ceil(value * 2) / 2;
 
+
+
+const CollapsibleChartCard = ({
+  title,
+  subtitle,
+  children,
+  className = ''
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+  className?: string;
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className={`bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg ${className}`}>
+      <button
+        type="button"
+        onClick={() => setIsOpen((open) => !open)}
+        className="flex w-full items-center justify-between gap-4 text-left"
+        aria-expanded={isOpen}
+      >
+        <div>
+          <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider">
+            {title}
+            <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
+          </h3>
+          {subtitle && <p className="mt-3 text-xs text-slate-400">{subtitle}</p>}
+        </div>
+        <span className="rounded-full border border-slate-200 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:text-slate-300">
+          {isOpen ? 'Hide' : 'Show'}
+        </span>
+      </button>
+      {isOpen && <div className="mt-6">{children}</div>}
+    </div>
+  );
+};
+
+const getPropertyClassBadge = (propertyClass?: string | null) => {
+  const normalized = String(propertyClass ?? '').trim().toLowerCase();
+  if (normalized === 'condo') return 'C';
+  if (normalized === 'single family') return 'SF';
+  return null;
+};
+
+const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }) => {
+  const label = getPropertyClassBadge(propertyClass);
+  if (!label) return null;
+
+  return (
+    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-slate-300 bg-slate-100 px-1.5 text-[10px] font-black uppercase leading-none tracking-wide text-slate-600 dark:border-slate-600 dark:bg-slate-700/70 dark:text-slate-200">
+      {label}
+    </span>
+  );
+};
+
 const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) => (
     <svg className={`w-3 h-3 ml-1 transition-all transform ${active ? 'text-pink-600 dark:text-pink-400' : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100'} ${active && direction === 'desc' ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -409,7 +466,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                   <td className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address}</div>
+                      <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">{item.community || 'Community unavailable'}</div>
                     </div>
 
@@ -419,9 +476,12 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                 <td className="p-4">
                     <div className="text-sm font-bold text-slate-800 dark:text-slate-200">{item.dom} <span className="text-[10px] text-slate-400 font-medium">days</span></div>
                 </td>
-                <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
+                <td className="p-4 text-slate-600 dark:text-slate-300">
+                    <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType ?? 'Type unavailable'}</div>
+                    <div className="text-[10px] text-slate-400 font-bold">{item.propertyStyle ?? 'Style unavailable'}</div>
+                </td>
 
-                <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.garageType ?? 'Surface'}</td>
+                <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
                 <td className="p-4">
                 <div className="text-sm font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
                   {item.soldDateLabel ?? '—'}
@@ -805,19 +865,25 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
 
 
     const normalizeGarageType = (g?: string) => {
-  if (!g) return 'No Garage';
+  if (!g) return 'None';
 
   const v = g.toLowerCase();
+  const isAttached = v.includes('attach');
+  const isDetached = v.includes('detach') || v.includes('detatch');
 
-  if (v.includes('single') && v.includes('attached')) return 'Single Attached';
-  if (v.includes('single') && v.includes('detached')) return 'Single Detached';
+  if (v.includes('single') && isDetached) return 'Single Detached';
+  if (v.includes('single') && isAttached) return 'Single Attached';
 
-  if (v.includes('double') && v.includes('attached')) return 'Double Attached';
-  if (v.includes('double') && v.includes('detached')) return 'Double Detached';
+  if (v.includes('double') && isDetached) return 'Double Detached';
+  if (v.includes('double') && isAttached) return 'Double Attached';
 
-  if (v.includes('triple')) return 'Triple Garage';
+  if (v.includes('triple') && isDetached) return 'Triple Detached';
+  if (v.includes('triple') && isAttached) return 'Triple Attached';
+  if (v.includes('triple')) return 'Triple';
+  if (v.includes('parking pad')) return 'Parking Pad';
+  if (v.includes('surface')) return 'Surface';
 
-  return 'No Garage';
+  return 'None';
 };
 
 
@@ -1706,19 +1772,12 @@ const handleDownloadPDF = async () => {
                     <p className="text-xl font-bold text-slate-800 dark:text-slate-100">${stats.avgSold.toLocaleString()}</p>
                 </div>
             </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-100">
-                <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Property Types
-                  <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
-                </h3>
+            <CollapsibleChartCard title="Property Types" className="hover:-translate-y-1 animate-scale-in delay-100">
                 <StatusPieChart data={stats.typeData} />
-            </div>
-             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-200">
-                <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">
-                  Garage Types
-                  <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
-                </h3>
+            </CollapsibleChartCard>
+             <CollapsibleChartCard title="Garage Types" className="hover:-translate-y-1 animate-scale-in delay-200">
                 <StatusPieChart data={stats.garageTypeData} />
-            </div>
+            </CollapsibleChartCard>
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-300">
                                 <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Market Velocity</h3>
                 <div className="flex flex-col items-center justify-center h-full pb-6">
@@ -1730,18 +1789,12 @@ const handleDownloadPDF = async () => {
 
         {/* Analytics Section - Two Columns like InventoryDetail */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-slide-up delay-200">
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                <div className="flex justify-between items-center mb-6">
-                    <div><h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Sale Price vs Size</h3><p className="text-xs text-slate-400 mt-1">Correlation between square footage and historical sold price.</p></div>
-                </div>
-                      <ScatterPlot data={stats.scatterData} />
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                <div className="flex justify-between items-center mb-6">
-                    <div><h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Pricing Distribution</h3><p className="text-xs text-slate-400 mt-1">Frequency of sold properties within various price brackets.</p></div>
-                </div>
-                  <PriceHistogram data={stats.prices} />
-            </div>
+            <CollapsibleChartCard title="Sale Price vs Size" subtitle="Correlation between square footage and historical sold price.">
+                <ScatterPlot data={stats.scatterData} />
+            </CollapsibleChartCard>
+            <CollapsibleChartCard title="Pricing Distribution" subtitle="Frequency of sold properties within various price brackets.">
+                <PriceHistogram data={stats.prices} />
+            </CollapsibleChartCard>
         </div>
 
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
@@ -1752,8 +1805,9 @@ const handleDownloadPDF = async () => {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
-                      <h3 className="mt-3 font-bold text-slate-950 dark:text-white">{item.address}</h3>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.propertyStyle || 'Style unavailable'} • {item.buildingType || 'Type unavailable'}</p>
+                      <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sold Price</p>
