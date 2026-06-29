@@ -197,7 +197,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle } from 'lucide-react';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -676,6 +676,19 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         `${item.address}, ${context}`
       )}`;
 
+
+    const DetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
+      <div className="flex items-start gap-3 rounded-xl border border-slate-700/50 bg-slate-900/45 p-3">
+        <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
+          <Icon className="h-4 w-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{label}</p>
+          <div className="mt-1 text-sm font-semibold text-slate-100">{value}</div>
+        </div>
+      </div>
+    );
+
       return (
         <React.Fragment>
           <tr
@@ -809,110 +822,84 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               `}
             />
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.25fr_0.85fr_1fr]">
 
               {/* PROPERTY DETAILS */}
-              <div className="space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Property Details
-                </h4>
-
-                <div className="grid grid-cols-2 gap-y-3 text-sm">
-                  <span className="text-slate-400">Builder</span>
-                  <span className="font-medium text-slate-100">{item.propertyBuilder || '—'}</span>
-
-                  <span className="text-slate-400">Den Level</span>
-                  <span className="font-medium text-slate-100">{item.denLevel?? '-' }</span>
-
-                  <span className="text-slate-400">Side Entry</span>
-                  <span className="font-medium text-slate-100">
-                    {item.separateEntrance === null ? '-' : item.separateEntrance ? 'Yes' : 'No'}
-                  </span>
-
-                  <span className="text-slate-400">Landscaped</span>
-                  <span className="font-medium text-slate-100">
-                    {item.landscaped ?? '—'}
-                  </span>
-
-                  <span className="text-slate-400">Year Built</span>
-                  <span className="font-medium text-slate-100">
-                    {item.yearBuilt ?? '—'}
-                  </span>
-
-                <span className="text-slate-400">Basement</span>
-                  <span className="font-medium text-slate-100">
-                    {item.basement || item.basementDevelopment
-                      ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
-                      : '—'}
-                  </span>
-
-                  <span className="text-slate-400">Jr High School</span>
-                  <span className="font-medium text-slate-100">{item.jrHighSchool ?? '—'}</span>
-
-                  <span className="text-slate-400">Sr High School</span>
-                  <span className="font-medium text-slate-100">{item.srHighSchool ?? '—'}</span>
+              <div className="rounded-2xl border border-slate-700/60 bg-slate-900/35 p-5 shadow-inner shadow-black/10">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">Property Details</p>
+                    <h4 className="mt-1 text-lg font-bold text-white">Home profile</h4>
+                  </div>
+                  <span className="rounded-full border border-slate-700 px-3 py-1 text-[10px] font-bold uppercase text-slate-400">{item.model || 'Model TBD'}</span>
                 </div>
 
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <DetailField icon={Building2} label="Builder" value={item.propertyBuilder || '—'} />
+                  <DetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? '—'} />
+                  <DetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance === null ? '—' : item.separateEntrance ? 'Yes' : 'No'} />
+                  <DetailField icon={Home} label="Den Level" value={item.denLevel ?? '—'} />
+                  <DetailField icon={Trees} label="Landscaped" value={item.landscaped ?? '—'} />
+                  <DetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') : '—'} />
+                  <DetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? '—'} />
+                  <DetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? '—'} />
+                </div>
+              </div>
 
-
-            </div>
-
-              {/* POSSESSION */}
+              {/* POSSESSION + ACTIONS */}
               <div className="space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Possession & Status
-                </h4>
-
-                <div className="p-4 rounded-lg bg-slate-900/70 border border-slate-700/60">
-                  <div className="text-xs text-slate-400 mb-1">
-                    Approx. Possession
+                <div className="rounded-2xl border border-slate-700/60 bg-slate-900/35 p-5">
+                  <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Possession & Status</p>
+                  <div className="mt-4 space-y-3 text-sm">
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
+                      <span className="text-slate-400">Possession</span>
+                      <span className="font-medium text-slate-100">{item.possession || 'TBD'}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
+                      <span className="text-slate-400">Status</span>
+                      <span className="font-medium text-slate-100">{item.status}</span>
+                    </div>
                   </div>
+                </div>
 
-                  <div className="text-lg font-bold text-emerald-400 mb-3">
-                    {item.possession}
-                  </div>
+                <div className="rounded-2xl border border-slate-700/60 bg-slate-900/35 p-5">
+                  <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Quick Actions</p>
+                  <div className="mt-4 grid gap-2">
+                    <a
+                      href={googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+                    >
+                      <Navigation className="h-4 w-4" /> Directions
+                    </a>
 
-                  <div className="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-500 w-2/3 animate-widthGrow" />
-                  </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setViewFloorPlan(!viewFloorPlan);
+                      }}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950/30 px-3 py-2 text-sm font-bold text-slate-200 transition hover:bg-slate-800"
+                    >
+                      <ImageIcon className="h-4 w-4" /> {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan & Photos'}
+                    </button>
 
-                  <div className="mt-3 text-xs text-slate-500">
-                    Construction in progress
+                    <button className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-black text-slate-950 transition hover:scale-[1.01]">
+                      <MessageCircle className="h-4 w-4" /> Inquire About This Home
+                    </button>
                   </div>
                 </div>
               </div>
 
-              {/* ACTIONS */}
-              <div className="space-y-4 flex flex-col justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Quick Actions
-                </h4>
-
-                <div className="flex flex-col gap-2 text-sm">
-
-                  <a
-                    href={googleMapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform"
-                  >
-                    View on Google Maps
-                  </a>
-
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setViewFloorPlan(!viewFloorPlan);
-                    }}
-                    className="text-emerald-400 hover:underline hover:translate-x-1 transition-transform text-left"
-                  >
-                    {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan & Photos'}
-                  </button>
+              {/* IMAGE CAROUSEL PLACEHOLDER */}
+              <div className="flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-600/80 bg-slate-900/30 p-6 text-center">
+                <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-slate-300 ring-1 ring-slate-700">
+                  <ImageIcon className="h-6 w-6" />
                 </div>
-
-                <button className="mt-4 bg-white/95 text-slate-900 font-bold py-2 rounded-lg hover:scale-[1.02] transition-transform">
-                  Inquire About This Home
-                </button>
+                <h4 className="text-base font-bold text-white">Image carousel space</h4>
+                <p className="mt-2 max-w-xs text-sm leading-6 text-slate-400">
+                  Reserved for property photos, elevation images, and carousel media.
+                </p>
               </div>
             </div>
 
