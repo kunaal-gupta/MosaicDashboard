@@ -49,39 +49,24 @@ const ceilToHalf = (value: number) => Math.ceil(value * 2) / 2;
 
 
 
-const CollapsibleChartCard = ({
-  title,
-  subtitle,
-  children,
-  className = ''
-}: {
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-  className?: string;
-}) => {
+const CollapsibleAnalyticsRow = ({ title, children }: { title: string; children: React.ReactNode }) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg ${className}`}>
+    <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-200">
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
-        className="flex w-full items-center justify-between gap-4 text-left"
+        className="flex w-full items-center justify-between gap-4 p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors"
         aria-expanded={isOpen}
       >
         <div>
-          <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider">
-            {title}
-            <span className="absolute left-0 -bottom-1 w-6 h-0.5 bg-emerald-500 rounded-full"></span>
-          </h3>
-          {subtitle && <p className="mt-3 text-xs text-slate-400">{subtitle}</p>}
+          <p className="text-xs font-black uppercase tracking-widest text-slate-400">Analytics</p>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
         </div>
-        <span className="rounded-full border border-slate-200 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:text-slate-300">
-          {isOpen ? 'Hide' : 'Show'}
-        </span>
+        <span className={`text-slate-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>⌄</span>
       </button>
-      {isOpen && <div className="mt-6">{children}</div>}
+      {isOpen && <div className="space-y-6 border-t border-slate-100 p-4 dark:border-slate-700">{children}</div>}
     </div>
   );
 };
@@ -1746,6 +1731,7 @@ const handleDownloadPDF = async () => {
   </div>
 )}
 
+        <CollapsibleAnalyticsRow title="Charts & sales analytics">
         {/* 4 Card Summary Layout like InventoryDetail */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
@@ -1796,6 +1782,8 @@ const handleDownloadPDF = async () => {
                 <PriceHistogram data={stats.prices} />
             </CollapsibleChartCard>
         </div>
+
+        </CollapsibleAnalyticsRow>
 
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
           {resultsLayout === 'tiles' ? (
