@@ -19,7 +19,7 @@ interface InventoryDetailProps {
 }
 
 // --- Custom Dual Range Slider Component ---
-const DualRangeSlider = ({ min, max, step = 1, value, onChange, formatLabel }: {
+  const DualRangeSlider = ({ min, max, step = 1, value, onChange, formatLabel }: {
   min: number,
   max: number,
   step?: number,
@@ -647,12 +647,11 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               </div>
             </td>
             <td className="p-4 font-medium text-slate-700 dark:text-slate-200">
-              <div className="font-semibold text-slate-900 dark:text-white">{item.model ?? item.propertyStyle ?? '-'}</div>
-              <div className="text-[10px] text-slate-400 font-bold">{item.yearBuilt ?? 'Year unavailable'}</div>
+              <div className="font-semibold text-slate-900 dark:text-white">{item.model}</div>
             </td>
             <td className="p-4 text-slate-600 dark:text-slate-300">
-              <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType ?? 'Type unavailable'}</div>
-              <div className="text-[10px] text-slate-400 font-bold">{item.propertyStyle ?? 'Style unavailable'}</div>
+              <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType}</div>
+              <div className="text-[10px] text-slate-400 font-bold">{item.propertyStyle}</div>
             </td>
             <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
