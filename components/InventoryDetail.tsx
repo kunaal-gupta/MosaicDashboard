@@ -680,7 +680,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     const inquiryHref = `mailto:${inquiryEmail}?subject=${encodeURIComponent(`Inquiry about ${item.address}`)}&body=${encodeURIComponent(`Hi, I would like more information about ${item.address} in ${item.community}.`)}`;
 
 
-    const DetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
+    const InventoryDetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
       <div className="flex items-start gap-3 rounded-lg border border-slate-700/50 bg-slate-900/45 p-2">
         <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
           <Icon className="h-3.5 w-3.5" />
@@ -688,19 +688,6 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         <div className="min-w-0">
           <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{label}</p>
           <div className="mt-0.5 text-xs font-semibold text-slate-100">{value}</div>
-        </div>
-      </div>
-    );
-
-
-    const DetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
-      <div className="flex items-start gap-3 rounded-xl border border-slate-700/50 bg-slate-900/45 p-3">
-        <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
-          <Icon className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{label}</p>
-          <div className="mt-1 text-sm font-semibold text-slate-100">{value}</div>
         </div>
       </div>
     );
@@ -851,14 +838,14 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <DetailField icon={Building2} label="Builder" value={item.propertyBuilder || '—'} />
-                  <DetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? '—'} />
-                  <DetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance === null ? '—' : item.separateEntrance ? 'Yes' : 'No'} />
-                  <DetailField icon={Home} label="Den Level" value={item.denLevel ?? '—'} />
-                  <DetailField icon={Trees} label="Landscaped" value={item.landscaped ?? '—'} />
-                  <DetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') : '—'} />
-                  <DetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? '—'} />
-                  <DetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? '—'} />
+                  <InventoryDetailField icon={Building2} label="Builder" value={item.propertyBuilder || '—'} />
+                  <InventoryDetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? '—'} />
+                  <InventoryDetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance === null ? '—' : item.separateEntrance ? 'Yes' : 'No'} />
+                  <InventoryDetailField icon={Home} label="Den Level" value={item.denLevel ?? '—'} />
+                  <InventoryDetailField icon={Trees} label="Landscaped" value={item.landscaped ?? '—'} />
+                  <InventoryDetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') : '—'} />
+                  <InventoryDetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? '—'} />
+                  <InventoryDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? '—'} />
                 </div>
               </div>
 
