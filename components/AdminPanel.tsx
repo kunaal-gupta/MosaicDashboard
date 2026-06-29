@@ -18,6 +18,12 @@ interface AdminPanelProps {
 
 // --- Constants ---
 
+
+const formatGarageTypeLabel = (garageType?: string | null) => {
+    if (!garageType) return null;
+    return garageType.replace(/\bgarage\b/gi, ' ').replace(/\s+/g, ' ').trim();
+};
+
 const THEME_PRESETS = [
     {
         id: 'mozaic',
@@ -208,12 +214,12 @@ const MODEL_TYPE_OPTIONS = [
 ];
 
 const GARAGE_TYPE_OPTIONS = [
-    'Double Garage Attached',
-    'Double Garage Detached',
-    'Single Garage Attached',
-    'Single Garage Detached',
-    'Triple Garage Attached',
-    'Triple Garage Detached',
+    'Double Attached',
+    'Double Detached',
+    'Single Attached',
+    'Single Detached',
+    'Triple Attached',
+    'Triple Detached',
     'Stall',
     'Parking Pad'
 ];
@@ -827,7 +833,7 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
                                 <div key={`${item.propertyId}-${item.happenedAt}`} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 bg-slate-50 dark:bg-slate-800/40 space-y-1">
                                     <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.address}</p>
                                     <p className="text-xs text-slate-500">{item.community} • {item.dashboardType}</p>
-                                    <p className="text-xs text-slate-500">{[item.buildingType, item.garageType ? `Garage: ${item.garageType}` : null, item.beds ? `${item.beds} bed` : null, item.baths ? `${item.baths} bath` : null].filter(Boolean).join(' • ') || 'General exploration'}</p>
+                                    <p className="text-xs text-slate-500">{[item.buildingType, formatGarageTypeLabel(item.garageType) ? `Garage: ${formatGarageTypeLabel(item.garageType)}` : null, item.beds ? `${item.beds} bed` : null, item.baths ? `${item.baths} bath` : null].filter(Boolean).join(' • ') || 'General exploration'}</p>
                                     <p className="text-xs text-slate-500">{formatActivityDateTime(item.happenedAt)}</p>
                                 </div>
                             ))}
