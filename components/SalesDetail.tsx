@@ -419,7 +419,10 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                 <td className="p-4">
                     <div className="text-sm font-bold text-slate-800 dark:text-slate-200">{item.dom} <span className="text-[10px] text-slate-400 font-medium">days</span></div>
                 </td>
-                <td className="p-4 text-slate-600 dark:text-slate-300">{item.buildingType}</td>
+                <td className="p-4 text-slate-600 dark:text-slate-300">
+                    <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType ?? 'Type unavailable'}</div>
+                    <div className="text-[10px] text-slate-400 font-bold">{item.propertyStyle ?? 'Style unavailable'}</div>
+                </td>
 
                 <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
                 <td className="p-4">
@@ -1759,7 +1762,8 @@ const handleDownloadPDF = async () => {
                     <div>
                       <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
                       <h3 className="mt-3 font-bold text-slate-950 dark:text-white">{item.address}</h3>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.propertyStyle || 'Style unavailable'} • {item.buildingType || 'Type unavailable'}</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || item.propertyStyle || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sold Price</p>
