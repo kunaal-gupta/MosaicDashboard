@@ -1019,8 +1019,8 @@ router.post(
               propertyPayload.is_our_inventory
             ]
           );
-          propertyId = insertedPropertyResult.rows[0].property_id;
-          insertedProperties += 1;
+            propertyId = insertedPropertyResult.rows[0].property_id as string;
+            insertedProperties += 1;
         }
 
         await client.query(

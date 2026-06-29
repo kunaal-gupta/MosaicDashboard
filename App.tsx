@@ -709,40 +709,7 @@ const Dashboard: React.FC = () => {
       : "Professional visibility into historical and real-time sold property data. Analyze trends, regional performance, and market velocity."}
   </p>
 
-<div className={`grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 pt-12 w-full max-w-4xl ${isDarkMode ? 'border-t border-white/10' : 'border-t border-slate-400/60'}`}>
-  {mainStats.map((s, i) => (
-    <div key={i}>
-      <p className={`text-3xl font-bold font-serif ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-        {s.static ? (
-          <>
-            {s.val}
-            {s.suffix}
-          </>
-        ) : (
-          <>
-            {s.prefix}
-            <CountUp
-              value={s.val}
-              formatter={(v) =>
-                Number(
-                  s.decimals ? v.toFixed(s.decimals) : Math.round(v)
-                ).toLocaleString()
-              }
-            />
-            {s.suffix}
-          </>
-        )}
-      </p>
-
-      <p className={`text-[10px] uppercase tracking-widest font-bold mt-1 ${isDarkMode ? 'text-slate-500' : 'text-slate-500/80'}`}>
-        {s.label}
-      </p>
-    </div>
-  ))}
-</div>
-
-
-  <div className={`w-full max-w-xl backdrop-blur-md border p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14 ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-300/95 border-slate-500'}`}>
+        <div className={`w-full max-w-xl backdrop-blur-md border p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14 ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-300/95 border-slate-500'}`}>
     <div className="flex-1 px-4 flex items-center gap-3">
       <svg
         className={`w-6 h-6 ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}
@@ -779,6 +746,40 @@ const Dashboard: React.FC = () => {
       </button>
     </div>
   </div>
+
+<div className={`grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 pt-12 w-full max-w-4xl ${isDarkMode ? 'border-t border-white/10' : 'border-t border-slate-400/60'}`}>
+  {mainStats.map((s, i) => (
+    <div key={i}>
+      <p className={`text-3xl font-bold font-serif ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+        {s.static ? (
+          <>
+            {s.val}
+            {s.suffix}
+          </>
+        ) : (
+          <>
+            {s.prefix}
+            <CountUp
+              value={s.val}
+              formatter={(v) =>
+                Number(
+                  s.decimals ? v.toFixed(s.decimals) : Math.round(v)
+                ).toLocaleString()
+              }
+            />
+            {s.suffix}
+          </>
+        )}
+      </p>
+
+      <p className={`text-[10px] uppercase tracking-widest font-bold mt-1 ${isDarkMode ? 'text-slate-500' : 'text-slate-500/80'}`}>
+        {s.label}
+      </p>
+    </div>
+  ))}
+</div>
+
+
 
 </div>
 

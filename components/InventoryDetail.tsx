@@ -830,11 +830,6 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               {/* PROPERTY DETAILS */}
               <div className="rounded-xl border border-slate-700/60 bg-slate-900/35 p-4 shadow-inner shadow-black/10">
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">Property Details</p>
-                    <h4 className="mt-1 text-sm font-bold text-white">Home profile</h4>
-                  </div>
-                  <span className="rounded-full border border-slate-700 px-3 py-1 text-[10px] font-bold uppercase text-slate-400">{item.model || 'Model TBD'}</span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -857,10 +852,6 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                     <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
                       <span className="text-slate-400">Possession</span>
                       <span className="font-medium text-slate-100">{item.possession || 'TBD'}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
-                      <span className="text-slate-400">Status</span>
-                      <span className="font-medium text-slate-100">{item.status}</span>
                     </div>
                   </div>
                 </div>
