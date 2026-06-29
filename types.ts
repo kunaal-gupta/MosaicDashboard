@@ -29,6 +29,7 @@ export interface InventoryItem {
   propertyClass?: string | null;
   buildingType: string | null;
   propertyStyle?: string | null;
+  model?: string | null;
 
   /* location */
   community: string;
@@ -87,6 +88,7 @@ export interface SalesItem {
     propertyClass?: string | null;
     buildingType: string | null;
     propertyStyle?: string | null;
+    model?: string | null;
 
     /* location */
     community: string;
