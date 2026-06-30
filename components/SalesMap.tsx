@@ -8,7 +8,7 @@ interface SalesMapProps {
   communities: Community[];
 }
 
-const GOOGLE_LIBRARIES: ("drawing" | "marker")[] = ["drawing", "marker"];
+const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
 
 const MAP_STYLES = `
   .leaflet-pane { z-index: 10; }
@@ -69,9 +69,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
-
-  const mapInstanceRef = useRef<any>(null);
-  const { isLoaded } = useLoadScript({
+  const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
     libraries: GOOGLE_LIBRARIES,
   });
@@ -84,7 +82,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({
 
     const initializeGoogleMap = () => {
       if (cancelled) return;
-      if (!window.google?.maps) {
+      if (!window.google?.maps?.Map) {
         retryTimer = window.setTimeout(initializeGoogleMap, 200);
         return;
       }
@@ -103,8 +101,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({
       });
 
       infoWindowRef.current = new window.google.maps.InfoWindow();
-        mapRef.current = map;
-        mapInstanceRef.current = map;
+      mapRef.current = map;
     };
 
     initializeGoogleMap();
@@ -122,37 +119,65 @@ export const SalesMap: React.FC<SalesMapProps> = ({
     };
   }, [isLoaded]);
 
-    useEffect(() => {
-      if (!mapRef.current || !window.google?.maps) return;
+  useEffect(() => {
+    if (!mapRef.current || !window.google?.maps) return;
 
-      markersRef.current.forEach((marker) => marker.setMap(null));
-      markersRef.current = [];
+    markersRef.current.forEach((marker) => {
+      if (typeof marker.setMap === 'function') marker.setMap(null);
+      else marker.map = null;
+    });
+    markersRef.current = [];
+    const bounds = new window.google.maps.LatLngBounds();
 
-      communities.forEach((community) => {
-        if (!community.soldCount) return;
-        if (!community.lat || !community.lng) return;
-
-        const marker = new window.google.maps.Marker({
-          position: { lat: Number(community.lat), lng: Number(community.lng) },
-          map: mapRef.current,
-          label: {
-            text: String(community.soldCount),
-            color: '#ffffff',
-            fontWeight: '800',
-            fontSize: '13px',
-          },
-          title: community.name,
-        });
-
-        marker.addListener('click', () => onSelectCommunity(community));
-        markersRef.current.push(marker);
+    communities.forEach((community) => {
+      if (!community.soldCount) return;
+      const lat = Number(community.lat);
+      const lng = Number(community.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      const position = { lat, lng };
+      const tone = getSalesTone(community.soldCount);
+      const marker = new window.google.maps.Marker({
+        position,
+        map: mapRef.current,
+        icon: {
+          path: window.google.maps.SymbolPath.CIRCLE,
+          scale: Math.max(16, tone.size / 3),
+          fillColor: '#e11d48',
+          fillOpacity: 1,
+          strokeColor: '#ffffff',
+          strokeWeight: 4,
+        },
+        label: {
+          text: String(community.soldCount),
+          color: '#ffffff',
+          fontWeight: '800',
+          fontSize: '13px',
+        },
+        title: community.name,
       });
-    }, [communities, onSelectCommunity]);
+
+      marker.addListener('click', () => onSelectCommunity(community));
+      markersRef.current.push(marker);
+      bounds.extend(position);
+    });
+
+    if (!bounds.isEmpty()) {
+      mapRef.current.fitBounds(bounds, 80);
+      window.google.maps.event.addListenerOnce(mapRef.current, 'idle', () => {
+        if (mapRef.current?.getZoom() > 14) mapRef.current.setZoom(14);
+      });
+    }
+  }, [communities, onSelectCommunity]);
 
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden rounded-[2rem]">
       <style>{MAP_STYLES}</style>
       <div ref={mapContainerRef} className="absolute inset-0 z-0" />
+      {loadError && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/90 p-6 text-center text-sm font-bold text-slate-600">
+          Google Maps could not load. Please check the Maps API key configuration.
+        </div>
+      )}
       <div className="absolute bottom-6 left-6 z-[1000]">
         <div className="bg-white/90 backdrop-blur-md shadow-lg shadow-slate-200/50 rounded-full border border-white/50 px-5 py-3 flex items-center gap-3">
           <div className="w-5 h-5 rounded-md bg-rose-600 text-white flex items-center justify-center shadow-sm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3"><path d="M12 3.172 4 10.222V21h6v-6h4v6h6V10.222l-8-7.05ZM11 19v-6h2v6h-2Z" /></svg></div>
