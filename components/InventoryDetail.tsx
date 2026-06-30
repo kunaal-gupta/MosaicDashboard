@@ -1092,7 +1092,18 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>('list');
+  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mobileResultsMedia = window.matchMedia('(max-width: 767px)');
+    const syncMobileResultsLayout = () => {
+      if (mobileResultsMedia.matches) setResultsLayout('tiles');
+    };
+    syncMobileResultsLayout();
+    mobileResultsMedia.addEventListener('change', syncMobileResultsLayout);
+    return () => mobileResultsMedia.removeEventListener('change', syncMobileResultsLayout);
+  }, []);
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
 
   // State for Sorting
@@ -1763,7 +1774,7 @@ if (maxPrice !== '') {
                   <button
                     type="button"
                     onClick={() => setResultsLayout('list')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
+                    className={`hidden md:inline-flex px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
                   >
                     List
                   </button>

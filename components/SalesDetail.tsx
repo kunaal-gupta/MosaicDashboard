@@ -887,7 +887,18 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>('list');
+  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mobileResultsMedia = window.matchMedia('(max-width: 767px)');
+    const syncMobileResultsLayout = () => {
+      if (mobileResultsMedia.matches) setResultsLayout('tiles');
+    };
+    syncMobileResultsLayout();
+    mobileResultsMedia.addEventListener('change', syncMobileResultsLayout);
+    return () => mobileResultsMedia.removeEventListener('change', syncMobileResultsLayout);
+  }, []);
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const [sortConfig, setSortConfig] = useState<SalesSortConfig>({ key: 'soldPrice', direction: 'desc' });
 
@@ -1438,7 +1449,7 @@ const handleDownloadPDF = async () => {
             </div>
             <div className="flex flex-wrap gap-3 w-full md:w-auto">
                 <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">
-                  <button type="button" onClick={() => setResultsLayout('list')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
+                  <button type="button" onClick={() => setResultsLayout('list')} className={`hidden md:inline-flex px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
                   <button type="button" onClick={() => setResultsLayout('tiles')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Tiles</button>
                 </div>
                 <button
