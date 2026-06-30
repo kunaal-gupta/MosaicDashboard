@@ -2,7 +2,8 @@ import { deleteRow, updateRow } from '../api/adminData';
 
 export default function DataTable({ table, rows, refresh }: any) {
   return (
-    <table className="w-full border">
+    <div className="responsive-table-shell overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+    <table className="mobile-card-table min-w-full border-collapse">
       <thead>
         <tr>
           {Object.keys(rows[0] || {}).map(k => (
@@ -15,7 +16,7 @@ export default function DataTable({ table, rows, refresh }: any) {
         {rows.map((r: any) => (
           <tr key={Object.values(r)[0]}>
             {Object.entries(r).map(([k, v]) => (
-              <td key={k}>
+              <td key={k} data-label={k}>
                 <input
                   defaultValue={v ?? ''}
                   onBlur={e =>
@@ -25,7 +26,7 @@ export default function DataTable({ table, rows, refresh }: any) {
                 />
               </td>
             ))}
-            <td>
+            <td data-label="Actions">
               <button onClick={() => deleteRow(table, r[Object.keys(r)[0]]).then(refresh)}>
                 ❌
               </button>
@@ -34,5 +35,6 @@ export default function DataTable({ table, rows, refresh }: any) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
