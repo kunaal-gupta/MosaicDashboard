@@ -163,6 +163,7 @@ const COMMUNITY_CITY_MAP: Record<string, string> = {
 export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void; onOpenFilteredList?: (properties: SalesItem[]) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void }> = ({ onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<'list' | 'map'>('list');
     const [searchTerm, setSearchTerm] = useState('');
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
@@ -479,7 +480,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
             )}
 
 
-            <div className="w-full min-h-0 flex-1 lg:flex-none lg:w-[420px] flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10">
+            <div className={`${mobilePane === 'map' ? 'hidden' : 'flex'} w-full min-h-0 flex-1 lg:flex lg:flex-none lg:w-[420px] flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10">
                 <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20">
                      <div className="flex justify-between items-center gap-3">
                         <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Analytics</h2>
@@ -492,6 +493,10 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                      >
                         Open Detailed List View
                      </button>
+                     <div className="mt-3 grid grid-cols-2 gap-2 lg:hidden" aria-label="Mobile analytics view switcher">
+                        <button type="button" onClick={() => setMobilePane('list')} className={`rounded-xl px-3 py-2 text-xs font-black transition ${mobilePane === 'list' ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>List</button>
+                        <button type="button" onClick={() => setMobilePane('map')} className={`rounded-xl px-3 py-2 text-xs font-black transition ${mobilePane === 'map' ? 'bg-pink-600 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>Map Search</button>
+                     </div>
                 </div>
 
                 <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 bg-slate-50 dark:bg-slate-900/50">
@@ -571,7 +576,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 </div>
             </div>
 
-            <div className="hidden lg:block flex-1 relative bg-slate-100 dark:bg-slate-900">
+            <div className={`${mobilePane === 'map' ? 'block' : 'hidden'} min-h-[calc(100svh-64px)] flex-1 relative bg-slate-100 dark:bg-slate-900 lg:block lg:min-h-0`}>
+                <button type="button" onClick={() => setMobilePane('list')} className="absolute left-4 top-4 z-[600] rounded-full bg-white/95 px-4 py-2 text-xs font-black text-slate-700 shadow-xl ring-1 ring-slate-200 backdrop-blur lg:hidden dark:bg-slate-900/95 dark:text-white dark:ring-slate-700">← Results</button>
                 {isLoaded && (
                   <GoogleMap
                     mapContainerClassName="absolute inset-0 z-0"
