@@ -73,18 +73,23 @@ const CollapsibleChartCard = ({ title, children }: { title: string; children: Re
 
 const getPropertyClassBadge = (propertyClass?: string | null) => {
   const normalized = String(propertyClass ?? '').trim().toLowerCase();
-  if (normalized === 'condo') return 'C';
-  if (normalized === 'single family') return 'SF';
+  if (normalized === 'condo') return { label: 'C', title: 'Condo', className: 'border-sky-300 bg-sky-100 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200' };
+  if (normalized === 'single family') return { label: 'SF', title: 'Single Family', className: 'border-emerald-300 bg-emerald-100 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200' };
   return null;
 };
+
 
 const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }) => {
   const badge = getPropertyClassBadge(propertyClass);
   if (!badge) return null;
 
   return (
-    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-slate-300 bg-slate-100 px-1.5 text-[10px] font-black uppercase leading-none tracking-wide text-slate-600 dark:border-slate-600 dark:bg-slate-700/70 dark:text-slate-200">
-      {label}
+    <span
+      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1.5 text-[10px] font-black uppercase leading-none tracking-wide ${badge.className}`}
+      title={badge.title}
+      aria-label={badge.title}
+    >
+      {badge.label}
     </span>
   );
 };
