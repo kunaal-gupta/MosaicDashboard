@@ -8,6 +8,8 @@ interface SalesMapProps {
   communities: Community[];
 }
 
+const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
+
 const MAP_STYLES = `
   .leaflet-pane { z-index: 10; }
   .leaflet-top, .leaflet-bottom { z-index: 50; }
@@ -67,7 +69,10 @@ export const SalesMap: React.FC<SalesMapProps> = ({
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
-  const { isLoaded, loadError } = useGoogleMapsApi();
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+    libraries: GOOGLE_LIBRARIES,
+  });
 
   useEffect(() => {
     if (!isLoaded || !mapContainerRef.current || mapRef.current) return;
@@ -131,42 +136,25 @@ export const SalesMap: React.FC<SalesMapProps> = ({
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
       const position = { lat, lng };
       const tone = getSalesTone(community.soldCount);
-      const markerContent = document.createElement('button');
-      markerContent.type = 'button';
-      markerContent.className = 'group relative flex items-center justify-center focus:outline-none';
-      markerContent.setAttribute('aria-label', `${community.name}, ${community.soldCount} sold properties`);
-      markerContent.innerHTML = `
-        <div class="sales-cluster-marker" style="width:${tone.size}px;height:${tone.size}px;background:${tone.markerBg};box-shadow:${tone.shadow};">
-          <span>${community.soldCount}</span>
-        </div>
-      `;
-
-      const marker = window.google.maps.marker?.AdvancedMarkerElement
-        ? new window.google.maps.marker.AdvancedMarkerElement({
-          position,
-          map: mapRef.current,
-          title: community.name,
-          content: markerContent,
-        })
-        : new window.google.maps.Marker({
-          position,
-          map: mapRef.current,
-          icon: {
-            path: window.google.maps.SymbolPath.CIRCLE,
-            scale: Math.max(16, tone.size / 3),
-            fillColor: '#e11d48',
-            fillOpacity: 1,
-            strokeColor: '#ffffff',
-            strokeWeight: 4,
-          },
-          label: {
-            text: String(community.soldCount),
-            color: '#ffffff',
-            fontWeight: '800',
-            fontSize: '13px',
-          },
-          title: community.name,
-        });
+      const marker = new window.google.maps.Marker({
+        position,
+        map: mapRef.current,
+        icon: {
+          path: window.google.maps.SymbolPath.CIRCLE,
+          scale: Math.max(16, tone.size / 3),
+          fillColor: '#e11d48',
+          fillOpacity: 1,
+          strokeColor: '#ffffff',
+          strokeWeight: 4,
+        },
+        label: {
+          text: String(community.soldCount),
+          color: '#ffffff',
+          fontWeight: '800',
+          fontSize: '13px',
+        },
+        title: community.name,
+      });
 
       marker.addListener('click', () => onSelectCommunity(community));
       markersRef.current.push(marker);

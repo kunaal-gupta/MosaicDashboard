@@ -19,33 +19,12 @@ const MARKER_COLORS = {
   low: '#0284c7'
 };
 
+const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
+
 const getMarkerColor = (inventoryCount: number) => {
   if (inventoryCount >= 30) return MARKER_COLORS.high;
   if (inventoryCount >= 15) return MARKER_COLORS.medium;
   return MARKER_COLORS.low;
-};
-
-const createAdvancedMarkerContent = (community: Community) => {
-  const markerRoot = document.createElement('button');
-  markerRoot.type = 'button';
-  markerRoot.className = 'group relative flex items-center justify-center focus:outline-none';
-  markerRoot.setAttribute('aria-label', `${community.name}, ${community.inventoryCount} homes available`);
-
-  const pinColor = getMarkerColor(community.inventoryCount);
-
-  markerRoot.innerHTML = `
-    <div class="relative flex flex-col items-center -translate-y-1 transition-transform duration-200 group-hover:-translate-y-2">
-      <div class="relative w-12 h-12 rounded-full border-4 border-white shadow-[0_10px_26px_rgba(15,23,42,0.35)] flex items-center justify-center"
-           style="background:${pinColor};">
-        <span class="text-white text-sm font-extrabold">${community.inventoryCount}</span>
-      </div>
-      <div class="-mt-1 w-4 h-4 rotate-45"
-           style="background:${pinColor}; border-right:3px solid white; border-bottom:3px solid white;">
-      </div>
-    </div>
-  `;
-
-  return markerRoot;
 };
 
 export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, communities }) => {
@@ -53,7 +32,10 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
-  const { isLoaded, loadError } = useGoogleMapsApi();
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+    libraries: GOOGLE_LIBRARIES,
+  });
 
   useEffect(() => {
     if (!isLoaded || !mapContainerRef.current || mapRef.current) return;
@@ -120,33 +102,25 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
       const position = { lat, lng };
-      const markerContent = createAdvancedMarkerContent(community);
-      const marker = window.google.maps.marker?.AdvancedMarkerElement
-        ? new window.google.maps.marker.AdvancedMarkerElement({
-          map,
-          position,
-          title: community.name,
-          content: markerContent,
-        })
-        : new window.google.maps.Marker({
-          map,
-          position,
-          title: community.name,
-          icon: {
-            path: window.google.maps.SymbolPath.CIRCLE,
-            scale: 18,
-            fillColor: getMarkerColor(community.inventoryCount),
-            fillOpacity: 1,
-            strokeColor: '#ffffff',
-            strokeWeight: 4,
-          },
-          label: {
-            text: String(community.inventoryCount),
-            color: '#ffffff',
-            fontSize: '13px',
-            fontWeight: '800',
-          },
-        });
+      const marker = new window.google.maps.Marker({
+        map,
+        position,
+        title: community.name,
+        icon: {
+          path: window.google.maps.SymbolPath.CIRCLE,
+          scale: 18,
+          fillColor: getMarkerColor(community.inventoryCount),
+          fillOpacity: 1,
+          strokeColor: '#ffffff',
+          strokeWeight: 4,
+        },
+        label: {
+          text: String(community.inventoryCount),
+          color: '#ffffff',
+          fontSize: '13px',
+          fontWeight: '800',
+        },
+      });
 
       const infoWindowHtml = `
         <div style="min-width:200px;padding:6px 4px 2px 4px;font-family:'Plus Jakarta Sans',sans-serif;">

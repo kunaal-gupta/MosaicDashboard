@@ -795,8 +795,8 @@ const Dashboard: React.FC = () => {
                      </div>
                      {viewMode === ViewMode.MAP ? (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-[600px] relative">
-                              {dashboardType === 'INVENTORY' ? <InventoryMap onSelectCommunity={handleSelectCommunity} communities={filteredCommunities}/> :
-                                  <SalesMap onSelectCommunity={handleSelectCommunity} communities={filteredCommunities} />}
+                              {dashboardType === 'INVENTORY' ? <InventoryMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithInventory}/> :
+                                  <SalesMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithAnalytics} />}
 
                          </div>
                      ) : (
