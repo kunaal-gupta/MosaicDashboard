@@ -480,7 +480,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
             )}
 
 
-            <div className={`${mobilePane === 'map' ? 'hidden' : 'flex'} w-full min-h-0 flex-1 lg:flex lg:flex-none lg:w-[420px] flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10">
+            <div className={`${mobilePane === 'map' ? 'hidden' : 'flex'} w-full min-h-0 flex-1 lg:flex lg:flex-none lg:w-[420px] flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10`}>
                 <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20">
                      <div className="flex justify-between items-center gap-3">
                         <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Analytics</h2>
