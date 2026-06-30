@@ -1044,14 +1044,26 @@ const InventoryTile: React.FC<{ item: InventoryItem; inquiryEmail?: string }> = 
           <p className="mt-5 inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-300"><RotateCw className="h-3.5 w-3.5" /> Click to flip for more details</p>
         </>
       ) : (
-        <div className="flex h-full min-h-[260px] flex-col">
-          <div className="flex items-center justify-between gap-3"><h3 className="font-black text-slate-950 dark:text-white">More details</h3><span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-300">Click to return</span></div>
-          <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-            {[['Landscaped', formatBooleanLike(item.landscaped)], ['Basement', [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') || '—'], ['Side Entry', formatBooleanLike(item.separateEntrance)], ['Den Level', item.denLevel || '—'], ['Zero Lot Line', formatBooleanLike(item.zeroLotLine)], ['Garage', normalizeGarageType(item.garageType)], ['Possession', item.possession || 'TBD'], ['Schools', [item.jrHighSchool, item.srHighSchool].filter(Boolean).join(' / ') || '—']].map(([label, value]) => (
-              <div key={label} className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 font-bold text-slate-800 dark:text-slate-100">{value}</p></div>
-            ))}
-          </div>
-          <a href={inquiryHref} onClick={(event) => event.stopPropagation()} className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-3 py-2 text-xs font-black text-white transition hover:bg-emerald-600 dark:bg-white dark:text-slate-950 dark:hover:bg-emerald-200"><MessageCircle className="h-3.5 w-3.5" /> Email Inquiry</a>
+        <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4">
+          {[
+            ['Landscaped', formatBooleanLike(item.landscaped)],
+            ['Basement', [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') || '—'],
+            ['Side Entry', formatBooleanLike(item.separateEntrance)],
+            ['Den Level', item.denLevel || '—'],
+            ['Zero Lot Line', formatBooleanLike(item.zeroLotLine)],
+            ['Garage', normalizeGarageType(item.garageType)],
+            ['Possession', item.possession || 'TBD'],
+            ['Schools', [item.jrHighSchool, item.srHighSchool].filter(Boolean).join(' / ') || '—'],
+          ].map(([label, value]) => (
+            <div key={label} className="space-y-1">
+              <p className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">
+                {label}
+              </p>
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                {value}
+              </p>
+            </div>
+          ))}
         </div>
       )}
     </div>
