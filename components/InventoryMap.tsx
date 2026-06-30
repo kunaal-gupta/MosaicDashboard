@@ -1,6 +1,6 @@
 import React, {useEffect, useRef} from 'react';
-import { useLoadScript } from '@react-google-maps/api';
 import { Community } from '../types';
+import { useGoogleMapsApi } from './useGoogleMapsApi';
 
 interface InventoryMapProps {
   onSelectCommunity: (community: Community) => void;
@@ -12,8 +12,6 @@ declare global {
     google?: any;
   }
 }
-
-const GOOGLE_LIBRARIES: ("drawing" | "marker")[] = ["drawing", "marker"];
 
 const MARKER_COLORS = {
   high: '#1d4ed8',
@@ -35,23 +33,17 @@ const createAdvancedMarkerContent = (community: Community) => {
 
   const pinColor = getMarkerColor(community.inventoryCount);
 
-markerRoot.innerHTML = `
-  <div class="relative flex flex-col items-center -translate-y-1 transition-transform duration-200 group-hover:-translate-y-2">
-    
-    <div class="relative w-12 h-12 rounded-full border-4 border-white shadow-[0_10px_26px_rgba(15,23,42,0.35)] flex items-center justify-center"
-         style="background:${pinColor};">
-         
-        <span class="text-white text-sm font-extrabold">
-          ${community.inventoryCount}
-        </span>
+  markerRoot.innerHTML = `
+    <div class="relative flex flex-col items-center -translate-y-1 transition-transform duration-200 group-hover:-translate-y-2">
+      <div class="relative w-12 h-12 rounded-full border-4 border-white shadow-[0_10px_26px_rgba(15,23,42,0.35)] flex items-center justify-center"
+           style="background:${pinColor};">
+        <span class="text-white text-sm font-extrabold">${community.inventoryCount}</span>
+      </div>
+      <div class="-mt-1 w-4 h-4 rotate-45"
+           style="background:${pinColor}; border-right:3px solid white; border-bottom:3px solid white;">
+      </div>
     </div>
-
-    <div class="-mt-1 w-4 h-4 rotate-45"
-         style="background:${pinColor}; border-right:3px solid white; border-bottom:3px solid white;">
-    </div>
-
-  </div>
-`;
+  `;
 
   return markerRoot;
 };
@@ -61,10 +53,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    libraries: GOOGLE_LIBRARIES,
-  });
+  const { isLoaded, loadError } = useGoogleMapsApi();
 
   useEffect(() => {
     if (!isLoaded || !mapContainerRef.current || mapRef.current) return;
@@ -74,7 +63,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
 
     const initializeGoogleMap = () => {
       if (cancelled) return;
-      if (!window.google?.maps) {
+      if (!window.google?.maps?.Map) {
         retryTimer = window.setTimeout(initializeGoogleMap, 200);
         return;
       }
@@ -126,11 +115,31 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
     communities.forEach((community: Community) => {
       if (!community.inventoryCount) return;
 
-      const position = { lat: community.lat, lng: community.lng };
-     const marker = new window.google.maps.Marker({
+      const lat = Number(community.lat);
+      const lng = Number(community.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const position = { lat, lng };
+      const markerContent = createAdvancedMarkerContent(community);
+      const marker = window.google.maps.marker?.AdvancedMarkerElement
+        ? new window.google.maps.marker.AdvancedMarkerElement({
           map,
           position,
           title: community.name,
+          content: markerContent,
+        })
+        : new window.google.maps.Marker({
+          map,
+          position,
+          title: community.name,
+          icon: {
+            path: window.google.maps.SymbolPath.CIRCLE,
+            scale: 18,
+            fillColor: getMarkerColor(community.inventoryCount),
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 4,
+          },
           label: {
             text: String(community.inventoryCount),
             color: '#ffffff',
@@ -173,6 +182,11 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden group rounded-[2rem]">
       <div ref={mapContainerRef} className="absolute inset-0 z-0" style={{ zIndex: 0 }} />
+      {loadError && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/90 p-6 text-center text-sm font-bold text-slate-600">
+          Google Maps could not load. Please check the Maps API key configuration.
+        </div>
+      )}
 
       <div className="absolute bottom-6 left-6 z-[1000]">
         <div className="bg-white/90 backdrop-blur-md shadow-lg shadow-slate-200/50 rounded-full border border-white/50 px-5 py-3 flex items-center gap-3">
