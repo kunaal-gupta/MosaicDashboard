@@ -26,7 +26,7 @@ interface SalesSortConfig {
 }
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Calendar } from 'lucide-react';
 import {DateRangePicker} from "@/components/DateRangePicker.tsx";
 
 const BedIcon = () => (
@@ -73,20 +73,35 @@ const CollapsibleChartCard = ({ title, children }: { title: string; children: Re
 
 const getPropertyClassBadge = (propertyClass?: string | null) => {
   const normalized = String(propertyClass ?? '').trim().toLowerCase();
-  if (normalized === 'condo') return 'C';
-  if (normalized === 'single family') return 'SF';
+  if (normalized === 'condo') return { label: 'C', title: 'Condo', variant: 'condo' };
+  if (normalized === 'single family') return { label: 'SF', title: 'Single Family', variant: 'singleFamily' };
   return null;
 };
 
 const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }) => {
-  const label = getPropertyClassBadge(propertyClass);
-  if (!label) return null;
+  const badge = getPropertyClassBadge(propertyClass);
+  if (!badge) return null;
 
   return (
-    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-slate-300 bg-slate-100 px-1.5 text-[10px] font-black uppercase leading-none tracking-wide text-slate-600 dark:border-slate-600 dark:bg-slate-700/70 dark:text-slate-200">
-      {label}
+    <span
+      className={badge.variant === 'condo'
+        ? 'inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-sky-300 bg-sky-100 px-1.5 text-[10px] font-black uppercase leading-none tracking-wide text-sky-700 shadow-sm dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200'
+        : 'inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-emerald-300 bg-emerald-100 px-1.5 text-[10px] font-black uppercase leading-none tracking-wide text-emerald-700 shadow-sm dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200'}
+      title={badge.title}
+      aria-label={badge.title}
+    >
+      {badge.label}
     </span>
   );
+};
+
+const formatBooleanLike = (value?: string | boolean | null) => {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  const normalized = String(value).trim().toLowerCase();
+  if (['true', 'yes', 'y', '1'].includes(normalized)) return 'Yes';
+  if (['false', 'no', 'n', '0'].includes(normalized)) return 'No';
+  return String(value);
 };
 
 const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) => (
@@ -476,6 +491,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
 
                 <td className="p-4 font-semibold text-slate-900 dark:text-white">
                     <div className="font-black text-slate-950 dark:text-white text-base">${item.soldPrice?.toLocaleString()}</div>
+                    {item.condoFees ? <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</div> : null}
                     <div className="text-[10px] text-slate-400 line-through decoration-pink-500/30 font-bold">${item.listPrice?.toLocaleString()}</div>
                 </td>
 
@@ -556,8 +572,8 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                                 </h4>
 
                                 <div className="grid grid-cols-2 gap-y-3 text-sm">
-                                  <span className="text-slate-400">Builder</span>
-                                  <span className="font-medium text-slate-100">{item.propertyBuilder || '—'}</span>
+                                  <span className="text-slate-400">Zero Lot Line</span>
+                                  <span className="font-medium text-slate-100">{item.zeroLotLine === null || item.zeroLotLine === undefined ? '—' : item.zeroLotLine ? 'Yes' : 'No'}</span>
 
                                   <span className="text-slate-400">Den Level</span>
                                   <span className="font-medium text-slate-100">{item.denLevel ?? '—'}</span>
@@ -569,7 +585,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
 
                                   <span className="text-slate-400">Landscaped</span>
                                   <span className="font-medium text-slate-100">
-                                    {item.landscaped === 'TRUE' ? 'Yes' : item.landscaped === 'FALSE' ? 'No' : '—'}
+                                    {formatBooleanLike(item.landscaped)}
                                   </span>
 
                                   <span className="text-slate-400">Year Built</span>
@@ -1800,7 +1816,7 @@ const handleDownloadPDF = async () => {
           {resultsLayout === 'tiles' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-4 bg-slate-50/70 dark:bg-slate-900/40">
               {sortedSales.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm hover:-translate-y-0.5 hover:shadow-lg transition-all">
+                <div key={item.id} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-pink-200 hover:shadow-xl dark:border-slate-700 dark:bg-slate-800 dark:hover:border-pink-500/40">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
@@ -1811,14 +1827,18 @@ const handleDownloadPDF = async () => {
                     <div className="text-right">
                       <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sold Price</p>
                       <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.soldPrice || 0).toLocaleString()}</p>
+                      {item.condoFees ? <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</p> : null}
                     </div>
                   </div>
-                  <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+                  <div className="mt-5 grid grid-cols-3 gap-3 text-sm">
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/70"><p className="flex items-center gap-1.5 text-[10px] font-black uppercase text-slate-400"><BedDouble className="h-3.5 w-3.5 text-pink-500" /> Beds</p><p className="mt-1 font-black text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/70"><p className="flex items-center gap-1.5 text-[10px] font-black uppercase text-slate-400"><Bath className="h-3.5 w-3.5 text-sky-500" /> Baths</p><p className="mt-1 font-black text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/70"><p className="flex items-center gap-1.5 text-[10px] font-black uppercase text-slate-400"><Ruler className="h-3.5 w-3.5 text-amber-500" /> Sqft</p><p className="mt-1 font-black text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
                   </div>
-                  <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{item.dom ?? '—'} DOM</span><span>{item.soldDateLabel || item.soldDate || 'Sold date unavailable'}</span></div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                    <div className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900/60 dark:text-slate-300 dark:ring-slate-700"><Layers className="h-4 w-4 text-pink-500" /> <span className="font-bold">{item.dom ?? '—'} DOM</span></div>
+                    <div className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900/60 dark:text-slate-300 dark:ring-slate-700"><Calendar className="h-4 w-4 text-indigo-500" /> <span className="font-bold">{item.soldDateLabel || item.soldDate || 'Sold date unavailable'}</span></div>
+                  </div>
                 </div>
               ))}
             </div>
