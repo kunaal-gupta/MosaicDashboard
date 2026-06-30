@@ -1,6 +1,7 @@
 import React, {useEffect, useRef} from 'react';
 import { Community } from '../types';
 import { useGoogleMapsApi } from './useGoogleMapsApi';
+import {useLoadScript} from "@react-google-maps/api";
 
 interface InventoryMapProps {
   onSelectCommunity: (community: Community) => void;
