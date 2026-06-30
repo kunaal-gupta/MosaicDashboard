@@ -683,8 +683,8 @@ const AccessRequestsPanel = ({ requests, onApprove, onReject }: { requests: Acce
                     {showArchive ? 'No rejected access requests yet.' : 'No pending profile requests.'}
                 </div>
             ) : (
-                <div className="max-h-[430px] overflow-y-auto rounded-xl border border-amber-100 bg-white dark:border-amber-500/20 dark:bg-slate-900/80">
-                    <table className="w-full text-left border-collapse">
+                <div className="responsive-table-shell max-h-[430px] overflow-auto rounded-xl border border-amber-100 bg-white dark:border-amber-500/20 dark:bg-slate-900/80">
+                    <table className="mobile-card-table w-full text-left border-collapse">
                         <thead>
                             <tr className="sticky top-0 z-10 bg-amber-50/95 text-xs uppercase tracking-wider text-amber-700 dark:bg-slate-900 dark:text-amber-300">
                                 <th className="p-4 font-bold">Applicant</th>
@@ -738,8 +738,8 @@ const AccessView = ({ users, requests, onEdit, onAdd, onDeleteUser, onOpenInsigh
     <div className="space-y-6">
         <AccessRequestsPanel requests={requests} onApprove={onApproveRequest} onReject={onRejectRequest} />
         <div className="flex justify-between items-center"><div><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">User Management</h3><p className="text-sm text-slate-500">Manage agents, clients, builders, and administrators.</p></div><button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>Add User</button></div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
-            <table className="w-full text-left border-collapse">
+        <div className="responsive-table-shell bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-x-auto shadow-sm">
+            <table className="mobile-card-table w-full text-left border-collapse">
                 <thead><tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400"><th className="p-4 font-bold">User</th><th className="p-4 font-bold">Access Role</th><th className="p-4 font-bold">Professional Role</th><th className="p-4 font-bold">Status</th><th className="p-4 font-bold">Last Active</th><th className="p-4 font-bold text-right">Title</th><th className="p-4 font-bold text-right w-32">Actions</th></tr></thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-700">{users.map((u) => (<tr key={u.id} onClick={() => onOpenInsights(u)} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group cursor-pointer"><td className="p-4"><div className="flex items-center gap-3">{u.profilePhoto ? <img src={u.profilePhoto} alt={u.name} className="w-9 h-9 rounded-full object-cover" /> : <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">{u.name.charAt(0)}</div>}<div><div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div><div className="text-xs text-slate-500">{u.company || u.email}</div></div></div></td><td className="p-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' : u.role === 'Builder/Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>{u.role === 'Builder/Client' ? 'Buyer Client' : u.role}</span></td><td className="p-4 text-sm text-slate-600 dark:text-slate-300">{u.professionalRole || 'N/A'}</td><td className="p-4"><span className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>{u.status}</span></td><td className="p-4 text-sm text-slate-500">{u.lastActive}</td><td className="p-4 text-right text-sm text-slate-600 dark:text-slate-400">{u.title || '—'}</td><td className="p-4"><div className="flex justify-end gap-2"><button onClick={(e) => {e.stopPropagation(); onEdit(u);}} className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Edit user"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg></button><button onClick={(e) => {e.stopPropagation(); onDeleteUser(u);}} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete user"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0H7m3-3h4a1 1 0 011 1v2H9V5a1 1 0 011-1z" /></svg></button></div></td></tr>))}</tbody>
             </table>
@@ -1645,7 +1645,7 @@ const DataManagerView = ({
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl max-h-[560px] overflow-y-auto">
+                    <div className="responsive-table-shell overflow-auto border border-slate-200 dark:border-slate-800 rounded-xl max-h-[min(560px,70svh)]">
                         <div style={{ transform: `scale(${tableZoom})`, transformOrigin: 'top left', width: `${100 / tableZoom}%` }}>
                         <table className="min-w-full text-left table-auto">
                             <thead className="bg-slate-50 dark:bg-slate-900/60 text-xs uppercase tracking-wider text-slate-500 sticky top-0 z-10">
@@ -1758,12 +1758,12 @@ const DataManagerView = ({
                                         }}
                                     >
                                         {activeTable.fields.map(field => (
-                                            <td key={field.key} className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
+                                            <td key={field.key} data-label={field.label} className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
                                                 {String(row[field.key] ?? '-')}
                                             </td>
                                         ))}
-                                        <td className="px-4 py-3 text-right">
-                                            <div className="flex items-center justify-end gap-2">
+                                        <td data-label="Actions" className="px-4 py-3 text-right">
+                                            <div className="flex items-center justify-start gap-2 sm:justify-end">
                                                 <button
                                                     onClick={(event) => {
                                                         event.stopPropagation();
@@ -1814,18 +1814,18 @@ const DataManagerView = ({
             {modelSyncPreview && (
                 <div className="fixed inset-0 z-[10002] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
                     <div className="w-full max-w-6xl max-h-[85vh] bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
-                        <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
+                        <div className="flex flex-col gap-4 border-b border-slate-200 p-4 dark:border-slate-800 sm:flex-row sm:items-start sm:justify-between sm:p-6">
                             <div>
                                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">Model Defaults Sync Preview</h3>
                                 <p className="text-sm text-slate-500">Properties below have missing or different model-controlled fields. Approving updates the shared property records used by both analytics and inventory views.</p>
                             </div>
                             <button onClick={() => setModelSyncPreview(null)} className="text-slate-400 hover:text-slate-600">✕</button>
                         </div>
-                        <div className="p-6 overflow-auto custom-scrollbar">
+                        <div className="responsive-table-shell overflow-auto p-4 custom-scrollbar sm:p-6">
                             {modelSyncPreview.length === 0 ? (
                                 <div className="text-center py-12 text-slate-500">All properties already match their configured model defaults.</div>
                             ) : (
-                                <table className="w-full text-left text-xs">
+                                <table className="min-w-[720px] w-full text-left text-xs">
                                     <thead className="text-[10px] uppercase tracking-widest text-slate-400 bg-slate-50 dark:bg-slate-900 sticky top-0">
                                         <tr>
                                             <th className="px-3 py-2">Property</th>
@@ -1857,7 +1857,7 @@ const DataManagerView = ({
                                 </table>
                             )}
                         </div>
-                        <div className="p-6 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-3">
+                        <div className="flex flex-col-reverse gap-3 border-t border-slate-200 p-4 dark:border-slate-800 sm:flex-row sm:justify-end sm:p-6">
                             <button onClick={() => setModelSyncPreview(null)} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
                             <button onClick={handleApplyModelDefaultsSync} disabled={isModelSyncing || modelSyncPreview.length === 0} className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg disabled:opacity-60">
                                 {isModelSyncing ? 'Applying…' : `Approve & Update ${modelSyncPreview.length}`}
@@ -1869,8 +1869,8 @@ const DataManagerView = ({
 
             {selectedProperty && transactionsTable && (
                 <div className="fixed inset-0 z-[10000] flex justify-end bg-black/30">
-                    <div className="h-full w-full max-w-xl bg-white dark:bg-slate-950 shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col">
-                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <div className="h-full w-full max-w-xl bg-white dark:bg-slate-950 shadow-2xl border-l border-slate-200 dark:border-slate-800 flex min-w-0 flex-col">
+                        <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:p-6">
                             <div>
                                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">Transaction Timeline</h3>
                                 <p className="text-xs text-slate-500">
