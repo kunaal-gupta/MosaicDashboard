@@ -12,3 +12,100 @@
 .animate-slide-down {
   animation: slideDown 0.18s ease-out;
 }
+
+
+/* Mobile resilience helpers shared by dashboard pages and admin data views. */
+* {
+  min-width: 0;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}
+
+.responsive-table-shell {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.responsive-table-shell table {
+  min-width: max-content;
+}
+
+@media (max-width: 640px) {
+  .mobile-card-table {
+    border: 0;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  .mobile-card-table thead {
+    display: none;
+  }
+
+  .mobile-card-table tbody,
+  .mobile-card-table tr,
+  .mobile-card-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .mobile-card-table tr {
+    margin: 0.75rem;
+    overflow: hidden;
+    border: 1px solid rgb(226 232 240);
+    border-radius: 1rem;
+    background: rgb(255 255 255);
+  }
+
+  .dark .mobile-card-table tr {
+    border-color: rgb(51 65 85);
+    background: rgb(15 23 42);
+  }
+
+  .mobile-card-table td {
+    padding: 0.75rem 1rem !important;
+    text-align: left !important;
+  }
+
+  .mobile-card-table td + td {
+    border-top: 1px solid rgb(241 245 249);
+  }
+
+  .dark .mobile-card-table td + td {
+    border-top-color: rgb(30 41 59);
+  }
+
+  .mobile-card-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.25rem;
+    color: rgb(100 116 139);
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

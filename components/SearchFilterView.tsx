@@ -340,6 +340,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
   // --- UI State ---
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<'list' | 'map'>('list');
 
   // --- Filter States ---
   const [statusFilter, setStatusFilter] = useState<string>('Active');
@@ -654,7 +655,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
     const isSelected = selectedTypes.includes(type);
     return (
       <button onClick={() => toggleType(type)} className={`w-full flex items-center justify-between p-2 rounded-lg border transition-all duration-200 ${isSelected ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 shadow-sm' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-300 bg-white dark:bg-slate-800'}`}>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <div className={`w-10 h-8 flex items-center justify-center rounded ${isSelected ? 'bg-white/80 dark:bg-slate-800' : 'bg-slate-100 dark:bg-slate-700/50'}`}>
                 <Icon className={`w-6 h-6 ${isSelected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`} accentClass={isSelected ? 'text-emerald-400' : 'text-amber-400'} />
             </div>
@@ -690,7 +691,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
   );
 
   return (
-    <div className="flex flex-col lg:flex-row h-[calc(100vh-64px)] bg-slate-50 dark:bg-slate-950 overflow-hidden animate-fade-in relative">
+    <div className="flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:h-[calc(100vh-64px)] lg:flex-row lg:overflow-hidden animate-fade-in relative">
         {isLoading && (
               <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/90 dark:bg-slate-950/90 backdrop-blur">
                 <div className="flex flex-col items-center gap-6 animate-fade-in">
@@ -717,7 +718,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
 
         {/* LEFT PANEL: Results List Only */}
 
-        <div className="w-full lg:w-[420px] flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10">
+        <div className={`${mobilePane === 'map' ? 'hidden' : 'flex'} w-full min-h-0 flex-1 lg:flex lg:flex-none lg:w-[420px] flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl z-10`}>
             {/* Header */}
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20">
                  <div className="flex justify-between items-center gap-3">
@@ -731,10 +732,14 @@ const mapRef = useRef<google.maps.Map | null>(null);
                  >
                     Open Detailed List View
                  </button>
+                 <div className="mt-3 grid grid-cols-2 gap-2 lg:hidden" aria-label="Mobile inventory view switcher">
+                    <button type="button" onClick={() => setMobilePane('list')} className={`rounded-xl px-3 py-2 text-xs font-black transition ${mobilePane === 'list' ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>List</button>
+                    <button type="button" onClick={() => setMobilePane('map')} className={`rounded-xl px-3 py-2 text-xs font-black transition ${mobilePane === 'map' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>Map Search</button>
+                 </div>
             </div>
 
             {/* List */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 bg-slate-50 dark:bg-slate-900/50">
+            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 bg-slate-50 dark:bg-slate-900/50">
                  <div className="space-y-4">
                     {filteredInventory.map(item => (
                         <div
@@ -777,8 +782,8 @@ const mapRef = useRef<google.maps.Map | null>(null);
 
                             {/*// --- Icons ---*/}
 
-                            <div className="flex items-end justify-between">
-                                <div className="flex items-center gap-3">
+                            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                                     <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
                                         <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
                                         <span className="text-xs font-bold text-slate-700 dark:text-slate-200">  {item.beds ?? '—'}</span>
@@ -811,7 +816,8 @@ const mapRef = useRef<google.maps.Map | null>(null);
         </div>
 
         {/* RIGHT PANEL: Map */}
-        <div className="hidden lg:block flex-1 relative bg-slate-100 dark:bg-slate-900">
+        <div className={`${mobilePane === 'map' ? 'block' : 'hidden'} min-h-[calc(100svh-64px)] flex-1 relative bg-slate-100 dark:bg-slate-900 lg:block lg:min-h-0`}>
+            <button type="button" onClick={() => setMobilePane('list')} className="absolute left-4 top-4 z-[600] rounded-full bg-white/95 px-4 py-2 text-xs font-black text-slate-700 shadow-xl ring-1 ring-slate-200 backdrop-blur lg:hidden dark:bg-slate-900/95 dark:text-white dark:ring-slate-700">← Results</button>
             {isLoaded && (
 
               <GoogleMap
@@ -945,7 +951,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
             {/*        <div className="w-2.5 h-2.5 rounded-full bg-[#10b981] shadow-sm"></div>*/}
             {/*        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Active</span>*/}
             {/*     </div>*/}
-            {/*     <div className="flex items-center gap-3">*/}
+            {/*     <div className="flex flex-wrap items-center gap-2 sm:gap-3">*/}
             {/*         <div className="w-2.5 h-2.5 rounded-full bg-[#f59e0b] shadow-sm"></div>*/}
             {/*        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Pending</span>*/}
             {/*    </div>*/}
@@ -955,7 +961,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
         {/* Floating Action Button (FAB) */}
         <button
             onClick={() => setIsFilterModalOpen(true)}
-            className="absolute bottom-10 right-10 z-[500] w-16 h-16 bg-slate-900 dark:bg-emerald-600 text-white rounded-full shadow-2xl hover:scale-110 hover:shadow-emerald-500/20 active:scale-95 transition-all flex items-center justify-center group"
+            className="fixed bottom-4 right-4 z-[500] w-14 h-14 sm:bottom-10 sm:right-10 sm:w-16 sm:h-16 bg-slate-900 dark:bg-emerald-600 text-white rounded-full shadow-2xl hover:scale-110 hover:shadow-emerald-500/20 active:scale-95 transition-all flex items-center justify-center group"
             title="Open Filters"
         >
             <svg className="w-7 h-7 group-hover:rotate-180 transition-transform duration-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
@@ -968,10 +974,10 @@ const mapRef = useRef<google.maps.Map | null>(null);
                 <div className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setIsFilterModalOpen(false)}></div>
 
                 {/* Modal Content */}
-                <div className="relative bg-white dark:bg-slate-900 rounded-3xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl animate-scale-in border border-slate-200 dark:border-slate-800">
+                <div className="relative flex max-h-[calc(100svh-1rem)] w-full max-w-3xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl animate-scale-in dark:border-slate-800 dark:bg-slate-900 sm:max-h-[85vh] sm:rounded-3xl">
 
                     {/* Header */}
-                    <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:p-6">
                         <h2 className="text-2xl font-bold font-serif text-slate-900 dark:text-white">Filter Inventory</h2>
                         <button onClick={resetFilters} className="text-xs font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 uppercase tracking-widest bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1.5 rounded-full transition-colors">
                             Reset Filters
@@ -979,7 +985,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
                     </div>
 
                     {/* Scrollable Body */}
-                    <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+                    <div className="min-h-0 flex-1 overflow-y-auto p-4 custom-scrollbar sm:p-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
                             {/* Left Column */}
@@ -1062,7 +1068,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
                     </div>
 
                     {/* Footer */}
-                    <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end bg-slate-50/50 dark:bg-slate-900/50 rounded-b-3xl">
+                    <div className="flex justify-end border-t border-slate-100 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-900/50 sm:p-6 rounded-b-2xl sm:rounded-b-3xl">
                         <button
                             onClick={() => setIsFilterModalOpen(false)}
                             className="bg-slate-900 dark:bg-emerald-600 text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all"
