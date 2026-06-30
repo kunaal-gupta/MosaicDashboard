@@ -178,7 +178,7 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
     { key: 'basementDevelopment', label: 'Basement Development' },
     { key: 'separateEntrance', label: 'Separate Entrance', type: 'select', options: ['true', 'false'] },
     { key: 'possession', label: 'Possession' },
-    { key: 'landscaped', label: 'Landscaped' },
+    { key: 'landscaped', label: 'Landscaped', type: 'select', options: ['true', 'false'] },
     { key: 'denLevel', label: 'Den Level' },
     { key: 'zeroLotLine', label: 'Zero Lot Line', type: 'select', options: ['true', 'false'] },
     { key: 'floorPlanUrl', label: 'Floor Plan URL' },
