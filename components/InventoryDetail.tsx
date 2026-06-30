@@ -261,8 +261,8 @@ const CollapsibleChartCard = ({ title, children }: { title: string; children: Re
 
 const getPropertyClassBadge = (propertyClass?: string | null) => {
   const normalized = String(propertyClass ?? '').trim().toLowerCase();
-  if (normalized === 'condo') return { label: 'C', title: 'Condo', variant: 'condo' };
-  if (normalized === 'single family') return { label: 'SF', title: 'Single Family', variant: 'singleFamily' };
+  if (normalized === 'condo') return { label: 'C', title: 'Condo', className: 'border-sky-300 bg-sky-100 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200' };
+  if (normalized === 'single family') return { label: 'SF', title: 'Single Family', className: 'border-emerald-300 bg-emerald-100 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200' };
   return null;
 };
 
@@ -272,9 +272,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
 
   return (
     <span
-      className={badge.variant === 'condo'
-        ? 'inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-sky-300 bg-sky-100 px-1.5 text-[10px] font-black uppercase leading-none tracking-wide text-sky-700 shadow-sm dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200'
-        : 'inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-emerald-300 bg-emerald-100 px-1.5 text-[10px] font-black uppercase leading-none tracking-wide text-emerald-700 shadow-sm dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200'}
+      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1.5 text-[10px] font-black uppercase leading-none tracking-wide ${badge.className}`}
       title={badge.title}
       aria-label={badge.title}
     >
@@ -1017,7 +1015,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; inquiryEmail?: string }> = 
           setIsFlipped((flipped) => !flipped);
         }
       }}
-      className="group min-h-[320px] rounded-3xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-emerald-500/40"
+      className="group min-h-[300px] rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800"
       aria-pressed={isFlipped}
       aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
     >
@@ -1037,33 +1035,23 @@ const InventoryTile: React.FC<{ item: InventoryItem; inquiryEmail?: string }> = 
               <div className="mt-1 flex justify-end"><PriceDropBadge item={item} /></div>
             </div>
           </div>
-          <div className="mt-5 grid grid-cols-3 gap-3 text-sm">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/70"><p className="flex items-center gap-1.5 text-[10px] font-black uppercase text-slate-400"><BedDouble className="h-3.5 w-3.5 text-emerald-500" /> Beds</p><p className="mt-1 font-black text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/70"><p className="flex items-center gap-1.5 text-[10px] font-black uppercase text-slate-400"><Bath className="h-3.5 w-3.5 text-sky-500" /> Baths</p><p className="mt-1 font-black text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/70"><p className="flex items-center gap-1.5 text-[10px] font-black uppercase text-slate-400"><Ruler className="h-3.5 w-3.5 text-amber-500" /> Sqft</p><p className="mt-1 font-black text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+          <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
+            <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] uppercase text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+            <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] uppercase text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+            <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] uppercase text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-            <div className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900/60 dark:text-slate-300 dark:ring-slate-700"><Home className="h-4 w-4 text-emerald-500" /> <span className="font-bold">{normalizeGarageType(item.garageType)}</span></div>
-            <div className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900/60 dark:text-slate-300 dark:ring-slate-700"><Calendar className="h-4 w-4 text-indigo-500" /> <span className="font-bold">{item.possession || 'Possession TBD'}</span></div>
-          </div>
-          <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-black uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-200 dark:ring-emerald-500/20"><RotateCw className="h-3.5 w-3.5" /> Flip for more details</p>
+          <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{normalizeGarageType(item.garageType)}</span><span>{item.possession || 'Possession TBD'}</span></div>
+          <p className="mt-5 inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-300"><RotateCw className="h-3.5 w-3.5" /> Click to flip for more details</p>
         </>
       ) : (
-        <div className="flex h-full min-h-[280px] flex-col rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/80 p-4 text-white shadow-inner ring-1 ring-white/10">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">Property profile</p>
-              <h3 className="mt-1 text-lg font-black">{item.model || item.address}</h3>
-              <p className="mt-1 text-xs font-medium text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
-            </div>
-            <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-200 ring-1 ring-white/10">Return</span>
-          </div>
-          <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
+        <div className="flex h-full min-h-[260px] flex-col">
+          <div className="flex items-center justify-between gap-3"><h3 className="font-black text-slate-950 dark:text-white">More details</h3><span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-300">Click to return</span></div>
+          <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
             {[['Landscaped', formatBooleanLike(item.landscaped)], ['Basement', [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') || '—'], ['Side Entry', formatBooleanLike(item.separateEntrance)], ['Den Level', item.denLevel || '—'], ['Zero Lot Line', formatBooleanLike(item.zeroLotLine)], ['Garage', normalizeGarageType(item.garageType)], ['Possession', item.possession || 'TBD'], ['Schools', [item.jrHighSchool, item.srHighSchool].filter(Boolean).join(' / ') || '—']].map(([label, value]) => (
-              <div key={label} className="rounded-2xl bg-white/[0.07] p-3 ring-1 ring-white/10"><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 font-bold text-slate-50">{value}</p></div>
+              <div key={label} className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 font-bold text-slate-800 dark:text-slate-100">{value}</p></div>
             ))}
           </div>
-          <a href={inquiryHref} onClick={(event) => event.stopPropagation()} className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-3 py-2.5 text-xs font-black text-slate-950 shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-100"><MessageCircle className="h-3.5 w-3.5" /> Email Inquiry</a>
+          <a href={inquiryHref} onClick={(event) => event.stopPropagation()} className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-3 py-2 text-xs font-black text-white transition hover:bg-emerald-600 dark:bg-white dark:text-slate-950 dark:hover:bg-emerald-200"><MessageCircle className="h-3.5 w-3.5" /> Email Inquiry</a>
         </div>
       )}
     </div>
