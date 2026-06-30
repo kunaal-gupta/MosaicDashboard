@@ -11,7 +11,7 @@ export const pool = new Pool({
     ? { rejectUnauthorized: false }
     : false,
 
-  // ssl: { rejectUnauthorized: false },
+  ssl: { rejectUnauthorized: false },
 
 
   max: 10,
