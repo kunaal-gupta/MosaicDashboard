@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { useLoadScript } from '@react-google-maps/api';
 import { Community } from '../types';
+import { useGoogleMapsApi } from './useGoogleMapsApi';
 
 
 interface SalesMapProps {
