@@ -536,9 +536,9 @@ const mapRef = useRef<google.maps.Map | null>(null);
         // --- Landscaped ---
         if (landscapedFilter !== 'Any') {
           const landscaped = item.landscaped?.toLowerCase() ?? '';
-          const isLandscaped = landscaped === 'yes';
-          if (landscapedFilter === 'Yes' && !isLandscaped) return false;
-          if (landscapedFilter === 'No' && isLandscaped) return false;
+          const isLandscaped = ['true', 'yes', 'y', '1'].includes(landscaped);
+          if (landscapedFilter === 'True' && !isLandscaped) return false;
+          if (landscapedFilter === 'False' && isLandscaped) return false;
         }
 
         // --- Garage ---
@@ -1016,7 +1016,18 @@ const mapRef = useRef<google.maps.Map | null>(null);
                                     <label className={SECTION_LABEL_CLASS}>Features</label>
                                     <div className="grid grid-cols-2 gap-4">
                                         {renderIconToggle("Side Entry", sideEntryFilter, setSideEntryFilter, IconDoor)}
-                                        {renderIconToggle("Landscaped", landscapedFilter, setLandscapedFilter, IconTree)}
+                                        <div>
+                                            <label className={SECTION_LABEL_CLASS}>Landscaped</label>
+                                            <select
+                                                value={landscapedFilter}
+                                                onChange={(event) => setLandscapedFilter(event.target.value)}
+                                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                            >
+                                                <option value="Any">Any</option>
+                                                <option value="True">True</option>
+                                                <option value="False">False</option>
+                                            </select>
+                                        </div>
                                     </div>
                                 </div>
                             </div>

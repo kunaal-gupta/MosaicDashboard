@@ -261,18 +261,22 @@ const CollapsibleChartCard = ({ title, children }: { title: string; children: Re
 
 const getPropertyClassBadge = (propertyClass?: string | null) => {
   const normalized = String(propertyClass ?? '').trim().toLowerCase();
-  if (normalized === 'condo') return 'C';
-  if (normalized === 'single family') return 'SF';
+  if (normalized === 'condo') return { label: 'C', title: 'Condo', className: 'border-sky-300 bg-sky-100 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200' };
+  if (normalized === 'single family') return { label: 'SF', title: 'Single Family', className: 'border-emerald-300 bg-emerald-100 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200' };
   return null;
 };
 
 const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }) => {
-  const label = getPropertyClassBadge(propertyClass);
-  if (!label) return null;
+  const badge = getPropertyClassBadge(propertyClass);
+  if (!badge) return null;
 
   return (
-    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-slate-300 bg-slate-100 px-1.5 text-[10px] font-black uppercase leading-none tracking-wide text-slate-600 dark:border-slate-600 dark:bg-slate-700/70 dark:text-slate-200">
-      {label}
+    <span
+      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1.5 text-[10px] font-black uppercase leading-none tracking-wide ${badge.className}`}
+      title={badge.title}
+      aria-label={badge.title}
+    >
+      {badge.label}
     </span>
   );
 };
@@ -735,6 +739,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
               <div className="flex flex-col items-start gap-1">
                 <span>${item.listPrice?.toLocaleString()}</span>
+                {item.condoFees ? <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</span> : null}
                 <PriceDropBadge item={item} />
               </div>
             </td>
@@ -833,11 +838,11 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <InventoryDetailField icon={Building2} label="Builder" value={item.propertyBuilder || '—'} />
+                  <InventoryDetailField icon={Building2} label="Zero Lot Line" value={item.zeroLotLine === null || item.zeroLotLine === undefined ? '—' : item.zeroLotLine ? 'Yes' : 'No'} />
                   <InventoryDetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? '—'} />
                   <InventoryDetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance === null ? '—' : item.separateEntrance ? 'Yes' : 'No'} />
                   <InventoryDetailField icon={Home} label="Den Level" value={item.denLevel ?? '—'} />
-                  <InventoryDetailField icon={Trees} label="Landscaped" value={item.landscaped ?? '—'} />
+                  <InventoryDetailField icon={Trees} label="Landscaped" value={formatBooleanLike(item.landscaped)} />
                   <InventoryDetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') : '—'} />
                   <InventoryDetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? '—'} />
                   <InventoryDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? '—'} />
@@ -1026,6 +1031,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; inquiryEmail?: string }> = 
             <div className="text-right">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
               <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
+              {item.condoFees ? <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</p> : null}
               <div className="mt-1 flex justify-end"><PriceDropBadge item={item} /></div>
             </div>
           </div>
@@ -1041,7 +1047,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; inquiryEmail?: string }> = 
         <div className="flex h-full min-h-[260px] flex-col">
           <div className="flex items-center justify-between gap-3"><h3 className="font-black text-slate-950 dark:text-white">More details</h3><span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-300">Click to return</span></div>
           <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-            {[['Landscaped', formatBooleanLike(item.landscaped)], ['Basement', [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') || '—'], ['Side Entry', formatBooleanLike(item.separateEntrance)], ['Den Level', item.denLevel || '—'], ['Builder', item.propertyBuilder || '—'], ['Garage', normalizeGarageType(item.garageType)], ['Possession', item.possession || 'TBD'], ['Schools', [item.jrHighSchool, item.srHighSchool].filter(Boolean).join(' / ') || '—']].map(([label, value]) => (
+            {[['Landscaped', formatBooleanLike(item.landscaped)], ['Basement', [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') || '—'], ['Side Entry', formatBooleanLike(item.separateEntrance)], ['Den Level', item.denLevel || '—'], ['Zero Lot Line', formatBooleanLike(item.zeroLotLine)], ['Garage', normalizeGarageType(item.garageType)], ['Possession', item.possession || 'TBD'], ['Schools', [item.jrHighSchool, item.srHighSchool].filter(Boolean).join(' / ') || '—']].map(([label, value]) => (
               <div key={label} className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 font-bold text-slate-800 dark:text-slate-100">{value}</p></div>
             ))}
           </div>
@@ -1595,7 +1601,7 @@ if (maxPrice !== '') {
           'STYLE',
           'TYPE',
           'GARAGE',
-          'BUILDER NAME',
+          'ZERO LOT LINE',
           'PRICE',
           'BED',
           'BATH',
@@ -1611,7 +1617,7 @@ if (maxPrice !== '') {
           item.model ?? '—',
           item.buildingType ?? '—',
           normalizeGarageType(item.garageType),
-          item.propertyBuilder ?? '—',
+          formatBooleanLike(item.zeroLotLine),
           `$${Number(item.listPrice || 0).toLocaleString()}`,
           item.beds ?? '—',
           item.baths ?? '—',
