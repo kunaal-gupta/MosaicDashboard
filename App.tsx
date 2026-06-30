@@ -548,7 +548,7 @@ const Dashboard: React.FC = () => {
           return [
               { label: 'Homes Available', val: Object.values(inventoryData).flat().filter(item => item["status"] === 'Active').length },
               { label: 'Communities', val: filteredCommunities.length },
-              { label: 'Last Updated every (days)', val: 3, static: true, },
+              { label: 'Last Updated every (days)', val: 1, static: true, },
               { label: 'New Homes Solds', val: 1000, suffix: "+"  }
           ];
       } else {
@@ -709,43 +709,40 @@ const Dashboard: React.FC = () => {
       : "Professional visibility into historical and real-time sold property data. Analyze trends, regional performance, and market velocity."}
   </p>
 
-        <div className={`w-full max-w-xl backdrop-blur-md border p-2 rounded-2xl flex items-center gap-2 shadow-2xl mt-14 ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-300/95 border-slate-500'}`}>
-    <div className="flex-1 px-4 flex items-center gap-3">
-      <svg
-        className={`w-6 h-6 ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="2"
-          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-        />
-      </svg>
 
-    </div>
-
-    <div className="flex items-center gap-2">
-      <button
-        onClick={handleSearchByCommunity}
-        className={`${
-          dashboardType === 'INVENTORY'
-            ? isDarkMode ? 'bg-white text-slate-950' : 'bg-slate-800 text-white'
-            : isDarkMode ? 'bg-[#ccff00] text-slate-950' : 'bg-teal-700 text-white'
-        } px-4 py-3 rounded-xl text-sm font-bold hover:opacity-90 transition-all whitespace-nowrap`}
-      >
-        Search by Community
-      </button>
-      <button
-        onClick={handleSearchByProperty}
-        className={`px-4 py-3 rounded-xl text-sm font-bold transition-all whitespace-nowrap ${isDarkMode ? 'bg-slate-900/60 text-white border border-white/20 hover:bg-slate-900/80' : 'bg-slate-300 text-slate-900 border border-slate-500 hover:bg-slate-400'}`}
-      >
-        Search by Property
-      </button>
-    </div>
-  </div>
+            <div className="flex items-center gap-2">
+                <button
+                  onClick={handleSearchByCommunity}
+                  className={`${
+                    dashboardType === 'INVENTORY'
+                      ? isDarkMode
+                        ? 'bg-white text-slate-950'
+                        : 'bg-slate-800 text-white'
+                      : isDarkMode
+                        ? 'bg-[#ccff00] text-slate-950'
+                        : 'bg-teal-700 text-white'
+                  } px-4 py-3 rounded-xl text-sm font-bold whitespace-nowrap
+                    transition-all duration-300 ease-out
+                    hover:opacity-90 hover:-translate-y-1 hover:scale-105 hover:shadow-xl
+                    active:scale-95`}
+                >
+                  Search by Community
+                </button>
+              <button
+                  onClick={handleSearchByProperty}
+                  className={`px-4 py-3 rounded-xl text-sm font-bold whitespace-nowrap
+                    transition-all duration-300 ease-out
+                    hover:-translate-y-1 hover:scale-105 hover:shadow-xl
+                    active:scale-95
+                    ${
+                      isDarkMode
+                        ? 'bg-slate-900/60 text-white border border-white/20 hover:bg-slate-900/80'
+                        : 'bg-slate-300 text-slate-900 border border-slate-500 hover:bg-slate-400'
+                    }`}
+                >
+                  Search by Google Map
+                </button>
+            </div>
 
 <div className={`grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 pt-12 w-full max-w-4xl ${isDarkMode ? 'border-t border-white/10' : 'border-t border-slate-400/60'}`}>
   {mainStats.map((s, i) => (
