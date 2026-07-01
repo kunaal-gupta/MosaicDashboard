@@ -729,11 +729,11 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             </td>
             <td className="p-4 font-medium text-slate-700 dark:text-slate-200">
               <div className="font-semibold text-slate-900 dark:text-white">{item.model ?? '-'}</div>
-              <div className="text-[10px] text-slate-400 font-bold">{item.yearBuilt ?? 'Year unavailable'}</div>
+              <div className="text-[10px] text-slate-400 font-bold">{item.yearBuilt}</div>
             </td>
             <td className="p-4 text-slate-600 dark:text-slate-300">
               <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType ?? 'Type unavailable'}</div>
-              <div className="text-[10px] text-slate-400 font-bold">{item.propertyStyle ?? 'Style unavailable'}</div>
+              <div className="text-[10px] text-slate-400 font-bold">{item.propertyStyle}</div>
             </td>
             <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
@@ -855,7 +855,6 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                   <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Possession & Status</p>
                   <div className="mt-3 space-y-2 text-xs">
                     <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
-                      <span className="text-slate-400">Possession</span>
                       <span className="font-medium text-slate-100">{item.possession || 'TBD'}</span>
                     </div>
                   </div>
@@ -1025,8 +1024,8 @@ const InventoryTile: React.FC<{ item: InventoryItem; inquiryEmail?: string }> = 
             <div>
               <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model} • {item.yearBuilt}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Stygle unavailable'}</p>
             </div>
             <div className="text-right">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
