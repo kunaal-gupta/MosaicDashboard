@@ -197,7 +197,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X } from 'lucide-react';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -655,6 +655,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [viewFloorPlan, setViewFloorPlan] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(false);
+  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [noteAnchorTop, setNoteAnchorTop] = useState<number>();
   const rowRef = useRef<HTMLTableRowElement>(null);
 
@@ -681,7 +682,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
       )}`;
     const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
     const inquiryEmail = currentUser?.email || '';
-    const inquiryHref = getInventoryInquiryHref(item, inquiryEmail);
+    const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
 
 
     const InventoryDetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
@@ -888,13 +889,16 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                       </span>
                     )}
 
-                    <a
-                      href={inquiryHref}
-                      onClick={(e) => e.stopPropagation()}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsInquiryOpen(true);
+                      }}
                       className="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-black text-slate-950 transition hover:scale-[1.01]"
                     >
                       <MessageCircle className="h-3.5 w-3.5" /> Email Inquiry
-                    </a>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -941,6 +945,15 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     )}
 
 
+        {isInquiryOpen && (
+          <InventoryInquiryModal
+            item={item}
+            toEmail={inquiryEmail}
+            initialValues={inquiryDefaults}
+            onClose={() => setIsInquiryOpen(false)}
+          />
+        )}
+
         {isNoteOpen && (
           <PropertyNotesPopover
             propertyId={item.id}
@@ -968,26 +981,133 @@ interface SortConfig {
 }
 
 
-const getInventoryInquiryHref = (item: InventoryItem, to = '') => {
+type InquiryFormValues = {
+  fullName: string;
+  email: string;
+  phone: string;
+  preferredContact: string;
+  timeline: string;
+  homeType: string;
+  message: string;
+};
+
+const getInventoryInquiryDefaults = (item: InventoryItem, currentUser?: User | null): InquiryFormValues => ({
+  fullName: currentUser?.fullName || currentUser?.name || '',
+  email: currentUser?.email || '',
+  phone: currentUser?.phoneNumber || currentUser?.phone || '',
+  preferredContact: 'No preference',
+  timeline: 'Not sure yet',
+  homeType: item.buildingType || item.propertyStyle || 'No preference',
+  message: `Hi, I'd like more information about ${item.address} in ${item.community || 'this community'}.`,
+});
+
+const getInventoryInquiryHref = (item: InventoryItem, valuesOrTo: InquiryFormValues | string = '', toOverride = '') => {
   const subject = `Property Inquiry: ${item.address}`;
-  const body = [
-    `Hello,`,
-    ``,
-    `I am interested in learning more about the following property:`,
-    ``,
-    `Address: ${item.address}`,
-    `Community: ${item.community || 'N/A'}`,
-    `Model: ${item.model || 'N/A'}`,
-    `List Price: $${Number(item.listPrice || 0).toLocaleString()}`,
-    ``,
-    `My questions:`,
-    `[Please add your questions here.]`,
-    ``,
-    `Thank you,`,
-    `[Your name]`,
-  ].join('\n');
+  const values = typeof valuesOrTo === 'string' ? null : valuesOrTo;
+  const to = typeof valuesOrTo === 'string' ? valuesOrTo : toOverride;
+  const body = values
+    ? [
+        values.message,
+        ``,
+        `Property: ${item.address}`,
+        `Community: ${item.community || 'N/A'}`,
+        `Model: ${item.model || 'N/A'}`,
+        `List Price: $${Number(item.listPrice || 0).toLocaleString()}`,
+        ``,
+        `Full name: ${values.fullName || 'N/A'}`,
+        `Email: ${values.email || 'N/A'}`,
+        `Phone: ${values.phone || 'N/A'}`,
+        `Preferred contact: ${values.preferredContact}`,
+        `Timeline to buy: ${values.timeline}`,
+        `Home type wanted: ${values.homeType}`,
+      ].join('\n')
+    : [
+        `Hello,`,
+        ``,
+        `I am interested in learning more about the following property:`,
+        ``,
+        `Address: ${item.address}`,
+        `Community: ${item.community || 'N/A'}`,
+        `Model: ${item.model || 'N/A'}`,
+        `List Price: $${Number(item.listPrice || 0).toLocaleString()}`,
+        ``,
+        `My questions:`,
+        `[Please add your questions here.]`,
+        ``,
+        `Thank you,`,
+        `[Your name]`,
+      ].join('\n');
 
   return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+};
+
+const InventoryInquiryModal: React.FC<{
+  item: InventoryItem;
+  toEmail?: string;
+  initialValues: InquiryFormValues;
+  onClose: () => void;
+}> = ({ item, toEmail = '', initialValues, onClose }) => {
+  const [values, setValues] = useState<InquiryFormValues>(initialValues);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const updateField = (field: keyof InquiryFormValues, value: string) => {
+    setValues((current) => ({ ...current, [field]: value }));
+  };
+
+  const submitInquiry = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    window.location.href = getInventoryInquiryHref(item, values, toEmail);
+    onClose();
+  };
+
+  const fieldClass = "mt-1 w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm text-stone-900 outline-none transition focus:border-stone-400 focus:ring-2 focus:ring-stone-300";
+  const labelClass = "text-[11px] font-bold text-stone-500";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-3 py-6 backdrop-blur-sm"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="inventory-inquiry-title"
+    >
+      <form
+        onSubmit={submitInquiry}
+        onClick={(event) => event.stopPropagation()}
+        className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl bg-stone-50 p-5 text-stone-700 shadow-2xl"
+      >
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <h2 id="inventory-inquiry-title" className="text-lg font-black text-[#5b5730]">Request information</h2>
+            <p className="mt-1 text-xs font-semibold text-stone-400">{item.address} — {item.community} (${Number(item.listPrice || 0).toLocaleString()})</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-full bg-stone-200 p-2 text-stone-600 transition hover:bg-stone-300" aria-label="Close inquiry form">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="space-y-2.5">
+          <label className="block"><span className={labelClass}>Full name</span><input className={fieldClass} value={values.fullName} onChange={(e) => updateField('fullName', e.target.value)} /></label>
+          <label className="block"><span className={labelClass}>Email</span><input type="email" className={fieldClass} value={values.email} onChange={(e) => updateField('email', e.target.value)} /></label>
+          <label className="block"><span className={labelClass}>Phone</span><input className={fieldClass} value={values.phone} onChange={(e) => updateField('phone', e.target.value)} /></label>
+          <label className="block"><span className={labelClass}>Preferred contact</span><select className={fieldClass} value={values.preferredContact} onChange={(e) => updateField('preferredContact', e.target.value)}><option>No preference</option><option>Email</option><option>Phone</option><option>Text message</option></select></label>
+          <label className="block"><span className={labelClass}>Timeline to buy</span><select className={fieldClass} value={values.timeline} onChange={(e) => updateField('timeline', e.target.value)}><option>Not sure yet</option><option>Immediately</option><option>1-3 months</option><option>3-6 months</option><option>6+ months</option></select></label>
+          <label className="block"><span className={labelClass}>Home type you want</span><input className={fieldClass} value={values.homeType} onChange={(e) => updateField('homeType', e.target.value)} /></label>
+          <label className="block"><span className={labelClass}>Message</span><textarea rows={3} className={`${fieldClass} resize-y`} value={values.message} onChange={(e) => updateField('message', e.target.value)} /></label>
+        </div>
+
+        <button type="submit" className="mt-4 w-full rounded-lg bg-[#5b5730] px-4 py-3 text-sm font-black text-white transition hover:bg-[#474325]">Send request</button>
+        <p className="mt-3 text-[10px] leading-5 text-stone-400">By submitting, you agree to be contacted about this inquiry. Your details are used only to respond to you.</p>
+      </form>
+    </div>
+  );
 };
 
 const formatBooleanLike = (value?: string | boolean | null) => {
@@ -999,9 +1119,10 @@ const formatBooleanLike = (value?: string | boolean | null) => {
   return String(value);
 };
 
-const InventoryTile: React.FC<{ item: InventoryItem; inquiryEmail?: string }> = ({ item, inquiryEmail = '' }) => {
+const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string }> = ({ item, currentUser, inquiryEmail = '' }) => {
   const [isFlipped, setIsFlipped] = useState(false);
-  const inquiryHref = getInventoryInquiryHref(item, inquiryEmail);
+  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
+  const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
 
   return (
     <div
@@ -1040,7 +1161,19 @@ const InventoryTile: React.FC<{ item: InventoryItem; inquiryEmail?: string }> = 
             <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] uppercase text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
           <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{normalizeGarageType(item.garageType)}</span><span>{item.possession || 'Possession TBD'}</span></div>
-          <p className="mt-5 inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-300"><RotateCw className="h-3.5 w-3.5" /> Click to flip for more details</p>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-300"><RotateCw className="h-3.5 w-3.5" /> Click to flip for more details</p>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsInquiryOpen(true);
+              }}
+              className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 text-xs font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+            >
+              <MessageCircle className="h-3.5 w-3.5" /> Email Inquiry
+            </button>
+          </div>
         </>
       ) : (
         <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4">
@@ -1064,6 +1197,9 @@ const InventoryTile: React.FC<{ item: InventoryItem; inquiryEmail?: string }> = 
             </div>
           ))}
         </div>
+      )}
+      {isInquiryOpen && (
+        <InventoryInquiryModal item={item} toEmail={inquiryEmail} initialValues={inquiryDefaults} onClose={() => setIsInquiryOpen(false)} />
       )}
     </div>
   );
@@ -2099,7 +2235,7 @@ if (maxPrice !== '') {
           {resultsLayout === 'tiles' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-4 bg-slate-50/70 dark:bg-slate-900/40">
               {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
-                <InventoryTile key={item.id} item={item} inquiryEmail={currentUser?.email || ''} />
+                <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
             </div>
           ) : (
