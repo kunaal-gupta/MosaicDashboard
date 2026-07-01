@@ -1067,12 +1067,12 @@ const InventoryInquiryModal: React.FC<{
     onClose();
   };
 
-  const fieldClass = "mt-1 w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm text-stone-900 outline-none transition focus:border-stone-400 focus:ring-2 focus:ring-stone-300";
-  const labelClass = "text-[11px] font-bold text-stone-500";
+  const fieldClass = "mt-1.5 w-full rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-emerald-200 focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100";
+  const labelClass = "text-[11px] font-black uppercase tracking-[0.16em] text-slate-500";
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-3 py-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-3 py-6 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -1081,19 +1081,25 @@ const InventoryInquiryModal: React.FC<{
       <form
         onSubmit={submitInquiry}
         onClick={(event) => event.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl bg-stone-50 p-5 text-stone-700 shadow-2xl"
+        className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[1.7rem] border border-white/80 bg-gradient-to-br from-white via-slate-50 to-emerald-50/70 p-0 text-slate-700 shadow-[0_30px_90px_rgba(15,23,42,0.32)] ring-1 ring-slate-900/5"
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h2 id="inventory-inquiry-title" className="text-lg font-black text-[#5b5730]">Request information</h2>
-            <p className="mt-1 text-xs font-semibold text-stone-400">{item.address} — {item.community} (${Number(item.listPrice || 0).toLocaleString()})</p>
+        <div className="relative overflow-hidden rounded-t-[1.7rem] bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-900 px-5 py-5 text-white">
+          <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-emerald-400/20 blur-2xl" />
+          <div className="absolute -bottom-12 left-8 h-24 w-24 rounded-full bg-cyan-300/10 blur-2xl" />
+          <div className="relative flex items-start justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-emerald-200">Inventory inquiry</p>
+              <h2 id="inventory-inquiry-title" className="mt-1 text-xl font-black tracking-tight text-white">Request information</h2>
+              <p className="mt-2 max-w-xs text-xs font-semibold leading-5 text-slate-300">{item.address} — {item.community} (${Number(item.listPrice || 0).toLocaleString()})</p>
+            </div>
+            <button type="button" onClick={onClose} className="rounded-full bg-white/10 p-2 text-white ring-1 ring-white/15 transition hover:bg-white/20" aria-label="Close inquiry form">
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full bg-stone-200 p-2 text-stone-600 transition hover:bg-stone-300" aria-label="Close inquiry form">
-            <X className="h-4 w-4" />
-          </button>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="px-5 pb-5 pt-4">
+        <div className="space-y-3">
           <label className="block"><span className={labelClass}>Full name</span><input className={fieldClass} value={values.fullName} onChange={(e) => updateField('fullName', e.target.value)} /></label>
           <label className="block"><span className={labelClass}>Email</span><input type="email" className={fieldClass} value={values.email} onChange={(e) => updateField('email', e.target.value)} /></label>
           <label className="block"><span className={labelClass}>Phone</span><input className={fieldClass} value={values.phone} onChange={(e) => updateField('phone', e.target.value)} /></label>
@@ -1103,8 +1109,9 @@ const InventoryInquiryModal: React.FC<{
           <label className="block"><span className={labelClass}>Message</span><textarea rows={3} className={`${fieldClass} resize-y`} value={values.message} onChange={(e) => updateField('message', e.target.value)} /></label>
         </div>
 
-        <button type="submit" className="mt-4 w-full rounded-lg bg-[#5b5730] px-4 py-3 text-sm font-black text-white transition hover:bg-[#474325]">Send request</button>
-        <p className="mt-3 text-[10px] leading-5 text-stone-400">By submitting, you agree to be contacted about this inquiry. Your details are used only to respond to you.</p>
+        <button type="submit" className="mt-5 w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-sm font-black text-white shadow-lg shadow-emerald-900/20 transition hover:-translate-y-0.5 hover:from-emerald-500 hover:to-teal-500 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-emerald-200">Send request</button>
+        <p className="mt-3 rounded-xl border border-slate-200/80 bg-white/70 px-3 py-2 text-[10px] leading-5 text-slate-500">By submitting, you agree to be contacted about this inquiry. Your details are used only to respond to you.</p>
+        </div>
       </form>
     </div>
   );
