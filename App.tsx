@@ -573,7 +573,7 @@ const Dashboard: React.FC = () => {
     return <InviteAcceptancePage token={inviteToken} onDone={() => window.location.assign('/')} />;
   }
 
-  if (!currentUser) return wrapInDesktopScale(<div className={isDarkMode ? 'dark' : ''}>
+  if (!currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col">
         <AdminLogin
             isOpen={true}
@@ -586,14 +586,14 @@ const Dashboard: React.FC = () => {
         <LegalFooter isDarkMode={isDarkMode} />
       </div>
     </div>);
-  if (isAdminPanelOpen) return wrapInDesktopScale(<><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} /><LegalFooter isDarkMode={isDarkMode} /></>);
-  if (currentView === 'LANDING') return wrapInDesktopScale(<div className={isDarkMode ? 'dark' : ''}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
+  if (isAdminPanelOpen) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} /><LegalFooter isDarkMode={isDarkMode} /></div>);
+  if (currentView === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
       <LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} />
       <LegalFooter isDarkMode={isDarkMode} />
   </div></div>);
 
   return wrapInDesktopScale(
-    <div className={isDarkMode ? 'dark' : ''}>
+    <div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col transition-colors duration-300">
         <Header 
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
