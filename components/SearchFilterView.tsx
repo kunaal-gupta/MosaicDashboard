@@ -752,7 +752,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
                         >
                             <div className="flex justify-between items-start mb-1">
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
-                                    {getCommunityClusterName(item.communityId)} • {COMMUNITIES.find(c => c.id === item.communityId)?.name}
+                                    {COMMUNITIES.find(c => c.id === item.communityId)?.name}
                                 </span>
                                 <div className="flex items-center gap-2">
                                     <button
@@ -777,7 +777,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
                                 {item.address}
                             </h4>
                             <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
-                                {item.propertyStyle} • {item.buildingType}
+                                {item.propertyClass} • {item.buildingType}
                             </p>
 
                             {/*// --- Icons ---*/}

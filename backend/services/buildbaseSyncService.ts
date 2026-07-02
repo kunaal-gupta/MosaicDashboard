@@ -99,16 +99,18 @@ const statusMap: Record<string, 'Active' | 'Pending' | 'Sold' | 'Expired'> = {
 const allowedBuildbaseCommunityNames = new Set([
   'Cambrian Duplexes',
   'Cambrian ZLL',
-  'Edgemont Single Family (ZLL)',
+  'Edgemont ZLL',
   'Cherot Duplexes',
   'Cherot ZLL',
   'Copperhaven Duplex',
   'Glenridding Ravine Townhomes',
-  'Keswick Duplexes',
-  'Keswick Single Family Architect',
+
+  'KeswickDup',
+  'Keswick SF Level 1',
   'Keswick Townhomes',
   'Keswick ZLL',
-  'Kinglet Gardens Duplexes',
+
+  'Kinglet Gardens',
   'Kinglet Gardens ZLL',
   'Mattson Duplexes'
 ]);

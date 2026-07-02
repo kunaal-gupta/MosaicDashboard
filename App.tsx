@@ -957,7 +957,7 @@ const Dashboard: React.FC = () => {
                                            text-slate-400"
                                   >
                                     {dashboardType === 'INVENTORY'
-                                      ? 'Available Units'
+                                      ? 'Active / Pending Units'
                                       : 'Sold / Total Units'}
                                   </p>
 
