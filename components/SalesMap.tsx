@@ -1,6 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Community } from '../types';
-import { useGoogleMapsApi } from './useGoogleMapsApi';
 import {useLoadScript} from "@react-google-maps/api";
 
 
@@ -70,6 +69,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
+  const [mapReady, setMapReady] = useState(false);
   const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
     libraries: GOOGLE_LIBRARIES,
@@ -103,6 +103,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({
 
       infoWindowRef.current = new window.google.maps.InfoWindow();
       mapRef.current = map;
+      setMapReady(true);
     };
 
     initializeGoogleMap();
@@ -117,11 +118,12 @@ export const SalesMap: React.FC<SalesMapProps> = ({
       markersRef.current = [];
       mapRef.current = null;
       infoWindowRef.current = null;
+      setMapReady(false);
     };
   }, [isLoaded]);
 
   useEffect(() => {
-    if (!mapRef.current || !window.google?.maps) return;
+    if (!mapReady || !mapRef.current || !window.google?.maps) return;
 
     markersRef.current.forEach((marker) => {
       if (typeof marker.setMap === 'function') marker.setMap(null);
@@ -168,7 +170,7 @@ export const SalesMap: React.FC<SalesMapProps> = ({
         if (mapRef.current?.getZoom() > 14) mapRef.current.setZoom(14);
       });
     }
-  }, [communities, onSelectCommunity]);
+  }, [communities, onSelectCommunity, mapReady]);
 
   return (
     <div className="relative w-full h-full bg-slate-100 overflow-hidden rounded-[2rem]">
