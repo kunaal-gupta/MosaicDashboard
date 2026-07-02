@@ -91,11 +91,9 @@ const normalizeBuildbaseStatusKey = (value: any): string =>
 const statusMap: Record<string, 'Active' | 'Pending' | 'Sold' | 'Expired'> = {
   available: 'Active',
   'available internal only': 'Active',
-  'available available internal only': 'Active',
   sold: 'Sold',
   conditional: 'Pending',
   written: 'Pending',
-  'written conditional': 'Pending'
 };
 
 const allowedBuildbaseCommunityNames = new Set([
