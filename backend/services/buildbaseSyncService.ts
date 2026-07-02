@@ -81,16 +81,19 @@ type NormalizedPreviewRow = {
 };
 
 
+const normalizeBuildbaseStatusKey = (value: any): string =>
+  String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s*[-/]\s*/g, ' ')
+    .replace(/\s+/g, ' ');
+
 const statusMap: Record<string, 'Active' | 'Pending' | 'Sold' | 'Expired'> = {
   available: 'Active',
   'available internal only': 'Active',
-  'available - internal only': 'Active',
-  'available/available - internal only': 'Active',
   sold: 'Sold',
   conditional: 'Pending',
   written: 'Pending',
-  'written/conditional': 'Pending',
-  'written / conditional': 'Pending'
 };
 
 const allowedBuildbaseCommunityNames = new Set([
@@ -154,18 +157,18 @@ const normalizeModel = (value: any): { model: string | null; zeroLotLine: boolea
 };
 
 const normalizeStatus = (value: any): 'Active' | 'Pending' | 'Sold' | 'Expired' => {
-  const key = String(value ?? '').trim().toLowerCase();
+  const key = normalizeBuildbaseStatusKey(value);
   return statusMap[key] ?? 'Active';
 };
 
-const shouldExcludeBuildbaseListing = (listing: BuildbaseListing): boolean => {
-  const sourceStatus = String(
-    listing?.saleStatus ?? listing?.lotSaleStatus ?? listing?.jobStatus ?? ''
-  )
-    .trim()
-    .toLowerCase();
+const getBuildbaseSourceStatuses = (listing: BuildbaseListing): string[] =>
+  [listing?.saleStatus, listing?.lotSaleStatus, listing?.jobStatus]
+    .map(normalizeBuildbaseStatusKey)
+    .filter(Boolean);
 
-  return sourceStatus === 'closed' || sourceStatus === 'not released';
+const shouldExcludeBuildbaseListing = (listing: BuildbaseListing): boolean => {
+  const sourceStatuses = getBuildbaseSourceStatuses(listing);
+  return sourceStatuses.some((status) => status === 'closed' || status === 'not released');
 };
 
 const normalizeBuildingType = (value: any): string | null => {
@@ -315,9 +318,8 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         if (!blockLot || !address) continue;
 
         const modelInfo = normalizeModel(listing?.model);
-        const status = normalizeStatus(
-          listing?.saleStatus || listing?.lotSaleStatus || listing?.jobStatus
-        );
+        const [sourceStatusForMapping] = getBuildbaseSourceStatuses(listing);
+        const status = normalizeStatus(sourceStatusForMapping);
         const listPrice = toNumber(listing?.listPrice ?? listing?.price);
         const soldDateRaw = listing?.actualDateClosed ?? listing?.lastConditionRemovalDate;
         const soldDate = status === 'Sold' && soldDateRaw ? new Date(soldDateRaw) : null;
@@ -325,7 +327,7 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
 
         rows.push({
           rowId: String(listing?.unitId ?? listing?.externalID ?? `${communityName}-${blockLot}`),
-          sourceStatus: String(listing?.saleStatus ?? listing?.lotSaleStatus ?? listing?.jobStatus ?? '').trim() || null,
+          sourceStatus: sourceStatusForMapping || null,
           sourceCommunity: String(rawCommunityName),
           existingPropertyId: null,
           existingLastStatus: null,
