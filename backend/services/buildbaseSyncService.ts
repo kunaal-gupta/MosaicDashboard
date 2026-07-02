@@ -83,9 +83,32 @@ type NormalizedPreviewRow = {
 
 const statusMap: Record<string, 'Active' | 'Pending' | 'Sold' | 'Expired'> = {
   available: 'Active',
+  'available internal only': 'Active',
+  'available - internal only': 'Active',
+  'available/available - internal only': 'Active',
   sold: 'Sold',
-  conditional: 'Pending'
+  conditional: 'Pending',
+  written: 'Pending',
+  'written/conditional': 'Pending',
+  'written / conditional': 'Pending'
 };
+
+const allowedBuildbaseCommunityNames = new Set([
+  'Cambrian Duplexes',
+  'Cambrian ZLL',
+  'Edgemont Single Family (ZLL)',
+  'Cherot Duplexes',
+  'Cherot ZLL',
+  'Copperhaven Duplex',
+  'Glenridding Ravine Townhomes',
+  'Keswick Duplexes',
+  'Keswick Single Family Architect',
+  'Keswick Townhomes',
+  'Keswick ZLL',
+  'Kinglet Gardens Duplexes',
+  'Kinglet Gardens ZLL',
+  'Mattson Duplexes'
+]);
 
 const toNumber = (value: any): number | null => {
   if (value === null || value === undefined || value === '') return null;
@@ -142,7 +165,7 @@ const shouldExcludeBuildbaseListing = (listing: BuildbaseListing): boolean => {
     .trim()
     .toLowerCase();
 
-  return sourceStatus === 'closed';
+  return sourceStatus === 'closed' || sourceStatus === 'not released';
 };
 
 const normalizeBuildingType = (value: any): string | null => {
@@ -264,6 +287,11 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
   const rows: NormalizedPreviewRow[] = [];
 
   for (const communityItem of communityListings) {
+    const buildbaseCommunityName = String(communityItem?.communityName ?? '').trim();
+    if (!allowedBuildbaseCommunityNames.has(buildbaseCommunityName)) {
+      continue;
+    }
+
     const rawCommunityName =
       communityItem?.subAreaWithSubAreaImages?.subAreaDetails?.name ||
       communityItem?.communityName ||
