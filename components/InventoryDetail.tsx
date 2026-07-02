@@ -1244,6 +1244,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
+  const [modelFilter, setModelFilter] = useState<string[]>([]);
+  const [styleFilter, setStyleFilter] = useState<string[]>([]);
   const [garageFilter, setGarageFilter] = useState<string[]>([]);
   const [bedFilter, setBedFilter] = useState<number[]>([]);
   const [bathFilter, setBathFilter] = useState<number[]>([]);
@@ -1276,6 +1278,16 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
   const homeTypeOptions = useMemo(
     () => [...new Set(inventoryData.map((item) => item.buildingType).filter(Boolean))],
+    [inventoryData]
+  );
+
+  const modelTypeOptions = useMemo(
+    () => [...new Set(inventoryData.map((item) => item.model).filter(Boolean))],
+    [inventoryData]
+  );
+
+  const styleTypeOptions = useMemo(
+    () => [...new Set(inventoryData.map((item) => item.propertyStyle).filter(Boolean))],
     [inventoryData]
   );
 
@@ -1319,12 +1331,21 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         result = result.filter(item => typeFilter.includes(item.buildingType));
     }
 
-    // 4. Garage Filter
+    // 4. Model / Style Filters
+    if (modelFilter.length) {
+      result = result.filter(item => item.model !== null && item.model !== undefined && modelFilter.includes(item.model));
+    }
+
+    if (styleFilter.length) {
+      result = result.filter(item => item.propertyStyle !== null && item.propertyStyle !== undefined && styleFilter.includes(item.propertyStyle));
+    }
+
+    // 5. Garage Filter
     if (garageFilter.length) {
       result = result.filter(item => garageFilter.includes(normalizeGarageType(item.garageType)));
     }
 
-    // 5. Beds / Baths Filter
+    // 6. Beds / Baths Filter
     if (bedFilter.length) {
       result = result.filter((item) => item.beds !== null && bedFilter.includes(item.beds));
     }
@@ -1333,11 +1354,11 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
       result = result.filter((item) => item.baths !== null && bathFilter.includes(item.baths));
     }
 
-    // 6. Sqft Range Filter
+    // 7. Sqft Range Filter
     result = result.filter(item => item.size >= sqftRange[0] && item.size <= sqftRange[1]);
 
 
-    // 7. Price Range Filter
+    // 8. Price Range Filter
 if (minPrice !== '') {
   const min = Number(minPrice);
   result = result.filter(item => item.listPrice >= min);
@@ -1349,7 +1370,7 @@ if (maxPrice !== '') {
 }
 
 
-    // 8. Sorting
+    // 9. Sorting
     if (sortConfig) {
         result = [...result].sort((a, b) => {
             let aValue: any = '';
@@ -1398,7 +1419,7 @@ if (maxPrice !== '') {
     }
 
     return result;
-  }, [searchTerm, statusFilter, typeFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
+  }, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
 
     // --- Pagination Logic ---
 
@@ -1407,6 +1428,8 @@ if (maxPrice !== '') {
       searchTerm.length > 0 ||
       statusFilter.length > 0 ||
       typeFilter.length > 0 ||
+      modelFilter.length > 0 ||
+      styleFilter.length > 0 ||
       garageFilter.length > 0 ||
       bedFilter.length > 0 ||
       bathFilter.length > 0 ||
@@ -1414,7 +1437,7 @@ if (maxPrice !== '') {
       minPrice !== '' ||
       maxPrice !== ''
     );
-  }, [searchTerm, statusFilter, typeFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
+  }, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
 
   const totalPages = Math.ceil(filteredInventory.length / ITEMS_PER_PAGE);
 
@@ -1425,7 +1448,7 @@ if (maxPrice !== '') {
 }, [filteredInventory, currentPage]);
     useEffect(() => {
   setCurrentPage(1);
-}, [searchTerm, statusFilter, typeFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
+}, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
 
 
   // --- Sort Handler ---
@@ -1974,8 +1997,8 @@ if (maxPrice !== '') {
         </div>
 
         {/* Collapsible Filter Panel */}
-        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`}>
-            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-[620px] opacity-100' : 'max-h-0 opacity-0'}`}>
+            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 {/* Search */}
                 <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Search</label>
@@ -2008,6 +2031,24 @@ if (maxPrice !== '') {
                   options={homeTypeOptions}
                   values={typeFilter}
                   onChange={setTypeFilter}
+                />
+
+                {/* Model Type */}
+                <MultiSelectDropdown
+                  label="Model Type"
+                  placeholder="All Models"
+                  options={modelTypeOptions}
+                  values={modelFilter}
+                  onChange={setModelFilter}
+                />
+
+                {/* Style Type */}
+                <MultiSelectDropdown
+                  label="Style Type"
+                  placeholder="All Styles"
+                  options={styleTypeOptions}
+                  values={styleFilter}
+                  onChange={setStyleFilter}
                 />
 
                 {/* Garage Type Filter */}
@@ -2066,7 +2107,7 @@ if (maxPrice !== '') {
                 </div>
 
                 {/* Sq Ft Range Slider */}
-                <div className="space-y-1 md:col-span-2 lg:col-span-1">
+                <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Square Footage</label>
                     <DualRangeSlider
                         min={0}
@@ -2122,6 +2163,18 @@ if (maxPrice !== '') {
             {typeFilter.map((type) => (
               <span key={`type-${type}`} className="px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-medium">
                 Type: {type}
+              </span>
+            ))}
+
+            {modelFilter.map((model) => (
+              <span key={`model-${model}`} className="px-3 py-1 rounded-full bg-sky-100 text-sky-700 font-medium">
+                Model: {model}
+              </span>
+            ))}
+
+            {styleFilter.map((style) => (
+              <span key={`style-${style}`} className="px-3 py-1 rounded-full bg-slate-200 text-slate-700 font-medium">
+                Style: {style}
               </span>
             ))}
 
