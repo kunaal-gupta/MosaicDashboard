@@ -1,4 +1,4 @@
-import React, {useState, useMemo, useEffect, useRef} from 'react';
+import React, {useState, useMemo, useEffect, useRef, useCallback} from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { Header } from './components/Header';
 import { AgentCard } from './components/AgentCard';
@@ -30,7 +30,6 @@ const Dashboard: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
-  const [currentView, setCurrentView] = useState<'LANDING' | 'DASHBOARD'>('LANDING');
   const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES'>('HOME');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
@@ -48,7 +47,49 @@ const Dashboard: React.FC = () => {
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
-  const inviteToken = useMemo(() => new URLSearchParams(window.location.search).get('invite'), []);
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string };
+
+  const parseRoute = useCallback((): AppRoute => {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    const params = new URLSearchParams(window.location.search);
+    const invite = params.get('invite');
+
+    if (invite || path === '/invite') {
+      return { page: 'INVITE', token: invite || params.get('token') || undefined };
+    }
+
+    if (path === '/admin') return { page: 'ADMIN' };
+    if (path === '/my-properties') return { page: 'FAVORITES' };
+    if (path === '/search') {
+      return {
+        page: 'SEARCH',
+        dashboardType: params.get('dashboard') === 'analytics' ? 'ANALYTICS' : 'INVENTORY',
+      };
+    }
+    if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS' };
+    if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY' };
+
+    return { page: 'LANDING' };
+  }, []);
+
+  const [route, setRoute] = useState<AppRoute>(() => parseRoute());
+
+  const navigateTo = useCallback((path: string, options?: { replace?: boolean }) => {
+    const nextUrl = new URL(path, window.location.origin);
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    if (`${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}` !== currentUrl) {
+      window.history[options?.replace ? 'replaceState' : 'pushState']({}, '', nextUrl);
+    }
+
+    setRoute(parseRoute());
+  }, [parseRoute]);
+
+  useEffect(() => {
+    const handlePopState = () => setRoute(parseRoute());
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [parseRoute]);
   console.log('Inventory Data:', inventoryData);
   // console.log('Analytics Data:', analyticsData);
   // console.log('Communities with Inventory:', communitiesWithInventory);
@@ -108,7 +149,6 @@ const Dashboard: React.FC = () => {
     .then(user => {
       if (user) {
         setCurrentUser(user);
-        setCurrentView('LANDING');
       } else {
         localStorage.removeItem('mozaic_token');
         setCurrentUser(null);
@@ -175,13 +215,14 @@ const Dashboard: React.FC = () => {
   const handleLogout = () => {
       setCurrentUser(null);
       setIsAdminPanelOpen(false);
-      setCurrentView('LANDING');
       localStorage.removeItem('mozaic_token'); // ✅ only token
+      navigateTo('/', { replace: true });
     };
 
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
   const handleSearchByCommunity = () => {
+    navigateTo(`/search?dashboard=${dashboardType === 'ANALYTICS' ? 'analytics' : 'inventory'}`);
     setNavigationMode('SEARCH');
     setSelectedCommunity(null);
     setSelectedClusterName(null);
@@ -195,6 +236,7 @@ const Dashboard: React.FC = () => {
   };
 
   const handleSearchByProperty = () => {
+    navigateTo(`/search?dashboard=${dashboardType === 'ANALYTICS' ? 'analytics' : 'inventory'}`);
     setNavigationMode('SEARCH');
     setSelectedCommunity(null);
     setSelectedClusterName(null);
@@ -423,6 +465,7 @@ const Dashboard: React.FC = () => {
         .filter((item): item is InventoryItem => Boolean(item));
 
       setDashboardType('INVENTORY');
+      navigateTo('/search?dashboard=inventory');
       setNavigationMode('SEARCH');
       handleOpenFilteredInventoryList(properties);
       return;
@@ -433,6 +476,7 @@ const Dashboard: React.FC = () => {
       .filter((item): item is SalesItem => Boolean(item));
 
     setDashboardType('ANALYTICS');
+    navigateTo('/search?dashboard=analytics');
     setNavigationMode('SEARCH');
     handleOpenFilteredSalesList(properties);
   };
@@ -508,6 +552,48 @@ const Dashboard: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+
+  useEffect(() => {
+    if (route.dashboardType && route.dashboardType !== dashboardType) {
+      setDashboardType(route.dashboardType);
+    }
+
+    if (route.page === 'SEARCH') {
+      setNavigationMode('SEARCH');
+      setViewMode(ViewMode.SEARCH);
+      setSelectedCommunity(null);
+      setSelectedClusterName(null);
+      setSearchDetailInventoryData(null);
+      setSearchDetailSalesData(null);
+      return;
+    }
+
+    if (route.page === 'FAVORITES') {
+      setNavigationMode('FAVORITES');
+      setSelectedCommunity(null);
+      setSelectedClusterName(null);
+      return;
+    }
+
+    if (route.page === 'DASHBOARD') {
+      setNavigationMode('HOME');
+      setViewMode(ViewMode.MAP);
+      setSelectedCommunity(null);
+      setSelectedClusterName(null);
+      setSearchDetailInventoryData(null);
+      setSearchDetailSalesData(null);
+      return;
+    }
+
+    if (route.page === 'LANDING') {
+      setNavigationMode('HOME');
+      setSelectedCommunity(null);
+      setSelectedClusterName(null);
+      setSearchDetailInventoryData(null);
+      setSearchDetailSalesData(null);
+    }
+  }, [route, dashboardType]);
+
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();
 
@@ -569,8 +655,8 @@ const Dashboard: React.FC = () => {
       );
     }
 
-  if (inviteToken) {
-    return <InviteAcceptancePage token={inviteToken} onDone={() => window.location.assign('/')} />;
+  if (route.page === 'INVITE' && route.token) {
+    return <InviteAcceptancePage token={route.token} onDone={() => navigateTo('/', { replace: true })} />;
   }
 
   if (!currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
@@ -580,15 +666,19 @@ const Dashboard: React.FC = () => {
             onClose={() => {}}
             onLogin={u => {
               setCurrentUser(u);
-              setCurrentView('LANDING');
+              navigateTo('/', { replace: true });
             }}
           />
         <LegalFooter isDarkMode={isDarkMode} />
       </div>
     </div>);
-  if (isAdminPanelOpen) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => setIsAdminPanelOpen(false)} /><LegalFooter isDarkMode={isDarkMode} /></div>);
-  if (currentView === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout} showNav={false} />
-      <LandingPage user={currentUser} onSelectDashboard={type => { setDashboardType(type); setCurrentView('DASHBOARD'); }} />
+  if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser.role === 'Builder/Client') {
+    navigateTo('/', { replace: true });
+    return null;
+  }
+  if (route.page === 'ADMIN' || isAdminPanelOpen) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} /></div>);
+  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
+      <LandingPage user={currentUser} onSelectDashboard={type => navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
       <LegalFooter isDarkMode={isDarkMode} />
   </div></div>);
 
@@ -597,28 +687,13 @@ const Dashboard: React.FC = () => {
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col transition-colors duration-300">
         <Header 
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
-            onAdminClick={() => setIsAdminPanelOpen(true)} onLogout={handleLogout}
-            showNav={true} currentDashboard={dashboardType} onSwitchDashboard={setDashboardType}
+            onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
+            showNav={true} currentDashboard={dashboardType} onSwitchDashboard={(type) => navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')}
+            activePath={route.page}
             onNavigate={m => {
-              if(m === 'HOME'){
-                setNavigationMode('HOME');
-                setCurrentView('LANDING');
-                setViewMode(ViewMode.MAP);
-                setSelectedCommunity(null);
-                setSelectedClusterName(null);
-                setSearchDetailInventoryData(null);
-                setSearchDetailSalesData(null);
-              } else if(m === 'SEARCH'){
-                setNavigationMode('SEARCH');
-                setViewMode(ViewMode.SEARCH);
-                setSelectedCommunity(null);
-                setSelectedClusterName(null);
-                setSearchDetailInventoryData(null);
-                setSearchDetailSalesData(null);
-              } else if(m === 'FAVORITES') {
-                setNavigationMode('FAVORITES');
-                setSelectedCommunity(null);
-              }
+              if (m === 'HOME') navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory');
+              if (m === 'SEARCH') navigateTo(`/search?dashboard=${dashboardType === 'ANALYTICS' ? 'analytics' : 'inventory'}`);
+              if (m === 'FAVORITES') navigateTo('/my-properties');
             }}
         />
         <main className="flex-grow w-full relative">

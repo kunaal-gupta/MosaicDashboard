@@ -13,6 +13,7 @@ interface HeaderProps {
   showNav?: boolean;
   currentDashboard?: 'INVENTORY' | 'ANALYTICS' ;
   onSwitchDashboard?: (type: 'INVENTORY' | 'ANALYTICS') => void;
+  activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'ADMIN' | 'INVITE';
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
@@ -24,7 +25,8 @@ export const Header: React.FC<HeaderProps> = ({
   onLogout, 
   showNav = true,
   currentDashboard,
-  onSwitchDashboard
+  onSwitchDashboard,
+  activePath
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { config } = useConfig();
@@ -39,6 +41,8 @@ export const Header: React.FC<HeaderProps> = ({
 
   const canAccessAdmin = Boolean(user && user.role !== 'Builder/Client');
   const adminButtonLabel = user?.role === 'Agent' ? 'Invite Clients' : 'Admin';
+  const navButtonClass = (path: typeof activePath) =>
+    `px-4 py-2 rounded-full transition-all ${activePath === path ? 'bg-white/15 text-white shadow-inner' : 'hover:bg-white/10 hover:text-white'}`;
 
   return (
 <header className="always-dark-header dark bg-slate-950/95 backdrop-blur-xl shadow-lg shadow-slate-950/20 border-b border-slate-800 sticky top-0 z-50 transition-colors duration-300">    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -66,12 +70,12 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="hidden md:flex items-center space-x-8">
             {showNav && (
                 <nav className="flex gap-1 text-sm font-medium text-slate-300">
-                <button onClick={() => onNavigate && onNavigate('HOME')} className="px-4 py-2 rounded-full hover:bg-white/10 hover:text-white transition-all">Home</button>
-                <button onClick={() => onNavigate && onNavigate('SEARCH')} className="px-4 py-2 rounded-full hover:bg-white/10 hover:text-white transition-all flex items-center gap-2">
+                <button onClick={() => onNavigate && onNavigate('HOME')} className={navButtonClass('DASHBOARD')}>Home</button>
+                <button onClick={() => onNavigate && onNavigate('SEARCH')} className={`${navButtonClass('SEARCH')} flex items-center gap-2`}>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                    {currentDashboard === 'SALES' ? 'Map Search' : 'Map Search'}
+                    Map Search
                 </button>
-                <button onClick={() => onNavigate && onNavigate('FAVORITES')} className="px-4 py-2 rounded-full hover:bg-white/10 hover:text-rose-400 transition-all">
+                <button onClick={() => onNavigate && onNavigate('FAVORITES')} className={navButtonClass('FAVORITES')}>
                     My Properties
                 </button>
                 </nav>
@@ -87,8 +91,8 @@ export const Header: React.FC<HeaderProps> = ({
                             Inventory
                         </button>
                         <button
-                            onClick={() => onSwitchDashboard('SALES')}
-                            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${currentDashboard === 'SALES' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
+                            onClick={() => onSwitchDashboard('ANALYTICS')}
+                            className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${currentDashboard === 'ANALYTICS' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
                         >
                             Analytics
                         </button>
@@ -156,7 +160,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <>
                     <button onClick={() => { onNavigate && onNavigate('HOME'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">Home</button>
                     <button onClick={() => { onNavigate && onNavigate('SEARCH'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">
-                        {currentDashboard === 'SALES' ? 'Market Search' : 'Search'}
+                        {currentDashboard === 'ANALYTICS' ? 'Market Search' : 'Search'}
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('FAVORITES'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-rose-400 hover:bg-slate-800">
                         My Properties
@@ -167,7 +171,7 @@ export const Header: React.FC<HeaderProps> = ({
             {currentDashboard && onSwitchDashboard && (
                 <div className="px-4 py-2 flex gap-2">
                     <button onClick={() => { onSwitchDashboard('INVENTORY'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'INVENTORY' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>Inventory</button>
-                    <button onClick={() => { onSwitchDashboard('SALES'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'SALES' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>Sales</button>
+                    <button onClick={() => { onSwitchDashboard('ANALYTICS'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'ANALYTICS' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>Sales</button>
                 </div>
             )}
 
