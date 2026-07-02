@@ -1,6 +1,5 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import { Community } from '../types';
-import { useGoogleMapsApi } from './useGoogleMapsApi';
 import {useLoadScript} from "@react-google-maps/api";
 
 interface InventoryMapProps {
@@ -33,6 +32,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
   const mapRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
+  const [mapReady, setMapReady] = useState(false);
   const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
     libraries: GOOGLE_LIBRARIES,
@@ -66,6 +66,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
 
       infoWindowRef.current = new window.google.maps.InfoWindow();
       mapRef.current = map;
+      setMapReady(true);
     };
 
     initializeGoogleMap();
@@ -80,11 +81,12 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
       markersRef.current = [];
       mapRef.current = null;
       infoWindowRef.current = null;
+      setMapReady(false);
     };
   }, [isLoaded]);
 
   useEffect(() => {
-    if (!mapRef.current || !window.google?.maps) return;
+    if (!mapReady || !mapRef.current || !window.google?.maps) return;
 
     markersRef.current.forEach((marker) => {
       if (typeof marker.setMap === 'function') marker.setMap(null);
@@ -151,7 +153,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
         if (map.getZoom() > 14) map.setZoom(14);
       });
     }
-  }, [communities, onSelectCommunity]);
+  }, [communities, onSelectCommunity, mapReady]);
 
 
   return (
