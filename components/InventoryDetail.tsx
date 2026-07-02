@@ -1067,7 +1067,7 @@ const InventoryInquiryModal: React.FC<{
     onClose();
   };
 
-  const fieldClass = "mt-1.5 w-full rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-emerald-200 focus:border-emerald-400 focus:bg-white focus:ring-4 focus:ring-emerald-100";
+  const fieldClass = "mt-1.5 w-full rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-sky-200 focus:border-sky-400 focus:bg-white focus:ring-4 focus:ring-sky-100";
   const labelClass = "text-[11px] font-black uppercase tracking-[0.16em] text-slate-500";
 
   return (
@@ -1081,14 +1081,14 @@ const InventoryInquiryModal: React.FC<{
       <form
         onSubmit={submitInquiry}
         onClick={(event) => event.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[1.7rem] border border-white/80 bg-gradient-to-br from-white via-slate-50 to-emerald-50/70 p-0 text-slate-700 shadow-[0_30px_90px_rgba(15,23,42,0.32)] ring-1 ring-slate-900/5"
+        className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[1.7rem] border border-white/80 bg-gradient-to-br from-white via-slate-50 to-sky-50/80 p-0 text-slate-700 shadow-[0_30px_90px_rgba(15,23,42,0.32)] ring-1 ring-slate-900/5"
       >
-        <div className="relative overflow-hidden rounded-t-[1.7rem] bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-900 px-5 py-5 text-white">
-          <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-emerald-400/20 blur-2xl" />
+        <div className="relative overflow-hidden rounded-t-[1.7rem] bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 px-5 py-5 text-white">
+          <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-sky-400/20 blur-2xl" />
           <div className="absolute -bottom-12 left-8 h-24 w-24 rounded-full bg-cyan-300/10 blur-2xl" />
           <div className="relative flex items-start justify-between gap-4">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-emerald-200">Inventory inquiry</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-sky-200">Inventory inquiry</p>
               <h2 id="inventory-inquiry-title" className="mt-1 text-xl font-black tracking-tight text-white">Request information</h2>
               <p className="mt-2 max-w-xs text-xs font-semibold leading-5 text-slate-300">{item.address} — {item.community} (${Number(item.listPrice || 0).toLocaleString()})</p>
             </div>
@@ -1109,7 +1109,7 @@ const InventoryInquiryModal: React.FC<{
           <label className="block"><span className={labelClass}>Message</span><textarea rows={3} className={`${fieldClass} resize-y`} value={values.message} onChange={(e) => updateField('message', e.target.value)} /></label>
         </div>
 
-        <button type="submit" className="mt-5 w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-sm font-black text-white shadow-lg shadow-emerald-900/20 transition hover:-translate-y-0.5 hover:from-emerald-500 hover:to-teal-500 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-emerald-200">Send request</button>
+        <button type="submit" className="mt-5 w-full rounded-xl bg-gradient-to-r from-blue-700 to-sky-600 px-4 py-3 text-sm font-black text-white shadow-lg shadow-blue-900/20 transition hover:-translate-y-0.5 hover:from-blue-600 hover:to-sky-500 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-sky-200">Send request</button>
         <p className="mt-3 rounded-xl border border-slate-200/80 bg-white/70 px-3 py-2 text-[10px] leading-5 text-slate-500">By submitting, you agree to be contacted about this inquiry. Your details are used only to respond to you.</p>
         </div>
       </form>
