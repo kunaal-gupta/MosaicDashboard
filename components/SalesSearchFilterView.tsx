@@ -2,11 +2,12 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
 import { useInventoryData } from "../components/api/useData";
-import {Bath, BedDouble, Heart, Ruler, Pentagon, Square, X, CarFront, Clock3} from "lucide-react";
+import {Bath, BedDouble, Heart, Ruler, MapPin, Pentagon, Square, X, CarFront, Clock3} from "lucide-react";
 import {
   GoogleMap,
   useLoadScript,
   Marker,
+  InfoWindow,
   Polygon,
 } from "@react-google-maps/api";
 
@@ -22,6 +23,13 @@ const BathIcon = () => (
 const AreaIcon = () => (
   <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
 );
+
+const formatCurrency = (value: number | null | undefined) => (typeof value === 'number' ? `$${value.toLocaleString('en-CA')}` : '—');
+
+const isWithinMapBounds = (item: { lat: number; lng: number }, bounds: google.maps.LatLngBoundsLiteral | null) => {
+  if (!bounds) return true;
+  return item.lat <= bounds.north && item.lat >= bounds.south && item.lng <= bounds.east && item.lng >= bounds.west;
+};
 
 
 
@@ -375,6 +383,48 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     );
 
     const mapRef = useRef<google.maps.Map | null>(null);
+    const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
+    const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+    const hoverCloseTimerRef = useRef<number | null>(null);
+    const boundsSyncFrameRef = useRef<number | null>(null);
+    const visibleSales = useMemo(() => filtered.filter(item => isWithinMapBounds(item, mapBounds)), [filtered, mapBounds]);
+
+    const openPinPreview = (propertyId: string) => {
+      if (hoverCloseTimerRef.current) {
+        window.clearTimeout(hoverCloseTimerRef.current);
+        hoverCloseTimerRef.current = null;
+      }
+      setHoveredPinId(propertyId);
+    };
+
+    const scheduleClosePinPreview = () => {
+      if (hoverCloseTimerRef.current) window.clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = window.setTimeout(() => {
+        setHoveredPinId(null);
+        hoverCloseTimerRef.current = null;
+      }, 220);
+    };
+
+    const syncVisibleMapBounds = () => {
+      if (boundsSyncFrameRef.current) window.cancelAnimationFrame(boundsSyncFrameRef.current);
+      boundsSyncFrameRef.current = window.requestAnimationFrame(() => {
+        const bounds = mapRef.current?.getBounds();
+        if (!bounds) return;
+        const next = bounds.toJSON();
+        setMapBounds((current) => {
+          if (current && Math.abs(current.north - next.north) < 0.00001 && Math.abs(current.south - next.south) < 0.00001 && Math.abs(current.east - next.east) < 0.00001 && Math.abs(current.west - next.west) < 0.00001) {
+            return current;
+          }
+          return next;
+        });
+      });
+    };
+
+    useEffect(() => () => {
+      if (hoverCloseTimerRef.current) window.clearTimeout(hoverCloseTimerRef.current);
+      if (boundsSyncFrameRef.current) window.cancelAnimationFrame(boundsSyncFrameRef.current);
+    }, []);
+
     const rectangleFromBounds = (first: { lat: number; lng: number }, second: { lat: number; lng: number }) => [
       { lat: first.lat, lng: first.lng },
       { lat: first.lat, lng: second.lng },
@@ -484,11 +534,11 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20">
                      <div className="flex justify-between items-center gap-3">
                         <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Analytics</h2>
-                        <span className="text-xs font-medium bg-pink-100 dark:bg-pink-900 text-pink-700 dark:text-pink-300 px-2 py-0.5 rounded-full">{filtered.length} results</span>
+                        <span className="text-xs font-medium bg-pink-100 dark:bg-pink-900 text-pink-700 dark:text-pink-300 px-2 py-0.5 rounded-full">{visibleSales.length} visible</span>
                      </div>
                      <button
-                        onClick={() => onOpenFilteredList?.(filtered as SalesItem[])}
-                        disabled={filtered.length === 0}
+                        onClick={() => onOpenFilteredList?.(visibleSales as SalesItem[])}
+                        disabled={visibleSales.length === 0}
                         className="mt-3 w-full rounded-xl bg-pink-600 text-white px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-50"
                      >
                         Open Detailed List View
@@ -501,7 +551,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
             <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-slate-100/70 p-3 sm:p-4 dark:bg-slate-950">
               <div className="space-y-3">
-                {filtered.map(item => (
+                {visibleSales.map(item => (
                   <div
                     key={item.id}
                     onClick={() => {
@@ -592,7 +642,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                   </div>
                 ))}
 
-                {filtered.length === 0 && (
+                {visibleSales.length === 0 && (
                   <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/70 py-16 text-slate-400 dark:border-slate-700 dark:bg-slate-900/60">
                     <svg className="mb-4 h-12 w-12 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
@@ -625,7 +675,9 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                     }}
                     onLoad={(map) => {
                       mapRef.current = map;
+                      syncVisibleMapBounds();
                     }}
+                    onIdle={syncVisibleMapBounds}
                     onClick={handleMapClick}
                     onMouseMove={handleMapMouseMove}
                     onDblClick={finishPolygonDrawing}
@@ -666,6 +718,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                         key={item.id}
                         position={{ lat: item.lat, lng: item.lng }}
                         optimized={true}
+                        onMouseOver={() => openPinPreview(item.id)}
+                        onMouseOut={scheduleClosePinPreview}
                         onClick={() => {
                           const community = COMMUNITIES.find(c => c.id === item.communityId);
                           if (community) {
@@ -676,6 +730,19 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                         }}
                       />
                     ))}
+                    {hoveredPinId && (() => {
+                      const item = filtered.find((pin) => pin.id === hoveredPinId);
+                      if (!item) return null;
+                      return (
+                        <InfoWindow position={{ lat: item.lat, lng: item.lng }} options={{ disableAutoPan: true }} onCloseClick={() => setHoveredPinId(null)}>
+                          <div onMouseEnter={() => openPinPreview(item.id)} onMouseLeave={scheduleClosePinPreview} className="min-w-[240px] max-w-[280px] rounded-2xl bg-white p-1 text-slate-900">
+                            <div className="mb-2 flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-pink-600" /><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-pink-600">{item.community}</p><p className="text-sm font-bold leading-snug">{item.address}</p></div></div>
+                            <div className="grid grid-cols-4 gap-2 text-xs"><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛏 {item.beds ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛁 {item.baths ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">📐 {item.size ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">⏱ {item.dom ?? '—'}</span></div>
+                            <div className="mt-2 grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-100 px-3 py-2"><p className="text-[9px] font-black uppercase tracking-widest text-slate-500">List</p><p className="text-sm font-black">{formatCurrency(item.listPrice)}</p></div><div className="rounded-xl bg-pink-600 px-3 py-2 text-white"><p className="text-[9px] font-black uppercase tracking-widest text-pink-100">Sold</p><p className="text-sm font-black">{formatCurrency(item.soldPrice)}</p></div></div>
+                          </div>
+                        </InfoWindow>
+                      );
+                    })()}
                   </GoogleMap>
                 )}
                 <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
@@ -796,7 +863,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                             </div>
                         </div>
                         <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end bg-slate-50/50 dark:bg-slate-900/50 rounded-b-3xl">
-                            <button onClick={() => setIsFilterModalOpen(false)} className="bg-pink-600 text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:shadow-pink-500/20 active:scale-95 transition-all">Show {filtered.length} Results</button>
+                            <button onClick={() => setIsFilterModalOpen(false)} className="bg-pink-600 text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:shadow-pink-500/20 active:scale-95 transition-all">Show {visibleSales.length} Results</button>
                         </div>
                     </div>
                 </div>
