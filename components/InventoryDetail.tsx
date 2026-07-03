@@ -218,27 +218,33 @@ const FloorsIcon = () => (
 
 
 
-const getListPriceDelta = (item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>) => {
+const getListPriceSavings = (
+  item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>
+) => {
   const current = Number(item.listPrice ?? 0);
   const previous = Number(item.previousListPrice ?? 0);
-  if (!Number.isFinite(current) || !Number.isFinite(previous) || current <= 0 || previous <= 0 || current === previous) return null;
-  return current - previous;
+
+  if (
+    !Number.isFinite(current) || !Number.isFinite(previous) || current <= 0 || previous <= 0) {  return null;
+  }
+
+  // Only return savings if current price is LOWER
+  if (current >= previous) return null;
+
+  return previous - current;
 };
 
-const PriceDeltaBadge = ({ item }: { item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'> }) => {
-  const delta = getListPriceDelta(item);
-  if (delta === null) return null;
-
-  const isDrop = delta < 0;
-  const absoluteDelta = Math.abs(delta);
+const PriceDeltaBadge = ({
+  item,}: {  item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>; }) => {
+  const savings = getListPriceSavings(item);
+  if (savings === null) return null;
 
   return (
-    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wide shadow-sm ${isDrop ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300' : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'}`}>
-      Price Δ {isDrop ? '-' : '+'}${absoluteDelta.toLocaleString()}
+    <span className="inline-flex items-center rounded-md border border-red-600 bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
+      Save ${savings.toLocaleString()}
     </span>
   );
 };
-
 
 const CollapsibleChartCard = ({ title, children }: { title: string; children: React.ReactNode }) => {
   const [isOpen, setIsOpen] = useState(false);
