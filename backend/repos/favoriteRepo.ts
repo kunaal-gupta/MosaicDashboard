@@ -62,11 +62,19 @@ export const FavoriteRepo = {
         p.size,
         t.status,
         t.list_price AS "listPrice",
+        t.previous_list_price AS "previousListPrice",
         t.sold_price AS "soldPrice"
       FROM public.user_favorites f
       JOIN public.properties p ON p.property_id = f.property_id
       LEFT JOIN LATERAL (
-        SELECT status, list_price, sold_price
+        SELECT
+          status,
+          list_price,
+          sold_price,
+          LAG(list_price) OVER (
+            PARTITION BY property_id
+            ORDER BY updated_on
+          ) AS previous_list_price
         FROM public.transactions tx
         WHERE tx.property_id = f.property_id
         ORDER BY tx.updated_on DESC

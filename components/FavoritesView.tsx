@@ -7,6 +7,24 @@ import { Bath, BedDouble, Heart, Ruler, StickyNote } from 'lucide-react';
 
 const formatPrice = (value?: number | null) => (typeof value === 'number' ? `$${value.toLocaleString()}` : '—');
 
+const getListPriceDrop = (item: Pick<FavoriteRecord, 'listPrice' | 'previousListPrice'>) => {
+  const current = Number(item.listPrice ?? 0);
+  const previous = Number(item.previousListPrice ?? 0);
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || current <= 0 || previous <= current) return null;
+  return previous - current;
+};
+
+const PriceDropBadge = ({ item }: { item: Pick<FavoriteRecord, 'listPrice' | 'previousListPrice'> }) => {
+  const delta = getListPriceDrop(item);
+  if (!delta) return null;
+
+  return (
+    <span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-red-700 shadow-sm dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+      Save ${delta.toLocaleString()}
+    </span>
+  );
+};
+
 export type MyPropertyRecord = FavoriteRecord & {
   isFavorite: boolean;
   hasNotes: boolean;
@@ -185,6 +203,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                             <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle ?? item.buildingType ?? '—'}</td>
                             <td className="p-4 font-semibold text-slate-900 dark:text-white">
                               <div>{formatPrice(item.listPrice)}</div>
+                              <div className="mt-1"><PriceDropBadge item={item} /></div>
                               {item.soldPrice ? <div className="text-[10px] text-slate-400 line-through decoration-pink-500/30 font-bold">{formatPrice(item.soldPrice)}</div> : null}
                             </td>
                             <td className="p-4">
@@ -275,6 +294,8 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                                         <span className="font-medium text-slate-100">{item.noteCount}</span>
                                         <span className="text-slate-400">List Price</span>
                                         <span className="font-medium text-slate-100">{formatPrice(item.listPrice)}</span>
+                                        <span className="text-slate-400">Price Savings</span>
+                                        <span className="font-medium text-slate-100">{getListPriceDrop(item) === null ? '—' : `$${getListPriceDrop(item)!.toLocaleString()}`}</span>
                                         <span className="text-slate-400">Sold Price</span>
                                         <span className="font-medium text-slate-100">{formatPrice(item.soldPrice)}</span>
                                       </div>
