@@ -15,6 +15,7 @@ export type FavoriteRecord = {
   size?: number | null;
   status?: string | null;
   listPrice?: number | null;
+  previousListPrice?: number | null;
   soldPrice?: number | null;
 };
 
