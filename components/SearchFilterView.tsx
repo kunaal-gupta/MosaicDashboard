@@ -3,11 +3,12 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import { InventoryItem, Community } from '../types';
 import { useInventoryData } from "../components/api/useData";
-import { BedDouble, Bath, Heart, Ruler, Pentagon, Square, X } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, MapPin, Pentagon, Square, X } from 'lucide-react';
 import {
   GoogleMap,
   useLoadScript,
   Marker,
+  InfoWindow,
   Polygon,
 } from "@react-google-maps/api";
 
@@ -48,6 +49,11 @@ const PriceDropBadge = ({ item }: { item: Pick<InventoryItem, 'listPrice' | 'pre
 const formatPrice = (value: number | null | undefined) => {
   if (value === null || value === undefined) return '—';
   return `$${value.toLocaleString('en-CA')}`;
+};
+
+const isWithinMapBounds = (item: { lat: number; lng: number }, bounds: google.maps.LatLngBoundsLiteral | null) => {
+  if (!bounds) return true;
+  return item.lat <= bounds.north && item.lat >= bounds.south && item.lng <= bounds.east && item.lng >= bounds.west;
 };
 
 
@@ -491,6 +497,8 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       return null;
   };
 const mapRef = useRef<google.maps.Map | null>(null);
+const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
+const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
 
     const filteredInventory = useMemo(() => {
         return geocodedInventory.filter(item => {        // --- Search ---
@@ -579,6 +587,20 @@ const mapRef = useRef<google.maps.Map | null>(null);
       searchArea,
       searchTerm
     ]);
+
+    const visibleInventory = useMemo(() => filteredInventory.filter(item => isWithinMapBounds(item, mapBounds)), [filteredInventory, mapBounds]);
+
+    const syncVisibleMapBounds = () => {
+      const bounds = mapRef.current?.getBounds();
+      if (!bounds) return;
+      const next = bounds.toJSON();
+      setMapBounds((current) => {
+        if (current && Math.abs(current.north - next.north) < 0.00001 && Math.abs(current.south - next.south) < 0.00001 && Math.abs(current.east - next.east) < 0.00001 && Math.abs(current.west - next.west) < 0.00001) {
+          return current;
+        }
+        return next;
+      });
+    };
 
     const rectangleFromBounds = (first: { lat: number; lng: number }, second: { lat: number; lng: number }) => [
       { lat: first.lat, lng: first.lng },
@@ -723,11 +745,11 @@ const mapRef = useRef<google.maps.Map | null>(null);
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-20">
                  <div className="flex justify-between items-center gap-3">
                     <h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">Properties Found</h2>
-                    <span className="text-xs font-medium bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">{filteredInventory.length} results</span>
+                    <span className="text-xs font-medium bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">{visibleInventory.length} visible</span>
                  </div>
                  <button
-                    onClick={() => onOpenFilteredList?.(filteredInventory)}
-                    disabled={filteredInventory.length === 0}
+                    onClick={() => onOpenFilteredList?.(visibleInventory)}
+                    disabled={visibleInventory.length === 0}
                     className="mt-3 w-full rounded-xl bg-emerald-600 text-white px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                  >
                     Open Detailed List View
@@ -741,7 +763,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
             {/* List */}
             <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 bg-slate-50 dark:bg-slate-900/50">
                  <div className="space-y-4">
-                    {filteredInventory.map(item => (
+                    {visibleInventory.map(item => (
                         <div
                             key={item.id}
                             onClick={() => {
@@ -805,7 +827,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
                             </div>
                         </div>
                     ))}
-                    {filteredInventory.length === 0 && (
+                    {visibleInventory.length === 0 && (
                         <div className="flex flex-col items-center justify-center py-16 text-slate-400">
                             <svg className="w-12 h-12 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
                             <p className="text-sm">No properties found matching your criteria.</p>
@@ -836,7 +858,8 @@ const mapRef = useRef<google.maps.Map | null>(null);
                     clickableIcons: false,
                     draggableCursor: drawingMode ? 'crosshair' : undefined,
                                 }}
-  onLoad={(map) => (mapRef.current = map)}
+  onLoad={(map) => { mapRef.current = map; syncVisibleMapBounds(); }}
+  onIdle={syncVisibleMapBounds}
   onClick={handleMapClick}
   onMouseMove={handleMapMouseMove}
   onDblClick={finishPolygonDrawing}
@@ -878,7 +901,8 @@ const mapRef = useRef<google.maps.Map | null>(null);
                     key={item.id}
                     position={{ lat: item.lat, lng: item.lng }}
                       optimized={true}   // 🔥 THIS FIXES FLOATING/JITTER
-
+                    onMouseOver={() => setHoveredPinId(item.id)}
+                    onMouseOut={() => setHoveredPinId(null)}
                     onClick={() => {
                       const community = COMMUNITIES.find(c => c.id === item.communityId);
                       if (community) {
@@ -890,6 +914,19 @@ const mapRef = useRef<google.maps.Map | null>(null);
                     }}
                   />
                 ))}
+                {hoveredPinId && (() => {
+                  const item = filteredInventory.find((pin) => pin.id === hoveredPinId);
+                  if (!item) return null;
+                  return (
+                    <InfoWindow position={{ lat: item.lat, lng: item.lng }} onCloseClick={() => setHoveredPinId(null)}>
+                      <div className="min-w-[230px] max-w-[260px] rounded-2xl bg-white p-1 text-slate-900">
+                        <div className="mb-2 flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-emerald-600" /><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-600">{item.communityName}</p><p className="text-sm font-bold leading-snug">{item.address}</p></div></div>
+                        <div className="grid grid-cols-3 gap-2 text-xs"><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛏 {item.beds ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛁 {item.baths ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">📐 {item.size ?? '—'}</span></div>
+                        <div className="mt-2 rounded-xl bg-emerald-600 px-3 py-2 text-right text-sm font-black text-white">{formatPrice(item.listPrice)}</div>
+                      </div>
+                    </InfoWindow>
+                  );
+                })()}
               </GoogleMap>
 
 
@@ -1084,7 +1121,7 @@ const mapRef = useRef<google.maps.Map | null>(null);
                             onClick={() => setIsFilterModalOpen(false)}
                             className="bg-slate-900 dark:bg-emerald-600 text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all"
                         >
-                            Apply Filters ({filteredInventory.length})
+                            Apply Filters ({visibleInventory.length})
                         </button>
                     </div>
                 </div>
