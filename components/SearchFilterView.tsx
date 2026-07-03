@@ -870,8 +870,6 @@ const boundsSyncFrameRef = useRef<number | null>(null);
 
               <GoogleMap
                 mapContainerClassName="absolute inset-0 z-0"
-                center={{ lat: 53.5, lng: -113.55 }}
-                zoom={10}
                 options={{
                     minZoom: 8,
                     maxZoom: 20,
@@ -884,7 +882,12 @@ const boundsSyncFrameRef = useRef<number | null>(null);
                     clickableIcons: false,
                     draggableCursor: drawingMode ? 'crosshair' : undefined,
                                 }}
-  onLoad={(map) => { mapRef.current = map; syncVisibleMapBounds(); }}
+  onLoad={(map) => {
+    mapRef.current = map;
+    map.setCenter({ lat: 53.5, lng: -113.55 });
+    map.setZoom(10);
+    syncVisibleMapBounds();
+  }}
   onIdle={syncVisibleMapBounds}
   onClick={handleMapClick}
   onMouseMove={handleMapMouseMove}

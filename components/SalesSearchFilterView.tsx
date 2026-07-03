@@ -659,8 +659,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 {isLoaded && (
                   <GoogleMap
                     mapContainerClassName="absolute inset-0 z-0"
-                    center={{ lat: 53.5, lng: -113.55 }}
-                    zoom={10}
                     options={{
                       minZoom: 8,
                       maxZoom: 20,
@@ -675,6 +673,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                     }}
                     onLoad={(map) => {
                       mapRef.current = map;
+                      map.setCenter({ lat: 53.5, lng: -113.55 });
+                      map.setZoom(10);
                       syncVisibleMapBounds();
                     }}
                     onIdle={syncVisibleMapBounds}
