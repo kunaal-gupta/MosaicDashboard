@@ -385,19 +385,45 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const mapRef = useRef<google.maps.Map | null>(null);
     const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
     const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+    const hoverCloseTimerRef = useRef<number | null>(null);
+    const boundsSyncFrameRef = useRef<number | null>(null);
     const visibleSales = useMemo(() => filtered.filter(item => isWithinMapBounds(item, mapBounds)), [filtered, mapBounds]);
 
+    const openPinPreview = (propertyId: string) => {
+      if (hoverCloseTimerRef.current) {
+        window.clearTimeout(hoverCloseTimerRef.current);
+        hoverCloseTimerRef.current = null;
+      }
+      setHoveredPinId(propertyId);
+    };
+
+    const scheduleClosePinPreview = () => {
+      if (hoverCloseTimerRef.current) window.clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = window.setTimeout(() => {
+        setHoveredPinId(null);
+        hoverCloseTimerRef.current = null;
+      }, 220);
+    };
+
     const syncVisibleMapBounds = () => {
-      const bounds = mapRef.current?.getBounds();
-      if (!bounds) return;
-      const next = bounds.toJSON();
-      setMapBounds((current) => {
-        if (current && Math.abs(current.north - next.north) < 0.00001 && Math.abs(current.south - next.south) < 0.00001 && Math.abs(current.east - next.east) < 0.00001 && Math.abs(current.west - next.west) < 0.00001) {
-          return current;
-        }
-        return next;
+      if (boundsSyncFrameRef.current) window.cancelAnimationFrame(boundsSyncFrameRef.current);
+      boundsSyncFrameRef.current = window.requestAnimationFrame(() => {
+        const bounds = mapRef.current?.getBounds();
+        if (!bounds) return;
+        const next = bounds.toJSON();
+        setMapBounds((current) => {
+          if (current && Math.abs(current.north - next.north) < 0.00001 && Math.abs(current.south - next.south) < 0.00001 && Math.abs(current.east - next.east) < 0.00001 && Math.abs(current.west - next.west) < 0.00001) {
+            return current;
+          }
+          return next;
+        });
       });
     };
+
+    useEffect(() => () => {
+      if (hoverCloseTimerRef.current) window.clearTimeout(hoverCloseTimerRef.current);
+      if (boundsSyncFrameRef.current) window.cancelAnimationFrame(boundsSyncFrameRef.current);
+    }, []);
 
     const rectangleFromBounds = (first: { lat: number; lng: number }, second: { lat: number; lng: number }) => [
       { lat: first.lat, lng: first.lng },
@@ -692,8 +718,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                         key={item.id}
                         position={{ lat: item.lat, lng: item.lng }}
                         optimized={true}
-                        onMouseOver={() => setHoveredPinId(item.id)}
-                        onMouseOut={() => setHoveredPinId(null)}
+                        onMouseOver={() => openPinPreview(item.id)}
+                        onMouseOut={scheduleClosePinPreview}
                         onClick={() => {
                           const community = COMMUNITIES.find(c => c.id === item.communityId);
                           if (community) {
@@ -708,8 +734,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                       const item = filtered.find((pin) => pin.id === hoveredPinId);
                       if (!item) return null;
                       return (
-                        <InfoWindow position={{ lat: item.lat, lng: item.lng }} onCloseClick={() => setHoveredPinId(null)}>
-                          <div className="min-w-[240px] max-w-[280px] rounded-2xl bg-white p-1 text-slate-900">
+                        <InfoWindow position={{ lat: item.lat, lng: item.lng }} options={{ disableAutoPan: true }} onCloseClick={() => setHoveredPinId(null)}>
+                          <div onMouseEnter={() => openPinPreview(item.id)} onMouseLeave={scheduleClosePinPreview} className="min-w-[240px] max-w-[280px] rounded-2xl bg-white p-1 text-slate-900">
                             <div className="mb-2 flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-pink-600" /><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-pink-600">{item.community}</p><p className="text-sm font-bold leading-snug">{item.address}</p></div></div>
                             <div className="grid grid-cols-4 gap-2 text-xs"><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛏 {item.beds ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛁 {item.baths ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">📐 {item.size ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">⏱ {item.dom ?? '—'}</span></div>
                             <div className="mt-2 grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-100 px-3 py-2"><p className="text-[9px] font-black uppercase tracking-widest text-slate-500">List</p><p className="text-sm font-black">{formatCurrency(item.listPrice)}</p></div><div className="rounded-xl bg-pink-600 px-3 py-2 text-white"><p className="text-[9px] font-black uppercase tracking-widest text-pink-100">Sold</p><p className="text-sm font-black">{formatCurrency(item.soldPrice)}</p></div></div>
