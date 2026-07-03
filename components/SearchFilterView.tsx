@@ -28,20 +28,23 @@ interface ExtendedInventoryItem extends InventoryItem {
 }
 
 
-const getListPriceDrop = (item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>) => {
+const getListPriceDelta = (item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>) => {
   const current = Number(item.listPrice ?? 0);
   const previous = Number(item.previousListPrice ?? 0);
-  if (!Number.isFinite(current) || !Number.isFinite(previous) || current <= 0 || previous <= current) return null;
-  return previous - current;
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || current <= 0 || previous <= 0 || current === previous) return null;
+  return current - previous;
 };
 
-const PriceDropBadge = ({ item }: { item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'> }) => {
-  const delta = getListPriceDrop(item);
-  if (!delta) return null;
+const PriceDeltaBadge = ({ item }: { item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'> }) => {
+  const delta = getListPriceDelta(item);
+  if (delta === null) return null;
+
+  const isDrop = delta < 0;
+  const absoluteDelta = Math.abs(delta);
 
   return (
-    <span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-red-700 shadow-sm dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-      Save ${delta.toLocaleString()}
+    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wide shadow-sm ${isDrop ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300' : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'}`}>
+      Price Δ {isDrop ? '-' : '+'}${absoluteDelta.toLocaleString()}
     </span>
   );
 };
@@ -848,7 +851,7 @@ const boundsSyncFrameRef = useRef<number | null>(null);
 
                                 <div className="text-right">
                                     <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{formatPrice(item.listPrice)}</span>
-                                    <div className="mt-1 flex justify-end"><PriceDropBadge item={item} /></div>
+                                    <div className="mt-1 flex justify-end"><PriceDeltaBadge item={item} /></div>
                                 </div>
                             </div>
                         </div>

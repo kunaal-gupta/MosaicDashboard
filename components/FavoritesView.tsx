@@ -7,6 +7,27 @@ import { Bath, BedDouble, Heart, Ruler, StickyNote } from 'lucide-react';
 
 const formatPrice = (value?: number | null) => (typeof value === 'number' ? `$${value.toLocaleString()}` : '—');
 
+const getListPriceDelta = (item: Pick<FavoriteRecord, 'listPrice' | 'previousListPrice'>) => {
+  const current = Number(item.listPrice ?? 0);
+  const previous = Number(item.previousListPrice ?? 0);
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || current <= 0 || previous <= 0 || current === previous) return null;
+  return current - previous;
+};
+
+const PriceDeltaBadge = ({ item }: { item: Pick<FavoriteRecord, 'listPrice' | 'previousListPrice'> }) => {
+  const delta = getListPriceDelta(item);
+  if (delta === null) return null;
+
+  const isDrop = delta < 0;
+  const absoluteDelta = Math.abs(delta);
+
+  return (
+    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wide shadow-sm ${isDrop ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300' : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'}`}>
+      Price Δ {isDrop ? '-' : '+'}${absoluteDelta.toLocaleString()}
+    </span>
+  );
+};
+
 export type MyPropertyRecord = FavoriteRecord & {
   isFavorite: boolean;
   hasNotes: boolean;
@@ -185,6 +206,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                             <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle ?? item.buildingType ?? '—'}</td>
                             <td className="p-4 font-semibold text-slate-900 dark:text-white">
                               <div>{formatPrice(item.listPrice)}</div>
+                              <div className="mt-1"><PriceDeltaBadge item={item} /></div>
                               {item.soldPrice ? <div className="text-[10px] text-slate-400 line-through decoration-pink-500/30 font-bold">{formatPrice(item.soldPrice)}</div> : null}
                             </td>
                             <td className="p-4">
@@ -275,6 +297,8 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                                         <span className="font-medium text-slate-100">{item.noteCount}</span>
                                         <span className="text-slate-400">List Price</span>
                                         <span className="font-medium text-slate-100">{formatPrice(item.listPrice)}</span>
+                                        <span className="text-slate-400">Price Change</span>
+                                        <span className="font-medium text-slate-100">{getListPriceDelta(item) === null ? '—' : `${getListPriceDelta(item)! > 0 ? '+' : '-'}$${Math.abs(getListPriceDelta(item)!).toLocaleString()}`}</span>
                                         <span className="text-slate-400">Sold Price</span>
                                         <span className="font-medium text-slate-100">{formatPrice(item.soldPrice)}</span>
                                       </div>

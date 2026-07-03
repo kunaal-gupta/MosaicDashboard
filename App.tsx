@@ -415,6 +415,7 @@ const Dashboard: React.FC = () => {
         size: favorite?.size ?? property?.size ?? null,
         status: favorite?.status ?? property?.status ?? null,
         listPrice: favorite?.listPrice ?? property?.listPrice ?? null,
+        previousListPrice: favorite?.previousListPrice ?? property?.previousListPrice ?? null,
         soldPrice: favorite?.soldPrice ?? null,
         isFavorite: Boolean(favorite),
         hasNotes: notePropertyIdSet.has(propertyId),
@@ -450,6 +451,7 @@ const Dashboard: React.FC = () => {
         size: favorite?.size ?? property?.size ?? null,
         status: favorite?.status ?? property?.status ?? null,
         listPrice: favorite?.listPrice ?? property?.listPrice ?? null,
+        previousListPrice: favorite?.previousListPrice ?? property?.previousListPrice ?? null,
         soldPrice: favorite?.soldPrice ?? property?.soldPrice ?? null,
         isFavorite: Boolean(favorite),
         hasNotes: notePropertyIdSet.has(propertyId),
@@ -501,6 +503,7 @@ const Dashboard: React.FC = () => {
         id: `cluster-${clusterName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` ,
         name: `${clusterName} Cluster`,
         inventoryCount: members.reduce((sum, member) => sum + (member.inventoryCount || 0), 0),
+        pendingCount: members.reduce((sum, member) => sum + (member.pendingCount || 0), 0),
         soldCount: members.reduce((sum, member) => sum + (member.soldCount || 0), 0)
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -526,7 +529,8 @@ const Dashboard: React.FC = () => {
     setSelectedCommunity({
       id: 'filtered-inventory-results',
       name: 'Filtered Inventory Results',
-      inventoryCount: properties.length,
+      inventoryCount: properties.filter((property) => property.status === 'Active').length,
+      pendingCount: properties.filter((property) => property.status === 'Pending').length,
       soldCount: 0,
       lat: 0,
       lng: 0,
@@ -963,7 +967,12 @@ const Dashboard: React.FC = () => {
 
                                   <p className="font-black text-2xl text-slate-900 dark:text-white">
                                     {dashboardType === 'INVENTORY' ? (
-                                      c.count
+                                      <>
+                                        {c.count}
+                                        <span className="text-base text-slate-500 dark:text-slate-500">
+                                          {" "} / {c.pendingCount ?? 0}
+                                        </span>
+                                      </>
                                     ) : (
                                       <>
                                         {c.count}

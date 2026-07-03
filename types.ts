@@ -12,6 +12,7 @@ export interface Community {
   id: string;
   name: string;
   inventoryCount: number;
+  pendingCount?: number;
   soldCount: number; // Added for Sales mode
   lat: number;
   lng: number;
