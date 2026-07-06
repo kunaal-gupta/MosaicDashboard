@@ -47,7 +47,7 @@ const Dashboard: React.FC = () => {
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'ADMIN' | 'INVITE' | 'PROPERTY'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; propertyId?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -68,6 +68,15 @@ const Dashboard: React.FC = () => {
     }
     if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS' };
     if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY' };
+
+    const [, section, propertyId] = path.match(/^\/(inventory|analytics)\/([^/?#]+)$/) || [];
+    if (section && propertyId) {
+      return {
+        page: 'PROPERTY',
+        dashboardType: section === 'analytics' ? 'ANALYTICS' : 'INVENTORY',
+        propertyId: decodeURIComponent(propertyId),
+      };
+    }
 
     return { page: 'LANDING' };
   }, []);
@@ -387,6 +396,26 @@ const Dashboard: React.FC = () => {
     return map;
   }, [analyticsData]);
 
+  const findCommunityForProperty = useCallback((property: InventoryItem | SalesItem, targetDashboardType: 'INVENTORY' | 'ANALYTICS'): Community => {
+    const scopedMatch = (targetDashboardType === 'INVENTORY' ? scopedCommunities.inventory : scopedCommunities.analytics)
+      .find((community) => community.name === property.community);
+
+    if (scopedMatch) return scopedMatch;
+
+    const catalogMatch = COMMUNITIES.find((community) => community.name === property.community);
+    if (catalogMatch) return catalogMatch;
+
+    return {
+      id: `property-community-${property.community.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      name: property.community,
+      inventoryCount: targetDashboardType === 'INVENTORY' ? 1 : 0,
+      soldCount: targetDashboardType === 'ANALYTICS' ? 1 : 0,
+      lat: 0,
+      lng: 0,
+      type: 'Single Family',
+    };
+  }, [scopedCommunities]);
+
 
   const myInventoryProperties = useMemo<MyPropertyRecord[]>(() => {
     const favoriteMap = new Map(
@@ -511,6 +540,10 @@ const Dashboard: React.FC = () => {
 
 
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
+    if (propertyId) {
+      navigateTo(`/${dashboardType === 'ANALYTICS' ? 'analytics' : 'inventory'}/${encodeURIComponent(propertyId)}`);
+    }
+
     setSearchDetailInventoryData(null);
     setSearchDetailSalesData(null);
     setSelectedClusterName(null);
@@ -562,6 +595,40 @@ const Dashboard: React.FC = () => {
       setDashboardType(route.dashboardType);
     }
 
+    if (route.page === 'PROPERTY' && route.dashboardType && route.propertyId) {
+      const targetProperty = route.dashboardType === 'INVENTORY'
+        ? inventoryById.get(route.propertyId)
+        : analyticsById.get(route.propertyId);
+      const hasLoadedProperties = route.dashboardType === 'INVENTORY'
+        ? Object.values(inventoryData).some((properties) => properties.length > 0)
+        : Object.values(analyticsData).some((properties) => properties.length > 0);
+
+      if (!targetProperty) {
+        if (hasLoadedProperties) {
+          navigateTo(route.dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory', { replace: true });
+        }
+        return;
+      }
+
+      const scopedCommunity = (route.dashboardType === 'INVENTORY' ? scopedCommunities.inventory : scopedCommunities.analytics)
+        .find((community) => community.name === targetProperty.community);
+
+      if (currentUser?.accessScope?.permissions && !scopedCommunity) {
+        navigateTo(route.dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory', { replace: true });
+        return;
+      }
+
+      setNavigationMode('HOME');
+      setViewMode(ViewMode.LIST);
+      setSelectedClusterName(null);
+      setSearchDetailInventoryData(null);
+      setSearchDetailSalesData(null);
+      setSelectedCommunity(scopedCommunity || findCommunityForProperty(targetProperty, route.dashboardType));
+      setSelectedPropertyId(route.propertyId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (route.page === 'SEARCH') {
       setNavigationMode('SEARCH');
       setViewMode(ViewMode.SEARCH);
@@ -596,7 +663,7 @@ const Dashboard: React.FC = () => {
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
     }
-  }, [route, dashboardType]);
+  }, [route, dashboardType, inventoryById, analyticsById, inventoryData, analyticsData, scopedCommunities, currentUser, findCommunityForProperty, navigateTo]);
 
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();
@@ -734,14 +801,14 @@ const Dashboard: React.FC = () => {
             dashboardType === 'INVENTORY' ?
                 <InventoryDetail
                     community={selectedCommunity}
-                    onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
+                    onBack={() => { setSelectedCommunity(null); setSelectedPropertyId(undefined); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); navigateTo('/inventory'); }}
                     inventoryData={detailInventoryData}
                     currentUser={currentUser}
                     initialExpandedPropertyId={selectedPropertyId}
                     favoriteKeySet={favoriteKeySet}
                     onToggleFavorite={toggleFavorite} /> :
                 <SalesDetail community={selectedCommunity}
-                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
+                     onBack={() => { setSelectedCommunity(null); setSelectedPropertyId(undefined); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); navigateTo('/analytics'); }}
                      salesData={detailSalesData}
                      currentUser={currentUser}
                      favoriteKeySet={favoriteKeySet}

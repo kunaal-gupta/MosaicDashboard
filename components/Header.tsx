@@ -13,7 +13,7 @@ interface HeaderProps {
   showNav?: boolean;
   currentDashboard?: 'INVENTORY' | 'ANALYTICS' ;
   onSwitchDashboard?: (type: 'INVENTORY' | 'ANALYTICS') => void;
-  activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'ADMIN' | 'INVITE';
+  activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'ADMIN' | 'INVITE' | 'PROPERTY';
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
@@ -42,7 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
   const canAccessAdmin = Boolean(user && user.role !== 'Builder/Client');
   const adminButtonLabel = user?.role === 'Agent' ? 'Invite Clients' : 'Admin';
   const navButtonClass = (path: typeof activePath) =>
-    `px-4 py-2 rounded-full transition-all ${activePath === path ? 'bg-white/15 text-white shadow-inner' : 'hover:bg-white/10 hover:text-white'}`;
+    `px-4 py-2 rounded-full transition-all ${(activePath === path || (path === 'DASHBOARD' && activePath === 'PROPERTY')) ? 'bg-white/15 text-white shadow-inner' : 'hover:bg-white/10 hover:text-white'}`;
 
   return (
 <header className="always-dark-header dark bg-slate-950/95 backdrop-blur-xl shadow-lg shadow-slate-950/20 border-b border-slate-800 sticky top-0 z-50 transition-colors duration-300">    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
