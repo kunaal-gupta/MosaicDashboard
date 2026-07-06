@@ -1134,6 +1134,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
   const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
   const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
   const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
+  const tileLabelClass = "inline-flex rounded-md bg-gradient-to-r from-slate-900 via-emerald-900 to-sky-900 px-2 py-0.5 text-xs uppercase tracking-wider text-white/85 dark:bg-none dark:bg-slate-900/50 dark:text-slate-400";
 
   return (
     <div
@@ -1161,16 +1162,16 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
               <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Stygle unavailable'}</p>
             </div>
             <div className="text-right">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
+              <p className={tileLabelClass}>List Price</p>
               <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
               {item.condoFees ? <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</p> : null}
               <div className="mt-1 flex justify-end"><PriceDeltaBadge item={item} /></div>
             </div>
           </div>
           <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-            <div className="rounded-xl border border-emerald-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-            <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-            <div className="rounded-xl border border-indigo-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+            <div className="rounded-xl border border-emerald-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+            <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+            <div className="rounded-xl border border-indigo-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
           <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{normalizeGarageType(item.garageType)}</span><span>{item.possession || 'Possession TBD'}</span></div>
           <div className="mt-5 flex flex-wrap items-center gap-3">
