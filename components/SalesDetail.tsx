@@ -29,6 +29,7 @@ interface SalesSortConfig {
 // --- Icons ---
 import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
 import {DateRangePicker} from "@/components/DateRangePicker.tsx";
+import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -388,6 +389,7 @@ const padding = { top: 32, right: 48, bottom: 56, left: 72 };
                 className={`transition-all duration-300 cursor-pointer hover:r-6 ${
                     item.status === 'Active' ? 'fill-emerald-500 stroke-white dark:stroke-slate-900 stroke-2' : 
                     item.status === 'Pending' ? 'fill-amber-500 stroke-white dark:stroke-slate-900 stroke-2' : 
+                    item.status === 'Sold' ? 'fill-red-500 stroke-white dark:stroke-slate-900 stroke-2' :
                     'fill-slate-400 stroke-white dark:stroke-slate-900 stroke-2'
                 }`}
                 style={{ filter: 'drop-shadow(0px 2px 3px rgba(0,0,0,0.1))' }}
@@ -412,25 +414,6 @@ const padding = { top: 32, right: 48, bottom: 56, left: 72 };
        )}
     </div>
   );
-};
-
-const getStatusColor = (status: string) => {
-  switch (status) {
-    case 'Active':
-      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
-
-    case 'Pending':
-      return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
-
-    case 'Sold':
-      return 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-400 border-pink-200 dark:border-pink-800';
-
-    case 'Expired':
-      return 'bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300 border-slate-200 dark:border-slate-700';
-
-    default:
-      return 'bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300 border-slate-200 dark:border-slate-700';
-  }
 };
 
 
@@ -458,8 +441,8 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                     </button>
                 </td>
                 <td className="p-4">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(item.status)} shadow-sm`}>
-                        {item.status}
+                    <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-xs')}>
+                        {formatPropertyStatusLabel(item.status)}
                     </span>
                 </td>
 
@@ -474,7 +457,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                 </td>
 
                 <td className="p-4">
-                    <div className="text-sm font-bold text-slate-800 dark:text-slate-200">{item.dom} <span className="text-[10px] text-slate-400 font-medium">days</span></div>
+                    <div className="text font-bold text-slate-800 dark:text-slate-200">{item.dom} <span className="text-[8px] text-slate-400 font-medium">days</span></div>
                 </td>
                 <td className="p-4 text-slate-600 dark:text-slate-300">
                     <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType ?? 'Type unavailable'}</div>
@@ -1094,10 +1077,10 @@ const sortedSales = useMemo(() => {
 
 
     const statusData = [
-      { label: 'Sold', value: sold, color: '#10b981' },
-      { label: 'Active', value: active, color: '#3b82f6' },
+      { label: 'Active', value: active, color: '#10b981' },
       { label: 'Pending', value: pending, color: '#f59e0b' },
-      { label: 'Expired', value: expired, color: '#ec4899' },
+      { label: 'Sold', value: sold, color: '#ef4444' },
+      { label: 'Expired', value: expired, color: '#64748b' },
     ].filter(item => item.value > 0);
 
     const COLOR_PALETTE = [
@@ -1365,9 +1348,10 @@ const handleDownloadPDF = async () => {
       didParseCell: function(data: any) {
         if (data.section === 'body' && data.column.index === 0) {
           const status = typeof data.cell.raw === 'object' ? data.cell.raw.content : data.cell.raw;
-          if (status === 'Sold') data.cell.styles.textColor = [16, 185, 129];
+          if (status === 'Active') data.cell.styles.textColor = [16, 185, 129];
           else if (status === 'Pending') data.cell.styles.textColor = [245, 158, 11];
-          else data.cell.styles.textColor = [236, 72, 153];
+          else if (status === 'Sold') data.cell.styles.textColor = [239, 68, 68];
+          else data.cell.styles.textColor = [100, 116, 139];
         }
       }
     });
@@ -1459,8 +1443,8 @@ const handleDownloadPDF = async () => {
             <div className="flex items-center w-full md:w-auto">
                 <button onClick={onBack} className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-all hover:-translate-x-1"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg></button>
                 <div>
-                    <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Analytics Records</h1>
-                    <p className="text-xs text-slate-500">Market Intelligence • {community.type}</p>
+                    <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Market Analytics </h1>
+                    <p className="text-xs text-slate-500">Sales Trends • Pricing • Inventory Performance </p>
                 </div>
             </div>
             <div className="flex flex-wrap gap-3 w-full md:w-auto">
@@ -1687,8 +1671,8 @@ const handleDownloadPDF = async () => {
     )}
 
     {statusFilter.map(s => (
-      <span key={s} className="px-3 py-1 rounded-full bg-pink-100 text-pink-700 font-medium">
-        Status: {s}
+      <span key={s} className={propertyStatusBadgeClass(s, 'px-3 py-1 text-xs')}>
+        Status: {formatPropertyStatusLabel(s)}
       </span>
     ))}
 
