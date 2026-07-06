@@ -7,7 +7,7 @@ import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
-      import { Clock3, CalendarDays } from "lucide-react";
+      import {Clock3, CalendarDays, Building2, Home, DoorOpen, Trees, Calendar, Hammer, GraduationCap} from "lucide-react";
 
 interface SalesDetailProps {
   community: Community;
@@ -270,6 +270,18 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
         </div>
     );
 };
+
+    const SalesDetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
+      <div className="flex items-start gap-3 rounded-lg border-slate-700/70 bg-slate-900/45 p-2">
+        <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{label}</p>
+          <div className="mt-0.5 text-xs font-semibold text-slate-100">{value}</div>
+        </div>
+      </div>
+    );
 
 const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; status: string }[] }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -545,124 +557,65 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
 
             {isOpen && (
                 <tr>
-                    <td colSpan={9} className="bg-slate-950">
-                        <div className="relative mx-4 my-4 p-6 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/80 border border-slate-700/60 shadow-[0_10px_28px_rgba(0,0,0,0.35)] animate-expand">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+                  <td colSpan={9} className="bg-slate-950">
+                    <div className="mx-4 my-3 rounded-2xl bg-slate-900/70 p-5 shadow-lg animate-expand">
+                      <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+                        <div>
+                          <h4 className="mb-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">
+                            Historical Features
+                          </h4>
 
-                              {/* ================= LEFT — HISTORICAL FEATURES ================= */}
-                              <div className="space-y-4">
-                                <h4 className="text-sm font-bold uppercase tracking-wider text-slate-400">
-                                  Historical Features
-                                </h4>
+                          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            <SalesDetailField icon={Building2} label="Zero Lot Line" value={item.zeroLotLine == null ? "—" : item.zeroLotLine ? "Yes" : "No"} />
+                            <SalesDetailField icon={Home} label="Den Level" value={item.denLevel ?? "—"} />
+                            <SalesDetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance == null ? "—" : item.separateEntrance ? "Yes" : "No"} />
+                            <SalesDetailField icon={Trees} label="Landscaped" value={formatBooleanLike(item.landscaped)} />
+                            <SalesDetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? "—"} />
+                            <SalesDetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(" • ") : "—"} />
+                            <SalesDetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? "—"} />
+                            <SalesDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? "—"} />
+                          </div>
+                        </div>
 
-                                <div className="grid grid-cols-2 gap-y-3 text-sm">
-                                  <span className="text-slate-400">Zero Lot Line</span>
-                                  <span className="font-medium text-slate-100">{item.zeroLotLine === null || item.zeroLotLine === undefined ? '—' : item.zeroLotLine ? 'Yes' : 'No'}</span>
+                        <div>
+                          <h4 className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">
+                            Market Context
+                          </h4>
 
-                                  <span className="text-slate-400">Den Level</span>
-                                  <span className="font-medium text-slate-100">{item.denLevel ?? '—'}</span>
+                          {(() => {
+                            const ratioValue = item.listPrice ? (item.soldPrice / item.listPrice) * 100 : 0;
+                            const ratio = item.listPrice ? ratioValue.toFixed(1) : "—";
+                            const ratioWidth = Math.min(100, ratioValue);
 
-                                  <span className="text-slate-400">Side Entry</span>
-                                  <span className="font-medium text-slate-100">
-                                    {item.separateEntrance ? 'Yes' : 'No'}
-                                  </span>
-
-                                  <span className="text-slate-400">Landscaped</span>
-                                  <span className="font-medium text-slate-100">
-                                    {formatBooleanLike(item.landscaped)}
-                                  </span>
-
-                                  <span className="text-slate-400">Year Built</span>
-                                  <span className="font-medium text-slate-100">{item.yearBuilt ?? '—'}</span>
-
-                                  <span className="text-slate-400">Basement</span>
-                                  <span className="font-medium text-slate-100">
-                                    {item.basement || item.basementDevelopment
-                                      ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ')
-                                      : '—'}
-                                  </span>
-
-                                  <span className="text-slate-400">Jr High School</span>
-                                  <span className="font-medium text-slate-100">{item.jrHighSchool ?? '—'}</span>
-
-                                  <span className="text-slate-400">Sr High School</span>
-                                  <span className="font-medium text-slate-100">{item.srHighSchool ?? '—'}</span>
-                                </div>
-                              </div>
-
-                              {/* ================= CENTER — PRICING ACCURACY ================= */}
-                              <div className="space-y-3">
-                                <div className="flex justify-between items-start">
+                            return (
+                              <>
+                                <div className="mt-3 flex items-end justify-between gap-4">
                                   <div>
-                                    <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                      Market Context
-                                    </h4>
-                                    <p className="text-sm font-bold text-white mt-1">
-                                      Pricing Accuracy
-                                    </p>
+                                    <p className="text-sm font-semibold text-white">Pricing Accuracy</p>
+                                    <p className="mt-1 text-xs text-slate-400">Sold / List Price</p>
                                   </div>
 
-                                  <div className="text-right">
-                                    {(() => {
-                                      const ratio = item.listPrice
-                                        ? ((item.soldPrice / item.listPrice) * 100).toFixed(1)
-                                        : '—';
-                                      return (
-                                        <>
-                                          <div className="text-lg font-black text-pink-500">
-                                            {ratio}%
-                                          </div>
-                                          <div className="text-[11px] text-slate-400 font-mono">
-                                            Sold / List
-                                          </div>
-                                        </>
-                                      );
-                                    })()}
-                                  </div>
+                                  <p className="text-xl font-black text-pink-400">{ratio}%</p>
                                 </div>
 
-                                <div className="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                                <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-800">
                                   <div
-                                    className="bg-pink-500 h-full rounded-full transition-all"
-                                    style={{
-                                      width: `${Math.min(
-                                        100,
-                                        (item.soldPrice / item.listPrice) * 100
-                                      )}%`,
-                                    }}
+                                    className="h-full rounded-full bg-pink-500 transition-all"
+                                    style={{ width: `${ratioWidth}%` }}
                                   />
                                 </div>
 
-                                <p className="text-[10px] text-slate-400 italic">
-                                  Sold in {item.dom} days within {item.community}.
+                                <p className="mt-4 text-xs text-slate-400">
+                                  Sold in <span className="font-semibold text-slate-200">{item.dom}</span> days within{" "}
+                                  <span className="font-semibold text-slate-200">{item.community}</span>.
                                 </p>
-                              </div>
-
-                              {/* ================= RIGHT — QUICK ACTIONS ================= */}
-                              <div className="flex flex-col justify-between">
-
-                                <a
-                                  href={googleMapsUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="
-                                    mt-6 inline-flex items-center justify-center
-                                    rounded-lg border border-emerald-500/40
-                                    bg-emerald-900/20
-                                    px-4 py-2 text-sm font-bold
-                                    text-emerald-300
-                                    hover:bg-emerald-900/40
-                                    transition-all
-                                  "
-                                >
-                                  View Location on Google
-                                </a>
-                              </div>
-
-                            </div>
-
+                              </>
+                            );
+                          })()}
                         </div>
-                    </td>
+                      </div>
+                    </div>
+                  </td>
                 </tr>
             )}
             {isNoteOpen && (

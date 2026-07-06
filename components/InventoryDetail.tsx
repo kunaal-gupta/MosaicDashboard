@@ -688,7 +688,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
 
 
     const InventoryDetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
-      <div className="flex items-start gap-3 rounded-lg border border-slate-700/50 bg-slate-900/45 p-2">
+      <div className="flex items-start gap-3 rounded-lg border-slate-700/70 bg-slate-900/45 p-2">
         <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
           <Icon className="h-3.5 w-3.5" />
         </span>
@@ -818,132 +818,71 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
           {/* Expanded Detail Row */}
     {isOpen && (
       <tr>
-        <td colSpan={8} className="bg-slate-950">
-          <div className="relative mx-4 my-4 p-6 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/80 border border-slate-700/60 shadow-[0_10px_28px_rgba(0,0,0,0.35)] animate-expand">
-            {/* STATUS ACCENT RAIL */}
-            <span className={`
-                absolute left-0 top-4 bottom-4 w-1 rounded-full
-                ${
-                  item.status === 'Active'
-                    ? 'bg-emerald-400'
-                    : item.status === 'Pending'
-                    ? 'bg-amber-400'
-                    : 'bg-slate-500'
-                }
-              `}
-            />
+  <td colSpan={8} className="bg-slate-950">
+    <div className="relative mx-4 my-3 rounded-2xl bg-slate-900/70 p-5 shadow-lg animate-expand">
 
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.25fr_0.78fr_0.9fr]">
+      {/* Status Accent */}
+      <span
+        className={`absolute left-0 top-5 bottom-5 w-1 rounded-full ${
+          item.status === "Active"
+            ? "bg-emerald-400"
+            : item.status === "Pending"
+            ? "bg-amber-400"
+            : "bg-slate-500"
+        }`}
+      />
 
-              {/* PROPERTY DETAILS */}
-              <div className="rounded-xl border border-slate-700/60 bg-slate-900/35 p-4 shadow-inner shadow-black/10">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                </div>
+      <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
 
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <InventoryDetailField icon={Building2} label="Zero Lot Line" value={item.zeroLotLine === null || item.zeroLotLine === undefined ? '—' : item.zeroLotLine ? 'Yes' : 'No'} />
-                  <InventoryDetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? '—'} />
-                  <InventoryDetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance === null ? '—' : item.separateEntrance ? 'Yes' : 'No'} />
-                  <InventoryDetailField icon={Home} label="Den Level" value={item.denLevel ?? '—'} />
-                  <InventoryDetailField icon={Trees} label="Landscaped" value={formatBooleanLike(item.landscaped)} />
-                  <InventoryDetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') : '—'} />
-                  <InventoryDetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? '—'} />
-                  <InventoryDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? '—'} />
-                </div>
-              </div>
+        {/* Property Details */}
+        <div>
+          <h3 className="mb-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">
+            Property Details
+          </h3>
 
-              {/* POSSESSION + ACTIONS */}
-              <div className="space-y-3">
-                <div className="rounded-xl border border-slate-700/60 bg-slate-900/35 p-4">
-                  <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Possession & Status</p>
-                  <div className="mt-3 space-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-950/30 px-3 py-2 ring-1 ring-slate-800">
-                      <span className="font-medium text-slate-100">{item.possession || 'TBD'}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-slate-700/60 bg-slate-900/35 p-4">
-                  <p className="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Quick Actions</p>
-                  <div className="mt-3 grid gap-2">
-                    <a
-                      href={googleMapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/20"
-                    >
-                      <Navigation className="h-3.5 w-3.5" /> Directions
-                    </a>
-
-                    {floorPlanUrl ? (
-                      <a
-                        href={floorPlanUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950/30 px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-slate-800"
-                      >
-                        <ImageIcon className="h-3.5 w-3.5" /> Open Floor Plan
-                      </a>
-                    ) : (
-                      <span className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950/30 px-3 py-2 text-xs font-bold text-slate-500">
-                        <ImageIcon className="h-3.5 w-3.5" /> No Floor Plan
-                      </span>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsInquiryOpen(true);
-                      }}
-                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-black text-slate-950 transition hover:scale-[1.01]"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" /> Email Inquiry
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* IMAGE CAROUSEL PLACEHOLDER */}
-              <div className="flex min-h-[190px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-600/80 bg-slate-900/30 p-6 text-center">
-                <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-800 text-slate-300 ring-1 ring-slate-700">
-                  <ImageIcon className="h-5 w-5" />
-                </div>
-                <h4 className="text-sm font-bold text-white">Image carousel space</h4>
-                <p className="mt-1 max-w-xs text-xs leading-5 text-slate-400">
-                  Reserved for property photos, elevation images, and carousel media.
-                </p>
-              </div>
-            </div>
-
-            {/* FLOOR PLAN */}
-            {viewFloorPlan && (
-              <div className="mt-8 pt-6 border-t border-slate-700 animate-fade-in">
-                <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-800 border border-slate-700">
-
-                  {getEmbeddableFloorPlanUrl(item.floorPlanUrl) ? (
-                    <iframe
-                      src={getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? undefined}
-                      className="absolute inset-0 w-full h-full"
-                      allow="autoplay"
-                      sandbox="allow-same-origin allow-scripts"
-                      title={`Floor Plan - ${item.address}`}
-                    />
-                  ) : (
-                    <div className="absolute inset-0 flex items-center justify-center text-slate-400 text-sm">
-                      No floor plan available for this property
-                    </div>
-                  )}
-
-                </div>
-              </div>
-            )}
-
-
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <InventoryDetailField icon={Building2} label="Zero Lot Line" value={item.zeroLotLine == null ? "—" : item.zeroLotLine ? "Yes" : "No"} />
+            <InventoryDetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? "—"} />
+            <InventoryDetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance == null ? "—" : item.separateEntrance ? "Yes" : "No"} />
+            <InventoryDetailField icon={Home} label="Den Level" value={item.denLevel ?? "—"} />
+            <InventoryDetailField icon={Trees} label="Landscaped" value={formatBooleanLike(item.landscaped)} />
+            <InventoryDetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(" • ") : "—"} />
+            <InventoryDetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? "—"} />
+            <InventoryDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? "—"} />
           </div>
-        </td>
-      </tr>
+        </div>
+
+        {/* Sidebar */}
+        <div className="space-y-5">
+
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+              Possession
+            </p>
+
+            <p className="mt-2 text-sm font-small text-white">
+              {item.possession || "TBD"}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsInquiryOpen(true);
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition-all hover:bg-slate-100 active:scale-[0.98]"
+          >
+            <MessageCircle className="h-4 w-4" />
+            Email Inquiry
+          </button>
+
+        </div>
+
+      </div>
+    </div>
+  </td>
+</tr>
     )}
 
 
