@@ -1157,8 +1157,8 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             <div>
               <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{floorPlanUrl ? (<a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model || 'Model unavailable'}</a>) : (item.model || 'Model unavailable')} • {item.yearBuilt}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Stygle unavailable'}</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{floorPlanUrl ? (<a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a>) : (item.model)} • {item.yearBuilt}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType} • {item.propertyStyle}</p>
             </div>
             <div className="text-right">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
@@ -1172,9 +1172,16 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
             <div className="rounded-xl border border-indigo-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
-          <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{normalizeGarageType(item.garageType)}</span><span>{item.possession || 'Possession TBD'}</span></div>
+        <div className="mt-4 flex items-start text-xs">
+            <span className="flex-[4] text-slate-500 dark:text-slate-400">
+                Garage: {normalizeGarageType(item.garageType)}
+            </span>
+
+            <span className="flex-[6] text-right font-medium text-slate-700 dark:text-slate-300 break-words">
+                {item.possession || 'Possession TBD'}
+            </span>
+        </div>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-300"><RotateCw className="h-3.5 w-3.5" /> Click to flip for more details</p>
             <button
               type="button"
               onClick={(event) => {
