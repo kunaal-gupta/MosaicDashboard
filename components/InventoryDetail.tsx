@@ -199,6 +199,7 @@ const MultiSelectDropdown = ({
 
 // --- Icons ---
 import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X } from 'lucide-react';
+import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -677,15 +678,6 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     }
   }, [defaultOpen]);
 
-  // Status Badge Colors
-    const getStatusColor = (status: string) => {
-      switch (status) {
-        case 'Active':  return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
-        case 'Pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
-       }
-    };
-
-
     const googleMapsUrl =
       `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
         `${item.address}, ${context}`
@@ -725,8 +717,8 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 </button>
             </td>
             <td className="p-4">
-              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(item.status)} shadow-sm`}>
-                {item.status}
+              <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-xs')}>
+                {formatPropertyStatusLabel(item.status)}
               </span>
             </td>
             <td className="p-4">
@@ -1181,9 +1173,16 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
             <div className="rounded-xl border border-indigo-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
-          <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{normalizeGarageType(item.garageType)}</span><span>{item.possession || 'Possession TBD'}</span></div>
+        <div className="mt-4 flex items-start text-xs">
+            <span className="flex-[4] text-slate-500 dark:text-slate-400">
+                Garage: {normalizeGarageType(item.garageType)}
+            </span>
+
+            <span className="flex-[6] text-right font-medium text-slate-700 dark:text-slate-300 break-words">
+                {item.possession || 'Possession TBD'}
+            </span>
+        </div>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-300"><RotateCw className="h-3.5 w-3.5" /> Click to flip for more details</p>
             <button
               type="button"
               onClick={(event) => {
@@ -1958,11 +1957,9 @@ if (maxPrice !== '') {
                 >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                 </button>
-                <div className="animate-slide-up">
-                    <h1 className="text-xl md:text-2xl font-medium font-serif text-slate-900 dark:text-white">
-                        {community.name}
-                    </h1>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Community</p>
+                                <div>
+                    <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Inventory Overview </h1>
+                    <p className="text-xs text-slate-500"> Browse available homes, pricing, floor plans, and possession dates.</p>
                 </div>
             </div>
 
@@ -2169,8 +2166,8 @@ if (maxPrice !== '') {
             )}
 
             {statusFilter.map((status) => (
-              <span key={`status-${status}`} className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium">
-                Status: {status}
+              <span key={`status-${status}`} className={propertyStatusBadgeClass(status, 'px-3 py-1 text-xs')}>
+                Status: {formatPropertyStatusLabel(status)}
               </span>
             ))}
 
