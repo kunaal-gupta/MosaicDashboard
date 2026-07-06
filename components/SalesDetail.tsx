@@ -28,7 +28,7 @@ interface SalesSortConfig {
 // --- Icons ---
 import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
 import {DateRangePicker} from "@/components/DateRangePicker.tsx";
-import { propertyStatusBadgeClass } from './utils/propertyStatusStyles';
+import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -441,7 +441,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                 </td>
                 <td className="p-4">
                     <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-xs')}>
-                        {item.status}
+                        {formatPropertyStatusLabel(item.status)}
                     </span>
                 </td>
 
@@ -1671,7 +1671,7 @@ const handleDownloadPDF = async () => {
 
     {statusFilter.map(s => (
       <span key={s} className={propertyStatusBadgeClass(s, 'px-3 py-1 text-xs')}>
-        Status: {s}
+        Status: {formatPropertyStatusLabel(s)}
       </span>
     ))}
 
@@ -1802,7 +1802,7 @@ const handleDownloadPDF = async () => {
                 <div key={item.id} className="rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-[10px] font-black')}>{item.status}</span>
+                      <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-[10px] font-black')}>{formatPropertyStatusLabel(item.status)}</span>
                       <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>

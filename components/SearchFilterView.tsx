@@ -11,7 +11,7 @@ import {
   InfoWindow,
   Polygon,
 } from "@react-google-maps/api";
-import { propertyStatusBadgeClass } from './utils/propertyStatusStyles';
+import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
@@ -820,7 +820,7 @@ const boundsSyncFrameRef = useRef<number | null>(null);
                                         />
                                     </button>
                                     <span className={propertyStatusBadgeClass(item.status, 'px-2 py-0.5 text-[10px]')}>
-                                        {item.status}
+                                        {formatPropertyStatusLabel(item.status)}
                                     </span>
                                 </div>
                             </div>

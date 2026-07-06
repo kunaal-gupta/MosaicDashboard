@@ -198,7 +198,7 @@ const MultiSelectDropdown = ({
 
 // --- Icons ---
 import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X } from 'lucide-react';
-import { propertyStatusBadgeClass } from './utils/propertyStatusStyles';
+import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -717,7 +717,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             </td>
             <td className="p-4">
               <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-xs')}>
-                {item.status}
+                {formatPropertyStatusLabel(item.status)}
               </span>
             </td>
             <td className="p-4">
@@ -1151,7 +1151,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
         <>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-[10px] font-black')}>{item.status}</span>
+              <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-[10px] font-black')}>{formatPropertyStatusLabel(item.status)}</span>
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model} • {item.yearBuilt}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Stygle unavailable'}</p>
@@ -2157,7 +2157,7 @@ if (maxPrice !== '') {
 
             {statusFilter.map((status) => (
               <span key={`status-${status}`} className={propertyStatusBadgeClass(status, 'px-3 py-1 text-xs')}>
-                Status: {status}
+                Status: {formatPropertyStatusLabel(status)}
               </span>
             ))}
 

@@ -1,17 +1,23 @@
 export const getPropertyStatusBadgeClass = (status?: string | null) => {
   switch (String(status ?? '').trim().toLowerCase()) {
     case 'active':
-      return 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/40';
+      return 'bg-emerald-700 text-white border-emerald-800 dark:bg-emerald-600 dark:text-white dark:border-emerald-500';
     case 'pending':
-      return 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40';
+      return 'bg-amber-600 text-white border-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-400';
     case 'sold':
-      return 'bg-red-100 text-red-700 border-red-300 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/40';
+      return 'bg-red-700 text-white border-red-800 dark:bg-red-600 dark:text-white dark:border-red-500';
     case 'expired':
-      return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700';
+      return 'bg-slate-700 text-white border-slate-800 dark:bg-slate-600 dark:text-white dark:border-slate-500';
     default:
-      return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700';
+      return 'bg-slate-700 text-white border-slate-800 dark:bg-slate-600 dark:text-white dark:border-slate-500';
   }
 };
 
+export const formatPropertyStatusLabel = (status?: string | null) => {
+  const normalized = String(status ?? '').trim().toLowerCase();
+  if (!normalized) return '—';
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+};
+
 export const propertyStatusBadgeClass = (status?: string | null, extraClass = '') =>
-  `inline-flex items-center rounded-full border font-bold uppercase tracking-wide shadow-sm ${getPropertyStatusBadgeClass(status)} ${extraClass}`.trim();
+  `inline-flex items-center rounded-full border font-bold normal-case tracking-normal shadow-sm ${getPropertyStatusBadgeClass(status)} ${extraClass}`.trim();

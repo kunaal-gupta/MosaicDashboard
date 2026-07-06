@@ -4,7 +4,7 @@ import { fetchFavoritesAdminOverview, FavoritesAdminUser, FavoriteDashboardType,
 import { PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import { Bath, BedDouble, Heart, Ruler, StickyNote } from 'lucide-react';
-import { propertyStatusBadgeClass } from './utils/propertyStatusStyles';
+import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const formatPrice = (value?: number | null) => (typeof value === 'number' ? `$${value.toLocaleString()}` : '—');
 
@@ -184,7 +184,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                             </td>
                             <td className="p-4">
                               <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-xs')}>
-                                {item.status ?? '—'}
+                                {formatPropertyStatusLabel(item.status)}
                               </span>
                             </td>
                             <td className="p-4">
@@ -282,7 +282,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                                         <span className="text-slate-400">Type</span>
                                         <span className="font-medium text-slate-100">{item.buildingType ?? '—'}</span>
                                         <span className="text-slate-400">Status</span>
-                                        <span className={propertyStatusBadgeClass(item.status, 'px-2 py-0.5 text-[10px]')}>{item.status ?? '—'}</span>
+                                        <span className={propertyStatusBadgeClass(item.status, 'px-2 py-0.5 text-[10px]')}>{formatPropertyStatusLabel(item.status)}</span>
                                       </div>
                                     </div>
 
