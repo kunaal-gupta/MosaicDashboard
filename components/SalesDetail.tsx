@@ -29,6 +29,7 @@ interface SalesSortConfig {
 // --- Icons ---
 import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
 import {DateRangePicker} from "@/components/DateRangePicker.tsx";
+import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -388,6 +389,7 @@ const padding = { top: 32, right: 48, bottom: 56, left: 72 };
                 className={`transition-all duration-300 cursor-pointer hover:r-6 ${
                     item.status === 'Active' ? 'fill-emerald-500 stroke-white dark:stroke-slate-900 stroke-2' : 
                     item.status === 'Pending' ? 'fill-amber-500 stroke-white dark:stroke-slate-900 stroke-2' : 
+                    item.status === 'Sold' ? 'fill-red-500 stroke-white dark:stroke-slate-900 stroke-2' :
                     'fill-slate-400 stroke-white dark:stroke-slate-900 stroke-2'
                 }`}
                 style={{ filter: 'drop-shadow(0px 2px 3px rgba(0,0,0,0.1))' }}
@@ -412,25 +414,6 @@ const padding = { top: 32, right: 48, bottom: 56, left: 72 };
        )}
     </div>
   );
-};
-
-const getStatusColor = (status: string) => {
-  switch (status) {
-    case 'Active':
-      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
-
-    case 'Pending':
-      return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
-
-    case 'Sold':
-      return 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-400 border-pink-200 dark:border-pink-800';
-
-    case 'Expired':
-      return 'bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300 border-slate-200 dark:border-slate-700';
-
-    default:
-      return 'bg-slate-100 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300 border-slate-200 dark:border-slate-700';
-  }
 };
 
 
@@ -458,8 +441,8 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                     </button>
                 </td>
                 <td className="p-4">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(item.status)} shadow-sm`}>
-                        {item.status}
+                    <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-xs')}>
+                        {formatPropertyStatusLabel(item.status)}
                     </span>
                 </td>
 
@@ -1094,10 +1077,10 @@ const sortedSales = useMemo(() => {
 
 
     const statusData = [
-      { label: 'Sold', value: sold, color: '#10b981' },
-      { label: 'Active', value: active, color: '#3b82f6' },
+      { label: 'Active', value: active, color: '#10b981' },
       { label: 'Pending', value: pending, color: '#f59e0b' },
-      { label: 'Expired', value: expired, color: '#ec4899' },
+      { label: 'Sold', value: sold, color: '#ef4444' },
+      { label: 'Expired', value: expired, color: '#64748b' },
     ].filter(item => item.value > 0);
 
     const COLOR_PALETTE = [
@@ -1365,9 +1348,10 @@ const handleDownloadPDF = async () => {
       didParseCell: function(data: any) {
         if (data.section === 'body' && data.column.index === 0) {
           const status = typeof data.cell.raw === 'object' ? data.cell.raw.content : data.cell.raw;
-          if (status === 'Sold') data.cell.styles.textColor = [16, 185, 129];
+          if (status === 'Active') data.cell.styles.textColor = [16, 185, 129];
           else if (status === 'Pending') data.cell.styles.textColor = [245, 158, 11];
-          else data.cell.styles.textColor = [236, 72, 153];
+          else if (status === 'Sold') data.cell.styles.textColor = [239, 68, 68];
+          else data.cell.styles.textColor = [100, 116, 139];
         }
       }
     });
@@ -1687,8 +1671,8 @@ const handleDownloadPDF = async () => {
     )}
 
     {statusFilter.map(s => (
-      <span key={s} className="px-3 py-1 rounded-full bg-pink-100 text-pink-700 font-medium">
-        Status: {s}
+      <span key={s} className={propertyStatusBadgeClass(s, 'px-3 py-1 text-xs')}>
+        Status: {formatPropertyStatusLabel(s)}
       </span>
     ))}
 
@@ -1819,7 +1803,7 @@ const handleDownloadPDF = async () => {
                 <div key={item.id} onClick={() => onPropertyLink?.(item.id)} className="cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
+                      <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-[10px] font-black')}>{formatPropertyStatusLabel(item.status)}</span>
                       <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>

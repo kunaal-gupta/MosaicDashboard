@@ -11,6 +11,7 @@ import {
   InfoWindow,
   Polygon,
 } from "@react-google-maps/api";
+import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
@@ -818,8 +819,8 @@ const boundsSyncFrameRef = useRef<number | null>(null);
                                             className={`w-4 h-4 text-rose-500 ${favoriteKeySet?.has(`INVENTORY:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`}
                                         />
                                     </button>
-                                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${item.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/30' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/30'}`}>
-                                        {item.status}
+                                    <span className={propertyStatusBadgeClass(item.status, 'px-2 py-0.5 text-[10px]')}>
+                                        {formatPropertyStatusLabel(item.status)}
                                     </span>
                                 </div>
                             </div>
