@@ -16,6 +16,7 @@ interface InventoryDetailProps {
   currentUser?: User | null;
   favoriteKeySet?: Set<string>;
   onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void;
+  onPropertyLink?: (propertyId: string) => void;
 }
 
 // --- Custom Dual Range Slider Component ---
@@ -659,8 +660,8 @@ const getEmbeddableFloorPlanUrl = (url?: string | null) => {
 
 // --- Collapsible Row with Animations ---
 const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; favoriteKeySet?:
-        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }>
-    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
+        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; onPropertyLink?: (propertyId: string) => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }>
+    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote, onPropertyLink }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [viewFloorPlan, setViewFloorPlan] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(false);
@@ -710,7 +711,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         <React.Fragment>
           <tr
             ref={rowRef}
-            onClick={() => setIsOpen(!isOpen)}
+            onClick={() => { onPropertyLink?.(item.id); setIsOpen(!isOpen); }}
             className={`
               group cursor-pointer transition-all duration-200 animate-slide-up
               ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
@@ -731,14 +732,14 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             <td className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></div>
+                  <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">{item.community || 'Community unavailable'}</div>
                 </div>
 
               </div>
             </td>
             <td className="p-4 font-medium text-slate-700 dark:text-slate-200">
-              <div className="font-semibold text-slate-900 dark:text-white">{item.model ?? '-'}</div>
+              <div className="font-semibold text-slate-900 dark:text-white">{floorPlanUrl ? (<a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this model floor plan in a new tab" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model ?? '-'}</a>) : (item.model ?? '-')}</div>
               <div className="text-[10px] text-slate-400 font-bold">{item.yearBuilt}</div>
             </td>
             <td className="p-4 text-slate-600 dark:text-slate-300">
@@ -1135,23 +1136,26 @@ const formatBooleanLike = (value?: string | boolean | null) => {
   return String(value);
 };
 
-const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string }> = ({ item, currentUser, inquiryEmail = '' }) => {
+const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
+  const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
+  const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
 
   return (
     <div
       role="button"
       tabIndex={0}
-      onClick={() => setIsFlipped((flipped) => !flipped)}
+      onClick={() => { onPropertyLink?.(item.id); setIsFlipped((flipped) => !flipped); }}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
+          onPropertyLink?.(item.id);
           setIsFlipped((flipped) => !flipped);
         }
       }}
-      className="group min-h-[300px] rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800"
+      className="group min-h-[300px] rounded-2xl border border-emerald-100/80 bg-gradient-to-br from-white via-emerald-50/35 to-sky-50/45 p-5 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
       aria-pressed={isFlipped}
       aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
     >
@@ -1160,8 +1164,8 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
           <div className="flex items-start justify-between gap-3">
             <div>
               <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
-              <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model} • {item.yearBuilt}</p>
+              <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{floorPlanUrl ? (<a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model || 'Model unavailable'}</a>) : (item.model || 'Model unavailable')} • {item.yearBuilt}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Stygle unavailable'}</p>
             </div>
             <div className="text-right">
@@ -1172,9 +1176,9 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             </div>
           </div>
           <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-            <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] uppercase text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-            <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] uppercase text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-            <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] uppercase text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+            <div className="rounded-xl border border-emerald-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+            <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+            <div className="rounded-xl border border-indigo-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
           <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{normalizeGarageType(item.garageType)}</span><span>{item.possession || 'Possession TBD'}</span></div>
           <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -1243,7 +1247,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink }) => {
 
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 20; // change to 20 / 50 if you want
@@ -1258,7 +1262,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [garageFilter, setGarageFilter] = useState<string[]>([]);
   const [bedFilter, setBedFilter] = useState<number[]>([]);
   const [bathFilter, setBathFilter] = useState<number[]>([]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 10000]); // Added Sqft Slider Range
+  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 5000]); // Added Sqft Slider Range
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -1442,7 +1446,7 @@ if (maxPrice !== '') {
       garageFilter.length > 0 ||
       bedFilter.length > 0 ||
       bathFilter.length > 0 ||
-      sqftRange[0] > 450 || sqftRange[1] < 4000 ||
+      sqftRange[0] > 0 || sqftRange[1] < 5000 ||
       minPrice !== '' ||
       maxPrice !== ''
     );
@@ -1941,9 +1945,9 @@ if (maxPrice !== '') {
   );
 
   return (
-    <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
+    <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       {/* Top Navigation Bar */}
-      <div className="bg-white/95 backdrop-blur dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30 transition-all">
+      <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-emerald-100/80 dark:border-slate-800 sticky top-16 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button
@@ -2006,7 +2010,7 @@ if (maxPrice !== '') {
         </div>
 
         {/* Collapsible Filter Panel */}
-        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-[620px] opacity-100' : 'max-h-0 opacity-0'}`}>
+        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-gradient-to-br from-white via-emerald-50/70 to-sky-50/80 dark:from-slate-900/50 dark:via-slate-900/50 dark:to-slate-900/50 border-t border-emerald-100/80 dark:border-slate-800 ${showFilters ? 'max-h-[620px] opacity-100' : 'max-h-0 opacity-0'}`}>
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 {/* Search */}
                 <div className="space-y-1">
@@ -2120,7 +2124,7 @@ if (maxPrice !== '') {
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Square Footage</label>
                     <DualRangeSlider
                         min={0}
-                        max={10000}
+                        max={5000}
                         step={100}
                         value={sqftRange}
                         onChange={setSqftRange}
@@ -2205,7 +2209,7 @@ if (maxPrice !== '') {
               </span>
             ))}
 
-            {(sqftRange[0] > 450 || sqftRange[1] < 4000) && (
+            {(sqftRange[0] > 0 || sqftRange[1] < 5000) && (
               <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-medium">
                 Sqft: {sqftRange[0]} - {sqftRange[1]}
               </span>
@@ -2225,7 +2229,7 @@ if (maxPrice !== '') {
                 setGarageFilter([]);
                 setBedFilter([]);
                 setBathFilter([]);
-                setSqftRange([450, 4000]);
+                setSqftRange([0, 5000]);
                 setMinPrice('');
                 setMaxPrice('');
               }}
@@ -2300,18 +2304,18 @@ if (maxPrice !== '') {
         </CollapsibleChartCard>
 
         {/* Results */}
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
+        <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
           {resultsLayout === 'tiles' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-4 bg-slate-50/70 dark:bg-slate-900/40">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
               {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
-                <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} />
+                <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
             </div>
           ) : (
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <tr className="bg-gradient-to-r from-slate-900 via-emerald-900 to-sky-900 dark:bg-slate-900/50 dark:bg-none border-b border-emerald-200/70 dark:border-slate-700 text-xs uppercase tracking-wider text-white/85 dark:text-slate-400">
                             <th className="p-4 w-12">{/* Expand Toggle */}</th>
                             {renderSortableHeader('Status', 'status')}
                             {renderSortableHeader('Address', 'address')}
@@ -2322,7 +2326,7 @@ if (maxPrice !== '') {
                             {renderSortableHeader('Features', 'size')}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    <tbody className="divide-y divide-emerald-100/70 bg-white/70 dark:divide-slate-700 dark:bg-transparent">
                         {filteredInventory.length > 0 ? (
                             paginatedInventory.map((item, idx) => (
                                 <InventoryRow
@@ -2339,6 +2343,7 @@ if (maxPrice !== '') {
                                     onAddNote={addNote}
                                     onUpdateNote={updateNote}
                                     onDeleteNote={deleteNote}
+                                    onPropertyLink={onPropertyLink}
                                 />
                             ))
                         ) : (

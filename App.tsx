@@ -5,7 +5,6 @@ import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
 import { SearchFilterView } from './components/SearchFilterView';
-import { Terms } from './components/Terms';
 import { LegalFooter } from './components/LegalFooter';
 import AdminPanel from './components/AdminPanel';
 import { AdminLogin } from './components/AdminLogin';
@@ -47,7 +46,7 @@ const Dashboard: React.FC = () => {
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -66,8 +65,8 @@ const Dashboard: React.FC = () => {
         dashboardType: params.get('dashboard') === 'analytics' ? 'ANALYTICS' : 'INVENTORY',
       };
     }
-    if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS' };
-    if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY' };
+    if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS', community: params.get('community') || undefined, propertyId: params.get('property') || undefined };
+    if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY', community: params.get('community') || undefined, propertyId: params.get('property') || undefined };
 
     return { page: 'LANDING' };
   }, []);
@@ -84,6 +83,35 @@ const Dashboard: React.FC = () => {
 
     setRoute(parseRoute());
   }, [parseRoute]);
+
+
+  const buildDashboardPath = useCallback((type: 'INVENTORY' | 'ANALYTICS', community?: string, propertyId?: string) => {
+    const params = new URLSearchParams();
+    if (community) params.set('community', community);
+    if (propertyId) params.set('property', propertyId);
+    const query = params.toString();
+    return `${type === 'ANALYTICS' ? '/analytics' : '/inventory'}${query ? `?${query}` : ''}`;
+  }, []);
+
+  const buildSearchPath = useCallback((type: 'INVENTORY' | 'ANALYTICS') => (
+    `/search?dashboard=${type === 'ANALYTICS' ? 'analytics' : 'inventory'}`
+  ), []);
+
+  const handleSwitchDashboard = useCallback((type: 'INVENTORY' | 'ANALYTICS') => {
+    if (type === dashboardType) return;
+
+    if (navigationMode === 'SEARCH') {
+      navigateTo(buildSearchPath(type));
+      return;
+    }
+
+    if (selectedCommunity && !selectedCommunity.id.startsWith('filtered-')) {
+      navigateTo(buildDashboardPath(type, selectedCommunity.name, selectedPropertyId));
+      return;
+    }
+
+    navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory');
+  }, [buildDashboardPath, buildSearchPath, dashboardType, navigateTo, navigationMode, selectedCommunity, selectedPropertyId]);
 
   useEffect(() => {
     const handlePopState = () => setRoute(parseRoute());
@@ -516,9 +544,18 @@ const Dashboard: React.FC = () => {
     setSelectedClusterName(null);
     setSelectedCommunity(community);
     setSelectedPropertyId(propertyId);
+    navigateTo(buildDashboardPath(dashboardType, community.name, propertyId));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+
+
+
+  const handlePropertyLink = useCallback((propertyId: string) => {
+    if (!selectedCommunity) return;
+    setSelectedPropertyId(propertyId);
+    navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId));
+  }, [buildDashboardPath, dashboardType, navigateTo, selectedCommunity]);
 
 
   const handleOpenFilteredInventoryList = (properties: InventoryItem[]) => {
@@ -582,10 +619,22 @@ const Dashboard: React.FC = () => {
     if (route.page === 'DASHBOARD') {
       setNavigationMode('HOME');
       setViewMode(ViewMode.MAP);
-      setSelectedCommunity(null);
       setSelectedClusterName(null);
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
+
+      if (route.community) {
+        const communities = route.dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory;
+        const matchingCommunity = communities.find((community) => community.name.toLowerCase() === route.community!.toLowerCase());
+        if (matchingCommunity) {
+          setSelectedCommunity(matchingCommunity);
+          setSelectedPropertyId(route.propertyId);
+          return;
+        }
+      }
+
+      setSelectedCommunity(null);
+      setSelectedPropertyId(undefined);
       return;
     }
 
@@ -596,7 +645,7 @@ const Dashboard: React.FC = () => {
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
     }
-  }, [route, dashboardType]);
+  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory]);
 
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();
@@ -692,11 +741,11 @@ const Dashboard: React.FC = () => {
         <Header 
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
-            showNav={true} currentDashboard={dashboardType} onSwitchDashboard={(type) => navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')}
+            showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
             onNavigate={m => {
               if (m === 'HOME') navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory');
-              if (m === 'SEARCH') navigateTo(`/search?dashboard=${dashboardType === 'ANALYTICS' ? 'analytics' : 'inventory'}`);
+              if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
               if (m === 'FAVORITES') navigateTo('/my-properties');
             }}
         />
@@ -734,18 +783,20 @@ const Dashboard: React.FC = () => {
             dashboardType === 'INVENTORY' ?
                 <InventoryDetail
                     community={selectedCommunity}
-                    onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
+                    onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
                     inventoryData={detailInventoryData}
                     currentUser={currentUser}
                     initialExpandedPropertyId={selectedPropertyId}
                     favoriteKeySet={favoriteKeySet}
-                    onToggleFavorite={toggleFavorite} /> :
+                    onToggleFavorite={toggleFavorite}
+                    onPropertyLink={handlePropertyLink} /> :
                 <SalesDetail community={selectedCommunity}
-                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); }}
+                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
                      salesData={detailSalesData}
                      currentUser={currentUser}
                      favoriteKeySet={favoriteKeySet}
-                     onToggleFavorite={toggleFavorite} />
+                     onToggleFavorite={toggleFavorite}
+                     onPropertyLink={handlePropertyLink} />
           ) : (
             <>
               {/* Specialized Hero Content */}
@@ -863,7 +914,7 @@ const Dashboard: React.FC = () => {
 
               <div ref={dashboardContentRef} className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 -mt-12 relative z-20">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                  <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24 h-fit animate-slide-up delay-200"><AgentCard /><Terms /></div>
+                  <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24 h-fit animate-slide-up delay-200"><AgentCard /></div>
                   <div className="lg:col-span-8 space-y-6 animate-slide-up delay-300">
                      <div className="flex justify-between items-center bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700">
                         <div className="px-4"><h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">{dashboardType === 'INVENTORY' ? 'Active Inventory' : 'Analytics Snapshot'}</h2></div>
