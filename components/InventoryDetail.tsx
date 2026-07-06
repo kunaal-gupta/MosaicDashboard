@@ -1097,20 +1097,21 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             <div>
               <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{floorPlanUrl ? (<a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model || 'Model unavailable'}</a>) : (item.model || 'Model unavailable')} • {item.yearBuilt}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Stygle unavailable'}</p>
+           {(item.model || item.yearBuilt) && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{floorPlanUrl && item.model ? <><a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a>{item.yearBuilt && <> • Year Built: {item.yearBuilt}</>}</> : [item.model, item.yearBuilt && `Year Built: ${item.yearBuilt}`].filter(Boolean).join(" • ")}</p>}
+            {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
+
             </div>
             <div className="text-right">
-              <p className={tileLabelClass}>List Price</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
               <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
               {item.condoFees ? <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</p> : null}
               <div className="mt-1 flex justify-end"><PriceDeltaBadge item={item} /></div>
             </div>
           </div>
           <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-            <div className="rounded-xl border border-emerald-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-            <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-            <div className="rounded-xl border border-indigo-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+            <div className="rounded-xl border border-emerald-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+            <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+            <div className="rounded-xl border border-indigo-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
         <div className="mt-4 flex items-start text-xs">
             <span className="flex-[4] text-slate-500 dark:text-slate-400">

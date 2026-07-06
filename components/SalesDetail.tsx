@@ -1763,32 +1763,61 @@ const handleDownloadPDF = async () => {
                     <div>
                       <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
                       <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-pink-700 hover:decoration-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500 dark:hover:text-pink-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
+                     {(item.model || item.yearBuilt) && (
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            {item.model && <span>{item.model}</span>}
+                            {item.model && item.yearBuilt && <span> • </span>}
+                            {item.yearBuilt && <span>Year Built: {item.yearBuilt}</span>}
+                          </p>
+                        )}
+
+                        {(item.buildingType || item.propertyStyle) && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {item.buildingType && <span>{item.buildingType}</span>}
+                            {item.buildingType && item.propertyStyle && <span> • </span>}
+                            {item.propertyStyle && <span>{item.propertyStyle}</span>}
+                          </p>
+                        )}
                     </div>
                     <div className="text-right">
-                      <p className={tileLabelClass}>Sold Price</p>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Price</p>
                       <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.soldPrice || 0).toLocaleString()}</p>
+                      <p className="text-xs text-slate-900 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
+
                       {item.condoFees ? <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</p> : null}
                     </div>
                   </div>
                   <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-                    <div className="rounded-xl border border-pink-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-                    <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-                    <div className="rounded-xl border border-violet-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+                    <div className="rounded-xl border border-pink-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+                    <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+                    <div className="rounded-xl border border-violet-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
                   </div>
 
-<div className="mt-4 flex items-center justify-between text-xs">
-    <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-        <Clock3 className="h-3.5 w-3.5" />
-        {item.dom ?? "—"} DOM
-    </span>
+                <div className="mt-4 flex items-center justify-between text-xs">
+                  {item.dom != null ? (
+                    <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                      <Clock3 className="h-3.5 w-3.5" />
+                      <span>DOM</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {item.dom}
+                      </span>
+                    </span>
+                  ) : (
+                    <span />
+                  )}
 
-    <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-        <CalendarDays className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-        {item.soldDateLabel}
-    </span>
-</div>
+                  {item.soldDateLabel ? (
+                    <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      <span>Sold</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {item.soldDateLabel}
+                      </span>
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                </div>
                 </div>
                 );
               })}
