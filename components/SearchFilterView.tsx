@@ -355,7 +355,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   // --- Filter States ---
   const [statusFilter, setStatusFilter] = useState<string>('Active');
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000000]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([500, 4000]);
+  const [sqftRange, setSqftRange] = useState<[number, number]>([500, 5000]);
   const [minBeds, setMinBeds] = useState(0);
   const [minBaths, setMinBaths] = useState(0);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
@@ -378,7 +378,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     setSearchTerm('');
     setStatusFilter('All');
     setPriceRange([0, 1200000]);
-    setSqftRange([500, 4000]);
+    setSqftRange([500, 5000]);
     setMinBeds(0);
     setMinBaths(0);
     setSelectedTypes([]);
@@ -1118,7 +1118,7 @@ const boundsSyncFrameRef = useRef<number | null>(null);
                                     </div>
                                     <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeWithInputs
                                           min={0}
-                                          max={4000}
+                                          max={5000}
                                           step={50}
                                           value={sqftRange}
                                           onChange={setSqftRange}

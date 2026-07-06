@@ -184,7 +184,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
     // --- Filter States ---
     const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000000]);
-    const [sqftRange, setSqftRange] = useState<[number, number]>([0, 4000]);
+    const [sqftRange, setSqftRange] = useState<[number, number]>([0, 5000]);
     const [minBeds, setMinBeds] = useState(0);
     const [minBaths, setMinBaths] = useState(0);
     const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
@@ -325,7 +325,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const resetFilters = () => {
         setSearchTerm('');
         setPriceRange([0, 1200000]);
-        setSqftRange([0, 4000]);
+        setSqftRange([0, 5000]);
         setMinBeds(0);
         setMinBaths(0);
         setSelectedTypes([]);
@@ -853,7 +853,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                                 <div className="space-y-8">
                                     <div className="space-y-6">
                                         <div><label className={SECTION_LABEL_CLASS}>Sold Price Range</label><DualRangeSlider min={0} max={1200000} value={priceRange} onChange={setPriceRange} formatLabel={(v) => `$${(v/1000).toFixed(0)}k`} /></div>
-                                        <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeSlider min={0} max={4000} value={sqftRange} onChange={setSqftRange} formatLabel={(v) => `${v} SqFt`} /></div>
+                                        <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeSlider min={0} max={5000} value={sqftRange} onChange={setSqftRange} formatLabel={(v) => `${v} SqFt`} /></div>
                                     </div>
                                     <div className="space-y-4">
                                         {renderCounter("Bedrooms", minBeds, setMinBeds, BedIcon)}

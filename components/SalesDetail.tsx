@@ -881,7 +881,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [bedFilter, setBedFilter] = useState<number[]>([]);
   const [bathFilter, setBathFilter] = useState<number[]>([]);
   const [sideEntryFilter, setSideEntryFilter] = useState<'Any' | 'Yes' | 'No'>('Any');
-  const [areaRange, setAreaRange] = useState<[number, number]>([0, 10000]);
+  const [areaRange, setAreaRange] = useState<[number, number]>([0, 5000]);
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>({});
 
   const [showFilters, setShowFilters] = useState(false);
@@ -1014,7 +1014,7 @@ const hasActiveFilters = useMemo(() => {
     bedFilter.length > 0 ||
     bathFilter.length > 0 ||
     sideEntryFilter !== 'Any' ||
-    areaRange[0] > 0 || areaRange[1] < 10000 ||
+    areaRange[0] > 0 || areaRange[1] < 5000 ||
     dateRange.from || dateRange.to
   );
 }, [
@@ -1557,7 +1557,7 @@ const handleDownloadPDF = async () => {
                   <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">Area Range (Sq Ft)</label>
                   <DualRangeSlider
                     min={0}
-                    max={10000}
+                    max={5000}
                     value={areaRange}
                     onChange={setAreaRange}
                     formatLabel={(v) => `${v.toLocaleString()} sqft`}
@@ -1732,7 +1732,7 @@ const handleDownloadPDF = async () => {
         setBedFilter([]);
         setBathFilter([]);
         setSideEntryFilter('Any');
-        setAreaRange([0, 10000]);
+        setAreaRange([0, 5000]);
         setDateRange({});
       }}
       className="ml-auto text-pink-600 font-bold hover:underline"
