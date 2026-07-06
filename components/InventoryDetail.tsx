@@ -1151,7 +1151,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
           setIsFlipped((flipped) => !flipped);
         }
       }}
-      className="group min-h-[300px] rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800"
+      className="group min-h-[300px] rounded-2xl border border-emerald-100/80 bg-gradient-to-br from-white via-emerald-50/35 to-sky-50/45 p-5 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
       aria-pressed={isFlipped}
       aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
     >
@@ -1172,9 +1172,9 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             </div>
           </div>
           <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-            <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] uppercase text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-            <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] uppercase text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-            <div className="rounded-xl bg-slate-100 p-3 dark:bg-slate-900"><p className="text-[10px] uppercase text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+            <div className="rounded-xl border border-emerald-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+            <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+            <div className="rounded-xl border border-indigo-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
           <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{normalizeGarageType(item.garageType)}</span><span>{item.possession || 'Possession TBD'}</span></div>
           <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -1941,9 +1941,9 @@ if (maxPrice !== '') {
   );
 
   return (
-    <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
+    <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       {/* Top Navigation Bar */}
-      <div className="bg-white/95 backdrop-blur dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30 transition-all">
+      <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-emerald-100/80 dark:border-slate-800 sticky top-16 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button
@@ -2006,7 +2006,7 @@ if (maxPrice !== '') {
         </div>
 
         {/* Collapsible Filter Panel */}
-        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-[620px] opacity-100' : 'max-h-0 opacity-0'}`}>
+        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-gradient-to-br from-white via-emerald-50/70 to-sky-50/80 dark:from-slate-900/50 dark:via-slate-900/50 dark:to-slate-900/50 border-t border-emerald-100/80 dark:border-slate-800 ${showFilters ? 'max-h-[620px] opacity-100' : 'max-h-0 opacity-0'}`}>
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 {/* Search */}
                 <div className="space-y-1">
@@ -2300,9 +2300,9 @@ if (maxPrice !== '') {
         </CollapsibleChartCard>
 
         {/* Results */}
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
+        <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
           {resultsLayout === 'tiles' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-4 bg-slate-50/70 dark:bg-slate-900/40">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
               {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
                 <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
@@ -2311,7 +2311,7 @@ if (maxPrice !== '') {
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <tr className="bg-gradient-to-r from-slate-900 via-emerald-900 to-sky-900 dark:bg-slate-900/50 dark:bg-none border-b border-emerald-200/70 dark:border-slate-700 text-xs uppercase tracking-wider text-white/85 dark:text-slate-400">
                             <th className="p-4 w-12">{/* Expand Toggle */}</th>
                             {renderSortableHeader('Status', 'status')}
                             {renderSortableHeader('Address', 'address')}
@@ -2322,7 +2322,7 @@ if (maxPrice !== '') {
                             {renderSortableHeader('Features', 'size')}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    <tbody className="divide-y divide-emerald-100/70 bg-white/70 dark:divide-slate-700 dark:bg-transparent">
                         {filteredInventory.length > 0 ? (
                             paginatedInventory.map((item, idx) => (
                                 <InventoryRow
