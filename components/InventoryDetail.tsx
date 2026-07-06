@@ -16,6 +16,7 @@ interface InventoryDetailProps {
   currentUser?: User | null;
   favoriteKeySet?: Set<string>;
   onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void;
+  onPropertyLink?: (propertyId: string) => void;
 }
 
 // --- Custom Dual Range Slider Component ---
@@ -660,8 +661,8 @@ const getEmbeddableFloorPlanUrl = (url?: string | null) => {
 
 // --- Collapsible Row with Animations ---
 const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; favoriteKeySet?:
-        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }>
-    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
+        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; onPropertyLink?: (propertyId: string) => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }>
+    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote, onPropertyLink }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [viewFloorPlan, setViewFloorPlan] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(false);
@@ -702,7 +703,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         <React.Fragment>
           <tr
             ref={rowRef}
-            onClick={() => setIsOpen(!isOpen)}
+            onClick={() => { onPropertyLink?.(item.id); setIsOpen(!isOpen); }}
             className={`
               group cursor-pointer transition-all duration-200 animate-slide-up
               ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
@@ -1127,7 +1128,7 @@ const formatBooleanLike = (value?: string | boolean | null) => {
   return String(value);
 };
 
-const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string }> = ({ item, currentUser, inquiryEmail = '' }) => {
+const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
@@ -1136,10 +1137,11 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
     <div
       role="button"
       tabIndex={0}
-      onClick={() => setIsFlipped((flipped) => !flipped)}
+      onClick={() => { onPropertyLink?.(item.id); setIsFlipped((flipped) => !flipped); }}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
+          onPropertyLink?.(item.id);
           setIsFlipped((flipped) => !flipped);
         }
       }}
@@ -1235,7 +1237,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink }) => {
 
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 20; // change to 20 / 50 if you want
@@ -2296,7 +2298,7 @@ if (maxPrice !== '') {
           {resultsLayout === 'tiles' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
               {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
-                <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} />
+                <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
             </div>
           ) : (
@@ -2331,6 +2333,7 @@ if (maxPrice !== '') {
                                     onAddNote={addNote}
                                     onUpdateNote={updateNote}
                                     onDeleteNote={deleteNote}
+                                    onPropertyLink={onPropertyLink}
                                 />
                             ))
                         ) : (

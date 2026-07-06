@@ -15,6 +15,7 @@ interface SalesDetailProps {
   currentUser?: User | null;
   favoriteKeySet?: Set<string>;
   onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void;
+  onPropertyLink?: (propertyId: string) => void;
 }
 
 // --- Sorting Types ---
@@ -417,7 +418,7 @@ const padding = { top: 32, right: 48, bottom: 56, left: 72 };
 
 
 // --- Row Component ---
-const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, index, favoriteKeySet, onToggleFavorite, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
+const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void; onPropertyLink?: (propertyId: string) => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, index, favoriteKeySet, onToggleFavorite, onPropertyLink, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [isNoteOpen, setIsNoteOpen] = useState(false);
     const [noteAnchorTop, setNoteAnchorTop] = useState<number>();
@@ -426,7 +427,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
     return (
         <React.Fragment>
             <tr
-                onClick={() => setIsOpen(!isOpen)}
+                onClick={() => { onPropertyLink?.(item.id); setIsOpen(!isOpen); }}
                 className={`
                   group cursor-pointer transition-all duration-200 animate-slide-up
                   ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
@@ -870,7 +871,7 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
 };
 
 
-export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite }) => {
+export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -1799,7 +1800,7 @@ const handleDownloadPDF = async () => {
           {resultsLayout === 'tiles' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
               {sortedSales.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0">
+                <div key={item.id} onClick={() => onPropertyLink?.(item.id)} className="cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-[10px] font-black')}>{formatPropertyStatusLabel(item.status)}</span>
@@ -1853,6 +1854,7 @@ const handleDownloadPDF = async () => {
                             onAddNote={addNote}
                             onUpdateNote={updateNote}
                             onDeleteNote={deleteNote}
+                            onPropertyLink={onPropertyLink}
                           />
                         ))}
                     </tbody>
