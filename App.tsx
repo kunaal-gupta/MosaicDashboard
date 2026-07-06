@@ -5,7 +5,6 @@ import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
 import { SearchFilterView } from './components/SearchFilterView';
-import { Terms } from './components/Terms';
 import { LegalFooter } from './components/LegalFooter';
 import AdminPanel from './components/AdminPanel';
 import { AdminLogin } from './components/AdminLogin';
@@ -915,7 +914,7 @@ const Dashboard: React.FC = () => {
 
               <div ref={dashboardContentRef} className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 -mt-12 relative z-20">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                  <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24 h-fit animate-slide-up delay-200"><AgentCard /><Terms /></div>
+                  <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24 h-fit animate-slide-up delay-200"><AgentCard /></div>
                   <div className="lg:col-span-8 space-y-6 animate-slide-up delay-300">
                      <div className="flex justify-between items-center bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700">
                         <div className="px-4"><h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">{dashboardType === 'INVENTORY' ? 'Active Inventory' : 'Analytics Snapshot'}</h2></div>
