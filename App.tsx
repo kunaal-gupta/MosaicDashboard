@@ -554,6 +554,10 @@ const Dashboard: React.FC = () => {
   const handlePropertyLink = useCallback((propertyId: string) => {
     if (!selectedCommunity) return;
     setSelectedPropertyId(propertyId);
+
+    const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('cluster-');
+    if (isVirtualDetailList) return;
+
     navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId));
   }, [buildDashboardPath, dashboardType, navigateTo, selectedCommunity]);
 

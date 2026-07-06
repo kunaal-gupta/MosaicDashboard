@@ -1802,6 +1802,7 @@ const handleDownloadPDF = async () => {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
               {sortedSales.map((item) => {
                 const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
+                const tileLabelClass = "inline-flex rounded-md bg-gradient-to-r from-slate-900 via-pink-900 to-sky-900 px-2 py-0.5 text-xs uppercase tracking-wider text-white/85 dark:bg-none dark:bg-slate-900/50 dark:text-slate-400";
 
                 return (
                 <div key={item.id} onClick={() => onPropertyLink?.(item.id)} className="cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0">
@@ -1809,19 +1810,19 @@ const handleDownloadPDF = async () => {
                     <div>
                       <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
                       <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-pink-700 hover:decoration-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500 dark:hover:text-pink-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Year Built: {item.yearBuilt || 'Year unavailable'}</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sold Price</p>
+                      <p className={tileLabelClass}>Sold Price</p>
                       <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.soldPrice || 0).toLocaleString()}</p>
                       {item.condoFees ? <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</p> : null}
                     </div>
                   </div>
                   <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-                    <div className="rounded-xl border border-pink-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-                    <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-                    <div className="rounded-xl border border-violet-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+                    <div className="rounded-xl border border-pink-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+                    <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+                    <div className="rounded-xl border border-violet-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className={tileLabelClass}>Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
                   </div>
 
 <div className="mt-4 flex items-center justify-between text-xs">
