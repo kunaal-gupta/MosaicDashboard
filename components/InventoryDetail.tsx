@@ -731,7 +731,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               </div>
             </td>
             <td className="p-4 font-medium text-slate-700 dark:text-slate-200">
-              <div className="font-semibold text-slate-900 dark:text-white">{item.model ?? '-'}</div>
+              <div className="font-semibold text-slate-900 dark:text-white">{floorPlanUrl ? (<a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this model floor plan in a new tab" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model ?? '-'}</a>) : (item.model ?? '-')}</div>
               <div className="text-[10px] text-slate-400 font-bold">{item.yearBuilt}</div>
             </td>
             <td className="p-4 text-slate-600 dark:text-slate-300">
@@ -1133,6 +1133,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
   const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
+  const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
 
   return (
     <div
@@ -1156,7 +1157,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             <div>
               <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model} • {item.yearBuilt}</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{floorPlanUrl ? (<a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model || 'Model unavailable'}</a>) : (item.model || 'Model unavailable')} • {item.yearBuilt}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Stygle unavailable'}</p>
             </div>
             <div className="text-right">
