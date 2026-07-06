@@ -15,6 +15,7 @@ interface SalesDetailProps {
   currentUser?: User | null;
   favoriteKeySet?: Set<string>;
   onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void;
+  onPropertyLink?: (propertyId: string) => void;
 }
 
 // --- Sorting Types ---
@@ -434,7 +435,7 @@ const getStatusColor = (status: string) => {
 
 
 // --- Row Component ---
-const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, index, favoriteKeySet, onToggleFavorite, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
+const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void; onPropertyLink?: (propertyId: string) => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, index, favoriteKeySet, onToggleFavorite, onPropertyLink, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [isNoteOpen, setIsNoteOpen] = useState(false);
     const [noteAnchorTop, setNoteAnchorTop] = useState<number>();
@@ -443,7 +444,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
     return (
         <React.Fragment>
             <tr
-                onClick={() => setIsOpen(!isOpen)}
+                onClick={() => { onPropertyLink?.(item.id); setIsOpen(!isOpen); }}
                 className={`
                   group cursor-pointer transition-all duration-200 animate-slide-up
                   ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
@@ -887,7 +888,7 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
 };
 
 
-export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite }) => {
+export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -897,7 +898,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [bedFilter, setBedFilter] = useState<number[]>([]);
   const [bathFilter, setBathFilter] = useState<number[]>([]);
   const [sideEntryFilter, setSideEntryFilter] = useState<'Any' | 'Yes' | 'No'>('Any');
-  const [areaRange, setAreaRange] = useState<[number, number]>([0, 10000]);
+  const [areaRange, setAreaRange] = useState<[number, number]>([0, 5000]);
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>({});
 
   const [showFilters, setShowFilters] = useState(false);
@@ -1030,7 +1031,7 @@ const hasActiveFilters = useMemo(() => {
     bedFilter.length > 0 ||
     bathFilter.length > 0 ||
     sideEntryFilter !== 'Any' ||
-    areaRange[0] > 0 || areaRange[1] < 10000 ||
+    areaRange[0] > 0 || areaRange[1] < 5000 ||
     dateRange.from || dateRange.to
   );
 }, [
@@ -1452,8 +1453,8 @@ const handleDownloadPDF = async () => {
     );
 
   return (
-    <div className="bg-slate-50 dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
-      <div className="bg-white/95 backdrop-blur dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30">
+    <div className="bg-[radial-gradient(circle_at_top_left,rgba(236,72,153,0.13),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.13),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#fff1f7_42%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
+      <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-pink-100/80 dark:border-slate-800 sticky top-16 z-30 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button onClick={onBack} className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-all hover:-translate-x-1"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg></button>
@@ -1572,7 +1573,7 @@ const handleDownloadPDF = async () => {
                   <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">Area Range (Sq Ft)</label>
                   <DualRangeSlider
                     min={0}
-                    max={10000}
+                    max={5000}
                     value={areaRange}
                     onChange={setAreaRange}
                     formatLabel={(v) => `${v.toLocaleString()} sqft`}
@@ -1747,7 +1748,7 @@ const handleDownloadPDF = async () => {
         setBedFilter([]);
         setBathFilter([]);
         setSideEntryFilter('Any');
-        setAreaRange([0, 10000]);
+        setAreaRange([0, 5000]);
         setDateRange({});
       }}
       className="ml-auto text-pink-600 font-bold hover:underline"
@@ -1811,11 +1812,11 @@ const handleDownloadPDF = async () => {
 
         </CollapsibleChartCard>
 
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
+        <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-pink-100/60 dark:ring-0">
           {resultsLayout === 'tiles' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-4 bg-slate-50/70 dark:bg-slate-900/40">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
               {sortedSales.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm hover:-translate-y-0.5 hover:shadow-lg transition-all">
+                <div key={item.id} onClick={() => onPropertyLink?.(item.id)} className="cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
@@ -1830,9 +1831,9 @@ const handleDownloadPDF = async () => {
                     </div>
                   </div>
                   <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-                    <div className="rounded-xl bg-slate-100 dark:bg-slate-900 p-3"><p className="text-[10px] uppercase text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+                    <div className="rounded-xl border border-pink-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+                    <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+                    <div className="rounded-xl border border-violet-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
                   </div>
                   <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{item.dom ?? '—'} DOM</span><span>{item.soldDateLabel || item.soldDate || 'Sold date unavailable'}</span></div>
                 </div>
@@ -1842,7 +1843,7 @@ const handleDownloadPDF = async () => {
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <tr className="bg-gradient-to-r from-slate-900 via-pink-900 to-sky-900 dark:bg-slate-900/50 dark:bg-none border-b border-pink-200/70 dark:border-slate-700 text-xs uppercase tracking-wider text-white/85 dark:text-slate-400">
                             <th className="p-4 w-12">{/* Expand Toggle */}</th>
                             {renderSortableHeader('Status', 'status')}
                             {renderSortableHeader('Address', 'address')}
@@ -1855,7 +1856,7 @@ const handleDownloadPDF = async () => {
                             {renderSortableHeader('Features', 'size')}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    <tbody className="divide-y divide-pink-100/70 bg-white/70 dark:divide-slate-700 dark:bg-transparent">
                         {sortedSales.map((item, idx) => (
                           <SalesRow
                             key={item.id}
@@ -1869,6 +1870,7 @@ const handleDownloadPDF = async () => {
                             onAddNote={addNote}
                             onUpdateNote={updateNote}
                             onDeleteNote={deleteNote}
+                            onPropertyLink={onPropertyLink}
                           />
                         ))}
                     </tbody>
