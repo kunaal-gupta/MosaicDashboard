@@ -1252,7 +1252,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [garageFilter, setGarageFilter] = useState<string[]>([]);
   const [bedFilter, setBedFilter] = useState<number[]>([]);
   const [bathFilter, setBathFilter] = useState<number[]>([]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 10000]); // Added Sqft Slider Range
+  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 5000]); // Added Sqft Slider Range
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -1436,7 +1436,7 @@ if (maxPrice !== '') {
       garageFilter.length > 0 ||
       bedFilter.length > 0 ||
       bathFilter.length > 0 ||
-      sqftRange[0] > 450 || sqftRange[1] < 4000 ||
+      sqftRange[0] > 0 || sqftRange[1] < 5000 ||
       minPrice !== '' ||
       maxPrice !== ''
     );
@@ -2114,7 +2114,7 @@ if (maxPrice !== '') {
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Square Footage</label>
                     <DualRangeSlider
                         min={0}
-                        max={10000}
+                        max={5000}
                         step={100}
                         value={sqftRange}
                         onChange={setSqftRange}
@@ -2199,7 +2199,7 @@ if (maxPrice !== '') {
               </span>
             ))}
 
-            {(sqftRange[0] > 450 || sqftRange[1] < 4000) && (
+            {(sqftRange[0] > 0 || sqftRange[1] < 5000) && (
               <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-medium">
                 Sqft: {sqftRange[0]} - {sqftRange[1]}
               </span>
@@ -2219,7 +2219,7 @@ if (maxPrice !== '') {
                 setGarageFilter([]);
                 setBedFilter([]);
                 setBathFilter([]);
-                setSqftRange([450, 4000]);
+                setSqftRange([0, 5000]);
                 setMinPrice('');
                 setMaxPrice('');
               }}
