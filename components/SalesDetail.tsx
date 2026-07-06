@@ -7,6 +7,7 @@ import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
+      import { Clock3, CalendarDays } from "lucide-react";
 
 interface SalesDetailProps {
   community: Community;
@@ -1808,7 +1809,7 @@ const handleDownloadPDF = async () => {
                     <div>
                       <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
                       <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-pink-700 hover:decoration-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500 dark:hover:text-pink-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model || 'Model unavailable'} • {item.yearBuilt || 'Year unavailable'}</p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Year Built: {item.yearBuilt || 'Year unavailable'}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Style unavailable'}</p>
                     </div>
                     <div className="text-right">
@@ -1822,7 +1823,18 @@ const handleDownloadPDF = async () => {
                     <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
                     <div className="rounded-xl border border-violet-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
                   </div>
-                  <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{item.dom ?? '—'} DOM</span><span>{item.soldDateLabel || item.soldDate || 'Sold date unavailable'}</span></div>
+
+<div className="mt-4 flex items-center justify-between text-xs">
+    <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+        <Clock3 className="h-3.5 w-3.5" />
+        {item.dom ?? "—"} DOM
+    </span>
+
+    <span className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+        <CalendarDays className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+        {item.soldDateLabel}
+    </span>
+</div>
                 </div>
                 );
               })}
