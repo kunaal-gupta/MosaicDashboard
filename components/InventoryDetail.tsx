@@ -1947,11 +1947,9 @@ if (maxPrice !== '') {
                 >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                 </button>
-                <div className="animate-slide-up">
-                    <h1 className="text-xl md:text-2xl font-medium font-serif text-slate-900 dark:text-white">
-                        {community.name}
-                    </h1>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Community</p>
+                                <div>
+                    <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Inventory Overview </h1>
+                    <p className="text-xs text-slate-500"> Browse available homes, pricing, floor plans, and possession dates.</p>
                 </div>
             </div>
 

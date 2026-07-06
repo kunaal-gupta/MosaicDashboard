@@ -457,7 +457,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                 </td>
 
                 <td className="p-4">
-                    <div className="text-sm font-bold text-slate-800 dark:text-slate-200">{item.dom} <span className="text-[10px] text-slate-400 font-medium">days</span></div>
+                    <div className="text font-bold text-slate-800 dark:text-slate-200">{item.dom} <span className="text-[8px] text-slate-400 font-medium">days</span></div>
                 </td>
                 <td className="p-4 text-slate-600 dark:text-slate-300">
                     <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType ?? 'Type unavailable'}</div>
@@ -1443,8 +1443,8 @@ const handleDownloadPDF = async () => {
             <div className="flex items-center w-full md:w-auto">
                 <button onClick={onBack} className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-all hover:-translate-x-1"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg></button>
                 <div>
-                    <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Analytics Records</h1>
-                    <p className="text-xs text-slate-500">Market Intelligence • {community.type}</p>
+                    <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Market Analytics </h1>
+                    <p className="text-xs text-slate-500">Sales Trends • Pricing • Inventory Performance </p>
                 </div>
             </div>
             <div className="flex flex-wrap gap-3 w-full md:w-auto">
