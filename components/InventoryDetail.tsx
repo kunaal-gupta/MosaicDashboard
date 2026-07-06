@@ -198,6 +198,7 @@ const MultiSelectDropdown = ({
 
 // --- Icons ---
 import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X } from 'lucide-react';
+import { propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -676,15 +677,6 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     }
   }, [defaultOpen]);
 
-  // Status Badge Colors
-    const getStatusColor = (status: string) => {
-      switch (status) {
-        case 'Active':  return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
-        case 'Pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800';
-       }
-    };
-
-
     const googleMapsUrl =
       `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
         `${item.address}, ${context}`
@@ -724,7 +716,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 </button>
             </td>
             <td className="p-4">
-              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(item.status)} shadow-sm`}>
+              <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-xs')}>
                 {item.status}
               </span>
             </td>
@@ -1159,7 +1151,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
         <>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
+              <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-[10px] font-black')}>{item.status}</span>
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><span>{item.address}</span><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.model} • {item.yearBuilt}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">{item.buildingType || 'Type unavailable'} • {item.propertyStyle || 'Stygle unavailable'}</p>
@@ -2164,7 +2156,7 @@ if (maxPrice !== '') {
             )}
 
             {statusFilter.map((status) => (
-              <span key={`status-${status}`} className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium">
+              <span key={`status-${status}`} className={propertyStatusBadgeClass(status, 'px-3 py-1 text-xs')}>
                 Status: {status}
               </span>
             ))}
