@@ -870,7 +870,7 @@ const Dashboard: React.FC = () => {
                         : 'bg-slate-300 text-slate-900 border border-slate-500 hover:bg-slate-400'
                     }`}
                 >
-                  Search by Google Map
+                  Search by Map View
                 </button>
             </div>
 
