@@ -249,19 +249,26 @@ const Dashboard: React.FC = () => {
 
   const toggleTheme = () => setIsDarkMode(!isDarkMode);
 
-  const handleSearchByCommunity = () => {
-    navigateTo(`/search?dashboard=${dashboardType === 'ANALYTICS' ? 'analytics' : 'inventory'}`);
-    setNavigationMode('SEARCH');
-    setSelectedCommunity(null);
-    setSelectedClusterName(null);
-    setSearchDetailInventoryData(null);
-    setSearchDetailSalesData(null);
-    setViewMode(ViewMode.LIST);
+const handleSearchByCommunity = () => {
+  setNavigationMode('SEARCH');
 
-    requestAnimationFrame(() => {
-      dashboardContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Always open in List View
+  setViewMode(ViewMode.LIST);
+
+  // Clear current selection
+  setSelectedCommunity(null);
+  setSelectedClusterName(null);
+  setSearchDetailInventoryData(null);
+  setSearchDetailSalesData(null);
+
+  // Scroll to results
+  requestAnimationFrame(() => {
+    dashboardContentRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
     });
-  };
+  });
+};
 
   const handleSearchByProperty = () => {
     navigateTo(`/search?dashboard=${dashboardType === 'ANALYTICS' ? 'analytics' : 'inventory'}`);
