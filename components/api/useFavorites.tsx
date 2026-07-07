@@ -33,6 +33,22 @@ export type FavoritesAdminUser = {
   }>;
 };
 
+
+const parseNullableNumber = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = typeof value === 'number' ? value : Number(String(value).replace(/[$,]/g, '').trim());
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const normalizeFavoriteRecord = (item: FavoriteRecord): FavoriteRecord => ({
+  ...item,
+  beds: parseNullableNumber(item.beds),
+  baths: parseNullableNumber(item.baths),
+  size: parseNullableNumber(item.size),
+  listPrice: parseNullableNumber(item.listPrice),
+  previousListPrice: parseNullableNumber(item.previousListPrice),
+  soldPrice: parseNullableNumber(item.soldPrice),
+});
 const getToken = () => localStorage.getItem('mozaic_token');
 
 export const useFavorites = () => {
@@ -53,7 +69,7 @@ export const useFavorites = () => {
       });
       if (!response.ok) throw new Error('Unable to fetch favorites');
       const data = await response.json();
-      setFavorites(data);
+      setFavorites(Array.isArray(data) ? data.map(normalizeFavoriteRecord) : []);
     } finally {
       setLoading(false);
     }
