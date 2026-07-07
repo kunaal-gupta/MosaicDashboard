@@ -3,7 +3,7 @@ import { InventoryItem, SalesItem, User } from '../types';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser, FavoriteDashboardType, FavoriteRecord } from './api/useFavorites';
 import { PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
-import { Bath, BedDouble, CalendarDays, Clock3, Grid2X2, Heart, List, Ruler, StickyNote } from 'lucide-react';
+import { Bath, BedDouble, Building2, Calendar, CalendarDays, Clock3, DoorOpen, GraduationCap, Grid2X2, Hammer, Heart, Home, List, Ruler, StickyNote, Trees } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const formatPrice = (value?: number | null) => (typeof value === 'number' ? `$${value.toLocaleString()}` : '—');
@@ -52,6 +52,23 @@ interface FavoritesViewProps {
   onDeleteNote: (noteId: string) => Promise<void>;
 }
 
+
+
+const formatBooleanLike = (value?: boolean | string | null) => {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  return value;
+};
+
+const FavoriteDetailField = ({ icon: Icon, label, value, tone }: { icon: React.ElementType; label: string; value: React.ReactNode; tone: 'emerald' | 'pink' }) => (
+  <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3 shadow-inner">
+    <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">
+      <Icon className={`h-3.5 w-3.5 ${tone === 'emerald' ? 'text-emerald-400' : 'text-pink-400'}`} />
+      {label}
+    </div>
+    <div className="mt-2 text-sm font-semibold text-slate-100">{value}</div>
+  </div>
+);
 
 const formatNumber = (value?: number | null) => (typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString() : '—');
 const normalizeGarageType = (value?: string | null) => value?.replace(/garage/gi, '').trim() || '—';
@@ -187,8 +204,40 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                   {properties.length > 0 ? properties.map((item) => {
                     const rowKey = `${item.dashboardType}:${item.propertyId}`;
                     const isAnalytics = section === 'ANALYTICS';
+                    const isFlipped = expandedKey === rowKey;
                     return (
-                      <article key={rowKey} className={`rounded-2xl border p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 dark:border-slate-700 dark:bg-slate-800 dark:ring-0 ${isAnalytics ? 'border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)]' : 'border-emerald-100/80 bg-gradient-to-br from-white via-emerald-50/35 to-sky-50/45 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(16,185,129,0.14)]'}`}>
+                      <article
+                        key={rowKey}
+                        onClick={() => setExpandedKey(isFlipped ? null : rowKey)}
+                        className={`cursor-pointer rounded-2xl border p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 dark:border-slate-700 dark:bg-slate-800 dark:ring-0 ${isAnalytics ? 'border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)]' : 'border-emerald-100/80 bg-gradient-to-br from-white via-emerald-50/35 to-sky-50/45 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(16,185,129,0.14)]'}`}
+                      >
+                        {isFlipped ? (
+                          <div className="rounded-xl bg-slate-950 p-4 text-slate-100 shadow-inner">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <p className={`text-[10px] font-black uppercase tracking-[0.22em] ${isAnalytics ? 'text-pink-300' : 'text-emerald-300'}`}>Tile details</p>
+                                <h4 className="mt-2 font-black text-white">{item.address || 'Address unavailable'}</h4>
+                                <p className="text-xs text-slate-400">{item.community || 'Community unavailable'}</p>
+                              </div>
+                              <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-[10px]')}>{formatPropertyStatusLabel(item.status)}</span>
+                            </div>
+                            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                              <FavoriteDetailField tone={isAnalytics ? 'pink' : 'emerald'} icon={Building2} label="Type" value={item.buildingType ?? '—'} />
+                              <FavoriteDetailField tone={isAnalytics ? 'pink' : 'emerald'} icon={Home} label="Style / Model" value={item.model ?? item.propertyStyle ?? '—'} />
+                              <FavoriteDetailField tone={isAnalytics ? 'pink' : 'emerald'} icon={Calendar} label={isAnalytics ? 'Sold Date' : 'Year Built'} value={isAnalytics ? (item.soldDateLabel ?? item.soldDate ?? '—') : (item.yearBuilt ?? '—')} />
+                              <FavoriteDetailField tone={isAnalytics ? 'pink' : 'emerald'} icon={Clock3} label={isAnalytics ? 'DOM' : 'Garage'} value={isAnalytics ? (item.dom ?? '—') : normalizeGarageType(item.garageType)} />
+                              <FavoriteDetailField tone={isAnalytics ? 'pink' : 'emerald'} icon={DoorOpen} label="Side Entry" value={formatBooleanLike(item.separateEntrance)} />
+                              <FavoriteDetailField tone={isAnalytics ? 'pink' : 'emerald'} icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(' • ') : '—'} />
+                            </div>
+                            <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-sm">
+                              <span className="text-slate-400">List Price</span><span className="text-right font-black">{formatPrice(item.listPrice)}</span>
+                              <span className="text-slate-400">Sold Price</span><span className="text-right font-black">{formatPrice(item.soldPrice)}</span>
+                              <span className="text-slate-400">Notes</span><span className="text-right font-black">{item.noteCount}</span>
+                            </div>
+                            <p className="mt-4 text-center text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Click tile to flip back</p>
+                          </div>
+                        ) : (
+                        <>
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-[10px]')}>{formatPropertyStatusLabel(item.status)}</span>
@@ -225,6 +274,8 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                             <button onClick={(event) => { event.stopPropagation(); onToggleFavorite(item.propertyId, item.dashboardType); }} className="rounded-full p-1.5 transition-colors hover:bg-rose-200 dark:hover:bg-rose-900/30" title={item.isFavorite ? 'Remove favorite' : 'Add to favorites'}><Heart className={`h-5 w-5 ${item.isFavorite ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} /></button>
                           </div>
                         </div>
+                        </>
+                        )}
                       </article>
                     );
                   }) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No properties here yet.</div>}
@@ -233,7 +284,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1120px] border-collapse text-left">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <tr className={`${section === 'INVENTORY' ? 'bg-gradient-to-r from-slate-900 via-emerald-900 to-sky-900 border-emerald-200/70' : 'bg-gradient-to-r from-slate-900 via-pink-900 to-sky-900 border-pink-200/70'} border-b text-xs uppercase tracking-wider text-white/85 dark:border-slate-700 dark:bg-slate-900/50 dark:bg-none dark:text-slate-400`}>
                       <th className="p-4 w-12">{/* Expand Toggle */}</th>
                       <th className="p-4">Status</th>
                       <th className="p-4">Address</th>
@@ -257,7 +308,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                             onClick={() => setExpandedKey(isOpen ? null : rowKey)}
                             className={`
                               group cursor-pointer transition-all duration-200 animate-slide-up
-                              ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
+                              ${isOpen ? (section === 'INVENTORY' ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'bg-pink-50/50 dark:bg-pink-900/10') : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
                               border-b border-slate-100 dark:border-slate-700 last:border-0
                             `}
                             style={{ animationDelay: `${index * 50}ms` }}
@@ -275,7 +326,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                             <td className="p-4">
                               <div className="flex items-start justify-between gap-3">
                                 <div>
-                                  <div className="font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{item.address || 'Address unavailable'}</div>
+                                  <div className={`font-semibold text-slate-900 dark:text-white transition-colors ${section === 'INVENTORY' ? 'group-hover:text-emerald-700 dark:group-hover:text-emerald-400' : 'group-hover:text-pink-700 dark:group-hover:text-pink-400'}`}>{item.address || 'Address unavailable'}</div>
                                   <div className="text-xs text-slate-500 dark:text-slate-400">{item.community || 'Community unavailable'}</div>
                                 </div>
                               </div>
@@ -370,42 +421,34 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                             <tr>
                               <td colSpan={section === 'ANALYTICS' ? 9 : 8} className="bg-slate-950">
                                 <div className="relative mx-4 my-4 p-6 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/80 border border-slate-700/60 shadow-[0_10px_28px_rgba(0,0,0,0.35)] animate-expand">
-                                  <span className="absolute left-0 top-4 bottom-4 w-1 rounded-full bg-emerald-400" />
-                                  <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                                    <div className="space-y-4">
-                                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Property Details</h4>
-                                      <div className="grid grid-cols-2 gap-y-3 text-sm">
-                                        <span className="text-slate-400">Community</span>
-                                        <span className="font-medium text-slate-100">{item.community || '—'}</span>
-                                        <span className="text-slate-400">Style</span>
-                                        <span className="font-medium text-slate-100">{item.propertyStyle ?? '—'}</span>
-                                        <span className="text-slate-400">Type</span>
-                                        <span className="font-medium text-slate-100">{item.buildingType ?? '—'}</span>
-                                        <span className="text-slate-400">Status</span>
-                                        <span className={propertyStatusBadgeClass(item.status, 'px-2 py-0.5 text-[10px]')}>{formatPropertyStatusLabel(item.status)}</span>
-                                      </div>
-                                    </div>
-
-                                    <div className="space-y-4">
-                                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Saved Context</h4>
-                                      <div className="grid grid-cols-2 gap-y-3 text-sm">
-                                        <span className="text-slate-400">Favorite</span>
-                                        <span className="font-medium text-slate-100">{item.isFavorite ? 'Yes' : 'No'}</span>
-                                        <span className="text-slate-400">Notes</span>
-                                        <span className="font-medium text-slate-100">{item.noteCount}</span>
-                                        <span className="text-slate-400">List Price</span>
-                                        <span className="font-medium text-slate-100">{formatPrice(item.listPrice)}</span>
-                                        <span className="text-slate-400">Price Savings</span>
-                                        <span className="font-medium text-slate-100">{getListPriceDrop(item) === null ? '—' : `$${getListPriceDrop(item)!.toLocaleString()}`}</span>
-                                        <span className="text-slate-400">Sold Price</span>
-                                        <span className="font-medium text-slate-100">{formatPrice(item.soldPrice)}</span>
+                                  <span className={`absolute left-0 top-4 bottom-4 w-1 rounded-full ${section === 'INVENTORY' ? 'bg-emerald-400' : 'bg-pink-400'}`} />
+                                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_280px]">
+                                    <div>
+                                      <h4 className="mb-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">
+                                        {section === 'INVENTORY' ? 'Property Details' : 'Historical Features'}
+                                      </h4>
+                                      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                                        <FavoriteDetailField tone={section === 'INVENTORY' ? 'emerald' : 'pink'} icon={Building2} label="Zero Lot Line" value={item.zeroLotLine == null ? '—' : item.zeroLotLine ? 'Yes' : 'No'} />
+                                        <FavoriteDetailField tone={section === 'INVENTORY' ? 'emerald' : 'pink'} icon={Calendar} label="Year Built" value={item.yearBuilt ?? '—'} />
+                                        <FavoriteDetailField tone={section === 'INVENTORY' ? 'emerald' : 'pink'} icon={DoorOpen} label="Side Entry" value={item.separateEntrance == null ? '—' : item.separateEntrance ? 'Yes' : 'No'} />
+                                        <FavoriteDetailField tone={section === 'INVENTORY' ? 'emerald' : 'pink'} icon={Home} label="Model / Style" value={item.model ?? item.propertyStyle ?? '—'} />
+                                        <FavoriteDetailField tone={section === 'INVENTORY' ? 'emerald' : 'pink'} icon={Trees} label="Landscaped" value={formatBooleanLike(item.landscaped)} />
+                                        <FavoriteDetailField tone={section === 'INVENTORY' ? 'emerald' : 'pink'} icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(' • ') : '—'} />
+                                        <FavoriteDetailField tone={section === 'INVENTORY' ? 'emerald' : 'pink'} icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? '—'} />
+                                        <FavoriteDetailField tone={section === 'INVENTORY' ? 'emerald' : 'pink'} icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? '—'} />
                                       </div>
                                     </div>
 
                                     <div className="flex flex-col justify-between gap-4">
                                       <div>
-                                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Quick Actions</h4>
-                                        <p className="mt-2 text-sm leading-6 text-slate-300">Open notes for follow-ups, or use the heart to keep this property pinned in My Properties.</p>
+                                        <h4 className="text-xs font-black uppercase tracking-[0.2em] text-slate-500">{section === 'INVENTORY' ? 'Listing Context' : 'Market Context'}</h4>
+                                        <div className="mt-3 space-y-2 rounded-xl border border-slate-800 bg-slate-950/50 p-3 text-sm">
+                                          <div className="flex justify-between gap-4"><span className="text-slate-400">List Price</span><span className="font-black text-slate-100">{formatPrice(item.listPrice)}</span></div>
+                                          <div className="flex justify-between gap-4"><span className="text-slate-400">Sold Price</span><span className="font-black text-slate-100">{formatPrice(item.soldPrice)}</span></div>
+                                          <div className="flex justify-between gap-4"><span className="text-slate-400">DOM</span><span className="font-black text-slate-100">{item.dom ?? '—'}</span></div>
+                                          <div className="flex justify-between gap-4"><span className="text-slate-400">Saved Notes</span><span className="font-black text-slate-100">{item.noteCount}</span></div>
+                                        </div>
+                                        <p className="mt-3 text-xs leading-5 text-slate-400">Open notes for follow-ups, or use the heart to keep this property pinned in My Properties.</p>
                                       </div>
                                       <button
                                         onClick={(event) => {
@@ -415,7 +458,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                                             anchorTop: event.currentTarget.getBoundingClientRect().top,
                                           });
                                         }}
-                                        className="inline-flex items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-900/20 px-4 py-2 text-sm font-bold text-emerald-300 transition-all hover:bg-emerald-900/40"
+                                        className={`inline-flex items-center justify-center rounded-lg border px-4 py-2 text-sm font-bold transition-all ${section === 'INVENTORY' ? 'border-emerald-500/40 bg-emerald-900/20 text-emerald-300 hover:bg-emerald-900/40' : 'border-pink-500/40 bg-pink-900/20 text-pink-300 hover:bg-pink-900/40'}`}
                                       >
                                         {item.hasNotes ? 'Open Property Notes' : 'Add Property Note'}
                                       </button>
