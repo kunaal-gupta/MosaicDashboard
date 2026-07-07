@@ -68,16 +68,23 @@ export const FavoriteRepo = {
       JOIN public.properties p ON p.property_id = f.property_id
       LEFT JOIN LATERAL (
         SELECT
-          status,
-          list_price,
-          sold_price,
-          LAG(list_price) OVER (
-            PARTITION BY property_id
-            ORDER BY updated_on
-          ) AS previous_list_price
-        FROM public.transactions tx
-        WHERE tx.property_id = f.property_id
-        ORDER BY tx.updated_on DESC
+          latest.status,
+          latest.list_price,
+          (
+            SELECT previous.list_price
+            FROM public.transactions previous
+            WHERE previous.property_id = latest.property_id
+              AND previous.transaction_id <> latest.transaction_id
+              AND previous.list_price IS NOT NULL
+              AND previous.list_price IS DISTINCT FROM latest.list_price
+              AND previous.updated_on <= latest.updated_on
+            ORDER BY previous.updated_on DESC, previous.transaction_id DESC
+            LIMIT 1
+          ) AS previous_list_price,
+          latest.sold_price
+        FROM public.transactions latest
+        WHERE latest.property_id = f.property_id
+        ORDER BY latest.updated_on DESC, latest.transaction_id DESC
         LIMIT 1
       ) t ON TRUE
       WHERE f.user_id = $1

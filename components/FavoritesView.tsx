@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { User } from '../types';
+import { InventoryItem, SalesItem, User } from '../types';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser, FavoriteDashboardType, FavoriteRecord } from './api/useFavorites';
 import { PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
-import { Bath, BedDouble, Heart, Ruler, StickyNote } from 'lucide-react';
+import { Bath, BedDouble, CalendarDays, Clock3, Grid2X2, Heart, List, Ruler, StickyNote } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const formatPrice = (value?: number | null) => (typeof value === 'number' ? `$${value.toLocaleString()}` : '—');
@@ -26,7 +26,9 @@ const PriceDropBadge = ({ item }: { item: Pick<FavoriteRecord, 'listPrice' | 'pr
   );
 };
 
-export type MyPropertyRecord = FavoriteRecord & {
+export type MyPropertyRecord = FavoriteRecord & Partial<InventoryItem & SalesItem> & {
+  propertyId: string;
+  dashboardType: FavoriteDashboardType;
   isFavorite: boolean;
   hasNotes: boolean;
   noteCount: number;
@@ -50,6 +52,28 @@ interface FavoritesViewProps {
   onDeleteNote: (noteId: string) => Promise<void>;
 }
 
+
+const formatNumber = (value?: number | null) => (typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString() : '—');
+const normalizeGarageType = (value?: string | null) => value?.replace(/garage/gi, '').trim() || '—';
+
+
+const LayoutToggle = ({ value, onChange, tone }: { value: 'list' | 'tiles'; onChange: (value: 'list' | 'tiles') => void; tone: 'emerald' | 'fuchsia' }) => {
+  const activeClass = tone === 'emerald'
+    ? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-700 dark:text-emerald-300'
+    : 'bg-white text-fuchsia-700 shadow-sm dark:bg-slate-700 dark:text-fuchsia-300';
+
+  return (
+    <div className="flex rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800" aria-label="Favorite section layout">
+      <button type="button" onClick={() => onChange('list')} className={`hidden items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition md:inline-flex ${value === 'list' ? activeClass : 'text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}>
+        <List className="h-3.5 w-3.5" /> List
+      </button>
+      <button type="button" onClick={() => onChange('tiles')} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${value === 'tiles' ? activeClass : 'text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}>
+        <Grid2X2 className="h-3.5 w-3.5" /> Tiles
+      </button>
+    </div>
+  );
+};
+
 const getSectionCopy = (section: FavoriteDashboardType) =>
   section === 'INVENTORY'
     ? {
@@ -69,6 +93,10 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
   const [adminOverview, setAdminOverview] = useState<FavoritesAdminUser[]>([]);
   const [openNotesProperty, setOpenNotesProperty] = useState<{ propertyId: string; address: string; anchorTop?: number } | null>(null);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [sectionLayouts, setSectionLayouts] = useState<Record<FavoriteDashboardType, 'list' | 'tiles'>>({
+    INVENTORY: 'list',
+    ANALYTICS: 'list',
+  });
 
   useEffect(() => {
     if (user.role !== 'SuperAdmin') return;
@@ -137,16 +165,71 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                   {properties.length} properties · {favoriteCount} favorited · {noteCount} with notes
                 </p>
               </div>
-              <button
-                onClick={() => onOpenDetailedListView(section)}
-                disabled={properties.length === 0}
-                className={`rounded-2xl bg-gradient-to-r ${copy.gradient} px-5 py-3 text-sm font-black text-white shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0`}
-              >
-                Open Detailed List View
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <LayoutToggle
+                  value={sectionLayouts[section]}
+                  tone={section === 'INVENTORY' ? 'emerald' : 'fuchsia'}
+                  onChange={(layout) => setSectionLayouts((prev) => ({ ...prev, [section]: layout }))}
+                />
+                <button
+                  onClick={() => onOpenDetailedListView(section)}
+                  disabled={properties.length === 0}
+                  className={`rounded-2xl bg-gradient-to-r ${copy.gradient} px-5 py-3 text-sm font-black text-white shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0`}
+                >
+                  Open Detailed List View
+                </button>
+              </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <div className="overflow-hidden rounded-2xl border border-white/80 bg-white/90 shadow-[0_18px_50px_rgba(15,23,42,0.10)] ring-1 ring-slate-900/5 dark:border-slate-700 dark:bg-slate-800 dark:ring-0">
+              {sectionLayouts[section] === 'tiles' ? (
+                <div className={`grid grid-cols-1 gap-5 p-5 md:grid-cols-2 xl:grid-cols-3 ${section === 'INVENTORY' ? 'bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40' : 'bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40'}`}>
+                  {properties.length > 0 ? properties.map((item) => {
+                    const rowKey = `${item.dashboardType}:${item.propertyId}`;
+                    const isAnalytics = section === 'ANALYTICS';
+                    return (
+                      <article key={rowKey} className={`rounded-2xl border p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 dark:border-slate-700 dark:bg-slate-800 dark:ring-0 ${isAnalytics ? 'border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)]' : 'border-emerald-100/80 bg-gradient-to-br from-white via-emerald-50/35 to-sky-50/45 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(16,185,129,0.14)]'}`}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-[10px]')}>{formatPropertyStatusLabel(item.status)}</span>
+                            <h4 className={`mt-3 font-bold text-slate-950 transition-colors dark:text-white ${isAnalytics ? 'hover:text-pink-700 dark:hover:text-pink-300' : 'hover:text-emerald-700 dark:hover:text-emerald-300'}`}>{item.address || 'Address unavailable'}</h4>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.community || 'Community unavailable'}</p>
+                            {(item.model || item.yearBuilt) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.model, item.yearBuilt ? `Year Built: ${item.yearBuilt}` : null].filter(Boolean).join(' • ')}</p>}
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{isAnalytics ? 'Sold' : 'List'} Price</p>
+                            <p className="text-lg font-black text-slate-950 dark:text-white">{formatPrice(isAnalytics ? item.soldPrice : item.listPrice)}</p>
+                            {isAnalytics ? <p className="text-xs font-bold text-slate-400 line-through decoration-pink-500/30">{formatPrice(item.listPrice)}</p> : <PriceDropBadge item={item} />}
+                          </div>
+                        </div>
+
+                        <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
+                          <div className={`rounded-xl border bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900 ${isAnalytics ? 'border-pink-100' : 'border-emerald-100'}`}><p className={`text-[10px] font-black uppercase tracking-wider ${isAnalytics ? 'text-pink-600' : 'text-emerald-600'} dark:text-slate-400`}>Beds</p><p className="font-bold text-slate-900 dark:text-white">{ceilToHalf(item.beds)}</p></div>
+                          <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{ceilToHalf(item.baths)}</p></div>
+                          <div className="rounded-xl border border-violet-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{formatNumber(item.size)}</p></div>
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+                          <span>{item.buildingType ?? 'Type unavailable'}{item.propertyStyle ? ` • ${item.propertyStyle}` : ''}</span>
+                          {isAnalytics ? <span className="flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" /> DOM <strong className="text-slate-900 dark:text-white">{item.dom ?? '—'}</strong></span> : <span>{normalizeGarageType(item.garageType)}</span>}
+                          {isAnalytics && <span className="flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" /> Sold <strong className="text-slate-900 dark:text-white">{item.soldDateLabel ?? item.soldDate ?? '—'}</strong></span>}
+                        </div>
+
+                        <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-700">
+                          <div className="flex flex-wrap gap-2">
+                            {item.isFavorite && <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 ring-1 ring-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/20">Favorite</span>}
+                            {item.hasNotes && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 ring-1 ring-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20">{item.noteCount} notes</span>}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button onClick={(event) => { event.stopPropagation(); setOpenNotesProperty({ propertyId: item.propertyId, address: item.address || 'Property notes', anchorTop: event.currentTarget.getBoundingClientRect().top }); }} className={`relative rounded-full p-1.5 transition-all ${isAnalytics ? 'text-slate-400 hover:bg-fuchsia-100 hover:text-fuchsia-500 dark:hover:bg-fuchsia-900/30' : 'text-slate-400 hover:bg-amber-200 hover:text-amber-500 dark:hover:bg-amber-900/30'}`} title="Open notes"><StickyNote className="h-5 w-5" /></button>
+                            <button onClick={(event) => { event.stopPropagation(); onToggleFavorite(item.propertyId, item.dashboardType); }} className="rounded-full p-1.5 transition-colors hover:bg-rose-200 dark:hover:bg-rose-900/30" title={item.isFavorite ? 'Remove favorite' : 'Add to favorites'}><Heart className={`h-5 w-5 ${item.isFavorite ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} /></button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  }) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No properties here yet.</div>}
+                </div>
+              ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1120px] border-collapse text-left">
                   <thead>
@@ -154,8 +237,10 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                       <th className="p-4 w-12">{/* Expand Toggle */}</th>
                       <th className="p-4">Status</th>
                       <th className="p-4">Address</th>
-                      <th className="p-4">Source</th>
+                      {section === 'INVENTORY' ? <th className="p-4">Model</th> : <th className="p-4">DOM</th>}
                       <th className="p-4">Type</th>
+                      <th className="p-4">Garage</th>
+                      {section === 'ANALYTICS' && <th className="p-4">Sold Date</th>}
                       <th className="p-4">Price</th>
                       <th className="p-4">Features</th>
                     </tr>
@@ -195,17 +280,32 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                                 </div>
                               </div>
                             </td>
-                            <td className="p-4">
-                              <div className="flex flex-wrap gap-2">
-                                {item.isFavorite && <span className="rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 ring-1 ring-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/20">Favorite</span>}
-                                {item.hasNotes && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 ring-1 ring-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20">Notes</span>}
-                              </div>
+                            {section === 'INVENTORY' ? (
+                              <td className="p-4 font-medium text-slate-700 dark:text-slate-200">
+                                <div className="font-semibold text-slate-900 dark:text-white">{item.model ?? '—'}</div>
+                                <div className="text-[10px] font-bold text-slate-400">{item.yearBuilt ?? '—'}</div>
+                              </td>
+                            ) : (
+                              <td className="p-4"><div className="font-bold text-slate-800 dark:text-slate-200">{item.dom ?? '—'} <span className="text-[8px] font-medium text-slate-400">days</span></div></td>
+                            )}
+                            <td className="p-4 text-slate-600 dark:text-slate-300">
+                              <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType ?? 'Type unavailable'}</div>
+                              <div className="text-[10px] font-bold text-slate-400">{item.propertyStyle ?? 'Style unavailable'}</div>
                             </td>
-                            <td className="p-4 font-medium text-slate-700 dark:text-slate-200">{item.propertyStyle ?? item.buildingType ?? '—'}</td>
+                            <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
+                            {section === 'ANALYTICS' && <td className="p-4 text-sm font-medium text-slate-700 dark:text-slate-300">{item.soldDateLabel ?? item.soldDate ?? '—'}</td>}
                             <td className="p-4 font-semibold text-slate-900 dark:text-white">
-                              <div>{formatPrice(item.listPrice)}</div>
-                              <div className="mt-1"><PriceDropBadge item={item} /></div>
-                              {item.soldPrice ? <div className="text-[10px] text-slate-400 line-through decoration-pink-500/30 font-bold">{formatPrice(item.soldPrice)}</div> : null}
+                              {section === 'ANALYTICS' ? (
+                                <div>
+                                  <div className="font-black text-slate-950 dark:text-white">{formatPrice(item.soldPrice)}</div>
+                                  <div className="text-[10px] font-bold text-slate-400 line-through decoration-pink-500/30">{formatPrice(item.listPrice)}</div>
+                                </div>
+                              ) : (
+                                <div>
+                                  <div>{formatPrice(item.listPrice)}</div>
+                                  <div className="mt-1"><PriceDropBadge item={item} /></div>
+                                </div>
+                              )}
                             </td>
                             <td className="p-4">
                               <div className="flex items-center justify-between">
@@ -268,7 +368,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
 
                           {isOpen && (
                             <tr>
-                              <td colSpan={7} className="bg-slate-950">
+                              <td colSpan={section === 'ANALYTICS' ? 9 : 8} className="bg-slate-950">
                                 <div className="relative mx-4 my-4 p-6 rounded-xl bg-gradient-to-br from-slate-800/80 to-slate-900/80 border border-slate-700/60 shadow-[0_10px_28px_rgba(0,0,0,0.35)] animate-expand">
                                   <span className="absolute left-0 top-4 bottom-4 w-1 rounded-full bg-emerald-400" />
                                   <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -331,6 +431,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
                   </tbody>
                 </table>
               </div>
+              )}
               {properties.length === 0 && (
                 <div className="border-t border-slate-100 bg-white/70 p-10 text-center dark:border-slate-700 dark:bg-slate-800/60">
                   <p className="text-lg font-black text-slate-800 dark:text-slate-100">No properties here yet</p>

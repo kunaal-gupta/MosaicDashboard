@@ -2,6 +2,12 @@ import { Community, InventoryItem } from "../../types";
 import { useEffect, useMemo, useState } from "react";
 import { COMMUNITIES, resolveCommunityName } from "../../constants";
 
+const parseNullableNumber = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = typeof value === 'number' ? value : Number(String(value).replace(/[$,]/g, '').trim());
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
 export const useInventoryData = () => {
   const formatDate = (date?: string | null) => {
     if (!date) return null;
@@ -108,18 +114,9 @@ export const useInventoryData = () => {
             r.transaction?.status
         ),
 
-        listPrice:
-          r.listPrice !== null && r.listPrice !== undefined
-            ? Number(r.listPrice)
-            : null,
-        previousListPrice:
-          r.previousListPrice !== null && r.previousListPrice !== undefined
-            ? Number(r.previousListPrice)
-            : null,
-        soldPrice:
-          r.soldPrice !== null && r.soldPrice !== undefined
-            ? Number(r.soldPrice)
-            : null,
+        listPrice: parseNullableNumber(r.listPrice),
+        previousListPrice: parseNullableNumber(r.previousListPrice),
+        soldPrice: parseNullableNumber(r.soldPrice),
         soldDate: r.soldDate ?? null,
         soldDateLabel: formatDate(r.soldDate) ?? null,
         lastTransactionUpdate: r.lastTransactionUpdate ?? null,
