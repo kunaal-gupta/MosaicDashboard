@@ -213,12 +213,6 @@ const AreaIcon = () => (
   <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
 );
 
-const FloorsIcon = () => (
-  <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-);
-
-
-
 
 const getListPriceSavings = (
   item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>
@@ -757,7 +751,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">{item.community || 'Community unavailable'}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{item.community}</div>
                 </div>
 
               </div>
@@ -774,7 +768,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
               <div className="flex flex-col items-start gap-1">
                 <span>${item.listPrice?.toLocaleString()}</span>
-                {item.condoFees ? <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</span> : null}
+                {item.condoFees ? <span className="text-[10px] font-bold text-slate-400">+ Condo: ${Number(item.condoFees).toLocaleString()}</span> : null}
                 <PriceDeltaBadge item={item} />
               </div>
             </td>
