@@ -687,17 +687,49 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
 
 
-    const InventoryDetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
-      <div className="flex items-start gap-3 rounded-lg border-slate-700/70 bg-slate-900/45 p-2">
-        <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
-          <Icon className="h-3.5 w-3.5" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{label}</p>
-          <div className="mt-0.5 text-xs font-semibold text-slate-100">{value}</div>
+    const InventoryDetailField = ({
+      icon: Icon,
+      label,
+      value,
+    }: {
+      icon: React.ElementType;
+      label: string;
+      value: React.ReactNode;
+    }) => {
+      const values =
+        typeof value === "string"
+          ? value
+              .split(",")
+              .map((v) => v.trim())
+              .filter(Boolean)
+          : [];
+
+      return (
+        <div className="flex items-start gap-3 rounded-lg border-slate-700/70 bg-slate-900/45 p-2">
+          <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+              {label}
+            </p>
+
+            {typeof value === "string" && values.length > 1 ? (
+              <ul className="mt-1 space-y-0.5 text-xs font-semibold text-slate-100 list-disc list-inside">
+                {values.map((item, index) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            ) : (
+              <div className="mt-0.5 text-xs font-semibold text-slate-100">
+                {value}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-    );
+      );
+    };
 
       return (
         <React.Fragment>
@@ -818,71 +850,71 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
           {/* Expanded Detail Row */}
     {isOpen && (
       <tr>
-  <td colSpan={8} className="bg-slate-950">
-    <div className="relative mx-4 my-3 rounded-2xl bg-slate-900/70 p-5 shadow-lg animate-expand">
+          <td colSpan={8} className="bg-slate-950">
+            <div className="relative mx-4 my-3 rounded-2xl bg-slate-900/70 p-5 shadow-lg animate-expand">
 
-      {/* Status Accent */}
-      <span
-        className={`absolute left-0 top-5 bottom-5 w-1 rounded-full ${
-          item.status === "Active"
-            ? "bg-emerald-400"
-            : item.status === "Pending"
-            ? "bg-amber-400"
-            : "bg-slate-500"
-        }`}
-      />
+              {/* Status Accent */}
+              <span
+                className={`absolute left-0 top-5 bottom-5 w-1 rounded-full ${
+                  item.status === "Active"
+                    ? "bg-emerald-400"
+                    : item.status === "Pending"
+                    ? "bg-amber-400"
+                    : "bg-slate-500"
+                }`}
+              />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
+              <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
 
-        {/* Property Details */}
-        <div>
-          <h3 className="mb-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">
-            Property Details
-          </h3>
+                {/* Property Details */}
+                <div>
+                  <h3 className="mb-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">
+                    Property Details
+                  </h3>
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <InventoryDetailField icon={Building2} label="Zero Lot Line" value={item.zeroLotLine == null ? "—" : item.zeroLotLine ? "Yes" : "No"} />
-            <InventoryDetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? "—"} />
-            <InventoryDetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance == null ? "—" : item.separateEntrance ? "Yes" : "No"} />
-            <InventoryDetailField icon={Home} label="Den Level" value={item.denLevel ?? "—"} />
-            <InventoryDetailField icon={Trees} label="Landscaped" value={formatBooleanLike(item.landscaped)} />
-            <InventoryDetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(" • ") : "—"} />
-            <InventoryDetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? "—"} />
-            <InventoryDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? "—"} />
-          </div>
-        </div>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <InventoryDetailField icon={Building2} label="Zero Lot Line" value={item.zeroLotLine == null ? "—" : item.zeroLotLine ? "Yes" : "No"} />
+                    <InventoryDetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? "—"} />
+                    <InventoryDetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance == null ? "—" : item.separateEntrance ? "Yes" : "No"} />
+                    <InventoryDetailField icon={Home} label="Den Level" value={item.denLevel ?? "—"} />
+                    <InventoryDetailField icon={Trees} label="Landscaped" value={formatBooleanLike(item.landscaped)} />
+                    <InventoryDetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(" • ") : "—"} />
+                    <InventoryDetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? "—"} />
+                    <InventoryDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? "—"} />
+                  </div>
+                </div>
 
-        {/* Sidebar */}
-        <div className="space-y-5">
+                {/* Sidebar */}
+                <div className="space-y-5">
 
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-              Possession
-            </p>
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+                      Possession
+                    </p>
 
-            <p className="mt-2 text-sm font-small text-white">
-              {item.possession || "TBD"}
-            </p>
-          </div>
+                    <p className="mt-2 text-sm font-small text-white">
+                      {item.possession || "TBD"}
+                    </p>
+                  </div>
 
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsInquiryOpen(true);
-            }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition-all hover:bg-slate-100 active:scale-[0.98]"
-          >
-            <MessageCircle className="h-4 w-4" />
-            Email Inquiry
-          </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsInquiryOpen(true);
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition-all hover:bg-slate-100 active:scale-[0.98]"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Email Inquiry
+                  </button>
 
-        </div>
+                </div>
 
-      </div>
-    </div>
-  </td>
-</tr>
+              </div>
+            </div>
+          </td>
+      </tr>
     )}
 
 
