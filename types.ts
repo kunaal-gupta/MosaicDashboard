@@ -56,6 +56,10 @@ export interface InventoryItem {
   garageType: string | null;
   landscaped: string | null;
 
+  /* nearby schools */
+  jrHighSchool?: string | null;
+  srHighSchool?: string | null;
+
   /* occupancy / fees */
   occupancy?: string | null;
   condoFees?: number | null;
@@ -115,6 +119,10 @@ export interface SalesItem {
     /* exterior / parking */
     garageType: string | null;
     landscaped: string | null;
+
+    /* nearby schools */
+    jrHighSchool?: string | null;
+    srHighSchool?: string | null;
 
     /* occupancy / fees */
     occupancy?: string | null;
