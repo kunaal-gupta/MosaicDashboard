@@ -825,6 +825,92 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
 };
 
 
+const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: string) => void }> = ({ item, onPropertyLink }) => {
+  const [isFlipped, setIsFlipped] = useState(false);
+  const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
+
+  const toggleTile = () => {
+    onPropertyLink?.(item.id);
+    setIsFlipped((flipped) => !flipped);
+  };
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={toggleTile}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggleTile();
+        }
+      }}
+      className="cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] focus:outline-none focus:ring-2 focus:ring-pink-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
+      aria-pressed={isFlipped}
+      aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
+    >
+      {!isFlipped ? (
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
+              <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-pink-700 hover:decoration-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500 dark:hover:text-pink-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
+              {(item.model || item.yearBuilt) && (
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {item.model && <span>{item.model}</span>}
+                  {item.model && item.yearBuilt && <span> • </span>}
+                  {item.yearBuilt && <span>Year Built: {item.yearBuilt}</span>}
+                </p>
+              )}
+              {(item.buildingType || item.propertyStyle) && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {item.buildingType && <span>{item.buildingType}</span>}
+                  {item.buildingType && item.propertyStyle && <span> • </span>}
+                  {item.propertyStyle && <span>{item.propertyStyle}</span>}
+                </p>
+              )}
+            </div>
+            <div className="text-right">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Price</p>
+              <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.soldPrice || 0).toLocaleString()}</p>
+              <p className="text-xs text-slate-900 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
+              {item.condoFees ? <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</p> : null}
+            </div>
+          </div>
+          <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
+            <div className="rounded-xl border border-pink-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+            <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+            <div className="rounded-xl border border-violet-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+          </div>
+          <div className="mt-4 flex items-center justify-between text-xs">
+            {item.dom != null ? <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"><Clock3 className="h-3.5 w-3.5" /><span>DOM</span><span className="font-semibold text-slate-900 dark:text-white">{item.dom}</span></span> : <span />}
+            {item.soldDateLabel ? <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"><CalendarDays className="h-3.5 w-3.5" /><span>Sold</span><span className="font-semibold text-slate-900 dark:text-white">{item.soldDateLabel}</span></span> : <span />}
+          </div>
+        </>
+      ) : (
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+          {[
+            ['Garage', normalizeGarageType(item.garageType)],
+            ['Landscaped', formatBooleanLike(item.landscaped)],
+            ['Zero Lot Line', formatBooleanLike(item.zeroLotLine)],
+            ['Den Level', item.denLevel || '—'],
+            ['Basement', [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') || '—'],
+            ['Side Entry', formatBooleanLike(item.separateEntrance)],
+            ['Jr High School', item.jrHighSchool || '—'],
+            ['Sr High School', item.srHighSchool || '—'],
+          ].map(([label, value]) => (
+            <div key={label} className="space-y-1">
+              <p className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">{label}</p>
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+
 export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [minPrice, setMinPrice] = useState('');
@@ -1753,74 +1839,9 @@ const handleDownloadPDF = async () => {
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-pink-100/60 dark:ring-0">
           {resultsLayout === 'tiles' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
-              {sortedSales.map((item) => {
-                const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
-                const tileLabelClass = "inline-flex rounded-md bg-gradient-to-r from-slate-900 via-pink-900 to-sky-900 px-2 py-0.5 text-xs uppercase tracking-wider text-white/85 dark:bg-none dark:bg-slate-900/50 dark:text-slate-400";
-
-                return (
-                <div key={item.id} onClick={() => onPropertyLink?.(item.id)} className="cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <span className="inline-flex rounded-full bg-pink-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">{item.status}</span>
-                      <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-pink-700 hover:decoration-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500 dark:hover:text-pink-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-                     {(item.model || item.yearBuilt) && (
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                            {item.model && <span>{item.model}</span>}
-                            {item.model && item.yearBuilt && <span> • </span>}
-                            {item.yearBuilt && <span>Year Built: {item.yearBuilt}</span>}
-                          </p>
-                        )}
-
-                        {(item.buildingType || item.propertyStyle) && (
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {item.buildingType && <span>{item.buildingType}</span>}
-                            {item.buildingType && item.propertyStyle && <span> • </span>}
-                            {item.propertyStyle && <span>{item.propertyStyle}</span>}
-                          </p>
-                        )}
-                    </div>
-                    <div className="text-right">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Price</p>
-                      <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.soldPrice || 0).toLocaleString()}</p>
-                      <p className="text-xs text-slate-900 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
-
-                      {item.condoFees ? <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</p> : null}
-                    </div>
-                  </div>
-                  <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
-                    <div className="rounded-xl border border-pink-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-pink-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-                    <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-                    <div className="rounded-xl border border-violet-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-violet-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
-                  </div>
-
-                <div className="mt-4 flex items-center justify-between text-xs">
-                  {item.dom != null ? (
-                    <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                      <Clock3 className="h-3.5 w-3.5" />
-                      <span>DOM</span>
-                      <span className="font-semibold text-slate-900 dark:text-white">
-                        {item.dom}
-                      </span>
-                    </span>
-                  ) : (
-                    <span />
-                  )}
-
-                  {item.soldDateLabel ? (
-                    <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                      <CalendarDays className="h-3.5 w-3.5" />
-                      <span>Sold</span>
-                      <span className="font-semibold text-slate-900 dark:text-white">
-                        {item.soldDateLabel}
-                      </span>
-                    </span>
-                  ) : (
-                    <span />
-                  )}
-                </div>
-                </div>
-                );
-              })}
+              {sortedSales.map((item) => (
+                <SalesTile key={item.id} item={item} onPropertyLink={onPropertyLink} />
+              ))}
             </div>
           ) : (
             <div className="overflow-x-auto">
