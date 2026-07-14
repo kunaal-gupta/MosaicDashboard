@@ -933,7 +933,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     };
 
 // --- Sorting Types ---
-type SortKey = 'status' | 'address' | 'propertyStyle' | 'type' | 'garageType' | 'price' | 'size';
+type SortKey = 'status' | 'address' | 'propertyStyle' | 'type' | 'garageType' | 'price' | 'size' | 'beds' | 'baths';
 interface SortConfig {
   key: SortKey;
   direction: 'asc' | 'desc';
@@ -1401,8 +1401,16 @@ if (maxPrice !== '') {
                     bValue = b.listPrice || 0;
                     break;
                 case 'size':
-                    aValue = a.size;
-                    bValue = b.size;
+                    aValue = a.size || 0;
+                    bValue = b.size || 0;
+                    break;
+                case 'beds':
+                    aValue = a.beds || 0;
+                    bValue = b.beds || 0;
+                    break;
+                case 'baths':
+                    aValue = a.baths || 0;
+                    bValue = b.baths || 0;
                     break;
                 case 'status':
                     // Custom order: Available < Pending
@@ -1951,6 +1959,20 @@ if (maxPrice !== '') {
     </th>
   );
 
+  const renderTileSortButton = (label: string, sortKey: SortKey) => (
+    <button
+      type="button"
+      onClick={() => handleSort(sortKey)}
+      className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-black uppercase tracking-wider transition ${sortConfig?.key === sortKey ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm dark:border-emerald-400 dark:bg-emerald-500/10 dark:text-emerald-200' : 'border-slate-200 bg-white/80 text-slate-500 hover:border-emerald-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-emerald-500 dark:hover:text-white'}`}
+    >
+      {label}
+      <SortIcon
+        active={sortConfig?.key === sortKey}
+        direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
+      />
+    </button>
+  );
+
   return (
     <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       {/* Top Navigation Bar */}
@@ -2329,10 +2351,19 @@ if (maxPrice !== '') {
         {/* Results */}
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
           {resultsLayout === 'tiles' ? (
-<div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-slate-200 dark:bg-slate-900">
-    {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
-                <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} />
+            <div className="bg-slate-200 dark:bg-slate-900">
+              <div className="flex flex-wrap items-center gap-2 border-b border-white/70 p-4 dark:border-slate-800">
+                <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
+                {renderTileSortButton('Area', 'size')}
+                {renderTileSortButton('Price', 'price')}
+                {renderTileSortButton('Beds', 'beds')}
+                {renderTileSortButton('Bath', 'baths')}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5">
+                {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
+                  <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
+              </div>
             </div>
           ) : (
             <div className="overflow-x-auto">
