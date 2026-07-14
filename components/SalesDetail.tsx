@@ -28,7 +28,7 @@ interface SalesSortConfig {
 }
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, RotateCw } from 'lucide-react';
 import {DateRangePicker} from "@/components/DateRangePicker.tsx";
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
@@ -845,7 +845,7 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
           toggleTile();
         }
       }}
-      className="cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] focus:outline-none focus:ring-2 focus:ring-pink-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
+      className="group cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] focus:outline-none focus:ring-2 focus:ring-pink-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
       aria-pressed={isFlipped}
       aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
     >
@@ -886,9 +886,20 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
             {item.dom != null ? <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"><Clock3 className="h-3.5 w-3.5" /><span>DOM</span><span className="font-semibold text-slate-900 dark:text-white">{item.dom}</span></span> : <span />}
             {item.soldDateLabel ? <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"><CalendarDays className="h-3.5 w-3.5" /><span>Sold</span><span className="font-semibold text-slate-900 dark:text-white">{item.soldDateLabel}</span></span> : <span />}
           </div>
+          <div className="mt-4 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-pink-700 dark:text-pink-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-pink-50 px-2.5 py-1 ring-1 ring-pink-100 transition group-hover:bg-pink-100 dark:bg-pink-500/10 dark:ring-pink-500/20">
+              <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap card for more details
+            </span>
+          </div>
         </>
       ) : (
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+        <div>
+          <div className="mb-4 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-pink-700 dark:text-pink-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-pink-50 px-2.5 py-1 ring-1 ring-pink-100 dark:bg-pink-500/10 dark:ring-pink-500/20">
+              <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap to flip back
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4">
           {[
             ['Garage', normalizeGarageType(item.garageType)],
             ['Landscaped', formatBooleanLike(item.landscaped)],
@@ -904,6 +915,7 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{value}</p>
             </div>
           ))}
+          </div>
         </div>
       )}
     </div>

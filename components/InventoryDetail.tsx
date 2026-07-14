@@ -1105,7 +1105,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
           setIsFlipped((flipped) => !flipped);
         }
       }}
-      className="group min-h-[300px] rounded-2xl border border-emerald-100/80 bg-white p-5 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
+      className="group min-h-[300px] cursor-pointer rounded-2xl border border-emerald-100/80 bg-white p-5 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
       aria-pressed={isFlipped}
       aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
     >
@@ -1140,6 +1140,11 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                 {item.possession || 'Possession TBD'}
             </span>
         </div>
+          <div className="mt-4 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 ring-1 ring-emerald-100 transition group-hover:bg-emerald-100 dark:bg-emerald-500/10 dark:ring-emerald-500/20">
+              <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap card for more details
+            </span>
+          </div>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -1154,7 +1159,13 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
           </div>
         </>
       ) : (
-        <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4">
+        <div>
+          <div className="mb-4 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 ring-1 ring-emerald-100 dark:bg-emerald-500/10 dark:ring-emerald-500/20">
+              <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap to flip back
+            </span>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4">
           {[
             ['Landscaped', formatBooleanLike(item.landscaped)],
             ['Basement', [item.basement, item.basementDevelopment].filter(Boolean).join(' — ') || '—'],
@@ -1174,6 +1185,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
               </p>
             </div>
           ))}
+          </div>
         </div>
       )}
       {isInquiryOpen && (
