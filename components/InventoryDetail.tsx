@@ -933,7 +933,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     };
 
 // --- Sorting Types ---
-type SortKey = 'status' | 'address' | 'propertyStyle' | 'type' | 'garageType' | 'price' | 'size';
+type SortKey = 'status' | 'address' | 'propertyStyle' | 'type' | 'garageType' | 'price' | 'size' | 'beds' | 'baths';
 interface SortConfig {
   key: SortKey;
   direction: 'asc' | 'desc';
@@ -1183,6 +1183,43 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
   );
 };
 
+const possessionOptions = ['<6 months', '6-12 months', '12months +'];
+
+const getMonthsToPossession = (possession?: string | null): number | null => {
+  if (!possession) return null;
+
+  const normalized = possession.trim().toLowerCase();
+  if (!normalized) return null;
+  if (normalized.includes('immediate') || normalized.includes('quick') || normalized === 'now') return 0;
+
+  const monthMatches = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)/);
+  if (monthMatches) {
+    const first = Number(monthMatches[1]);
+    const second = monthMatches[2] ? Number(monthMatches[2]) : first;
+    return (first + second) / 2;
+  }
+
+  const numericMatches = normalized.match(/\d+(?:\.\d+)?/g);
+  if (numericMatches?.length) {
+    const values = numericMatches.map(Number);
+    return values.reduce((sum, value) => sum + value, 0) / values.length;
+  }
+
+  const parsedDate = new Date(possession);
+  if (!Number.isNaN(parsedDate.getTime())) {
+    const diffTime = parsedDate.getTime() - Date.now();
+    return diffTime / (1000 * 60 * 60 * 24 * 30);
+  }
+
+  return null;
+};
+
+const isWithinPossessionRange = (months: number, filter: string) => {
+  if (filter === '<6 months') return months < 6;
+  if (filter === '6-12 months') return months >= 6 && months <= 12;
+  return months > 12;
+};
+
 const normalizeGarageType = (g?: string) => {
   if (!g) return 'None';
 
@@ -1218,6 +1255,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [modelFilter, setModelFilter] = useState<string[]>([]);
   const [styleFilter, setStyleFilter] = useState<string[]>([]);
   const [garageFilter, setGarageFilter] = useState<string[]>([]);
+  const [possessionFilter, setPossessionFilter] = useState<string[]>([]);
   const [bedFilter, setBedFilter] = useState<number[]>([]);
   const [bathFilter, setBathFilter] = useState<number[]>([]);
   const [sqftRange, setSqftRange] = useState<[number, number]>([0, 5000]); // Added Sqft Slider Range
@@ -1266,6 +1304,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     () => [...new Set(inventoryData.map((item) => normalizeGarageType(item.garageType)))],
     [inventoryData]
   );
+
 
   const bedOptions = useMemo(
     () => [...new Set(inventoryData.map((item) => item.beds).filter((beds): beds is number => beds !== null))].sort((a, b) => a - b),
@@ -1316,7 +1355,15 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
       result = result.filter(item => garageFilter.includes(normalizeGarageType(item.garageType)));
     }
 
-    // 6. Beds / Baths Filter
+    // 6. Possession Filter
+    if (possessionFilter.length) {
+      result = result.filter(item => {
+        const months = getMonthsToPossession(item.possession);
+        return months !== null && possessionFilter.some(filter => isWithinPossessionRange(months, filter));
+      });
+    }
+
+    // 7. Beds / Baths Filter
     if (bedFilter.length) {
       result = result.filter((item) => item.beds !== null && bedFilter.includes(item.beds));
     }
@@ -1325,11 +1372,11 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
       result = result.filter((item) => item.baths !== null && bathFilter.includes(item.baths));
     }
 
-    // 7. Sqft Range Filter
+    // 8. Sqft Range Filter
     result = result.filter(item => item.size >= sqftRange[0] && item.size <= sqftRange[1]);
 
 
-    // 8. Price Range Filter
+    // 9. Price Range Filter
 if (minPrice !== '') {
   const min = Number(minPrice);
   result = result.filter(item => item.listPrice >= min);
@@ -1341,7 +1388,7 @@ if (maxPrice !== '') {
 }
 
 
-    // 9. Sorting
+    // 10. Sorting
     if (sortConfig) {
         result = [...result].sort((a, b) => {
             let aValue: any = '';
@@ -1354,8 +1401,16 @@ if (maxPrice !== '') {
                     bValue = b.listPrice || 0;
                     break;
                 case 'size':
-                    aValue = a.size;
-                    bValue = b.size;
+                    aValue = a.size || 0;
+                    bValue = b.size || 0;
+                    break;
+                case 'beds':
+                    aValue = a.beds || 0;
+                    bValue = b.beds || 0;
+                    break;
+                case 'baths':
+                    aValue = a.baths || 0;
+                    bValue = b.baths || 0;
                     break;
                 case 'status':
                     // Custom order: Available < Pending
@@ -1390,7 +1445,7 @@ if (maxPrice !== '') {
     }
 
     return result;
-  }, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
+  }, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
 
     // --- Pagination Logic ---
 
@@ -1402,13 +1457,14 @@ if (maxPrice !== '') {
       modelFilter.length > 0 ||
       styleFilter.length > 0 ||
       garageFilter.length > 0 ||
+      possessionFilter.length > 0 ||
       bedFilter.length > 0 ||
       bathFilter.length > 0 ||
       sqftRange[0] > 0 || sqftRange[1] < 5000 ||
       minPrice !== '' ||
       maxPrice !== ''
     );
-  }, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
+  }, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
 
   const totalPages = Math.ceil(filteredInventory.length / ITEMS_PER_PAGE);
 
@@ -1419,7 +1475,7 @@ if (maxPrice !== '') {
 }, [filteredInventory, currentPage]);
     useEffect(() => {
   setCurrentPage(1);
-}, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
+}, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
 
 
   // --- Sort Handler ---
@@ -1867,6 +1923,7 @@ if (maxPrice !== '') {
             statusFilter,
             typeFilter,
             garageFilter,
+            possessionFilter,
             bedFilter,
             bathFilter,
             sqftRange,
@@ -1900,6 +1957,20 @@ if (maxPrice !== '') {
             />
         </div>
     </th>
+  );
+
+  const renderTileSortButton = (label: string, sortKey: SortKey) => (
+    <button
+      type="button"
+      onClick={() => handleSort(sortKey)}
+      className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-black uppercase tracking-wider transition ${sortConfig?.key === sortKey ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm dark:border-emerald-400 dark:bg-emerald-500/10 dark:text-emerald-200' : 'border-slate-200 bg-white/80 text-slate-500 hover:border-emerald-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-emerald-500 dark:hover:text-white'}`}
+    >
+      {label}
+      <SortIcon
+        active={sortConfig?.key === sortKey}
+        direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
+      />
+    </button>
   );
 
   return (
@@ -2029,6 +2100,15 @@ if (maxPrice !== '') {
                   onChange={setGarageFilter}
                 />
 
+                {/* Possession Filter */}
+                <MultiSelectDropdown
+                  label="Possession"
+                  placeholder="All Possession Timelines"
+                  options={possessionOptions}
+                  values={possessionFilter}
+                  onChange={setPossessionFilter}
+                />
+
                 <div className="space-y-2">
                     <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Beds</label>
                     <div className="flex flex-wrap gap-2">
@@ -2153,6 +2233,12 @@ if (maxPrice !== '') {
               </span>
             ))}
 
+            {possessionFilter.map((possession) => (
+              <span key={`possession-${possession}`} className="px-3 py-1 rounded-full bg-teal-100 text-teal-700 font-medium">
+                Possession: {possession}
+              </span>
+            ))}
+
             {bedFilter.map((beds) => (
               <span key={`beds-${beds}`} className="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-medium">
                 Beds: {beds}
@@ -2182,7 +2268,10 @@ if (maxPrice !== '') {
                 setSearchTerm('');
                 setStatusFilter([]);
                 setTypeFilter([]);
+                setModelFilter([]);
+                setStyleFilter([]);
                 setGarageFilter([]);
+                setPossessionFilter([]);
                 setBedFilter([]);
                 setBathFilter([]);
                 setSqftRange([0, 5000]);
@@ -2262,10 +2351,19 @@ if (maxPrice !== '') {
         {/* Results */}
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
           {resultsLayout === 'tiles' ? (
-<div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-slate-200 dark:bg-slate-900">
-    {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
-                <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} />
+            <div className="bg-slate-200 dark:bg-slate-900">
+              <div className="flex flex-wrap items-center gap-2 border-b border-white/70 p-4 dark:border-slate-800">
+                <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
+                {renderTileSortButton('Area', 'size')}
+                {renderTileSortButton('Price', 'price')}
+                {renderTileSortButton('Beds', 'beds')}
+                {renderTileSortButton('Bath', 'baths')}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5">
+                {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
+                  <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
+              </div>
             </div>
           ) : (
             <div className="overflow-x-auto">

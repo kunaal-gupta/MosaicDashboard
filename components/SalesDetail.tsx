@@ -21,7 +21,7 @@ interface SalesDetailProps {
 
 // --- Sorting Types ---
 
-type SalesSortKey = 'status' | 'address' | 'dom' | 'type' | 'garageType' | 'soldDate' | 'soldPrice' | 'size';
+type SalesSortKey = 'status' | 'address' | 'dom' | 'type' | 'garageType' | 'soldDate' | 'soldPrice' | 'size' | 'beds' | 'baths';
 interface SalesSortConfig {
   key: SalesSortKey;
   direction: 'asc' | 'desc';
@@ -1447,6 +1447,21 @@ const handleDownloadPDF = async () => {
     setIsGeneratingPdf(false);
   }
 };
+
+    const renderTileSortButton = (label: string, sortKey: SalesSortKey) => (
+      <button
+        type="button"
+        onClick={() => handleSort(sortKey)}
+        className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-black uppercase tracking-wider transition ${sortConfig?.key === sortKey ? 'border-pink-500 bg-pink-50 text-pink-700 shadow-sm dark:border-pink-400 dark:bg-pink-500/10 dark:text-pink-200' : 'border-slate-200 bg-white/80 text-slate-500 hover:border-pink-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-pink-500 dark:hover:text-white'}`}
+      >
+        {label}
+        <SortIcon
+          active={sortConfig?.key === sortKey}
+          direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
+        />
+      </button>
+    );
+
     const renderSortableHeader = (
       label: string,
       sortKey: SalesSortKey,
@@ -1838,10 +1853,19 @@ const handleDownloadPDF = async () => {
 
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-pink-100/60 dark:ring-0">
           {resultsLayout === 'tiles' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
-              {sortedSales.map((item) => (
-                <SalesTile key={item.id} item={item} onPropertyLink={onPropertyLink} />
-              ))}
+            <div className="bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
+              <div className="flex flex-wrap items-center gap-2 border-b border-pink-100/80 p-4 dark:border-slate-800">
+                <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
+                {renderTileSortButton('Area', 'size')}
+                {renderTileSortButton('Price', 'soldPrice')}
+                {renderTileSortButton('Beds', 'beds')}
+                {renderTileSortButton('Bath', 'baths')}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5">
+                {sortedSales.map((item) => (
+                  <SalesTile key={item.id} item={item} onPropertyLink={onPropertyLink} />
+                ))}
+              </div>
             </div>
           ) : (
             <div className="overflow-x-auto">
