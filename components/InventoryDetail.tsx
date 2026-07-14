@@ -1183,6 +1183,43 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
   );
 };
 
+const possessionOptions = ['<6 months', '6-12 months', '12months +'];
+
+const getMonthsToPossession = (possession?: string | null): number | null => {
+  if (!possession) return null;
+
+  const normalized = possession.trim().toLowerCase();
+  if (!normalized) return null;
+  if (normalized.includes('immediate') || normalized.includes('quick') || normalized === 'now') return 0;
+
+  const monthMatches = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)/);
+  if (monthMatches) {
+    const first = Number(monthMatches[1]);
+    const second = monthMatches[2] ? Number(monthMatches[2]) : first;
+    return (first + second) / 2;
+  }
+
+  const numericMatches = normalized.match(/\d+(?:\.\d+)?/g);
+  if (numericMatches?.length) {
+    const values = numericMatches.map(Number);
+    return values.reduce((sum, value) => sum + value, 0) / values.length;
+  }
+
+  const parsedDate = new Date(possession);
+  if (!Number.isNaN(parsedDate.getTime())) {
+    const diffTime = parsedDate.getTime() - Date.now();
+    return diffTime / (1000 * 60 * 60 * 24 * 30);
+  }
+
+  return null;
+};
+
+const isWithinPossessionRange = (months: number, filter: string) => {
+  if (filter === '<6 months') return months < 6;
+  if (filter === '6-12 months') return months >= 6 && months <= 12;
+  return months > 12;
+};
+
 const normalizeGarageType = (g?: string) => {
   if (!g) return 'None';
 
@@ -1268,10 +1305,6 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     [inventoryData]
   );
 
-  const possessionOptions = useMemo(
-    () => [...new Set(inventoryData.map((item) => item.possession?.trim()).filter((possession): possession is string => Boolean(possession)))].sort((a, b) => a.localeCompare(b)),
-    [inventoryData]
-  );
 
   const bedOptions = useMemo(
     () => [...new Set(inventoryData.map((item) => item.beds).filter((beds): beds is number => beds !== null))].sort((a, b) => a - b),
@@ -1324,7 +1357,10 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
     // 6. Possession Filter
     if (possessionFilter.length) {
-      result = result.filter(item => item.possession !== null && item.possession !== undefined && possessionFilter.includes(item.possession.trim()));
+      result = result.filter(item => {
+        const months = getMonthsToPossession(item.possession);
+        return months !== null && possessionFilter.some(filter => isWithinPossessionRange(months, filter));
+      });
     }
 
     // 7. Beds / Baths Filter
@@ -2045,7 +2081,7 @@ if (maxPrice !== '') {
                 {/* Possession Filter */}
                 <MultiSelectDropdown
                   label="Possession"
-                  placeholder="All Possession Dates"
+                  placeholder="All Possession Timelines"
                   options={possessionOptions}
                   values={possessionFilter}
                   onChange={setPossessionFilter}
