@@ -32,11 +32,13 @@ export const AgentCard: React.FC = () => {
           {/* Decorative Header Background */}
           <div className="absolute top-0 left-0 w-full h-36 overflow-hidden">
             {bannerLogoUrl && (
-              <img
-                src={bannerLogoUrl}
-                alt={`${agent.company} banner logo`}
-                className="absolute inset-0 w-full h-full object-contain opacity-100 pointer-events-none select-none"
-              />
+                <div className="bg-slate-500/80 p-5 dark:bg-transparent">
+                  <img
+                    src="assets/Mozaic.png"
+                    alt={`${agent.company} banner logo`}
+                    className="max-h-full max-w-full object-contain pointer-events-none select-none"
+                  />
+              </div>
             )}
 
             <svg

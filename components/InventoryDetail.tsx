@@ -681,15 +681,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
 
 
-    const InventoryDetailField = ({
-      icon: Icon,
-      label,
-      value,
-    }: {
-      icon: React.ElementType;
-      label: string;
-      value: React.ReactNode;
-    }) => {
+    const InventoryDetailField = ({icon: Icon, label, value,}: { icon: React.ElementType; label: string; value: React.ReactNode; }) => {
       const values =
         typeof value === "string"
           ? value
@@ -699,13 +691,13 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
           : [];
 
       return (
-        <div className="flex items-start gap-3 rounded-lg border-slate-700/70 bg-slate-900/45 p-2">
-          <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
+        <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-2">
+            <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
             <Icon className="h-3.5 w-3.5" />
           </span>
 
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
               {label}
             </p>
 
@@ -862,12 +854,12 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
 
                 {/* Property Details */}
                 <div>
-                  <h3 className="mb-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">
+                  <h3 className="mb-4 text-xs font-black uppercase tracking-[0.2em] text-slate-300">
                     Property Details
                   </h3>
 
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <InventoryDetailField icon={Building2} label="Zero Lot Line" value={item.zeroLotLine == null ? "—" : item.zeroLotLine ? "Yes" : "No"} />
+                    <InventoryDetailField icon={Building2} label="Zero Lot Linge" value={item.zeroLotLine == null ? "—" : item.zeroLotLine ? "Yes" : "No"} />
                     <InventoryDetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? "—"} />
                     <InventoryDetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance == null ? "—" : item.separateEntrance ? "Yes" : "No"} />
                     <InventoryDetailField icon={Home} label="Den Level" value={item.denLevel ?? "—"} />
@@ -1113,7 +1105,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
           setIsFlipped((flipped) => !flipped);
         }
       }}
-      className="group min-h-[300px] rounded-2xl border border-emerald-100/80 bg-gradient-to-br from-white via-emerald-50/35 to-sky-50/45 p-5 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
+      className="group min-h-[300px] rounded-2xl border border-emerald-100/80 bg-white p-5 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
       aria-pressed={isFlipped}
       aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
     >
@@ -2270,8 +2262,8 @@ if (maxPrice !== '') {
         {/* Results */}
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
           {resultsLayout === 'tiles' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
-              {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
+<div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-slate-200 dark:bg-slate-900">
+    {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
                 <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
             </div>
