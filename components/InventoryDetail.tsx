@@ -1140,23 +1140,25 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                 {item.possession || 'Possession TBD'}
             </span>
         </div>
+            
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            setIsInquiryOpen(true);
+          }}
+          className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 text-xs font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+        >
+          <MessageCircle className="h-3.5 w-3.5" /> Email Inquiry
+        </button>
+      </div>
           <div className="mt-4 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 ring-1 ring-emerald-100 transition group-hover:bg-emerald-100 dark:bg-emerald-500/10 dark:ring-emerald-500/20">
               <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap card for more details
             </span>
           </div>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                setIsInquiryOpen(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 text-xs font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
-            >
-              <MessageCircle className="h-3.5 w-3.5" /> Email Inquiry
-            </button>
-          </div>
+
         </>
       ) : (
         <div>
