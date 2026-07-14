@@ -34,7 +34,7 @@ export const AgentCard: React.FC = () => {
             {bannerLogoUrl && (
                 <div className="bg-slate-500/80 p-5 dark:bg-transparent">
                   <img
-                    src="assets/Mozaic.png"
+                    src={bannerLogoUrl}
                     alt={`${agent.company} banner logo`}
                     className="max-h-full max-w-full object-contain pointer-events-none select-none"
                   />
