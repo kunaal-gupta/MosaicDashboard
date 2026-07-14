@@ -21,14 +21,14 @@ interface SalesDetailProps {
 
 // --- Sorting Types ---
 
-type SalesSortKey = 'status' | 'address' | 'dom' | 'type' | 'garageType' | 'soldDate' | 'soldPrice' | 'size';
+type SalesSortKey = 'status' | 'address' | 'dom' | 'type' | 'garageType' | 'soldDate' | 'soldPrice' | 'size' | 'beds' | 'baths';
 interface SalesSortConfig {
   key: SalesSortKey;
   direction: 'asc' | 'desc';
 }
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, RotateCw } from 'lucide-react';
 import {DateRangePicker} from "@/components/DateRangePicker.tsx";
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
@@ -845,7 +845,7 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
           toggleTile();
         }
       }}
-      className="cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] focus:outline-none focus:ring-2 focus:ring-pink-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
+      className="group cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] focus:outline-none focus:ring-2 focus:ring-pink-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
       aria-pressed={isFlipped}
       aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
     >
@@ -886,9 +886,20 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
             {item.dom != null ? <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"><Clock3 className="h-3.5 w-3.5" /><span>DOM</span><span className="font-semibold text-slate-900 dark:text-white">{item.dom}</span></span> : <span />}
             {item.soldDateLabel ? <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400"><CalendarDays className="h-3.5 w-3.5" /><span>Sold</span><span className="font-semibold text-slate-900 dark:text-white">{item.soldDateLabel}</span></span> : <span />}
           </div>
+          <div className="mt-4 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-pink-700 dark:text-pink-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-pink-50 px-2.5 py-1 ring-1 ring-pink-100 transition group-hover:bg-pink-100 dark:bg-pink-500/10 dark:ring-pink-500/20">
+              <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap card for more details
+            </span>
+          </div>
         </>
       ) : (
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+        <div>
+          <div className="mb-4 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-pink-700 dark:text-pink-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-pink-50 px-2.5 py-1 ring-1 ring-pink-100 dark:bg-pink-500/10 dark:ring-pink-500/20">
+              <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap to flip back
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4">
           {[
             ['Garage', normalizeGarageType(item.garageType)],
             ['Landscaped', formatBooleanLike(item.landscaped)],
@@ -904,6 +915,7 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{value}</p>
             </div>
           ))}
+          </div>
         </div>
       )}
     </div>
@@ -1447,6 +1459,21 @@ const handleDownloadPDF = async () => {
     setIsGeneratingPdf(false);
   }
 };
+
+    const renderTileSortButton = (label: string, sortKey: SalesSortKey) => (
+      <button
+        type="button"
+        onClick={() => handleSort(sortKey)}
+        className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-black uppercase tracking-wider transition ${sortConfig?.key === sortKey ? 'border-pink-500 bg-pink-50 text-pink-700 shadow-sm dark:border-pink-400 dark:bg-pink-500/10 dark:text-pink-200' : 'border-slate-200 bg-white/80 text-slate-500 hover:border-pink-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-pink-500 dark:hover:text-white'}`}
+      >
+        {label}
+        <SortIcon
+          active={sortConfig?.key === sortKey}
+          direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
+        />
+      </button>
+    );
+
     const renderSortableHeader = (
       label: string,
       sortKey: SalesSortKey,
@@ -1838,10 +1865,19 @@ const handleDownloadPDF = async () => {
 
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-pink-100/60 dark:ring-0">
           {resultsLayout === 'tiles' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5 bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
-              {sortedSales.map((item) => (
-                <SalesTile key={item.id} item={item} onPropertyLink={onPropertyLink} />
-              ))}
+            <div className="bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
+              <div className="flex flex-wrap items-center gap-2 border-b border-pink-100/80 p-4 dark:border-slate-800">
+                <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
+                {renderTileSortButton('Area', 'size')}
+                {renderTileSortButton('Price', 'soldPrice')}
+                {renderTileSortButton('Beds', 'beds')}
+                {renderTileSortButton('Bath', 'baths')}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5">
+                {sortedSales.map((item) => (
+                  <SalesTile key={item.id} item={item} onPropertyLink={onPropertyLink} />
+                ))}
+              </div>
             </div>
           ) : (
             <div className="overflow-x-auto">
