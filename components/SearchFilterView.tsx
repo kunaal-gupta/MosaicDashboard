@@ -845,17 +845,17 @@ const boundsSyncFrameRef = useRef<number | null>(null);
 
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                                    <div className="flex items-center bg-slate-50/50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-500 dark:border-slate-100">
-                                        <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">  {item.beds ?? '—'}</span>
+                                    <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
+                                        <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
+                                        <span className="text-xs font-bold text-slate-700 dark:text-black">  {item.beds ?? '—'}</span>
                                     </div>
-                                    <div className="flex items-center bg-slate-50/50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-500 dark:border-slate-700">
-                                        <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.baths ?? '—'}</span>
+                                    <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
+                                        <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
+                                        <span className="text-xs font-bold text-slate-700 dark:text-black">{item.baths ?? '—'}</span>
                                     </div>
-                                    <div className="flex items-center bg-slate-50/50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-500 dark:border-slate-700">
-                                        <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{formatValue(item.size)}</span>
+                                    <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
+                                        <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
+                                        <span className="text-xs font-bold text-slate-700 dark:text-black">{formatValue(item.size)}</span>
                                     </div>
                                 </div>
 
