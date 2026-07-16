@@ -702,6 +702,8 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
         onChange(values.filter(v => v !== opt));
       };
 
+      const showScrollHint = options.length > 6;
+
       return (
         <div ref={ref} className="relative">
           <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">
@@ -766,12 +768,17 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
           {/* Dropdown */}
           {open && (
             <div className="
-              absolute z-50 mt-2 w-full max-h-56 overflow-auto
+              absolute z-[80] mt-2 w-full max-h-72 overflow-y-auto overscroll-contain
               rounded-xl
               bg-slate-900
               border border-slate-700
-              shadow-2xl
+              shadow-2xl ring-1 ring-white/10
             ">
+              {showScrollHint && (
+                <div className="sticky top-0 z-10 border-b border-slate-700 bg-slate-900/95 px-4 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 shadow-sm backdrop-blur">
+                  Scroll for more options ↓
+                </div>
+              )}
               {options.map(opt => (
                 <label
                   key={opt}
