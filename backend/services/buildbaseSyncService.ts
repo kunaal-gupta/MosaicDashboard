@@ -47,7 +47,9 @@ type NormalizedPreviewRow = {
   existingPropertyId: string | null;
   existingLastStatus: string | null;
   existingTransaction: {
+    transaction_id: string | null;
     status: string | null;
+    dom: number | null;
     list_price: number | null;
     sold_price: number | null;
     sold_date: string | null;
@@ -73,8 +75,9 @@ type NormalizedPreviewRow = {
   };
   transaction: {
     status: 'Active' | 'Pending' | 'Sold' | 'Expired';
+    dom?: number | null;
     list_price: number | null;
-    sold_price: null;
+    sold_price: number | null;
     sold_date: string | null;
     mls_source: 'Buildbase API';
   };
@@ -162,6 +165,39 @@ const normalizeStatus = (value: any): 'Active' | 'Pending' | 'Sold' | 'Expired' 
   const key = normalizeBuildbaseStatusKey(value);
   return statusMap[key] ?? 'Active';
 };
+
+const normalizeComparableStatus = (value: unknown): string | null => {
+  const normalized = String(value ?? '').trim().toLowerCase();
+  return normalized || null;
+};
+
+const normalizeComparableNumber = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null;
+  const normalized = Number(value);
+  return Number.isFinite(normalized) ? normalized : null;
+};
+
+const hasTransactionSnapshotChange = (
+  previous: NormalizedPreviewRow['existingTransaction'],
+  next: NormalizedPreviewRow['transaction']
+) => {
+  if (!previous) return true;
+
+  return (
+    normalizeComparableStatus(previous.status) !== normalizeComparableStatus(next.status) ||
+    normalizeComparableNumber(previous.list_price) !== normalizeComparableNumber(next.list_price) ||
+    normalizeComparableNumber(previous.sold_price) !== normalizeComparableNumber(next.sold_price)
+  );
+};
+
+const hasDomChange = (
+  previous: NormalizedPreviewRow['existingTransaction'],
+  next: NormalizedPreviewRow['transaction']
+) => (
+  Boolean(previous?.transaction_id) &&
+  next.dom !== undefined &&
+  normalizeComparableNumber(previous?.dom) !== normalizeComparableNumber(next.dom)
+);
 
 const getBuildbaseSourceStatuses = (listing: BuildbaseListing): string[] =>
   [listing?.saleStatus, listing?.lotSaleStatus, listing?.jobStatus]
@@ -370,10 +406,10 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
 
   const { rows: existingRows } = await pool.query(
     `
-      SELECT p.property_id, p.community, p.block_lot, p.legal_plan, t.status AS last_status, t.list_price, t.sold_price, t.sold_date
+      SELECT p.property_id, p.community, p.block_lot, p.legal_plan, t.transaction_id, t.status AS last_status, t.dom, t.list_price, t.sold_price, t.sold_date
       FROM properties p
       LEFT JOIN LATERAL (
-        SELECT status, list_price, sold_price, sold_date
+        SELECT transaction_id, status, dom, list_price, sold_price, sold_date
         FROM transactions
         WHERE property_id = p.property_id
         ORDER BY updated_on DESC
@@ -398,7 +434,9 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
     row.existingPropertyId = existing.property_id;
     row.existingLastStatus = existing.last_status ?? null;
     row.existingTransaction = {
+      transaction_id: existing.transaction_id ?? null,
       status: existing.last_status ?? null,
+      dom: existing.dom ?? null,
       list_price: existing.list_price ?? null,
       sold_price: existing.sold_price ?? null,
       sold_date: existing.sold_date ? new Date(existing.sold_date).toISOString() : null
@@ -560,38 +598,72 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
 
   const propertyId = upsertResult.rows[0]?.property_id;
   const inserted = !previous;
-  if (!propertyId) return { inserted: false, updated: false, transactionInserted: false, action: null };
+  if (!propertyId) return { inserted: false, updated: false, transactionInserted: false, transactionUpdated: false, action: null };
 
-  const txResult = await client.query(
-    `
-      INSERT INTO transactions (
-        property_id,
-        status,
-        list_price,
-        sold_price,
-        sold_date,
-        mls_source,
-        updated_on
-      )
-      VALUES ($1, $2, $3, $4, $5, $6, now())
-      RETURNING transaction_id
-    `,
-    [
-      propertyId,
-      transactionPayload.status,
-      transactionPayload.list_price,
-      null,
-      transactionPayload.sold_date,
-      'Buildbase API'
-    ]
-  );
+  const shouldInsertTransaction = inserted || hasTransactionSnapshotChange(previous?.latest_transaction ?? null, transactionPayload);
 
-  await prunePropertyTransactions(client, propertyId);
+  if (shouldInsertTransaction) {
+    await client.query(
+      `
+        INSERT INTO transactions (
+          property_id,
+          status,
+          dom,
+          list_price,
+          sold_price,
+          sold_date,
+          mls_source,
+          updated_on
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+        RETURNING transaction_id
+      `,
+      [
+        propertyId,
+        transactionPayload.status,
+        normalizeComparableNumber(transactionPayload.dom),
+        transactionPayload.list_price,
+        transactionPayload.sold_price,
+        transactionPayload.sold_date,
+        'Buildbase API'
+      ]
+    );
+
+    await prunePropertyTransactions(client, propertyId);
+
+    return {
+      inserted,
+      updated: !inserted,
+      transactionInserted: true,
+      transactionUpdated: false
+    };
+  }
+
+  const latestTransaction = previous?.latest_transaction ?? null;
+  if (hasDomChange(latestTransaction, transactionPayload)) {
+    await client.query(
+      `
+        UPDATE transactions
+        SET dom = $2,
+            updated_on = now()
+        WHERE transaction_id = $1
+      `,
+      [latestTransaction.transaction_id, normalizeComparableNumber(transactionPayload.dom)]
+    );
+
+    return {
+      inserted,
+      updated: !inserted,
+      transactionInserted: false,
+      transactionUpdated: true
+    };
+  }
 
   return {
     inserted,
     updated: !inserted,
-    transactionInserted: true
+    transactionInserted: false,
+    transactionUpdated: false
   };
 };
 
@@ -603,6 +675,7 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
     propertiesInserted: 0,
     propertiesUpdated: 0,
     transactionsInserted: 0,
+    transactionsUpdated: 0,
     skippedRows: 0
   };
 
@@ -622,6 +695,7 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
       if (result.inserted) summary.propertiesInserted += 1;
       if (result.updated) summary.propertiesUpdated += 1;
       if (result.transactionInserted) summary.transactionsInserted += 1;
+      if (result.transactionUpdated) summary.transactionsUpdated += 1;
     }
 
     const batchResult = await client.query(
