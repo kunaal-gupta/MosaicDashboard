@@ -734,9 +734,9 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 </button>
             </td>
             <td className="p-4">
-              <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-xs')}>
-                {formatPropertyStatusLabel(item.status)}
-              </span>
+                    <span className={propertyStatusBadgeClass(item.status,     'w-20 justify-center py-2 text-xs')}>
+                        {formatPropertyStatusLabel(item.status)}
+                    </span>
             </td>
             <td className="p-4">
               <div className="flex items-start justify-between gap-3">

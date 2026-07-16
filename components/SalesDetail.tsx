@@ -453,7 +453,7 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                     </button>
                 </td>
                 <td className="p-4">
-                    <span className={propertyStatusBadgeClass(item.status, 'px-2.5 py-1 text-xs')}>
+                    <span className={propertyStatusBadgeClass(item.status,     'w-20 justify-center py-2 text-xs')}>
                         {formatPropertyStatusLabel(item.status)}
                     </span>
                 </td>
