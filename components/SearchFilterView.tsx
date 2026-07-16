@@ -706,6 +706,27 @@ const boundsSyncFrameRef = useRef<number | null>(null);
 
   // --- Map Logic ---
 
+const getPropertyClassBadge = (propertyClass?: string | null) => {
+  const normalized = String(propertyClass ?? '').trim().toLowerCase();
+  if (normalized === 'condo') return { label: 'C', title: 'Condo', className: 'border-sky-300 bg-sky-100 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200' };
+  if (normalized === 'single family') return { label: 'SF', title: 'Single Family', className: 'border-emerald-300 bg-emerald-100 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200' };
+  return null;
+};
+
+const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }) => {
+  const badge = getPropertyClassBadge(propertyClass);
+  if (!badge) return null;
+
+  return (
+    <span
+      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1.5 text-[10px] font-black uppercase leading-none tracking-wide ${badge.className}`}
+      title={badge.title}
+      aria-label={badge.title}
+    >
+      {badge.label}
+    </span>
+  );
+};
 
   // --- Render Helpers ---
   const toggleType = (type: string) => {
@@ -833,12 +854,13 @@ const boundsSyncFrameRef = useRef<number | null>(null);
                                     </span>
                                 </div>
                             </div>
-
-                            <h4 className="font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
-                                {item.address}
+                            <h4 className="flex items-center gap-2 font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
+                              <span>{item.address}</span>
+                              <PropertyClassBadge propertyClass={item.propertyClass} />
                             </h4>
+
                             <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
-                                {item.propertyClass} • {item.buildingType}
+                               {item.buildingType}
                             </p>
 
                             {/*// --- Icons ---*/}

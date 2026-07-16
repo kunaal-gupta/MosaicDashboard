@@ -173,6 +173,42 @@ const formatValue = (value: number | null | undefined) => {
 };
 
 
+const getPropertyClassBadge = (propertyClass?: string | null) => {
+  const normalized = String(propertyClass ?? '').trim().toLowerCase();
+  if (normalized === 'condo') return { label: 'C', title: 'Condo', className: 'border-sky-300 bg-sky-100 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200' };
+  if (normalized === 'single family') return { label: 'SF', title: 'Single Family', className: 'border-emerald-300 bg-emerald-100 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200' };
+  return null;
+};
+
+const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }) => {
+  const badge = getPropertyClassBadge(propertyClass);
+  if (!badge) return null;
+
+  return (
+    <span
+      className={`inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1.5 text-[10px] font-black uppercase leading-none tracking-wide ${badge.className}`}
+      title={badge.title}
+      aria-label={badge.title}
+    >
+      {badge.label}
+    </span>
+  );
+};
+const DOMClassBadge = ({ dom }: { dom?: number | null }) => {
+  if (dom == null) return null;
+
+return (
+  <span
+    className="inline-flex h-5 min-w-5 items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-1.5 text-[10px] font-black leading-none text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+    title={`Days on Market: ${dom}`}
+    aria-label={`Days on Market: ${dom}`}
+  >
+    <span>DOM:</span>
+    <span>{dom}</span>
+  </span>
+);
+};
+
 export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void; onOpenFilteredList?: (properties: SalesItem[]) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void }> = ({ onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -569,15 +605,17 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                     }}
                     className="group relative cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-xl hover:shadow-slate-200/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-pink-500/50 dark:hover:shadow-black/30"
                   >
-                    <div className="mb-3 flex items-start justify-between gap-3">
+                    <div className="mb-1 flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <span className="mb-1 block text-[10px] font-black uppercase tracking-[0.18em] text-pink-600 dark:text-pink-400">
                           {item.community}
                         </span>
 
-                        <h4 className="line-clamp-2 text-base font-bold tracking-tight text-slate-950 transition-colors group-hover:text-pink-600 dark:text-white dark:group-hover:text-pink-300">
-                          {item.address}
-                        </h4>
+                          <h4 className="flex items-center gap-2 font-serif font-bold text-m text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
+                              <span>{item.address}</span>
+                              <PropertyClassBadge propertyClass={item.propertyClass} />
+                              <DOMClassBadge dom={item.dom} />
+                          </h4>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-2">
@@ -594,7 +632,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                           />
                         </button>
 
-                        <span className="inline-flex items-center rounded-full border border-slate-900 bg-slate-950 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white dark:border-slate-700 dark:bg-slate-800">
+                        <span className="inline-flex items-center rounded-full bg-[#ef4444] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white dark:border-slate-700">
                           Sold
                         </span>
                       </div>
@@ -602,15 +640,16 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
                     <div className="mb-4 grid gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                          {item.propertyClass} • {item.buildingType}
+                        {item.buildingType}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <span>{item.garageType}</span>
-                      </div>
+
+                      {/*<div className="flex flex-wrap items-center gap-x-4 gap-y-2">*/}
+                      {/*  <span>{item.garageType}</span>*/}
+                      {/*</div>*/}
                     </div>
 
-                    <div className="flex flex-col gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
+                    <div className="flex flex-col gap-2 border-slate-100 pt-2 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
                             <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
