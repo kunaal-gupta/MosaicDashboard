@@ -894,7 +894,7 @@ const handleSearchByCommunity = () => {
                     ${
                       isDarkMode
                         ? 'bg-slate-900/60 text-white border border-white/20 hover:bg-slate-900/80'
-                        : 'bg-slate-300 text-slate-900 border border-slate-500 hover:bg-slate-400'
+                        : 'bg-white text-slate-900 hover:bg-slate-400'
                     }`}
                 >
                   Search by Map View

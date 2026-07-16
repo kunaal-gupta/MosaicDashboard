@@ -171,7 +171,7 @@ export const Header: React.FC<HeaderProps> = ({
             {currentDashboard && onSwitchDashboard && (
                 <div className="px-4 py-2 flex gap-2">
                     <button onClick={() => { onSwitchDashboard('INVENTORY'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'INVENTORY' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>Inventory</button>
-                    <button onClick={() => { onSwitchDashboard('ANALYTICS'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'ANALYTICS' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>Sales</button>
+                    <button onClick={() => { onSwitchDashboard('ANALYTICS'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'ANALYTICS' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>Analytics</button>
                 </div>
             )}
 

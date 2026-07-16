@@ -4055,37 +4055,37 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                  )}
                              </div>
 
-                             {isSuperAdmin && (
-                                <div className="max-w-5xl mx-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
-                                    <div className="flex items-center justify-between mb-4">
-                                        <h3 className="text-xl font-bold text-slate-900 dark:text-white">Users & Their Favorite Properties</h3>
-                                        <span className="text-xs font-semibold px-2 py-1 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">{favoritesByUsers.length} users</span>
-                                    </div>
-                                    <div className="space-y-3 max-h-[420px] overflow-auto pr-1 custom-scrollbar">
-                                        {favoritesByUsers.map((entry) => (
-                                            <div key={entry.userId} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
-                                                <div className="flex items-start justify-between gap-4">
-                                                    <div>
-                                                        <p className="font-bold text-slate-900 dark:text-white">{entry.userName}</p>
-                                                        <p className="text-xs text-slate-500 dark:text-slate-400">{entry.userEmail} • {entry.userRole}</p>
-                                                    </div>
-                                                    <span className="text-sm font-semibold text-emerald-600">{entry.favorites.length} favorites</span>
-                                                </div>
-                                                <ul className="mt-2 text-sm text-slate-700 dark:text-slate-300 space-y-1">
-                                                    {entry.favorites.map((fav) => (
-                                                        <li key={`${entry.userId}-${fav.dashboardType}-${fav.propertyId}`}>
-                                                            {fav.address} ({fav.community}) • {fav.dashboardType}
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        ))}
-                                        {favoritesByUsers.length === 0 && (
-                                            <p className="text-sm text-slate-500 dark:text-slate-400">No favorite properties found yet.</p>
-                                        )}
-                                    </div>
-                                </div>
-                             )}
+                             {/*{isSuperAdmin && (*/}
+                             {/*   <div className="max-w-5xl mx-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">*/}
+                             {/*       <div className="flex items-center justify-between mb-4">*/}
+                             {/*           <h3 className="text-xl font-bold text-slate-900 dark:text-white">Users & Their Favorite Properties</h3>*/}
+                             {/*           <span className="text-xs font-semibold px-2 py-1 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">{favoritesByUsers.length} users</span>*/}
+                             {/*       </div>*/}
+                             {/*       <div className="space-y-3 max-h-[420px] overflow-auto pr-1 custom-scrollbar">*/}
+                             {/*           {favoritesByUsers.map((entry) => (*/}
+                             {/*               <div key={entry.userId} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">*/}
+                             {/*                   <div className="flex items-start justify-between gap-4">*/}
+                             {/*                       <div>*/}
+                             {/*                           <p className="font-bold text-slate-900 dark:text-white">{entry.userName}</p>*/}
+                             {/*                           <p className="text-xs text-slate-500 dark:text-slate-400">{entry.userEmail} • {entry.userRole}</p>*/}
+                             {/*                       </div>*/}
+                             {/*                       <span className="text-sm font-semibold text-emerald-600">{entry.favorites.length} favorites</span>*/}
+                             {/*                   </div>*/}
+                             {/*                   <ul className="mt-2 text-sm text-slate-700 dark:text-slate-300 space-y-1">*/}
+                             {/*                       {entry.favorites.map((fav) => (*/}
+                             {/*                           <li key={`${entry.userId}-${fav.dashboardType}-${fav.propertyId}`}>*/}
+                             {/*                               {fav.address} ({fav.community}) • {fav.dashboardType}*/}
+                             {/*                           </li>*/}
+                             {/*                       ))}*/}
+                             {/*                   </ul>*/}
+                             {/*               </div>*/}
+                             {/*           ))}*/}
+                             {/*           {favoritesByUsers.length === 0 && (*/}
+                             {/*               <p className="text-sm text-slate-500 dark:text-slate-400">No favorite properties found yet.</p>*/}
+                             {/*           )}*/}
+                             {/*       </div>*/}
+                             {/*   </div>*/}
+                             {/*)}*/}
                         </div>
                     )}
 

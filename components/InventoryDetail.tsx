@@ -254,7 +254,7 @@ const CollapsibleChartCard = ({ title, children }: { title: string; children: Re
         aria-expanded={isOpen}
       >
         <div>
-          <p className="text-xs font-black uppercase tracking-widest text-slate-400">Analytics</p>
+          <p className="text-xs font-black uppercase tracking-widest dark:text-white">{title}</p>
         </div>
         <span className={`text-slate-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>⌄</span>
       </button>
