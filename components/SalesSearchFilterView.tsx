@@ -425,10 +425,51 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
     const mapRef = useRef<google.maps.Map | null>(null);
     const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
+    const [mapZoom, setMapZoom] = useState(10);
     const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
     const hoverCloseTimerRef = useRef<number | null>(null);
     const boundsSyncFrameRef = useRef<number | null>(null);
     const visibleSales = useMemo(() => filtered.filter(item => isWithinMapBounds(item, mapBounds)), [filtered, mapBounds]);
+    const salesMapPins = useMemo(() => {
+      const scale = 256 * 2 ** mapZoom;
+      const radiusPx = 72;
+      const clusterMap = new Map<string, { id: string; count: number; lat: number; lng: number; items: ExtendedSalesItem[] }>();
+
+      const project = (lat: number, lng: number) => {
+        const sinLat = Math.sin((lat * Math.PI) / 180);
+        return {
+          x: ((lng + 180) / 360) * scale,
+          y: (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale,
+        };
+      };
+
+      visibleSales.forEach((item) => {
+        const point = project(item.lat, item.lng);
+        const key = `${Math.floor(point.x / radiusPx)}:${Math.floor(point.y / radiusPx)}`;
+        const existing = clusterMap.get(key);
+        if (existing) {
+          existing.count += 1;
+          existing.lat += item.lat;
+          existing.lng += item.lng;
+          existing.items.push(item);
+          return;
+        }
+
+        clusterMap.set(key, {
+          id: key,
+          count: 1,
+          lat: item.lat,
+          lng: item.lng,
+          items: [item],
+        });
+      });
+
+      return Array.from(clusterMap.values()).map((cluster) => ({
+        ...cluster,
+        lat: cluster.lat / cluster.count,
+        lng: cluster.lng / cluster.count,
+      }));
+    }, [visibleSales, mapZoom]);
 
     const openPinPreview = (propertyId: string) => {
       if (hoverCloseTimerRef.current) {
@@ -450,6 +491,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
       if (boundsSyncFrameRef.current) window.cancelAnimationFrame(boundsSyncFrameRef.current);
       boundsSyncFrameRef.current = window.requestAnimationFrame(() => {
         const bounds = mapRef.current?.getBounds();
+        const zoom = mapRef.current?.getZoom();
+        if (typeof zoom === 'number') setMapZoom(zoom);
         if (!bounds) return;
         const next = bounds.toJSON();
         setMapBounds((current) => {
@@ -749,23 +792,55 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                       />
                     )}
 
-                    {filtered.map((item) => (
-                      <Marker
-                        key={item.id}
-                        position={{ lat: item.lat, lng: item.lng }}
-                        optimized={true}
-                        onMouseOver={() => openPinPreview(item.id)}
-                        onMouseOut={scheduleClosePinPreview}
-                        onClick={() => {
-                          const community = COMMUNITIES.find(c => c.id === item.communityId);
-                          if (community) {
-                            onSelectCommunity(community, item.id);
-                            mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
-                            mapRef.current?.setZoom(16);
-                          }
-                        }}
-                      />
-                    ))}
+                    {salesMapPins.map((pin) => {
+                      if (pin.count > 1) {
+                        return (
+                          <Marker
+                            key={`cluster-${pin.id}`}
+                            position={{ lat: pin.lat, lng: pin.lng }}
+                            optimized={true}
+                            title={`${pin.count} matching sold properties`}
+                            icon={{
+                              path: google.maps.SymbolPath.CIRCLE,
+                              scale: Math.min(30, 18 + Math.log(pin.count + 1) * 4),
+                              fillColor: '#db2777',
+                              fillOpacity: 0.96,
+                              strokeColor: '#ffffff',
+                              strokeWeight: 4,
+                            }}
+                            label={{
+                              text: String(pin.count),
+                              color: '#ffffff',
+                              fontSize: '13px',
+                              fontWeight: '900',
+                            }}
+                            onClick={() => {
+                              mapRef.current?.panTo({ lat: pin.lat, lng: pin.lng });
+                              mapRef.current?.setZoom(Math.min((mapRef.current?.getZoom() ?? mapZoom) + 2, 20));
+                            }}
+                          />
+                        );
+                      }
+
+                      const item = pin.items[0];
+                      return (
+                        <Marker
+                          key={item.id}
+                          position={{ lat: item.lat, lng: item.lng }}
+                          optimized={true}
+                          onMouseOver={() => openPinPreview(item.id)}
+                          onMouseOut={scheduleClosePinPreview}
+                          onClick={() => {
+                            const community = COMMUNITIES.find(c => c.id === item.communityId);
+                            if (community) {
+                              onSelectCommunity(community, item.id);
+                              mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
+                              mapRef.current?.setZoom(16);
+                            }
+                          }}
+                        />
+                      );
+                    })}
                     {hoveredPinId && (() => {
                       const item = filtered.find((pin) => pin.id === hoveredPinId);
                       if (!item) return null;
@@ -840,7 +915,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 {!searchArea && (
                     <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[400] bg-slate-900/80 backdrop-blur text-white px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
                         <svg className="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                        Use drawing tools to encircle an area
+                        Counts and property pins refine automatically as you zoom
                     </div>
                 )}
             </div>
