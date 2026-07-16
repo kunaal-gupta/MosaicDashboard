@@ -511,6 +511,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   };
 const mapRef = useRef<google.maps.Map | null>(null);
 const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
+const [mapZoom, setMapZoom] = useState(10);
 const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
 const hoverCloseTimerRef = useRef<number | null>(null);
 const boundsSyncFrameRef = useRef<number | null>(null);
@@ -604,6 +605,36 @@ const boundsSyncFrameRef = useRef<number | null>(null);
     ]);
 
     const visibleInventory = useMemo(() => filteredInventory.filter(item => isWithinMapBounds(item, mapBounds)), [filteredInventory, mapBounds]);
+    const showPropertyPins = mapZoom >= 14;
+    const inventoryClusters = useMemo(() => {
+      const clusterMap = new Map<string, { communityId: string; communityName: string; count: number; lat: number; lng: number; items: ExtendedInventoryItem[] }>();
+
+      filteredInventory.forEach((item) => {
+        const existing = clusterMap.get(item.communityId);
+        if (existing) {
+          existing.count += 1;
+          existing.lat += item.lat;
+          existing.lng += item.lng;
+          existing.items.push(item);
+          return;
+        }
+
+        clusterMap.set(item.communityId, {
+          communityId: item.communityId,
+          communityName: item.communityName,
+          count: 1,
+          lat: item.lat,
+          lng: item.lng,
+          items: [item],
+        });
+      });
+
+      return Array.from(clusterMap.values()).map((cluster) => ({
+        ...cluster,
+        lat: cluster.lat / cluster.count,
+        lng: cluster.lng / cluster.count,
+      }));
+    }, [filteredInventory]);
 
     const openPinPreview = (propertyId: string) => {
       if (hoverCloseTimerRef.current) {
@@ -625,6 +656,8 @@ const boundsSyncFrameRef = useRef<number | null>(null);
       if (boundsSyncFrameRef.current) window.cancelAnimationFrame(boundsSyncFrameRef.current);
       boundsSyncFrameRef.current = window.requestAnimationFrame(() => {
         const bounds = mapRef.current?.getBounds();
+        const zoom = mapRef.current?.getZoom();
+        if (typeof zoom === 'number') setMapZoom(zoom);
         if (!bounds) return;
         const next = bounds.toJSON();
         setMapBounds((current) => {
@@ -959,8 +992,36 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                   />
                 )}
 
-                {filteredInventory.map((item) => (
-                    // console.log(item.lat, item.lng)
+                {!showPropertyPins && inventoryClusters.map((cluster) => (
+                  <Marker
+                    key={`cluster-${cluster.communityId}`}
+                    position={{ lat: cluster.lat, lng: cluster.lng }}
+                    optimized={true}
+                    title={`${cluster.count} properties in ${cluster.communityName}`}
+                    icon={{
+                      path: google.maps.SymbolPath.CIRCLE,
+                      scale: Math.min(30, 18 + Math.log(cluster.count + 1) * 4),
+                      fillColor: '#059669',
+                      fillOpacity: 0.96,
+                      strokeColor: '#ffffff',
+                      strokeWeight: 4,
+                    }}
+                    label={{
+                      text: String(cluster.count),
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      fontWeight: '900',
+                    }}
+                    onClick={() => {
+                      const community = COMMUNITIES.find(c => c.id === cluster.communityId);
+                      if (community) onSelectCommunity?.(community);
+                      mapRef.current?.panTo({ lat: cluster.lat, lng: cluster.lng });
+                      mapRef.current?.setZoom(15);
+                    }}
+                  />
+                ))}
+
+                {showPropertyPins && filteredInventory.map((item) => (
                   <Marker
                     key={item.id}
                     position={{ lat: item.lat, lng: item.lng }}
