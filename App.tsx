@@ -29,7 +29,7 @@ const Dashboard: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
-  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES'>('HOME');
+  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'HOTLIST'>('HOME');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
@@ -46,7 +46,7 @@ const Dashboard: React.FC = () => {
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -59,6 +59,7 @@ const Dashboard: React.FC = () => {
 
     if (path === '/admin') return { page: 'ADMIN' };
     if (path === '/my-properties') return { page: 'FAVORITES' };
+    if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY' };
     if (path === '/search') {
       return {
         page: 'SEARCH',
@@ -361,6 +362,47 @@ const handleSearchByCommunity = () => {
             .map((community) => ({ ...community, count: community.soldCount, total: community.totalCount }))
     ), [dashboardType, scopedCommunities]);
 
+    const hotlistInventoryProperties = useMemo<InventoryItem[]>(() => {
+      const allowedCommunities = new Set(scopedCommunities.inventory.map((community) => community.name));
+
+      return Object.values(inventoryData)
+        .flat()
+        .filter((item) => {
+          const listPrice = Number(item.listPrice);
+          const previousListPrice = Number(item.previousListPrice);
+
+          return (
+            allowedCommunities.has(item.community) &&
+            Number.isFinite(listPrice) &&
+            Number.isFinite(previousListPrice) &&
+            previousListPrice > listPrice
+          );
+        })
+        .sort((a, b) => {
+          const aDrop = Number(a.previousListPrice) - Number(a.listPrice);
+          const bDrop = Number(b.previousListPrice) - Number(b.listPrice);
+          return bDrop - aDrop;
+        });
+    }, [inventoryData, scopedCommunities.inventory]);
+
+    const hotlistCommunity = useMemo<Community>(() => {
+      const validPrices = hotlistInventoryProperties
+        .map((property) => Number(property.listPrice || 0))
+        .filter((price) => price > 0);
+
+      return {
+        id: 'hotlist-price-drops',
+        name: 'Hotlist',
+        inventoryCount: hotlistInventoryProperties.filter((property) => property.status === 'Active').length,
+        pendingCount: hotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
+        soldCount: 0,
+        lat: 0,
+        lng: 0,
+        minPrice: validPrices.length ? Math.min(...validPrices).toString() : undefined,
+        type: 'Single Family'
+      };
+    }, [hotlistInventoryProperties]);
+
   useEffect(() => {
     if (!currentUser?.accessScope?.permissions) return;
     const permissions = currentUser.accessScope.permissions;
@@ -643,6 +685,17 @@ const handleSearchByCommunity = () => {
       return;
     }
 
+    if (route.page === 'HOTLIST') {
+      setNavigationMode('HOTLIST');
+      setDashboardType('INVENTORY');
+      setSelectedCommunity(null);
+      setSelectedClusterName(null);
+      setSearchDetailInventoryData(null);
+      setSearchDetailSalesData(null);
+      setSelectedPropertyId(undefined);
+      return;
+    }
+
     if (route.page === 'DASHBOARD') {
       setNavigationMode('HOME');
       setViewMode(ViewMode.MAP);
@@ -774,10 +827,21 @@ const handleSearchByCommunity = () => {
               if (m === 'HOME') navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
               if (m === 'FAVORITES') navigateTo('/my-properties');
+              if (m === 'HOTLIST') navigateTo('/hotlist');
             }}
         />
         <main className="flex-grow w-full relative">
-          {navigationMode === 'FAVORITES' ? (
+          {route.page === 'HOTLIST' ? (
+            <InventoryDetail
+              community={hotlistCommunity}
+              onBack={() => navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory')}
+              inventoryData={hotlistInventoryProperties}
+              currentUser={currentUser}
+              favoriteKeySet={favoriteKeySet}
+              onToggleFavorite={toggleFavorite}
+              onPropertyLink={() => undefined}
+            />
+          ) : navigationMode === 'FAVORITES' ? (
             <FavoritesView
               inventoryProperties={myInventoryProperties}
               analyticsProperties={myAnalyticsProperties}
