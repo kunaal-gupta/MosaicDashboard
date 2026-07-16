@@ -139,6 +139,8 @@ const MultiSelectDropdown = ({
     onChange(values.filter((v) => v !== opt));
   };
 
+  const showScrollHint = options.length > 6;
+
   return (
     <div ref={ref} className="relative">
       <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">{label}</label>
@@ -176,7 +178,12 @@ const MultiSelectDropdown = ({
       </button>
 
       {open && (
-        <div className="absolute z-50 mt-2 w-full max-h-56 overflow-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl">
+        <div className="absolute z-[80] mt-2 w-full max-h-72 overflow-y-auto overscroll-contain rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xl ring-1 ring-slate-900/5 dark:ring-white/10">
+          {showScrollHint && (
+            <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-4 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-400">
+              Scroll for more options ↓
+            </div>
+          )}
           {options.map((opt) => (
             <label
               key={opt}
@@ -2050,7 +2057,7 @@ if (maxPrice !== '') {
         </div>
 
         {/* Collapsible Filter Panel */}
-        <div className={`overflow-hidden transition-all duration-300 ease-in-out bg-gradient-to-br from-white via-emerald-50/70 to-sky-50/80 dark:from-slate-900/50 dark:via-slate-900/50 dark:to-slate-900/50 border-t border-emerald-100/80 dark:border-slate-800 ${showFilters ? 'max-h-[620px] opacity-100' : 'max-h-0 opacity-0'}`}>
+        <div className={`transition-all duration-300 ease-in-out bg-gradient-to-br from-white via-emerald-50/70 to-sky-50/80 dark:from-slate-900/50 dark:via-slate-900/50 dark:to-slate-900/50 border-t border-emerald-100/80 dark:border-slate-800 ${showFilters ? 'max-h-[760px] overflow-visible opacity-100' : 'max-h-0 overflow-hidden opacity-0'}`}>
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 {/* Search */}
                 <div className="space-y-1">
