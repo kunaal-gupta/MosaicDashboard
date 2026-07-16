@@ -511,7 +511,6 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   };
 const mapRef = useRef<google.maps.Map | null>(null);
 const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
-const [mapZoom, setMapZoom] = useState(10);
 const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
 const hoverCloseTimerRef = useRef<number | null>(null);
 const boundsSyncFrameRef = useRef<number | null>(null);
@@ -605,46 +604,6 @@ const boundsSyncFrameRef = useRef<number | null>(null);
     ]);
 
     const visibleInventory = useMemo(() => filteredInventory.filter(item => isWithinMapBounds(item, mapBounds)), [filteredInventory, mapBounds]);
-    const inventoryMapPins = useMemo(() => {
-      const scale = 256 * 2 ** mapZoom;
-      const radiusPx = 72;
-      const clusterMap = new Map<string, { id: string; count: number; lat: number; lng: number; items: ExtendedInventoryItem[] }>();
-
-      const project = (lat: number, lng: number) => {
-        const sinLat = Math.sin((lat * Math.PI) / 180);
-        return {
-          x: ((lng + 180) / 360) * scale,
-          y: (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale,
-        };
-      };
-
-      visibleInventory.forEach((item) => {
-        const point = project(item.lat, item.lng);
-        const key = `${Math.floor(point.x / radiusPx)}:${Math.floor(point.y / radiusPx)}`;
-        const existing = clusterMap.get(key);
-        if (existing) {
-          existing.count += 1;
-          existing.lat += item.lat;
-          existing.lng += item.lng;
-          existing.items.push(item);
-          return;
-        }
-
-        clusterMap.set(key, {
-          id: key,
-          count: 1,
-          lat: item.lat,
-          lng: item.lng,
-          items: [item],
-        });
-      });
-
-      return Array.from(clusterMap.values()).map((cluster) => ({
-        ...cluster,
-        lat: cluster.lat / cluster.count,
-        lng: cluster.lng / cluster.count,
-      }));
-    }, [visibleInventory, mapZoom]);
 
     const openPinPreview = (propertyId: string) => {
       if (hoverCloseTimerRef.current) {
@@ -666,8 +625,6 @@ const boundsSyncFrameRef = useRef<number | null>(null);
       if (boundsSyncFrameRef.current) window.cancelAnimationFrame(boundsSyncFrameRef.current);
       boundsSyncFrameRef.current = window.requestAnimationFrame(() => {
         const bounds = mapRef.current?.getBounds();
-        const zoom = mapRef.current?.getZoom();
-        if (typeof zoom === 'number') setMapZoom(zoom);
         if (!bounds) return;
         const next = bounds.toJSON();
         setMapBounds((current) => {
@@ -1002,55 +959,25 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                   />
                 )}
 
-                {inventoryMapPins.map((pin) => {
-                  if (pin.count > 1) {
-                    return (
-                      <Marker
-                        key={`cluster-${pin.id}`}
-                        position={{ lat: pin.lat, lng: pin.lng }}
-                        optimized={true}
-                        title={`${pin.count} matching properties`}
-                        icon={{
-                          path: google.maps.SymbolPath.CIRCLE,
-                          scale: Math.min(30, 18 + Math.log(pin.count + 1) * 4),
-                          fillColor: '#059669',
-                          fillOpacity: 0.96,
-                          strokeColor: '#ffffff',
-                          strokeWeight: 4,
-                        }}
-                        label={{
-                          text: String(pin.count),
-                          color: '#ffffff',
-                          fontSize: '13px',
-                          fontWeight: '900',
-                        }}
-                        onClick={() => {
-                          mapRef.current?.panTo({ lat: pin.lat, lng: pin.lng });
-                          mapRef.current?.setZoom(Math.min((mapRef.current?.getZoom() ?? mapZoom) + 2, 20));
-                        }}
-                      />
-                    );
-                  }
+                {filteredInventory.map((item) => (
+                    // console.log(item.lat, item.lng)
+                  <Marker
+                    key={item.id}
+                    position={{ lat: item.lat, lng: item.lng }}
+                      optimized={true}   // 🔥 THIS FIXES FLOATING/JITTER
+                    onMouseOver={() => openPinPreview(item.id)}
+                    onMouseOut={scheduleClosePinPreview}
+                    onClick={() => {
+                      const community = COMMUNITIES.find(c => c.id === item.communityId);
+                      if (community) {
+                        onSelectCommunity?.(community, item.id);
 
-                  const item = pin.items[0];
-                  return (
-                    <Marker
-                      key={item.id}
-                      position={{ lat: item.lat, lng: item.lng }}
-                      optimized={true}
-                      onMouseOver={() => openPinPreview(item.id)}
-                      onMouseOut={scheduleClosePinPreview}
-                      onClick={() => {
-                        const community = COMMUNITIES.find(c => c.id === item.communityId);
-                        if (community) {
-                          onSelectCommunity?.(community, item.id);
-                          mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
-                          mapRef.current?.setZoom(16);
-                        }
-                      }}
-                    />
-                  );
-                })}
+                        mapRef.current?.panTo({ lat: item.lat, lng: item.lng }); // smooth move
+                        mapRef.current?.setZoom(16); // smooth zoom-in
+                      }
+                    }}
+                  />
+                ))}
 {hoveredPinId &&
   (() => {
     const item = filteredInventory.find(
