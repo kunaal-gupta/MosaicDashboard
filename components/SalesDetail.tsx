@@ -946,8 +946,8 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(25);
-  const pageSizeOptions = [25, 50, 100];
+  const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
+  const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1127,13 +1127,15 @@ const sortedSales = useMemo(() => {
   return sorted;
 }, [filteredSales, sortConfig]);
 
-const totalPages = Math.max(1, Math.ceil(sortedSales.length / itemsPerPage));
+const effectiveItemsPerPage = itemsPerPage === 'all' ? Math.max(1, sortedSales.length) : itemsPerPage;
+
+const totalPages = itemsPerPage === 'all' ? 1 : Math.max(1, Math.ceil(sortedSales.length / effectiveItemsPerPage));
 
 const paginatedSales = useMemo(() => {
-  const start = (currentPage - 1) * itemsPerPage;
-  const end = start + itemsPerPage;
+  const start = (currentPage - 1) * effectiveItemsPerPage;
+  const end = start + effectiveItemsPerPage;
   return sortedSales.slice(start, end);
-}, [currentPage, itemsPerPage, sortedSales]);
+}, [currentPage, effectiveItemsPerPage, sortedSales]);
 
 useEffect(() => {
   setCurrentPage(1);
@@ -1144,8 +1146,8 @@ useEffect(() => {
 }, [totalPages]);
 
 const renderPaginationControls = () => {
-  const startItem = sortedSales.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
-  const endItem = Math.min(currentPage * itemsPerPage, sortedSales.length);
+  const startItem = sortedSales.length === 0 ? 0 : (currentPage - 1) * effectiveItemsPerPage + 1;
+  const endItem = Math.min(currentPage * effectiveItemsPerPage, sortedSales.length);
 
   return (
     <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-y border-slate-200 dark:border-slate-700 flex flex-col gap-3 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
@@ -1158,11 +1160,11 @@ const renderPaginationControls = () => {
           Properties per page
           <select
             value={itemsPerPage}
-            onChange={(event) => setItemsPerPage(Number(event.target.value))}
+            onChange={(event) => setItemsPerPage(event.target.value === 'all' ? 'all' : Number(event.target.value))}
             className="rounded border border-slate-200 bg-white px-2 py-1 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             {pageSizeOptions.map((option) => (
-              <option key={option} value={option}>{option}</option>
+              <option key={option} value={option}>{option === 'all' ? 'All' : option}</option>
             ))}
           </select>
         </label>
