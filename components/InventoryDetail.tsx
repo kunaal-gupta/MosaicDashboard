@@ -1267,7 +1267,8 @@ const normalizeGarageType = (g?: string) => {
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink }) => {
 
   const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 20; // change to 20 / 50 if you want
+  const [itemsPerPage, setItemsPerPage] = useState(25);
+  const pageSizeOptions = [25, 50, 100];
 
 
     // State for Filters
@@ -1488,16 +1489,71 @@ if (maxPrice !== '') {
     );
   }, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
 
-  const totalPages = Math.ceil(filteredInventory.length / ITEMS_PER_PAGE);
+  const totalPages = Math.max(1, Math.ceil(filteredInventory.length / itemsPerPage));
 
-    const paginatedInventory = useMemo(() => {
-  const start = (currentPage - 1) * ITEMS_PER_PAGE;
-  const end = start + ITEMS_PER_PAGE;
-  return filteredInventory.slice(start, end);
-}, [filteredInventory, currentPage]);
-    useEffect(() => {
-  setCurrentPage(1);
-}, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
+  const paginatedInventory = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    const end = start + itemsPerPage;
+    return filteredInventory.slice(start, end);
+  }, [filteredInventory, currentPage, itemsPerPage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, itemsPerPage]);
+
+  useEffect(() => {
+    setCurrentPage((page) => Math.min(page, totalPages));
+  }, [totalPages]);
+
+  const renderPaginationControls = () => {
+    const startItem = filteredInventory.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+    const endItem = Math.min(currentPage * itemsPerPage, filteredInventory.length);
+
+    return (
+      <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-y border-slate-200 dark:border-slate-700 flex flex-col gap-3 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <span>
+          Showing {startItem}–{endItem} of {filteredInventory.length} properties
+        </span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300">
+            Properties per page
+            <select
+              value={itemsPerPage}
+              onChange={(event) => setItemsPerPage(Number(event.target.value))}
+              className="rounded border border-slate-200 bg-white px-2 py-1 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              {pageSizeOptions.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+          </label>
+
+          <button
+            type="button"
+            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+            disabled={currentPage === 1}
+            className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+          >
+            Previous
+          </button>
+
+          <span className="px-2 py-1 font-medium">
+            Page {currentPage} of {totalPages}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+            disabled={currentPage === totalPages}
+            className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    );
+  };
 
 
   // --- Sort Handler ---
@@ -2369,6 +2425,7 @@ if (maxPrice !== '') {
 
         {/* Results */}
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
+          {renderPaginationControls()}
           {resultsLayout === 'tiles' ? (
             <div className="bg-slate-200 dark:bg-slate-900">
               <div className="flex flex-wrap items-center gap-2 border-b border-white/70 p-4 dark:border-slate-800">
@@ -2431,37 +2488,7 @@ if (maxPrice !== '') {
             </div>
           )}
 
-            {/* Footer / Pagination */}
-            <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
-              <span>
-                Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}
-                –
-                {Math.min(currentPage * ITEMS_PER_PAGE, filteredInventory.length)}
-                {' '}of {filteredInventory.length} properties
-              </span>
-
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-                >
-                  Previous
-                </button>
-
-                <span className="px-2 py-1 font-medium">
-                  Page {currentPage} of {totalPages}
-                </span>
-
-                <button
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                  className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
+          {renderPaginationControls()}
 
         </div>
 
