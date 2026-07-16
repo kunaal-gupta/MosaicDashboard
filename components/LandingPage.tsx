@@ -49,7 +49,7 @@ const firstName = user?.name?.trim().split(' ')[0] || 'there';
                             </div>
                             <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2 font-serif">INVENTORY</h3>
                             <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">
-                                Browse available listings, view floorplans, and manage active communities.
+                                Browse the listings on sale with price drop & promo
                             </p>
                             <div className="mt-auto flex items-center text-sm font-bold text-brand-primary uppercase tracking-widest group-hover:gap-4 gap-2 transition-all">
                                 Access Inventory <span className="text-lg">→</span>
