@@ -425,10 +425,41 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
 
     const mapRef = useRef<google.maps.Map | null>(null);
     const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
+    const [mapZoom, setMapZoom] = useState(10);
     const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
     const hoverCloseTimerRef = useRef<number | null>(null);
     const boundsSyncFrameRef = useRef<number | null>(null);
     const visibleSales = useMemo(() => filtered.filter(item => isWithinMapBounds(item, mapBounds)), [filtered, mapBounds]);
+    const showPropertyPins = mapZoom >= 14;
+    const salesClusters = useMemo(() => {
+      const clusterMap = new Map<string, { communityId: string; communityName: string; count: number; lat: number; lng: number; items: ExtendedSalesItem[] }>();
+
+      filtered.forEach((item) => {
+        const existing = clusterMap.get(item.communityId);
+        if (existing) {
+          existing.count += 1;
+          existing.lat += item.lat;
+          existing.lng += item.lng;
+          existing.items.push(item);
+          return;
+        }
+
+        clusterMap.set(item.communityId, {
+          communityId: item.communityId,
+          communityName: item.community,
+          count: 1,
+          lat: item.lat,
+          lng: item.lng,
+          items: [item],
+        });
+      });
+
+      return Array.from(clusterMap.values()).map((cluster) => ({
+        ...cluster,
+        lat: cluster.lat / cluster.count,
+        lng: cluster.lng / cluster.count,
+      }));
+    }, [filtered]);
 
     const openPinPreview = (propertyId: string) => {
       if (hoverCloseTimerRef.current) {
@@ -450,6 +481,8 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
       if (boundsSyncFrameRef.current) window.cancelAnimationFrame(boundsSyncFrameRef.current);
       boundsSyncFrameRef.current = window.requestAnimationFrame(() => {
         const bounds = mapRef.current?.getBounds();
+        const zoom = mapRef.current?.getZoom();
+        if (typeof zoom === 'number') setMapZoom(zoom);
         if (!bounds) return;
         const next = bounds.toJSON();
         setMapBounds((current) => {
@@ -749,7 +782,36 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                       />
                     )}
 
-                    {filtered.map((item) => (
+                    {!showPropertyPins && salesClusters.map((cluster) => (
+                      <Marker
+                        key={`cluster-${cluster.communityId}`}
+                        position={{ lat: cluster.lat, lng: cluster.lng }}
+                        optimized={true}
+                        title={`${cluster.count} sold properties in ${cluster.communityName}`}
+                        icon={{
+                          path: google.maps.SymbolPath.CIRCLE,
+                          scale: Math.min(30, 18 + Math.log(cluster.count + 1) * 4),
+                          fillColor: '#db2777',
+                          fillOpacity: 0.96,
+                          strokeColor: '#ffffff',
+                          strokeWeight: 4,
+                        }}
+                        label={{
+                          text: String(cluster.count),
+                          color: '#ffffff',
+                          fontSize: '13px',
+                          fontWeight: '900',
+                        }}
+                        onClick={() => {
+                          const community = COMMUNITIES.find(c => c.id === cluster.communityId);
+                          if (community) onSelectCommunity(community);
+                          mapRef.current?.panTo({ lat: cluster.lat, lng: cluster.lng });
+                          mapRef.current?.setZoom(15);
+                        }}
+                      />
+                    ))}
+
+                    {showPropertyPins && filtered.map((item) => (
                       <Marker
                         key={item.id}
                         position={{ lat: item.lat, lng: item.lng }}
@@ -840,7 +902,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                 {!searchArea && (
                     <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[400] bg-slate-900/80 backdrop-blur text-white px-6 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
                         <svg className="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                        Use drawing tools to encircle an area
+                        Zoom out for market counts · zoom in for sold-property pins
                     </div>
                 )}
             </div>
