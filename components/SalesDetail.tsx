@@ -7,6 +7,7 @@ import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
+import { CommunityPropertyMap } from './CommunityPropertyMap';
       import {Clock3, CalendarDays, Building2, Home, DoorOpen, Trees, Calendar, Hammer, GraduationCap} from "lucide-react";
 
 interface SalesDetailProps {
@@ -944,8 +945,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
-  const [currentPage, setCurrentPage] = useState(1);
+  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));  const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
   const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
 
@@ -1594,6 +1594,7 @@ const handleDownloadPDF = async () => {
                 <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">
                   <button type="button" onClick={() => setResultsLayout('list')} className={`hidden md:inline-flex px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
                   <button type="button" onClick={() => setResultsLayout('tiles')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Tiles</button>
+                    <button type="button" onClick={() => setResultsLayout('map')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Map</button>
                 </div>
                 <button
                   onClick={() => setShowFilters(v => !v)}
@@ -1941,8 +1942,10 @@ const handleDownloadPDF = async () => {
 
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-pink-100/60 dark:ring-0">
           {renderPaginationControls()}
-          {resultsLayout === 'tiles' ? (
-            <div className="bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
+          {resultsLayout === 'map' ? (
+            <CommunityPropertyMap community={community} items={sortedSales} mode="analytics" onPropertyLink={onPropertyLink} />
+          ) : resultsLayout === 'tiles' ? (
+              <div className="bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
               <div className="flex flex-wrap items-center gap-2 border-b border-pink-100/80 p-4 dark:border-slate-800">
                 <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
                 {renderTileSortButton('Area', 'size')}

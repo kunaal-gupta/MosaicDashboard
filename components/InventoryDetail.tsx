@@ -8,6 +8,7 @@ import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
+import { CommunityPropertyMap } from './CommunityPropertyMap';
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
@@ -1266,10 +1267,9 @@ const normalizeGarageType = (g?: string) => {
 
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink }) => {
 
-  const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
   const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
-
+  const [currentPage, setCurrentPage] = useState(1);
 
     // State for Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -1286,8 +1286,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
-
+ const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mobileResultsMedia = window.matchMedia('(max-width: 767px)');
@@ -2088,6 +2087,13 @@ if (maxPrice !== '') {
                   >
                     Tiles
                   </button>
+                                      <button
+                    type="button"
+                    onClick={() => setResultsLayout('map')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
+                  >
+                    Map
+                  </button>
                 </div>
                 <button
                   onClick={() => setShowFilters(!showFilters)}
@@ -2428,8 +2434,10 @@ if (maxPrice !== '') {
         {/* Results */}
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
           {renderPaginationControls()}
-          {resultsLayout === 'tiles' ? (
-            <div className="bg-slate-200 dark:bg-slate-900">
+          {resultsLayout === 'map' ? (
+            <CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
+          ) : resultsLayout === 'tiles' ? (
+              <div className="bg-slate-200 dark:bg-slate-900">
               <div className="flex flex-wrap items-center gap-2 border-b border-white/70 p-4 dark:border-slate-800">
                 <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
                 {renderTileSortButton('Area', 'size')}
@@ -2489,8 +2497,39 @@ if (maxPrice !== '') {
                 </table>
             </div>
           )}
+            {/* Footer / Pagination */}
+            {resultsLayout !== 'map' && (
+            <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
+              <span>
+                Showing {(currentPage - 1) * itemsPerPage + 1}
+                –
+                {Math.min(currentPage * itemsPerPage, filteredInventory.length)}
+                {' '}of {filteredInventory.length} properties
+              </span>
 
-          {renderPaginationControls()}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+                >
+                  Previous
+                </button>
+
+                <span className="px-2 py-1 font-medium">
+                  Page {currentPage} of {totalPages}
+                </span>
+
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+            )}
 
         </div>
 
