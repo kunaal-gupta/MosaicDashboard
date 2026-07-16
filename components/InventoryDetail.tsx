@@ -243,7 +243,7 @@ const PriceDeltaBadge = ({
 };
 
 const CollapsibleChartCard = ({ title, children }: { title: string; children: React.ReactNode }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(true);
 
   return (
     <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-200">
@@ -255,7 +255,6 @@ const CollapsibleChartCard = ({ title, children }: { title: string; children: Re
       >
         <div>
           <p className="text-xs font-black uppercase tracking-widest text-slate-400">Analytics</p>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
         </div>
         <span className={`text-slate-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>⌄</span>
       </button>
@@ -2324,9 +2323,6 @@ if (maxPrice !== '') {
             </div>
 
             {/* Card 2: Status Distribution */}
-            <CollapsibleChartCard title="Inventory Status" className="hover:-translate-y-1 animate-scale-in delay-100">
-                <StatusPieChart data={stats.statusData} />
-            </CollapsibleChartCard>
 
              {/* Card 3: Type Distribution */}
             <CollapsibleChartCard title="Property Types" className="hover:-translate-y-1 animate-scale-in delay-100">
@@ -2340,25 +2336,25 @@ if (maxPrice !== '') {
         </div>
 
         {/* Analytics Section - Two Columns */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-slide-up delay-200">
-            {/* Scatter Plot Card */}
-            <CollapsibleChartCard title="Price vs Square Footage" subtitle="Identify value outliers and sizing trends across inventory.">
-                <div className="mb-6 flex gap-3">
-                    <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Active
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                        <span className="w-2 h-2 rounded-full bg-amber-500"></span> Pending
-                    </div>
-                </div>
-                <ScatterPlot data={stats.scatterData} />
-            </CollapsibleChartCard>
+        {/*<div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-slide-up delay-200">*/}
+        {/*    /!* Scatter Plot Card *!/*/}
+        {/*    <CollapsibleChartCard title="Price vs Square Footage" subtitle="Identify value outliers and sizing trends across inventory.">*/}
+        {/*        <div className="mb-6 flex gap-3">*/}
+        {/*            <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">*/}
+        {/*                <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Active*/}
+        {/*            </div>*/}
+        {/*            <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">*/}
+        {/*                <span className="w-2 h-2 rounded-full bg-amber-500"></span> Pending*/}
+        {/*            </div>*/}
+        {/*        </div>*/}
+        {/*        <ScatterPlot data={stats.scatterData} />*/}
+        {/*    </CollapsibleChartCard>*/}
 
-            {/* Price Histogram Card */}
-            <CollapsibleChartCard title="Price Distribution" subtitle="Frequency of homes within price ranges.">
-                <PriceHistogram data={stats.prices} />
-            </CollapsibleChartCard>
-        </div>
+        {/*    /!* Price Histogram Card *!/*/}
+        {/*    <CollapsibleChartCard title="Price Distribution" subtitle="Frequency of homes within price ranges.">*/}
+        {/*        <PriceHistogram data={stats.prices} />*/}
+        {/*    </CollapsibleChartCard>*/}
+        {/*</div>*/}
 
         </CollapsibleChartCard>
 

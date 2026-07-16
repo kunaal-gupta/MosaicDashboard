@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import { InventoryItem, Community } from '../types';
 import { useInventoryData } from "../components/api/useData";
-import { BedDouble, Bath, Heart, Ruler, MapPin, Pentagon, Square, X } from 'lucide-react';
+import {BedDouble, Bath, Heart, Ruler, MapPin, Pentagon, Square, X, Maximize2} from 'lucide-react';
 import {
   GoogleMap,
   useLoadScript,
@@ -36,16 +36,19 @@ const getListPriceDelta = (item: Pick<InventoryItem, 'listPrice' | 'previousList
   return current - previous;
 };
 
-const PriceDeltaBadge = ({ item }: { item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'> }) => {
+const PriceDeltaBadge = ({
+  item,
+}: {
+  item: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>;
+}) => {
   const delta = getListPriceDelta(item);
-  if (delta === null) return null;
 
-  const isDrop = delta < 0;
-  const absoluteDelta = Math.abs(delta);
+  // Only show when the price has dropped
+  if (delta === null || delta >= 0) return null;
 
   return (
-    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-black uppercase tracking-wide shadow-sm ${isDrop ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300' : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'}`}>
-      Price Δ {isDrop ? '-' : '+'}${absoluteDelta.toLocaleString()}
+    <span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-red-700 shadow-sm dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+      Save ${Math.abs(delta).toLocaleString()}
     </span>
   );
 };
@@ -54,6 +57,12 @@ const formatPrice = (value: number | null | undefined) => {
   if (value === null || value === undefined) return '—';
   return `$${value.toLocaleString('en-CA')}`;
 };
+
+const formatValue = (value: number | null | undefined) => {
+  if (value === null || value === undefined) return '—';
+  return `${value.toLocaleString('en-CA')}`;
+};
+
 
 const isWithinMapBounds = (item: { lat: number; lng: number }, bounds: google.maps.LatLngBoundsLiteral | null) => {
   if (!bounds) return true;
@@ -791,8 +800,8 @@ const boundsSyncFrameRef = useRef<number | null>(null);
             </div>
 
             {/* List */}
-            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 bg-slate-50 dark:bg-slate-900/50">
-                 <div className="space-y-4">
+            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 bg-white dark:bg-slate-900">
+                <div className="space-y-4">
                     {visibleInventory.map(item => (
                         <div
                             key={item.id}
@@ -800,7 +809,7 @@ const boundsSyncFrameRef = useRef<number | null>(null);
                               const community = COMMUNITIES.find(c => c.id === item.communityId);
                               if (community) onSelectCommunity?.(community, item.id);
                             }}
-                            className="group relative bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-emerald-900/5 hover:border-emerald-500/50 transition-all duration-300 cursor-pointer"
+                            className="group relative bg-white dark:bg-slate-800 p-5 rounded-2xl dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-emerald-900/5 hover:border-emerald-500/50 transition-all duration-300 cursor-pointer"
                         >
                             <div className="flex justify-between items-start mb-1">
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
@@ -815,11 +824,11 @@ const boundsSyncFrameRef = useRef<number | null>(null);
                                         className="p-1.5 rounded-full hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors"
                                         title="Add to favorites"
                                     >
-                                        <Heart
-                                            className={`w-4 h-4 text-rose-500 ${favoriteKeySet?.has(`INVENTORY:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`}
+                                        <Heart strokeWidth={3.00}
+                                            className={`w-5 h-5 text-rose-600 ${favoriteKeySet?.has(`INVENTORY:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`}
                                         />
                                     </button>
-                                    <span className={propertyStatusBadgeClass(item.status, 'px-2 py-0.5 text-[10px]')}>
+                                    <span className={propertyStatusBadgeClass(item.status, 'px-3 py-1 text-[12px]')}>
                                         {formatPropertyStatusLabel(item.status)}
                                     </span>
                                 </div>
@@ -836,17 +845,17 @@ const boundsSyncFrameRef = useRef<number | null>(null);
 
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                                    <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
+                                    <div className="flex items-center bg-slate-50/50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-500 dark:border-slate-100">
                                         <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
                                         <span className="text-xs font-bold text-slate-700 dark:text-slate-200">  {item.beds ?? '—'}</span>
                                     </div>
-                                    <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
+                                    <div className="flex items-center bg-slate-50/50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-500 dark:border-slate-700">
                                         <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
                                         <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.baths ?? '—'}</span>
                                     </div>
-                                    <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-700">
+                                    <div className="flex items-center bg-slate-50/50 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-lg border border-slate-500 dark:border-slate-700">
                                         <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.size ? `${item.size}` : '—'}</span>
+                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{formatValue(item.size)}</span>
                                     </div>
                                 </div>
 
@@ -947,19 +956,94 @@ const boundsSyncFrameRef = useRef<number | null>(null);
                     }}
                   />
                 ))}
-                {hoveredPinId && (() => {
-                  const item = filteredInventory.find((pin) => pin.id === hoveredPinId);
-                  if (!item) return null;
-                  return (
-                    <InfoWindow position={{ lat: item.lat, lng: item.lng }} options={{ disableAutoPan: true }} onCloseClick={() => setHoveredPinId(null)}>
-                      <div onMouseEnter={() => openPinPreview(item.id)} onMouseLeave={scheduleClosePinPreview} className="min-w-[230px] max-w-[260px] rounded-2xl bg-white p-1 text-slate-900">
-                        <div className="mb-2 flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-emerald-600" /><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-emerald-600">{item.communityName}</p><p className="text-sm font-bold leading-snug">{item.address}</p></div></div>
-                        <div className="grid grid-cols-3 gap-2 text-xs"><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛏 {item.beds ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛁 {item.baths ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">📐 {item.size ?? '—'}</span></div>
-                        <div className="mt-2 rounded-xl bg-emerald-600 px-3 py-2 text-right text-sm font-black text-white">{formatPrice(item.listPrice)}</div>
-                      </div>
-                    </InfoWindow>
-                  );
-                })()}
+{hoveredPinId &&
+  (() => {
+    const item = filteredInventory.find(
+      (pin) => pin.id === hoveredPinId
+    );
+
+    if (!item) return null;
+
+    return (
+      <InfoWindow
+        position={{ lat: item.lat, lng: item.lng }}
+        options={{
+          disableAutoPan: true,
+          pixelOffset: new google.maps.Size(0, -8),
+        }}
+        onCloseClick={() => setHoveredPinId(null)}
+      >
+        <div
+          onMouseEnter={() => openPinPreview(item.id)}
+          onMouseLeave={scheduleClosePinPreview}
+          className="w-[250px] overflow-hidden rounded-xl bg-white text-slate-900"
+        >
+          {/* Property heading */}
+          <div className="border-b border-slate-100 px-3 py-3">
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50">
+                <MapPin className="h-4 w-4 text-emerald-600" />
+              </div>
+
+              <div className="min-w-0">
+                <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-600">
+                  {item.communityName || 'Community'}
+                </p>
+
+                <p className="mt-0.5 line-clamp-2 text-sm font-bold leading-snug text-slate-900">
+                  {item.address}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Property details */}
+          <div className="grid grid-cols-3 divide-x divide-slate-100 px-2 py-3">
+            <div className="flex flex-col items-center gap-1">
+              <BedDouble className="h-4 w-4 text-slate-400" />
+              <span className="text-xs font-bold text-slate-700">
+                {item.beds ?? '—'}
+              </span>
+              <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                Beds
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center gap-1">
+              <Bath className="h-4 w-4 text-slate-400" />
+              <span className="text-xs font-bold text-slate-700">
+                {item.baths ?? '—'}
+              </span>
+              <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                Baths
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center gap-1">
+              <Maximize2 className="h-4 w-4 text-slate-400" />
+              <span className="text-xs font-bold text-slate-700">
+                {item.size ? item.size.toLocaleString() : '—'}
+              </span>
+              <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                Sq. ft.
+              </span>
+            </div>
+          </div>
+
+          {/* Price */}
+          <div className="flex items-center justify-between bg-slate-950 px-3 py-2.5">
+            <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              List price
+            </span>
+
+            <span className="text-base font-black tracking-tight text-white">
+              {formatPrice(item.listPrice)}
+            </span>
+          </div>
+        </div>
+      </InfoWindow>
+    );
+  })()}
               </GoogleMap>
 
 

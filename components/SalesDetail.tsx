@@ -53,7 +53,7 @@ const ceilToHalf = (value: number) => Math.ceil(value * 2) / 2;
 
 
 const CollapsibleChartCard = ({ title, children }: { title: string; children: React.ReactNode }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(true);
 
   return (
     <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-200">
@@ -65,7 +65,6 @@ const CollapsibleChartCard = ({ title, children }: { title: string; children: Re
       >
         <div>
           <p className="text-xs font-black uppercase tracking-widest text-slate-400">Analytics</p>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
         </div>
         <span className={`text-slate-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>⌄</span>
       </button>
@@ -1852,14 +1851,14 @@ const handleDownloadPDF = async () => {
         </div>
 
         {/* Analytics Section - Two Columns like InventoryDetail */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-slide-up delay-200">
-            <CollapsibleChartCard title="Sale Price vs Size" subtitle="Correlation between square footage and historical sold price.">
-                <ScatterPlot data={stats.scatterData} />
-            </CollapsibleChartCard>
-            <CollapsibleChartCard title="Pricing Distribution" subtitle="Frequency of sold properties within various price brackets.">
-                <PriceHistogram data={stats.prices} />
-            </CollapsibleChartCard>
-        </div>
+        {/*<div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-slide-up delay-200">*/}
+        {/*    <CollapsibleChartCard title="Sale Price vs Size" subtitle="Correlation between square footage and historical sold price.">*/}
+        {/*        <ScatterPlot data={stats.scatterData} />*/}
+        {/*    </CollapsibleChartCard>*/}
+        {/*    <CollapsibleChartCard title="Pricing Distribution" subtitle="Frequency of sold properties within various price brackets.">*/}
+        {/*        <PriceHistogram data={stats.prices} />*/}
+        {/*    </CollapsibleChartCard>*/}
+        {/*</div>*/}
 
         </CollapsibleChartCard>
 
