@@ -945,6 +945,9 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
+  const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1124,6 +1127,73 @@ const sortedSales = useMemo(() => {
   return sorted;
 }, [filteredSales, sortConfig]);
 
+const effectiveItemsPerPage = itemsPerPage === 'all' ? Math.max(1, sortedSales.length) : itemsPerPage;
+
+const totalPages = itemsPerPage === 'all' ? 1 : Math.max(1, Math.ceil(sortedSales.length / effectiveItemsPerPage));
+
+const paginatedSales = useMemo(() => {
+  const start = (currentPage - 1) * effectiveItemsPerPage;
+  const end = start + effectiveItemsPerPage;
+  return sortedSales.slice(start, end);
+}, [currentPage, effectiveItemsPerPage, sortedSales]);
+
+useEffect(() => {
+  setCurrentPage(1);
+}, [searchTerm, statusFilter, propertyTypeFilter, garageTypeFilter, minPrice, maxPrice, bedFilter, bathFilter, sideEntryFilter, areaRange, dateRange, itemsPerPage]);
+
+useEffect(() => {
+  setCurrentPage((page) => Math.min(page, totalPages));
+}, [totalPages]);
+
+const renderPaginationControls = () => {
+  const startItem = sortedSales.length === 0 ? 0 : (currentPage - 1) * effectiveItemsPerPage + 1;
+  const endItem = Math.min(currentPage * effectiveItemsPerPage, sortedSales.length);
+
+  return (
+    <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-y border-slate-200 dark:border-slate-700 flex flex-col gap-3 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+      <span>
+        Showing {startItem}–{endItem} of {sortedSales.length} properties
+      </span>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300">
+          Properties per page
+          <select
+            value={itemsPerPage}
+            onChange={(event) => setItemsPerPage(event.target.value === 'all' ? 'all' : Number(event.target.value))}
+            className="rounded border border-slate-200 bg-white px-2 py-1 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            {pageSizeOptions.map((option) => (
+              <option key={option} value={option}>{option === 'all' ? 'All' : option}</option>
+            ))}
+          </select>
+        </label>
+
+        <button
+          type="button"
+          onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+          disabled={currentPage === 1}
+          className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+        >
+          Previous
+        </button>
+
+        <span className="px-2 py-1 font-medium">
+          Page {currentPage} of {totalPages}
+        </span>
+
+        <button
+          type="button"
+          onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+          disabled={currentPage === totalPages}
+          className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  );
+};
 
 
   const stats = useMemo(() => {
@@ -1870,6 +1940,7 @@ const handleDownloadPDF = async () => {
         </CollapsibleChartCard>
 
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-pink-100/60 dark:ring-0">
+          {renderPaginationControls()}
           {resultsLayout === 'tiles' ? (
             <div className="bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
               <div className="flex flex-wrap items-center gap-2 border-b border-pink-100/80 p-4 dark:border-slate-800">
@@ -1880,7 +1951,7 @@ const handleDownloadPDF = async () => {
                 {renderTileSortButton('Bath', 'baths')}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5">
-                {sortedSales.map((item) => (
+                {paginatedSales.map((item) => (
                   <SalesTile key={item.id} item={item} onPropertyLink={onPropertyLink} />
                 ))}
               </div>
@@ -1903,7 +1974,7 @@ const handleDownloadPDF = async () => {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-pink-100/70 bg-white/70 dark:divide-slate-700 dark:bg-transparent">
-                        {sortedSales.map((item, idx) => (
+                        {paginatedSales.map((item, idx) => (
                           <SalesRow
                             key={item.id}
                             item={item}
@@ -1923,6 +1994,7 @@ const handleDownloadPDF = async () => {
                 </table>
             </div>
           )}
+          {renderPaginationControls()}
         </div>
       </div>
     </div>
