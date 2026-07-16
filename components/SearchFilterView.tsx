@@ -605,12 +605,23 @@ const boundsSyncFrameRef = useRef<number | null>(null);
     ]);
 
     const visibleInventory = useMemo(() => filteredInventory.filter(item => isWithinMapBounds(item, mapBounds)), [filteredInventory, mapBounds]);
-    const showPropertyPins = mapZoom >= 14;
-    const inventoryClusters = useMemo(() => {
-      const clusterMap = new Map<string, { communityId: string; communityName: string; count: number; lat: number; lng: number; items: ExtendedInventoryItem[] }>();
+    const inventoryMapPins = useMemo(() => {
+      const scale = 256 * 2 ** mapZoom;
+      const radiusPx = 72;
+      const clusterMap = new Map<string, { id: string; count: number; lat: number; lng: number; items: ExtendedInventoryItem[] }>();
 
-      filteredInventory.forEach((item) => {
-        const existing = clusterMap.get(item.communityId);
+      const project = (lat: number, lng: number) => {
+        const sinLat = Math.sin((lat * Math.PI) / 180);
+        return {
+          x: ((lng + 180) / 360) * scale,
+          y: (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale,
+        };
+      };
+
+      visibleInventory.forEach((item) => {
+        const point = project(item.lat, item.lng);
+        const key = `${Math.floor(point.x / radiusPx)}:${Math.floor(point.y / radiusPx)}`;
+        const existing = clusterMap.get(key);
         if (existing) {
           existing.count += 1;
           existing.lat += item.lat;
@@ -619,9 +630,8 @@ const boundsSyncFrameRef = useRef<number | null>(null);
           return;
         }
 
-        clusterMap.set(item.communityId, {
-          communityId: item.communityId,
-          communityName: item.communityName,
+        clusterMap.set(key, {
+          id: key,
           count: 1,
           lat: item.lat,
           lng: item.lng,
@@ -634,7 +644,7 @@ const boundsSyncFrameRef = useRef<number | null>(null);
         lat: cluster.lat / cluster.count,
         lng: cluster.lng / cluster.count,
       }));
-    }, [filteredInventory]);
+    }, [visibleInventory, mapZoom]);
 
     const openPinPreview = (propertyId: string) => {
       if (hoverCloseTimerRef.current) {
@@ -992,53 +1002,55 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                   />
                 )}
 
-                {!showPropertyPins && inventoryClusters.map((cluster) => (
-                  <Marker
-                    key={`cluster-${cluster.communityId}`}
-                    position={{ lat: cluster.lat, lng: cluster.lng }}
-                    optimized={true}
-                    title={`${cluster.count} properties in ${cluster.communityName}`}
-                    icon={{
-                      path: google.maps.SymbolPath.CIRCLE,
-                      scale: Math.min(30, 18 + Math.log(cluster.count + 1) * 4),
-                      fillColor: '#059669',
-                      fillOpacity: 0.96,
-                      strokeColor: '#ffffff',
-                      strokeWeight: 4,
-                    }}
-                    label={{
-                      text: String(cluster.count),
-                      color: '#ffffff',
-                      fontSize: '13px',
-                      fontWeight: '900',
-                    }}
-                    onClick={() => {
-                      const community = COMMUNITIES.find(c => c.id === cluster.communityId);
-                      if (community) onSelectCommunity?.(community);
-                      mapRef.current?.panTo({ lat: cluster.lat, lng: cluster.lng });
-                      mapRef.current?.setZoom(15);
-                    }}
-                  />
-                ))}
+                {inventoryMapPins.map((pin) => {
+                  if (pin.count > 1) {
+                    return (
+                      <Marker
+                        key={`cluster-${pin.id}`}
+                        position={{ lat: pin.lat, lng: pin.lng }}
+                        optimized={true}
+                        title={`${pin.count} matching properties`}
+                        icon={{
+                          path: google.maps.SymbolPath.CIRCLE,
+                          scale: Math.min(30, 18 + Math.log(pin.count + 1) * 4),
+                          fillColor: '#059669',
+                          fillOpacity: 0.96,
+                          strokeColor: '#ffffff',
+                          strokeWeight: 4,
+                        }}
+                        label={{
+                          text: String(pin.count),
+                          color: '#ffffff',
+                          fontSize: '13px',
+                          fontWeight: '900',
+                        }}
+                        onClick={() => {
+                          mapRef.current?.panTo({ lat: pin.lat, lng: pin.lng });
+                          mapRef.current?.setZoom(Math.min((mapRef.current?.getZoom() ?? mapZoom) + 2, 20));
+                        }}
+                      />
+                    );
+                  }
 
-                {showPropertyPins && filteredInventory.map((item) => (
-                  <Marker
-                    key={item.id}
-                    position={{ lat: item.lat, lng: item.lng }}
-                      optimized={true}   // 🔥 THIS FIXES FLOATING/JITTER
-                    onMouseOver={() => openPinPreview(item.id)}
-                    onMouseOut={scheduleClosePinPreview}
-                    onClick={() => {
-                      const community = COMMUNITIES.find(c => c.id === item.communityId);
-                      if (community) {
-                        onSelectCommunity?.(community, item.id);
-
-                        mapRef.current?.panTo({ lat: item.lat, lng: item.lng }); // smooth move
-                        mapRef.current?.setZoom(16); // smooth zoom-in
-                      }
-                    }}
-                  />
-                ))}
+                  const item = pin.items[0];
+                  return (
+                    <Marker
+                      key={item.id}
+                      position={{ lat: item.lat, lng: item.lng }}
+                      optimized={true}
+                      onMouseOver={() => openPinPreview(item.id)}
+                      onMouseOut={scheduleClosePinPreview}
+                      onClick={() => {
+                        const community = COMMUNITIES.find(c => c.id === item.communityId);
+                        if (community) {
+                          onSelectCommunity?.(community, item.id);
+                          mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
+                          mapRef.current?.setZoom(16);
+                        }
+                      }}
+                    />
+                  );
+                })}
 {hoveredPinId &&
   (() => {
     const item = filteredInventory.find(
