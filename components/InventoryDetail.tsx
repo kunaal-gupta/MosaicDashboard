@@ -2038,13 +2038,13 @@ if (maxPrice !== '') {
                   >
                     Tiles
                   </button>
-                                      <button
-                    type="button"
-                    onClick={() => setResultsLayout('map')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
-                  >
-                    Map
-                  </button>
+                  {/*<button*/}
+                  {/*  type="button"*/}
+                  {/*  onClick={() => setResultsLayout('map')}*/}
+                  {/*  className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}*/}
+                  {/*>*/}
+                  {/*  Map*/}
+                  {/*</button>*/}
                 </div>
                 <button
                   onClick={() => setShowFilters(!showFilters)}
