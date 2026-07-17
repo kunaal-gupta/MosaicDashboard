@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Community, InventoryItem, User } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -206,7 +207,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const BedIcon = () => (
@@ -969,44 +970,32 @@ const getInventoryInquiryDefaults = (item: InventoryItem, currentUser?: User | n
   message: `Hi, I'd like more information about ${item.address} in ${item.community || 'this community'}.`,
 });
 
-const getInventoryInquiryHref = (item: InventoryItem, valuesOrTo: InquiryFormValues | string = '', toOverride = '') => {
-  const subject = `Property Inquiry: ${item.address}`;
-  const values = typeof valuesOrTo === 'string' ? null : valuesOrTo;
-  const to = typeof valuesOrTo === 'string' ? valuesOrTo : toOverride;
-  const body = values
-    ? [
-        values.message,
-        ``,
-        `Property: ${item.address}`,
-        `Community: ${item.community || 'N/A'}`,
-        `Model: ${item.model || 'N/A'}`,
-        `List Price: $${Number(item.listPrice || 0).toLocaleString()}`,
-        ``,
-        `Full name: ${values.fullName || 'N/A'}`,
-        `Email: ${values.email || 'N/A'}`,
-        `Phone: ${values.phone || 'N/A'}`,
-        `Preferred contact: ${values.preferredContact}`,
-        `Timeline to buy: ${values.timeline}`,
-        `Home type wanted: ${values.homeType}`,
-      ].join('\n')
-    : [
-        `Hello,`,
-        ``,
-        `I am interested in learning more about the following property:`,
-        ``,
-        `Address: ${item.address}`,
-        `Community: ${item.community || 'N/A'}`,
-        `Model: ${item.model || 'N/A'}`,
-        `List Price: $${Number(item.listPrice || 0).toLocaleString()}`,
-        ``,
-        `My questions:`,
-        `[Please add your questions here.]`,
-        ``,
-        `Thank you,`,
-        `[Your name]`,
-      ].join('\n');
+const sendInventoryInquiry = async (item: InventoryItem, values: InquiryFormValues) => {
+  const response = await fetch('api/inquiries/inventory', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...values,
+      property: {
+        address: item.address,
+        community: item.community,
+        model: item.model,
+        listPrice: item.listPrice,
+        buildingType: item.buildingType,
+        propertyStyle: item.propertyStyle,
+        beds: item.beds,
+        baths: item.baths,
+        size: item.size,
+        possession: item.possession,
+      },
+    }),
+  });
 
-  return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || 'Unable to send inquiry right now.');
+  }
+  return data;
 };
 
 const InventoryInquiryModal: React.FC<{
@@ -1014,8 +1003,10 @@ const InventoryInquiryModal: React.FC<{
   toEmail?: string;
   initialValues: InquiryFormValues;
   onClose: () => void;
-}> = ({ item, toEmail = '', initialValues, onClose }) => {
+}> = ({ item, initialValues, onClose }) => {
   const [values, setValues] = useState<InquiryFormValues>(initialValues);
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1027,20 +1018,32 @@ const InventoryInquiryModal: React.FC<{
 
   const updateField = (field: keyof InquiryFormValues, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
+    setErrorMessage('');
   };
 
-  const submitInquiry = (event: React.FormEvent<HTMLFormElement>) => {
+  const submitInquiry = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    window.location.href = getInventoryInquiryHref(item, values, toEmail);
-    onClose();
+    setStatus('sending');
+    setErrorMessage('');
+
+    try {
+      await sendInventoryInquiry(item, values);
+      setStatus('sent');
+    } catch (error) {
+      setStatus('error');
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to send inquiry right now.');
+    }
   };
 
-  const fieldClass = "mt-1.5 w-full rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-sky-200 focus:border-sky-400 focus:bg-white focus:ring-4 focus:ring-sky-100";
+  const fieldClass = "mt-1.5 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-blue-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100";
   const labelClass = "text-[11px] font-black uppercase tracking-[0.16em] text-slate-500";
+  const isSending = status === 'sending';
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-3 py-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-3 py-6 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -1049,16 +1052,16 @@ const InventoryInquiryModal: React.FC<{
       <form
         onSubmit={submitInquiry}
         onClick={(event) => event.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-[1.7rem] border border-white/80 bg-gradient-to-br from-white via-slate-50 to-sky-50/80 p-0 text-slate-700 shadow-[0_30px_90px_rgba(15,23,42,0.32)] ring-1 ring-slate-900/5"
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-white/80 bg-white text-slate-700 shadow-[0_30px_90px_rgba(15,23,42,0.35)] ring-1 ring-slate-900/5"
       >
-        <div className="relative overflow-hidden rounded-t-[1.7rem] bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 px-5 py-5 text-white">
-          <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-sky-400/20 blur-2xl" />
-          <div className="absolute -bottom-12 left-8 h-24 w-24 rounded-full bg-cyan-300/10 blur-2xl" />
+        <div className="relative overflow-hidden rounded-t-[2rem] bg-gradient-to-br from-slate-950 via-blue-950 to-sky-900 px-6 py-6 text-white">
+          <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-sky-400/25 blur-3xl" />
+          <div className="absolute -bottom-14 left-8 h-32 w-32 rounded-full bg-emerald-300/15 blur-3xl" />
           <div className="relative flex items-start justify-between gap-4">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-sky-200">Inventory inquiry</p>
-              <h2 id="inventory-inquiry-title" className="mt-1 text-xl font-black tracking-tight text-white">Request information</h2>
-              <p className="mt-2 max-w-xs text-xs font-semibold leading-5 text-slate-300">{item.address} — {item.community} (${Number(item.listPrice || 0).toLocaleString()})</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.26em] text-sky-200">Fast property inquiry</p>
+              <h2 id="inventory-inquiry-title" className="mt-1 text-2xl font-black tracking-tight text-white">Request information from Radar</h2>
+              <p className="mt-2 max-w-xl text-sm font-semibold leading-6 text-slate-200">We’ll send your request to Radar and email you a confirmation receipt.</p>
             </div>
             <button type="button" onClick={onClose} className="rounded-full bg-white/10 p-2 text-white ring-1 ring-white/15 transition hover:bg-white/20" aria-label="Close inquiry form">
               <X className="h-4 w-4" />
@@ -1066,22 +1069,50 @@ const InventoryInquiryModal: React.FC<{
           </div>
         </div>
 
-        <div className="px-5 pb-5 pt-4">
-        <div className="space-y-3">
-          <label className="block"><span className={labelClass}>Full name</span><input className={fieldClass} value={values.fullName} onChange={(e) => updateField('fullName', e.target.value)} /></label>
-          <label className="block"><span className={labelClass}>Email</span><input type="email" className={fieldClass} value={values.email} onChange={(e) => updateField('email', e.target.value)} /></label>
-          <label className="block"><span className={labelClass}>Phone</span><input className={fieldClass} value={values.phone} onChange={(e) => updateField('phone', e.target.value)} /></label>
-          <label className="block"><span className={labelClass}>Preferred contact</span><select className={fieldClass} value={values.preferredContact} onChange={(e) => updateField('preferredContact', e.target.value)}><option>No preference</option><option>Email</option><option>Phone</option><option>Text message</option></select></label>
-          <label className="block"><span className={labelClass}>Timeline to buy</span><select className={fieldClass} value={values.timeline} onChange={(e) => updateField('timeline', e.target.value)}><option>Not sure yet</option><option>Immediately</option><option>1-3 months</option><option>3-6 months</option><option>6+ months</option></select></label>
-          <label className="block"><span className={labelClass}>Home type you want</span><input className={fieldClass} value={values.homeType} onChange={(e) => updateField('homeType', e.target.value)} /></label>
-          <label className="block"><span className={labelClass}>Message</span><textarea rows={3} className={`${fieldClass} resize-y`} value={values.message} onChange={(e) => updateField('message', e.target.value)} /></label>
-        </div>
+        <div className="grid gap-5 px-6 pb-6 pt-5 md:grid-cols-[0.85fr_1.15fr]">
+          <aside className="rounded-3xl border border-blue-100 bg-blue-50/70 p-4">
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-blue-700">Selected home</p>
+            <h3 className="mt-2 text-lg font-black text-slate-950">{item.address}</h3>
+            <p className="mt-1 text-sm font-semibold text-slate-600">{[item.community, item.model].filter(Boolean).join(' • ') || 'Inventory property'}</p>
+            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-2xl bg-white p-3"><dt className="text-[10px] font-black uppercase text-slate-400">Price</dt><dd className="font-black text-slate-900">${Number(item.listPrice || 0).toLocaleString()}</dd></div>
+              <div className="rounded-2xl bg-white p-3"><dt className="text-[10px] font-black uppercase text-slate-400">Possession</dt><dd className="font-black text-slate-900">{item.possession || 'TBD'}</dd></div>
+              <div className="rounded-2xl bg-white p-3"><dt className="text-[10px] font-black uppercase text-slate-400">Beds</dt><dd className="font-black text-slate-900">{item.beds ?? '—'}</dd></div>
+              <div className="rounded-2xl bg-white p-3"><dt className="text-[10px] font-black uppercase text-slate-400">Baths</dt><dd className="font-black text-slate-900">{item.baths ?? '—'}</dd></div>
+            </dl>
+          </aside>
 
-        <button type="submit" className="mt-5 w-full rounded-xl bg-gradient-to-r from-blue-700 to-sky-600 px-4 py-3 text-sm font-black text-white shadow-lg shadow-blue-900/20 transition hover:-translate-y-0.5 hover:from-blue-600 hover:to-sky-500 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-sky-200">Send request</button>
-        <p className="mt-3 rounded-xl border border-slate-200/80 bg-white/70 px-3 py-2 text-[10px] leading-5 text-slate-500">By submitting, you agree to be contacted about this inquiry. Your details are used only to respond to you.</p>
+          <div>
+            {status === 'sent' ? (
+              <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6 text-center">
+                <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
+                <h3 className="mt-3 text-xl font-black text-slate-950">Inquiry sent</h3>
+                <p className="mt-2 text-sm font-semibold leading-6 text-slate-600">Radar received your request. A confirmation receipt has been sent to {values.email}.</p>
+                <button type="button" onClick={onClose} className="mt-5 rounded-2xl bg-slate-950 px-5 py-3 text-sm font-black text-white transition hover:bg-slate-800">Close</button>
+              </div>
+            ) : (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block"><span className={labelClass}>Full name *</span><input required disabled={isSending} className={fieldClass} value={values.fullName} onChange={(e) => updateField('fullName', e.target.value)} placeholder="Your full name" /></label>
+                  <label className="block"><span className={labelClass}>Email *</span><input required disabled={isSending} type="email" className={fieldClass} value={values.email} onChange={(e) => updateField('email', e.target.value)} placeholder="name@email.com" /></label>
+                  <label className="block"><span className={labelClass}>Phone *</span><input required disabled={isSending} type="tel" className={fieldClass} value={values.phone} onChange={(e) => updateField('phone', e.target.value)} placeholder="(555) 555-5555" /></label>
+                  <label className="block"><span className={labelClass}>Preferred contact</span><select disabled={isSending} className={fieldClass} value={values.preferredContact} onChange={(e) => updateField('preferredContact', e.target.value)}><option>No preference</option><option>Email</option><option>Phone</option><option>Text message</option></select></label>
+                  <label className="block"><span className={labelClass}>Timeline</span><select disabled={isSending} className={fieldClass} value={values.timeline} onChange={(e) => updateField('timeline', e.target.value)}><option>Not sure yet</option><option>Immediately</option><option>1-3 months</option><option>3-6 months</option><option>6+ months</option></select></label>
+                  <label className="block"><span className={labelClass}>Home type</span><input disabled={isSending} className={fieldClass} value={values.homeType} onChange={(e) => updateField('homeType', e.target.value)} placeholder="Detached, duplex, townhome..." /></label>
+                </div>
+                <label className="mt-3 block"><span className={labelClass}>Message *</span><textarea required disabled={isSending} rows={4} className={`${fieldClass} resize-y`} value={values.message} onChange={(e) => updateField('message', e.target.value)} placeholder="Tell us what you’d like to know, preferred showing times, or questions for the team." /></label>
+                {errorMessage && <p className="mt-3 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {errorMessage}</p>}
+                <button type="submit" disabled={isSending} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-700 to-sky-600 px-5 py-3.5 text-sm font-black text-white shadow-lg shadow-blue-900/20 transition hover:-translate-y-0.5 hover:from-blue-600 hover:to-sky-500 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70">
+                  <Send className="h-4 w-4" /> {isSending ? 'Sending through Radar…' : 'Send inquiry'}
+                </button>
+                <p className="mt-3 text-center text-[11px] font-semibold leading-5 text-slate-500">Delivered to technology@radarre.com. We only use your details to respond to this property inquiry.</p>
+              </>
+            )}
+          </div>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body
   );
 };
 

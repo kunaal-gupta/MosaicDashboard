@@ -276,3 +276,106 @@ export async function sendAccessRequestDecisionEmail({
     },
   });
 }
+
+type InventoryInquiryEmailPayload = {
+  fullName: string;
+  email: string;
+  phone: string;
+  preferredContact: string;
+  timeline: string;
+  homeType: string;
+  message: string;
+  property: {
+    address: string;
+    community?: string;
+    model?: string;
+    listPrice?: number;
+    buildingType?: string;
+    propertyStyle?: string;
+    beds?: string;
+    baths?: string;
+    size?: string;
+    possession?: string;
+  };
+};
+
+const escapeHtml = (value: unknown) => String(value ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
+const inquiryDetailRow = (label: string, value: unknown) => `
+  <tr>
+    <td style="padding:8px 12px;color:#64748b;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #e2e8f0;">${escapeHtml(label)}</td>
+    <td style="padding:8px 12px;color:#0f172a;font-size:14px;border-bottom:1px solid #e2e8f0;">${escapeHtml(value || '—')}</td>
+  </tr>
+`;
+
+const buildInventoryInquiryEmail = (payload: InventoryInquiryEmailPayload, variant: 'internal' | 'receipt') => {
+  const propertySummary = [payload.property.community, payload.property.model].filter(Boolean).join(' • ');
+  const price = payload.property.listPrice ? `$${Number(payload.property.listPrice).toLocaleString()}` : '—';
+  const title = variant === 'internal' ? 'New Radar inventory inquiry' : 'We received your Radar inquiry';
+  const intro = variant === 'internal'
+    ? `${payload.fullName} submitted a property inquiry from Radar.`
+    : `Thanks, ${payload.fullName}. Radar received your inquiry and our team will follow up shortly.`;
+
+  return `
+    <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;padding:32px;">
+      <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;">
+        <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);padding:26px 30px;color:white;">
+          <p style="margin:0 0 8px;color:#bae6fd;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;">Radar Real Estate</p>
+          <h1 style="margin:0;font-size:24px;line-height:1.2;">${escapeHtml(title)}</h1>
+          <p style="margin:10px 0 0;color:#dbeafe;font-size:14px;line-height:1.6;">${escapeHtml(intro)}</p>
+        </div>
+        <div style="padding:26px 30px;">
+          <div style="border:1px solid #dbeafe;background:#eff6ff;border-radius:14px;padding:16px;margin-bottom:18px;">
+            <p style="margin:0;color:#1e3a8a;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;">Property</p>
+            <h2 style="margin:6px 0 4px;color:#0f172a;font-size:20px;">${escapeHtml(payload.property.address)}</h2>
+            <p style="margin:0;color:#475569;font-size:14px;">${escapeHtml(propertySummary || 'Inventory property')} · ${escapeHtml(price)}</p>
+          </div>
+          <table role="presentation" style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;margin-bottom:18px;">
+            ${inquiryDetailRow('Name', payload.fullName)}
+            ${inquiryDetailRow('Email', payload.email)}
+            ${inquiryDetailRow('Phone', payload.phone)}
+            ${inquiryDetailRow('Preferred contact', payload.preferredContact)}
+            ${inquiryDetailRow('Timeline', payload.timeline)}
+            ${inquiryDetailRow('Home type', payload.homeType)}
+            ${inquiryDetailRow('Beds / Baths', [payload.property.beds, payload.property.baths].filter(Boolean).join(' / '))}
+            ${inquiryDetailRow('Size', payload.property.size ? `${payload.property.size} sqft` : '')}
+            ${inquiryDetailRow('Possession', payload.property.possession)}
+          </table>
+          <div style="border:1px solid #e2e8f0;border-radius:14px;padding:16px;background:#fff;">
+            <p style="margin:0 0 8px;color:#64748b;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;">Message</p>
+            <p style="margin:0;color:#0f172a;font-size:14px;line-height:1.7;white-space:pre-wrap;">${escapeHtml(payload.message)}</p>
+          </div>
+          <p style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:1.6;">${variant === 'internal' ? 'This inquiry was delivered by the Radar backend.' : 'You are receiving this confirmation because you submitted an inquiry through Radar.'}</p>
+        </div>
+      </div>
+    </div>
+  `;
+};
+
+export async function sendInventoryInquiryEmails(payload: InventoryInquiryEmailPayload) {
+  const client = getGraphClient();
+  const subject = `Radar Property Inquiry: ${payload.property.address}`;
+  const replyTo = [{ emailAddress: { address: payload.email, name: payload.fullName } }];
+
+  await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
+    message: {
+      subject,
+      body: { contentType: 'HTML', content: buildInventoryInquiryEmail(payload, 'internal') },
+      toRecipients: [{ emailAddress: { address: 'technology@radarre.com' } }],
+      replyTo,
+    },
+  });
+
+  await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
+    message: {
+      subject: `Radar received your inquiry for ${payload.property.address}`,
+      body: { contentType: 'HTML', content: buildInventoryInquiryEmail(payload, 'receipt') },
+      toRecipients: [{ emailAddress: { address: payload.email, name: payload.fullName } }],
+    },
+  });
+}
