@@ -924,7 +924,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition-all hover:bg-slate-100 active:scale-[0.98]"
                   >
                     <MessageCircle className="h-4 w-4" />
-                    Email Inquiry
+                    Inquire Now
                   </button>
 
                 </div>
@@ -1065,7 +1065,7 @@ const InventoryInquiryModal: React.FC<{
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-3 py-6 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-4 py-6 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -1074,69 +1074,202 @@ const InventoryInquiryModal: React.FC<{
       <form
         onSubmit={submitInquiry}
         onClick={(event) => event.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-white/80 bg-white text-slate-700 shadow-[0_30px_90px_rgba(15,23,42,0.35)] ring-1 ring-slate-900/5"
+        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-2xl"
       >
-        <div className="relative overflow-hidden rounded-t-[2rem] bg-gradient-to-br from-slate-950 via-blue-950 to-sky-900 px-6 py-6 text-white">
-          <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-sky-400/25 blur-3xl" />
-          <div className="absolute -bottom-14 left-8 h-32 w-32 rounded-full bg-emerald-300/15 blur-3xl" />
-          <div className="relative flex items-start justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.26em] text-sky-200">Fast property inquiry</p>
-              <h2 id="inventory-inquiry-title" className="mt-1 text-2xl font-black tracking-tight text-white">Request information from Radar</h2>
-              <p className="mt-2 max-w-xl text-sm font-semibold leading-6 text-slate-200">We’ll send your request to Radar and email you a confirmation receipt.</p>
+        {/* Header */}
+        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-600">
+              Property inquiry Form
+            </p>
+            <h2
+              id="inventory-inquiry-title"
+              className="mt-1 text-xl font-bold tracking-tight text-slate-950"
+            >
+              Request information
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Send your questions directly to the Radar team.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close inquiry form"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {status === 'sent' ? (
+          <div className="px-6 py-12 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+              <CheckCircle2 className="h-6 w-6" />
             </div>
-            <button type="button" onClick={onClose} className="rounded-full bg-white/10 p-2 text-white ring-1 ring-white/15 transition hover:bg-white/20" aria-label="Close inquiry form">
-              <X className="h-4 w-4" />
+
+            <h3 className="mt-4 text-xl font-bold text-slate-950">
+              Inquiry sent
+            </h3>
+
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+              Radar received your request and sent a confirmation email to{' '}
+              <span className="font-semibold text-slate-700">{values.email}</span>.
+            </p>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-6 rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+            >
+              Close
             </button>
           </div>
-        </div>
+        ) : (
+          <div className="max-h-[calc(92vh-92px)] overflow-y-auto px-6 py-2">
+            {/* Selected property */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                    Selected property
+                  </p>
 
-        <div className="grid gap-5 px-6 pb-6 pt-5 md:grid-cols-[0.85fr_1.15fr]">
-          <aside className="rounded-3xl border border-blue-100 bg-blue-50/70 p-4">
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-blue-700">Selected home</p>
-            <h3 className="mt-2 text-lg font-black text-slate-950">{item.address}</h3>
-            <p className="mt-1 text-sm font-semibold text-slate-600">{[item.community, item.model].filter(Boolean).join(' • ') || 'Inventory property'}</p>
-            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-              <div className="rounded-2xl bg-white p-3"><dt className="text-[10px] font-black uppercase text-slate-400">Price</dt><dd className="font-black text-slate-900">${Number(item.listPrice || 0).toLocaleString()}</dd></div>
-              <div className="rounded-2xl bg-white p-3"><dt className="text-[10px] font-black uppercase text-slate-400">Possession</dt><dd className="font-black text-slate-900">{item.possession || 'TBD'}</dd></div>
-              <div className="rounded-2xl bg-white p-3"><dt className="text-[10px] font-black uppercase text-slate-400">Beds</dt><dd className="font-black text-slate-900">{item.beds ?? '—'}</dd></div>
-              <div className="rounded-2xl bg-white p-3"><dt className="text-[10px] font-black uppercase text-slate-400">Baths</dt><dd className="font-black text-slate-900">{item.baths ?? '—'}</dd></div>
-            </dl>
-          </aside>
-
-          <div>
-            {status === 'sent' ? (
-              <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6 text-center">
-                <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-                <h3 className="mt-3 text-xl font-black text-slate-950">Inquiry sent</h3>
-                <p className="mt-2 text-sm font-semibold leading-6 text-slate-600">Radar received your request. A confirmation receipt has been sent to {values.email}.</p>
-                <button type="button" onClick={onClose} className="mt-5 rounded-2xl bg-slate-950 px-5 py-3 text-sm font-black text-white transition hover:bg-slate-800">Close</button>
-              </div>
-            ) : (
-              <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block"><span className={labelClass}>Full name *</span><input required disabled={isSending} className={fieldClass} value={values.fullName} onChange={(e) => updateField('fullName', e.target.value)} placeholder="Your full name" /></label>
-                  <label className="block"><span className={labelClass}>Email *</span><input required disabled={isSending} type="email" className={fieldClass} value={values.email} onChange={(e) => updateField('email', e.target.value)} placeholder="name@email.com" /></label>
-                  <label className="block"><span className={labelClass}>Phone *</span><input required disabled={isSending} type="tel" className={fieldClass} value={values.phone} onChange={(e) => updateField('phone', e.target.value)} placeholder="(555) 555-5555" /></label>
-                  <label className="block"><span className={labelClass}>Preferred contact</span><select disabled={isSending} className={fieldClass} value={values.preferredContact} onChange={(e) => updateField('preferredContact', e.target.value)}><option>No preference</option><option>Email</option><option>Phone</option><option>Text message</option></select></label>
-                  <label className="block"><span className={labelClass}>Timeline</span><select disabled={isSending} className={fieldClass} value={values.timeline} onChange={(e) => updateField('timeline', e.target.value)}><option>Not sure yet</option><option>Immediately</option><option>1-3 months</option><option>3-6 months</option><option>6+ months</option></select></label>
-                  <label className="block"><span className={labelClass}>Home type</span><input disabled={isSending} className={fieldClass} value={values.homeType} onChange={(e) => updateField('homeType', e.target.value)} placeholder="Detached, duplex, townhome..." /></label>
+                  <h3 className="mt-1 text-base font-bold text-slate-900">
+                    {item.address}
+                  </h3>
                 </div>
-                <label className="mt-3 block"><span className={labelClass}>Message *</span><textarea required disabled={isSending} rows={4} className={`${fieldClass} resize-y`} value={values.message} onChange={(e) => updateField('message', e.target.value)} placeholder="Tell us what you’d like to know, preferred showing times, or questions for the team." /></label>
-                {errorMessage && <p className="mt-3 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {errorMessage}</p>}
-                <button type="submit" disabled={isSending} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-700 to-sky-600 px-5 py-3.5 text-sm font-black text-white shadow-lg shadow-blue-900/20 transition hover:-translate-y-0.5 hover:from-blue-600 hover:to-sky-500 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70">
-                  <Send className="h-4 w-4" /> {isSending ? 'Sending through Radar…' : 'Send inquiry'}
-                </button>
-                <p className="mt-3 text-center text-[11px] font-semibold leading-5 text-slate-500">Delivered to technology@radarre.com. We only use your details to respond to this property inquiry.</p>
-              </>
+
+                <p className="text-lg font-bold text-slate-950">
+                  ${Number(item.listPrice || 0).toLocaleString()}
+                </p>
+              </div>
+
+            </div>
+
+            {/* Form */}
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className={labelClass}>Full name *</span>
+                <input
+                  required
+                  disabled={isSending}
+                  className={fieldClass}
+                  value={values.fullName}
+                  onChange={(e) => updateField('fullName', e.target.value)}
+                  placeholder="Your full name"
+                />
+              </label>
+
+              <label className="block">
+                <span className={labelClass}>Email *</span>
+                <input
+                  required
+                  disabled={isSending}
+                  type="email"
+                  className={fieldClass}
+                  value={values.email}
+                  onChange={(e) => updateField('email', e.target.value)}
+                  placeholder="name@email.com"
+                />
+              </label>
+
+              <label className="block">
+                <span className={labelClass}>Phone *</span>
+                <input
+                  required
+                  disabled={isSending}
+                  type="tel"
+                  className={fieldClass}
+                  value={values.phone}
+                  onChange={(e) => updateField('phone', e.target.value)}
+                  placeholder="(555) 555-5555"
+                />
+              </label>
+
+              <label className="block">
+                <span className={labelClass}>Preferred contact</span>
+                <select
+                  disabled={isSending}
+                  className={fieldClass}
+                  value={values.preferredContact}
+                  onChange={(e) => updateField('preferredContact', e.target.value)}
+                >
+                  <option>No preference</option>
+                  <option>Email</option>
+                  <option>Phone</option>
+                  <option>Text message</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <span className={labelClass}>Timeline</span>
+                <select
+                  disabled={isSending}
+                  className={fieldClass}
+                  value={values.timeline}
+                  onChange={(e) => updateField('timeline', e.target.value)}
+                >
+                  <option>Not sure yet</option>
+                  <option>Immediately</option>
+                  <option>1–3 months</option>
+                  <option>3–6 months</option>
+                  <option>6+ months</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <span className={labelClass}>Home type</span>
+                <input
+                  disabled={isSending}
+                  className={fieldClass}
+                  value={values.homeType}
+                  onChange={(e) => updateField('homeType', e.target.value)}
+                  placeholder="Detached, duplex, townhome..."
+                />
+              </label>
+            </div>
+
+            <label className="mt-4 block">
+              <span className={labelClass}>Message *</span>
+              <textarea
+                required
+                disabled={isSending}
+                rows={4}
+                className={`${fieldClass} resize-y`}
+                value={values.message}
+                onChange={(e) => updateField('message', e.target.value)}
+                placeholder="What would you like to know about this property?"
+              />
+            </label>
+
+            {errorMessage && (
+              <p className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                {errorMessage}
+              </p>
             )}
+
+            <button
+              type="submit"
+              disabled={isSending}
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Send className="h-4 w-4" />
+              {isSending ? 'Sending inquiry…' : 'Send inquiry'}
+            </button>
+
+            <p className="mt-3 text-center text-[11px] leading-5 text-slate-400">
+              Your details are used only to respond to this property inquiry.
+            </p>
           </div>
-        </div>
+        )}
       </form>
     </div>,
-    document.body
-  );
-};
+        document.body
+      );
+    };
 
 const formatBooleanLike = (value?: string | boolean | null) => {
   if (value === null || value === undefined || value === '') return '—';
@@ -1212,7 +1345,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
           }}
           className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 text-xs font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
         >
-          <MessageCircle className="h-3.5 w-3.5" /> Email Inquiry
+          <MessageCircle className="h-3.5 w-3.5" /> Inquire Now
         </button>
       </div>
           <div className="mt-4 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">

@@ -606,8 +606,9 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                                 </div>
 
                                 <p className="mt-4 text-xs text-slate-400">
-                                  Sold in <span className="font-semibold text-slate-200">{item.dom}</span> days within{" "}
-                                  <span className="font-semibold text-slate-200">{item.community}</span>.
+                                  Sold in:
+                                    <span className="font-semibold text-slate-200"> {item.dom} </span> days within{" "}
+                                    <span className="font-semibold text-slate-200">{item.community} </span>.
                                 </p>
                               </>
                             );
