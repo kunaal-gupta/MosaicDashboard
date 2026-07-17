@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Community, InventoryItem, User } from '../types';
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -1060,7 +1061,9 @@ const InventoryInquiryModal: React.FC<{
   const labelClass = "text-[11px] font-black uppercase tracking-[0.16em] text-slate-500";
   const isSending = status === 'sending';
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-3 py-6 backdrop-blur-sm"
       onClick={onClose}
@@ -1130,7 +1133,8 @@ const InventoryInquiryModal: React.FC<{
           </div>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body
   );
 };
 
