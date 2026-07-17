@@ -2053,23 +2053,23 @@ if (maxPrice !== '') {
                     <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
                     Filters
                 </button>
-                <button
-                    onClick={handleSharePDFByEmail}
-                    disabled={isSharingPdf || isGeneratingPdf}
-                    className="flex-1 md:flex-none flex items-center justify-center bg-white text-slate-800 border border-slate-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-lg shadow-slate-900/5 active:scale-95 disabled:opacity-50 disabled:cursor-wait"
-                >
-                    {isSharingPdf ? (
-                        <>
-                           <svg className="animate-spin -ml-1 mr-2 h-3.5 w-3.5" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                           Emailing...
-                        </>
-                    ) : (
-                        <>
-                            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 012 2v-10a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-                            Email PDF
-                        </>
-                    )}
-                </button>
+                {/*<button*/}
+                {/*    onClick={handleSharePDFByEmail}*/}
+                {/*    disabled={isSharingPdf || isGeneratingPdf}*/}
+                {/*    className="flex-1 md:flex-none flex items-center justify-center bg-white text-slate-800 border border-slate-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-lg shadow-slate-900/5 active:scale-95 disabled:opacity-50 disabled:cursor-wait"*/}
+                {/*>*/}
+                {/*    {isSharingPdf ? (*/}
+                {/*        <>*/}
+                {/*           <svg className="animate-spin -ml-1 mr-2 h-3.5 w-3.5" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>*/}
+                {/*           Emailing...*/}
+                {/*        </>*/}
+                {/*    ) : (*/}
+                {/*        <>*/}
+                {/*            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 012 2v-10a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>*/}
+                {/*            Email PDF*/}
+                {/*        </>*/}
+                {/*    )}*/}
+                {/*</button>*/}
                 <button
                     onClick={handleDownloadPDF}
                     disabled={isGeneratingPdf}
