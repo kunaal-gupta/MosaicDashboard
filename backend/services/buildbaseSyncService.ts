@@ -406,7 +406,8 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
 
   const { rows: existingRows } = await pool.query(
     `
-      SELECT p.property_id, p.community, p.block_lot, p.legal_plan, t.transaction_id, t.status AS last_status, t.dom, t.list_price, t.sold_price, t.sold_date
+      SELECT DISTINCT ON (p.community, p.block_lot)
+        p.property_id, p.community, p.block_lot, p.legal_plan, t.transaction_id, t.status AS last_status, t.dom, t.list_price, t.sold_price, t.sold_date
       FROM properties p
       LEFT JOIN LATERAL (
         SELECT transaction_id, status, dom, list_price, sold_price, sold_date
