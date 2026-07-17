@@ -16,9 +16,10 @@ import {
   SalesItem,
 } from '../types';
 
-const GOOGLE_LIBRARIES: ('marker')[] = [
-  'marker',
-];
+const GOOGLE_LIBRARIES: (
+  | 'marker'
+  | 'places'
+)[] = ['marker', 'places'];
 
 const DEFAULT_CENTER = {
   lat: 53.52737772688452,
@@ -28,11 +29,11 @@ const DEFAULT_CENTER = {
 const EDMONTON_NEIGHBOURHOOD_API =
   'https://data.edmonton.ca/resource/65fr-66s6.geojson';
 
-/*
- * Increment this whenever the geocoding logic changes.
- * This prevents old, incorrect coordinates from being reused.
- */
 const GEOCODING_CACHE_VERSION = 'v3';
+
+const MINIMUM_SEARCH_RADIUS = 3000;
+const MAXIMUM_SEARCH_RADIUS = 8000;
+const COMMUNITY_SEARCH_PADDING = 2000;
 
 const ADDRESS_RESULT_TYPES = [
   'street_address',
@@ -49,6 +50,13 @@ type PropertyMapItem =
   | InventoryItem
   | SalesItem;
 
+type PropertyCoordinateFields = {
+  lat?: unknown;
+  lng?: unknown;
+  latitude?: unknown;
+  longitude?: unknown;
+};
+
 type GeocodedMapItem = PropertyMapItem & {
   lat: number;
   lng: number;
@@ -58,11 +66,19 @@ type GeocodedMapItem = PropertyMapItem & {
     | 'google';
 };
 
-type PropertyCoordinateFields = {
-  lat?: unknown;
-  lng?: unknown;
-  latitude?: unknown;
-  longitude?: unknown;
+type NearbyPlaceCategory =
+  | 'school'
+  | 'mall'
+  | 'restaurant';
+
+type NearbyPlaceItem = {
+  id: string;
+  name: string;
+  address: string;
+  category: NearbyPlaceCategory;
+  googleMapsURI?: string;
+  lat: number;
+  lng: number;
 };
 
 type GeoJsonGeometry =
@@ -96,6 +112,36 @@ interface CommunityPropertyMapProps {
   ) => void;
 }
 
+const PLACE_CATEGORY_CONFIGS: Array<{
+  category: NearbyPlaceCategory;
+  label: string;
+  markerLabel: string;
+  color: string;
+  placeTypes: string[];
+}> = [
+  {
+    category: 'school',
+    label: 'Schools',
+    markerLabel: 'S',
+    color: '#2563eb',
+    placeTypes: ['school'],
+  },
+  {
+    category: 'mall',
+    label: 'Shopping Malls',
+    markerLabel: 'M',
+    color: '#7c3aed',
+    placeTypes: ['shopping_mall'],
+  },
+  {
+    category: 'restaurant',
+    label: 'Restaurants',
+    markerLabel: 'R',
+    color: '#ea580c',
+    placeTypes: ['restaurant'],
+  },
+];
+
 const formatCurrency = (
   value: number | null | undefined,
 ) =>
@@ -111,22 +157,13 @@ const getPrice = (
     ? (item as SalesItem).soldPrice
     : (item as InventoryItem).listPrice;
 
-const getMapPinColor = (
+const getPropertyPinColor = (
   mode: PropertyMapMode,
 ) =>
   mode === 'analytics'
     ? '#db2777'
     : '#059669';
 
-/*
- * Use coordinates already attached to the property
- * whenever they are available.
- *
- * This supports either:
- *   lat/lng
- * or:
- *   latitude/longitude
- */
 const getStoredPropertyCoordinates = (
   item: PropertyMapItem,
 ): {
@@ -149,20 +186,62 @@ const getStoredPropertyCoordinates = (
 
   if (
     !Number.isFinite(lat) ||
-    !Number.isFinite(lng)
+    !Number.isFinite(lng) ||
+    (lat === 0 && lng === 0)
   ) {
-    return null;
-  }
-
-  /*
-   * Reject empty/default coordinate values.
-   */
-  if (lat === 0 && lng === 0) {
     return null;
   }
 
   return { lat, lng };
 };
+
+const getDistanceInMeters = (
+  first: google.maps.LatLngLiteral,
+  second: google.maps.LatLngLiteral,
+) => {
+  const earthRadius = 6371000;
+
+  const latitudeDifference =
+    ((second.lat - first.lat) * Math.PI) /
+    180;
+
+  const longitudeDifference =
+    ((second.lng - first.lng) *
+      Math.PI) /
+    180;
+
+  const firstLatitude =
+    (first.lat * Math.PI) / 180;
+
+  const secondLatitude =
+    (second.lat * Math.PI) / 180;
+
+  const value =
+    Math.sin(latitudeDifference / 2) ** 2 +
+    Math.cos(firstLatitude) *
+      Math.cos(secondLatitude) *
+      Math.sin(
+        longitudeDifference / 2,
+      ) **
+        2;
+
+  return (
+    2 *
+    earthRadius *
+    Math.atan2(
+      Math.sqrt(value),
+      Math.sqrt(1 - value),
+    )
+  );
+};
+
+const getPlaceCategoryConfig = (
+  category: NearbyPlaceCategory,
+) =>
+  PLACE_CATEGORY_CONFIGS.find(
+    (config) =>
+      config.category === category,
+  ) ?? PLACE_CATEGORY_CONFIGS[0];
 
 export const CommunityPropertyMap: React.FC<
   CommunityPropertyMapProps
@@ -187,13 +266,28 @@ export const CommunityPropertyMap: React.FC<
   >([]);
 
   const [
+    boundaryCommunityName,
+    setBoundaryCommunityName,
+  ] = useState<string | null>(null);
+
+  const [
     geocodedItems,
     setGeocodedItems,
   ] = useState<GeocodedMapItem[]>([]);
 
   const [
+    nearbyPlaces,
+    setNearbyPlaces,
+  ] = useState<NearbyPlaceItem[]>([]);
+
+  const [
     selectedItemId,
     setSelectedItemId,
+  ] = useState<string | null>(null);
+
+  const [
+    selectedPlaceId,
+    setSelectedPlaceId,
   ] = useState<string | null>(null);
 
   const [
@@ -206,7 +300,18 @@ export const CommunityPropertyMap: React.FC<
     setIsLoadingBoundary,
   ] = useState(false);
 
-  const pinColor = getMapPinColor(mode);
+  const [
+    isLoadingPlaces,
+    setIsLoadingPlaces,
+  ] = useState(false);
+
+  const [
+    placesError,
+    setPlacesError,
+  ] = useState<string | null>(null);
+
+  const propertyPinColor =
+    getPropertyPinColor(mode);
 
   const {
     isLoaded,
@@ -217,6 +322,12 @@ export const CommunityPropertyMap: React.FC<
         .VITE_GOOGLE_MAPS_API_KEY,
     libraries: GOOGLE_LIBRARIES,
   });
+
+  const communityName = useMemo(
+    () =>
+      String(community.name ?? '').trim(),
+    [community.name],
+  );
 
   const communityCenter = useMemo(() => {
     const lat = Number(community.lat);
@@ -235,23 +346,20 @@ export const CommunityPropertyMap: React.FC<
     community.lng,
   ]);
 
-  /*
-   * Reset selection whenever the community changes.
-   */
   useEffect(() => {
     setSelectedItemId(null);
-  }, [community.name]);
+    setSelectedPlaceId(null);
+    setNearbyPlaces([]);
+    setPlacesError(null);
+  }, [communityName]);
 
   /*
-   * Load the official Edmonton community boundary.
+   * Load the official community boundary.
    */
   useEffect(() => {
-    const communityName = String(
-      community.name ?? '',
-    ).trim();
-
     if (!communityName) {
       setCommunityBoundary([]);
+      setBoundaryCommunityName('');
       setIsLoadingBoundary(false);
       return;
     }
@@ -259,127 +367,159 @@ export const CommunityPropertyMap: React.FC<
     const controller =
       new AbortController();
 
-    const loadCommunityBoundary =
-      async () => {
-        setIsLoadingBoundary(true);
-        setCommunityBoundary([]);
+    const loadBoundary = async () => {
+      setIsLoadingBoundary(true);
+      setBoundaryCommunityName(null);
+      setCommunityBoundary([]);
 
-        const escapedCommunityName =
-          communityName
-            .toUpperCase()
-            .replace(/'/g, "''");
+      const escapedCommunityName =
+        communityName
+          .toUpperCase()
+          .replace(/'/g, "''");
 
-        const query =
-          new URLSearchParams({
-            $select:
-              'descriptive_name,geometry_multipolygon',
-            $where:
-              `upper(descriptive_name) = '${escapedCommunityName}'`,
-            $limit: '1',
-          });
+      const query = new URLSearchParams({
+        $select:
+          'descriptive_name,geometry_multipolygon',
+        $where:
+          `upper(descriptive_name) = '${escapedCommunityName}'`,
+        $limit: '1',
+      });
 
-        try {
-          const response = await fetch(
-            `${EDMONTON_NEIGHBOURHOOD_API}?${query.toString()}`,
-            {
-              signal: controller.signal,
-            },
+      try {
+        const response = await fetch(
+          `${EDMONTON_NEIGHBOURHOOD_API}?${query.toString()}`,
+          {
+            signal: controller.signal,
+          },
+        );
+
+        if (!response.ok) {
+          throw new Error(
+            `Boundary request failed with status ${response.status}`,
+          );
+        }
+
+        const data =
+          (await response.json()) as EdmontonBoundaryResponse;
+
+        const geometry =
+          data.features?.[0]?.geometry;
+
+        if (!geometry) {
+          console.warn(
+            `No official boundary found for "${communityName}".`,
           );
 
-          if (!response.ok) {
-            throw new Error(
-              `Boundary request failed with status ${response.status}`,
-            );
-          }
-
-          const data =
-            (await response.json()) as EdmontonBoundaryResponse;
-
-          const geometry =
-            data.features?.[0]?.geometry;
-
-          if (!geometry) {
-            console.warn(
-              `No official Edmonton boundary found for "${communityName}".`,
-            );
-
-            setCommunityBoundary([]);
-            return;
-          }
-
-          const polygons =
-            geometry.type === 'Polygon'
-              ? [geometry.coordinates]
-              : geometry.coordinates;
-
-          /*
-           * GeoJSON uses [longitude, latitude].
-           * Google Maps uses { lat, lng }.
-           */
-          const googleMapPaths =
-            polygons.map((polygon) =>
-              polygon.map((ring) =>
-                ring
-                  .filter(
-                    (coordinate) =>
-                      Number.isFinite(
-                        coordinate[0],
-                      ) &&
-                      Number.isFinite(
-                        coordinate[1],
-                      ),
-                  )
-                  .map(
-                    ([lng, lat]) => ({
-                      lat,
-                      lng,
-                    }),
-                  ),
-              ),
-            );
-
-          if (
-            !controller.signal.aborted
-          ) {
-            setCommunityBoundary(
-              googleMapPaths,
-            );
-          }
-        } catch (error) {
-          if (
-            (error as Error).name !==
-            'AbortError'
-          ) {
-            console.error(
-              `Could not load boundary for "${communityName}":`,
-              error,
-            );
-
-            setCommunityBoundary([]);
-          }
-        } finally {
-          if (
-            !controller.signal.aborted
-          ) {
-            setIsLoadingBoundary(false);
-          }
+          setCommunityBoundary([]);
+          return;
         }
-      };
 
-    void loadCommunityBoundary();
+        const polygons =
+          geometry.type === 'Polygon'
+            ? [geometry.coordinates]
+            : geometry.coordinates;
+
+        const googleMapPaths =
+          polygons.map((polygon) =>
+            polygon.map((ring) =>
+              ring
+                .filter(
+                  (coordinate) =>
+                    Number.isFinite(
+                      coordinate[0],
+                    ) &&
+                    Number.isFinite(
+                      coordinate[1],
+                    ),
+                )
+                .map(([lng, lat]) => ({
+                  lat,
+                  lng,
+                })),
+            ),
+          );
+
+        if (!controller.signal.aborted) {
+          setCommunityBoundary(
+            googleMapPaths,
+          );
+        }
+      } catch (error) {
+        if (
+          (error as Error).name !==
+          'AbortError'
+        ) {
+          console.error(
+            `Could not load boundary for "${communityName}":`,
+            error,
+          );
+
+          setCommunityBoundary([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setBoundaryCommunityName(
+            communityName,
+          );
+
+          setIsLoadingBoundary(false);
+        }
+      }
+    };
+
+    void loadBoundary();
 
     return () => {
       controller.abort();
     };
-  }, [community.name]);
+  }, [communityName]);
 
   /*
-   * Map every property.
-   *
-   * Priority:
-   * 1. Coordinates already saved on the property.
-   * 2. Coordinates from the v3 local cache.
-   * 3. Google address geocoding.
+   * Calculate a search radius that includes the
+   * complete community plus approximately 2 km.
+   */
+  const nearbySearchRadius =
+    useMemo(() => {
+      const coordinates =
+        communityBoundary.flatMap(
+          (polygon) =>
+            polygon.flatMap(
+              (ring) => ring,
+            ),
+        );
+
+      if (coordinates.length === 0) {
+        return 4000;
+      }
+
+      const maximumBoundaryDistance =
+        coordinates.reduce(
+          (maximum, coordinate) =>
+            Math.max(
+              maximum,
+              getDistanceInMeters(
+                communityCenter,
+                coordinate,
+              ),
+            ),
+          0,
+        );
+
+      return Math.min(
+        MAXIMUM_SEARCH_RADIUS,
+        Math.max(
+          MINIMUM_SEARCH_RADIUS,
+          maximumBoundaryDistance +
+            COMMUNITY_SEARCH_PADDING,
+        ),
+      );
+    }, [
+      communityBoundary,
+      communityCenter,
+    ]);
+
+  /*
+   * Load properties.
    */
   useEffect(() => {
     if (
@@ -406,9 +546,6 @@ export const CommunityPropertyMap: React.FC<
       for (const item of items) {
         if (cancelled) break;
 
-        /*
-         * Prefer saved coordinates.
-         */
         const storedCoordinates =
           getStoredPropertyCoordinates(item);
 
@@ -428,18 +565,13 @@ export const CommunityPropertyMap: React.FC<
 
         if (!propertyAddress) {
           console.warn(
-            'Property has no address and cannot be mapped:',
+            'Property has no address:',
             item,
           );
 
           continue;
         }
 
-        /*
-         * Do not append the community name.
-         * Google may interpret that as a request
-         * for the neighbourhood centre.
-         */
         const normalizedAddress = [
           propertyAddress,
           'Edmonton',
@@ -473,12 +605,8 @@ export const CommunityPropertyMap: React.FC<
             );
 
             if (
-              Number.isFinite(
-                cachedLat,
-              ) &&
-              Number.isFinite(
-                cachedLng,
-              )
+              Number.isFinite(cachedLat) &&
+              Number.isFinite(cachedLng)
             ) {
               results.push({
                 ...item,
@@ -496,10 +624,6 @@ export const CommunityPropertyMap: React.FC<
             );
           }
 
-          /*
-           * The bounds bias Google toward Edmonton
-           * and the selected community.
-           */
           const searchBounds: google.maps.LatLngBoundsLiteral =
             {
               north:
@@ -524,10 +648,6 @@ export const CommunityPropertyMap: React.FC<
               },
             });
 
-          /*
-           * Prefer a result that represents an
-           * address or building.
-           */
           const addressResult =
             response.results.find(
               (result) =>
@@ -558,42 +678,10 @@ export const CommunityPropertyMap: React.FC<
           const location =
             addressResult.geometry.location;
 
-          const locationType =
-            addressResult.geometry
-              .location_type;
-
           const coordinates = {
             lat: location.lat(),
             lng: location.lng(),
           };
-
-          /*
-           * This warning helps identify when Google
-           * returns a neighbourhood centre instead
-           * of an exact property location.
-           */
-          if (
-            locationType ===
-              'APPROXIMATE' ||
-            addressResult.types.includes(
-              'neighborhood',
-            )
-          ) {
-            console.warn(
-              'Google returned an approximate location:',
-              {
-                propertyId: item.id,
-                inputAddress:
-                  propertyAddress,
-                resultAddress:
-                  addressResult.formatted_address,
-                resultTypes:
-                  addressResult.types,
-                locationType,
-                coordinates,
-              },
-            );
-          }
 
           localStorage.setItem(
             cacheKey,
@@ -623,58 +711,6 @@ export const CommunityPropertyMap: React.FC<
       }
 
       if (!cancelled) {
-        /*
-         * Report coordinates shared by multiple
-         * listings. These markers will overlap.
-         */
-        const coordinateGroups =
-          new Map<
-            string,
-            GeocodedMapItem[]
-          >();
-
-        results.forEach((item) => {
-          const coordinateKey =
-            `${item.lat.toFixed(6)},${item.lng.toFixed(6)}`;
-
-          const existing =
-            coordinateGroups.get(
-              coordinateKey,
-            ) ?? [];
-
-          existing.push(item);
-
-          coordinateGroups.set(
-            coordinateKey,
-            existing,
-          );
-        });
-
-        coordinateGroups.forEach(
-          (group, coordinates) => {
-            if (group.length > 1) {
-              console.warn(
-                `${group.length} listings share coordinates ${coordinates}. Their markers will overlap:`,
-                group.map((item) => ({
-                  id: item.id,
-                  address: item.address,
-                })),
-              );
-            }
-          },
-        );
-
-        console.table(
-          results.map((item) => ({
-            id: item.id,
-            address: item.address,
-            lat: item.lat,
-            lng: item.lng,
-            source:
-              item.geocodingSource,
-          })),
-        );
-
         setGeocodedItems(results);
         setIsGeocoding(false);
       }
@@ -691,6 +727,169 @@ export const CommunityPropertyMap: React.FC<
     items,
   ]);
 
+  /*
+   * Load Google Places around the community.
+   */
+  useEffect(() => {
+    if (
+      !isLoaded ||
+      boundaryCommunityName !==
+        communityName
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadNearbyPlaces =
+      async () => {
+        setIsLoadingPlaces(true);
+        setPlacesError(null);
+        setNearbyPlaces([]);
+
+        try {
+          const {
+            Place,
+            SearchNearbyRankPreference,
+          } =
+            await google.maps.importLibrary(
+              'places',
+            );
+
+          const categoryResults =
+            await Promise.all(
+              PLACE_CATEGORY_CONFIGS.map(
+                async (config) => {
+                  try {
+                    const { places } =
+                      await Place.searchNearby(
+                        {
+                          fields: [
+                            'id',
+                            'displayName',
+                            'location',
+                            'formattedAddress',
+                            'googleMapsURI',
+                            'primaryType',
+                          ],
+                          locationRestriction: {
+                            center:
+                              communityCenter,
+                            radius:
+                              nearbySearchRadius,
+                          },
+                          includedPrimaryTypes:
+                            config.placeTypes,
+                          maxResultCount: 20,
+                          rankPreference:
+                            SearchNearbyRankPreference.DISTANCE,
+                        },
+                      );
+
+                    return places.flatMap(
+                      (
+                        place,
+                        index,
+                      ): NearbyPlaceItem[] => {
+                        if (!place.location) {
+                          return [];
+                        }
+
+                        return [
+                          {
+                            id:
+                              place.id ??
+                              `${config.category}-${index}`,
+                            name:
+                              place.displayName ??
+                              config.label,
+                            address:
+                              place.formattedAddress ??
+                              '',
+                            category:
+                              config.category,
+                            googleMapsURI:
+                              place.googleMapsURI ??
+                              undefined,
+                            lat:
+                              place.location.lat(),
+                            lng:
+                              place.location.lng(),
+                          },
+                        ];
+                      },
+                    );
+                  } catch (error) {
+                    console.error(
+                      `Could not load ${config.label}:`,
+                      error,
+                    );
+
+                    return [];
+                  }
+                },
+              ),
+            );
+
+          const uniquePlaces =
+            new Map<
+              string,
+              NearbyPlaceItem
+            >();
+
+          categoryResults
+            .flat()
+            .forEach((place) => {
+              if (
+                !uniquePlaces.has(
+                  place.id,
+                )
+              ) {
+                uniquePlaces.set(
+                  place.id,
+                  place,
+                );
+              }
+            });
+
+          if (!cancelled) {
+            setNearbyPlaces(
+              Array.from(
+                uniquePlaces.values(),
+              ),
+            );
+          }
+        } catch (error) {
+          console.error(
+            'Google Places could not load:',
+            error,
+          );
+
+          if (!cancelled) {
+            setPlacesError(
+              'Nearby places could not be loaded. Make sure Places API (New) is enabled.',
+            );
+          }
+        } finally {
+          if (!cancelled) {
+            setIsLoadingPlaces(false);
+          }
+        }
+      };
+
+    void loadNearbyPlaces();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    boundaryCommunityName,
+    communityCenter,
+    communityName,
+    isLoaded,
+    nearbySearchRadius,
+  ]);
+
   const selectedItem = useMemo(
     () =>
       geocodedItems.find(
@@ -703,21 +902,50 @@ export const CommunityPropertyMap: React.FC<
     ],
   );
 
-  const uniqueLocationCount =
-    useMemo(() => {
-      const locations = new Set(
-        geocodedItems.map(
-          (item) =>
-            `${item.lat.toFixed(6)},${item.lng.toFixed(6)}`,
-        ),
-      );
+  const selectedPlace = useMemo(
+    () =>
+      nearbyPlaces.find(
+        (place) =>
+          place.id === selectedPlaceId,
+      ) ?? null,
+    [
+      nearbyPlaces,
+      selectedPlaceId,
+    ],
+  );
 
-      return locations.size;
-    }, [geocodedItems]);
+  const uniqueLocationCount =
+    useMemo(
+      () =>
+        new Set(
+          geocodedItems.map(
+            (item) =>
+              `${item.lat.toFixed(6)},${item.lng.toFixed(6)}`,
+          ),
+        ).size,
+      [geocodedItems],
+    );
+
+  const placeCounts = useMemo(() => {
+    const counts: Record<
+      NearbyPlaceCategory,
+      number
+    > = {
+      school: 0,
+      mall: 0,
+      restaurant: 0,
+    };
+
+    nearbyPlaces.forEach((place) => {
+      counts[place.category] += 1;
+    });
+
+    return counts;
+  }, [nearbyPlaces]);
 
   /*
-   * Fit the map around the official community
-   * boundary and every mapped listing.
+   * Include the boundary, properties and nearby
+   * places in the initial map viewport.
    */
   useEffect(() => {
     if (
@@ -752,6 +980,15 @@ export const CommunityPropertyMap: React.FC<
       hasCoordinates = true;
     });
 
+    nearbyPlaces.forEach((place) => {
+      bounds.extend({
+        lat: place.lat,
+        lng: place.lng,
+      });
+
+      hasCoordinates = true;
+    });
+
     if (!hasCoordinates) {
       map.setCenter(communityCenter);
       map.setZoom(13);
@@ -781,13 +1018,14 @@ export const CommunityPropertyMap: React.FC<
     communityBoundary,
     communityCenter,
     geocodedItems,
+    nearbyPlaces,
   ]);
 
   if (loadError) {
     return (
       <div className="flex h-[620px] items-center justify-center p-8 text-center text-sm font-bold text-slate-500">
-        Google Maps could not load. Please
-        check the Maps API key configuration.
+        Google Maps could not load. Check
+        the Maps API key configuration.
       </div>
     );
   }
@@ -826,20 +1064,22 @@ export const CommunityPropertyMap: React.FC<
           setMap(null);
         }}
       >
-        {/* Official community boundary */}
+        {/* Community boundary */}
         {communityBoundary.map(
           (
             polygonPaths,
             index,
           ) => (
             <Polygon
-              key={`${community.name}-boundary-${index}`}
+              key={`${communityName}-boundary-${index}`}
               paths={polygonPaths}
               options={{
                 clickable: false,
-                fillColor: pinColor,
-                fillOpacity: 0.12,
-                strokeColor: pinColor,
+                fillColor:
+                  propertyPinColor,
+                fillOpacity: 0.08,
+                strokeColor:
+                  propertyPinColor,
                 strokeOpacity: 0.95,
                 strokeWeight: 3,
               }}
@@ -847,7 +1087,7 @@ export const CommunityPropertyMap: React.FC<
           ),
         )}
 
-        {/* Every successfully mapped listing */}
+        {/* Property markers */}
         {geocodedItems.map(
           (item, index) => (
             <Marker
@@ -861,18 +1101,81 @@ export const CommunityPropertyMap: React.FC<
                 lat: item.lat,
                 lng: item.lng,
               }}
-              optimized
               title={item.address}
-              onClick={() =>
+              zIndex={1000}
+              icon={{
+                path:
+                  google.maps.SymbolPath
+                    .CIRCLE,
+                fillColor:
+                  propertyPinColor,
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeOpacity: 1,
+                strokeWeight: 2,
+                scale: 12,
+              }}
+              label={{
+                text: 'H',
+                color: '#ffffff',
+                fontSize: '10px',
+                fontWeight: '900',
+              }}
+              onClick={() => {
+                setSelectedPlaceId(null);
                 setSelectedItemId(
                   item.id,
-                )
-              }
+                );
+              }}
             />
           ),
         )}
 
-        {/* Selected listing information */}
+        {/* Nearby-place markers */}
+        {nearbyPlaces.map((place) => {
+          const config =
+            getPlaceCategoryConfig(
+              place.category,
+            );
+
+          return (
+            <Marker
+              key={`${place.category}-${place.id}`}
+              position={{
+                lat: place.lat,
+                lng: place.lng,
+              }}
+              title={place.name}
+              zIndex={500}
+              icon={{
+                path:
+                  google.maps.SymbolPath
+                    .CIRCLE,
+                fillColor: config.color,
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeOpacity: 1,
+                strokeWeight: 2,
+                scale: 10,
+              }}
+              label={{
+                text:
+                  config.markerLabel,
+                color: '#ffffff',
+                fontSize: '9px',
+                fontWeight: '900',
+              }}
+              onClick={() => {
+                setSelectedItemId(null);
+                setSelectedPlaceId(
+                  place.id,
+                );
+              }}
+            />
+          );
+        })}
+
+        {/* Property information */}
         {selectedItem && (
           <InfoWindow
             position={{
@@ -887,10 +1190,11 @@ export const CommunityPropertyMap: React.FC<
               <p
                 className="text-[10px] font-black uppercase tracking-[0.16em]"
                 style={{
-                  color: pinColor,
+                  color:
+                    propertyPinColor,
                 }}
               >
-                {community.name}
+                Property
               </p>
 
               <p className="mt-1 text-sm font-black leading-snug">
@@ -918,7 +1222,7 @@ export const CommunityPropertyMap: React.FC<
                 className="mt-3 rounded-xl px-3 py-2 text-white"
                 style={{
                   backgroundColor:
-                    pinColor,
+                    propertyPinColor,
                 }}
               >
                 <p className="text-[9px] font-black uppercase tracking-widest opacity-80">
@@ -953,12 +1257,76 @@ export const CommunityPropertyMap: React.FC<
             </div>
           </InfoWindow>
         )}
+
+        {/* Nearby-place information */}
+        {selectedPlace &&
+          (() => {
+            const config =
+              getPlaceCategoryConfig(
+                selectedPlace.category,
+              );
+
+            return (
+              <InfoWindow
+                position={{
+                  lat: selectedPlace.lat,
+                  lng: selectedPlace.lng,
+                }}
+                onCloseClick={() =>
+                  setSelectedPlaceId(
+                    null,
+                  )
+                }
+              >
+                <div className="w-[250px] rounded-xl bg-white text-slate-900">
+                  <p
+                    className="text-[10px] font-black uppercase tracking-[0.16em]"
+                    style={{
+                      color:
+                        config.color,
+                    }}
+                  >
+                    {config.label}
+                  </p>
+
+                  <p className="mt-1 text-sm font-black leading-snug">
+                    {selectedPlace.name}
+                  </p>
+
+                  {selectedPlace.address && (
+                    <p className="mt-2 text-xs font-medium leading-relaxed text-slate-600">
+                      {
+                        selectedPlace.address
+                      }
+                    </p>
+                  )}
+
+                  {selectedPlace.googleMapsURI && (
+                    <a
+                      href={
+                        selectedPlace.googleMapsURI
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 block w-full rounded-xl px-3 py-2 text-center text-xs font-black uppercase tracking-wider text-white transition hover:opacity-90"
+                      style={{
+                        backgroundColor:
+                          config.color,
+                      }}
+                    >
+                      Open in Google Maps
+                    </a>
+                  )}
+                </div>
+              </InfoWindow>
+            );
+          })()}
       </GoogleMap>
 
-      {/* Mapping summary */}
+      {/* Property summary */}
       <div className="absolute left-5 top-5 z-[400] rounded-2xl bg-white/95 px-4 py-3 shadow-xl ring-1 ring-slate-200 backdrop-blur dark:bg-slate-900/95 dark:ring-slate-700">
         <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-          {community.name} map
+          {communityName} map
         </p>
 
         <p className="mt-1 text-sm font-black text-slate-900 dark:text-white">
@@ -967,36 +1335,101 @@ export const CommunityPropertyMap: React.FC<
         </p>
 
         {!isGeocoding &&
-          geocodedItems.length <
-            items.length && (
-            <p className="mt-1 text-xs font-bold text-amber-600">
-              {items.length -
-                geocodedItems.length}{' '}
-              could not be mapped
-            </p>
-          )}
-
-        {!isGeocoding &&
-          geocodedItems.length > 0 &&
           uniqueLocationCount <
             geocodedItems.length && (
             <p className="mt-1 text-xs font-bold text-amber-600">
-              {uniqueLocationCount} unique map{' '}
-              {uniqueLocationCount === 1
-                ? 'location'
-                : 'locations'}{' '}
-              — some pins overlap
+              {uniqueLocationCount} unique
+              listing locations
             </p>
           )}
       </div>
 
-      {/* Loading message */}
+      {/* Legend */}
+      <div className="absolute bottom-5 left-5 z-[400] min-w-[185px] rounded-2xl bg-white/95 px-4 py-3 shadow-xl ring-1 ring-slate-200 backdrop-blur dark:bg-slate-900/95 dark:ring-slate-700">
+        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+          Nearby places
+        </p>
+
+        <p className="mt-1 text-[10px] font-bold text-slate-400">
+          Within approximately{' '}
+          {(
+            nearbySearchRadius / 1000
+          ).toFixed(1)}{' '}
+          km
+        </p>
+
+        <div className="mt-3 space-y-2">
+          <div className="flex items-center justify-between gap-4 text-xs font-bold text-slate-700 dark:text-slate-200">
+            <span className="flex items-center gap-2">
+              <span
+                className="flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-black text-white ring-2 ring-white"
+                style={{
+                  backgroundColor:
+                    propertyPinColor,
+                }}
+              >
+                H
+              </span>
+              Properties
+            </span>
+
+            <span>
+              {geocodedItems.length}
+            </span>
+          </div>
+
+          {PLACE_CATEGORY_CONFIGS.map(
+            (config) => (
+              <div
+                key={config.category}
+                className="flex items-center justify-between gap-4 text-xs font-bold text-slate-700 dark:text-slate-200"
+              >
+                <span className="flex items-center gap-2">
+                  <span
+                    className="flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-black text-white ring-2 ring-white"
+                    style={{
+                      backgroundColor:
+                        config.color,
+                    }}
+                  >
+                    {
+                      config.markerLabel
+                    }
+                  </span>
+
+                  {config.label}
+                </span>
+
+                <span>
+                  {
+                    placeCounts[
+                      config.category
+                    ]
+                  }
+                </span>
+              </div>
+            ),
+          )}
+        </div>
+      </div>
+
+      {/* Places error */}
+      {placesError && (
+        <div className="absolute right-5 top-5 z-[400] max-w-[300px] rounded-xl bg-red-50 px-4 py-3 text-xs font-bold text-red-700 shadow-xl ring-1 ring-red-200">
+          {placesError}
+        </div>
+      )}
+
+      {/* Loading status */}
       {(isGeocoding ||
-        isLoadingBoundary) && (
+        isLoadingBoundary ||
+        isLoadingPlaces) && (
         <div className="absolute bottom-5 left-1/2 z-[400] -translate-x-1/2 rounded-full bg-slate-900/85 px-5 py-2 text-[10px] font-black uppercase tracking-widest text-white shadow-xl backdrop-blur">
           {isLoadingBoundary
             ? 'Loading community boundary…'
-            : 'Mapping community listings…'}
+            : isGeocoding
+              ? 'Mapping community listings…'
+              : 'Loading nearby places…'}
         </div>
       )}
     </div>

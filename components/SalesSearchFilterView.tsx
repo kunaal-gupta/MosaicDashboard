@@ -614,7 +614,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                           <h4 className="flex items-center gap-2 font-serif font-bold text-m text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
                               <span>{item.address}</span>
                               <PropertyClassBadge propertyClass={item.propertyClass} />
-                              <DOMClassBadge dom={item.dom} />
                           </h4>
                       </div>
 
@@ -641,6 +640,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                     <div className="mb-4 grid gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                         {item.buildingType}
+
                       </div>
 
 
@@ -649,7 +649,7 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
                       {/*</div>*/}
                     </div>
 
-                    <div className="flex flex-col gap-2 border-slate-100 pt-2 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
+                    <div className="flex flex-col gap-2 border-slate-100 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
                             <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />

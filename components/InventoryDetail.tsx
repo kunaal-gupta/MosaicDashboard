@@ -793,49 +793,71 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               </div>
 
               {/* Right side heart */}
-                <div className="flex items-center gap-2">
+                {/* Property actions */}
+                    <div className="flex items-center gap-1">
+                      {/* Notes */}
+                      <button
+                        type="button"
+                        aria-label={hasNotes ? `View ${notes.length} saved notes` : 'Add note'}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setNoteAnchorTop(event.currentTarget.getBoundingClientRect().top);
+                          setIsNoteOpen(true);
+                        }}
+                        className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${
+                          hasNotes
+                            ? 'bg-amber-100 text-amber-600 shadow-sm ring-1 ring-amber-200 hover:bg-amber-200 hover:scale-105 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30 dark:hover:bg-amber-500/25'
+                            : 'text-slate-400 hover:bg-amber-100 hover:text-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-300'
+                        }`}
+                        title={hasNotes ? `${notes.length} saved note${notes.length === 1 ? '' : 's'}` : 'Add note'}
+                      >
+                        <StickyNote
+                          strokeWidth={hasNotes ? 2.25 : 1.75}
+                          className={`h-5 w-5 transition-transform duration-200 ${
+                            hasNotes ? 'fill-amber-200/80 dark:fill-amber-400/20' : ''
+                          }`}
+                        />
 
-                  {/* Add Note Button */}
-                  <button
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setNoteAnchorTop(event.currentTarget.getBoundingClientRect().top);
-                      setIsNoteOpen(true);
-                    }}
-                    className={`relative p-1.5 rounded-full transition-all duration-200 ${hasNotes ? 'bg-amber-100 text-amber-600 shadow-sm ring-1 ring-amber-200 hover:bg-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30' : 'text-slate-400 hover:bg-amber-200 hover:text-amber-500 dark:hover:bg-amber-900/30'}`}
-                    title={hasNotes ? `${notes.length} saved note${notes.length === 1 ? '' : 's'}` : 'Add note'}
-                  >
-                    <StickyNote
-                      strokeWidth={hasNotes ? 2.4 : 1.6}
-                      className={`w-5 h-5 transition-all duration-200 ${hasNotes ? 'fill-amber-200/70 scale-110 dark:fill-amber-400/20' : ''}`}
-                    />
-                    {hasNotes && (
-                      <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white dark:ring-slate-900">
-                        {Math.min(notes.length, 9)}
-                      </span>
-                    )}
-                  </button>
+                        {hasNotes && (
+                          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-black leading-none text-white ring-2 ring-white dark:ring-slate-900">
+                            {notes.length > 9 ? '9+' : notes.length}
+                          </span>
+                        )}
+                      </button>
 
-                  {/* Favorite Button */}
-                  <button
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onToggleFavorite?.(item.id, 'INVENTORY');
-                    }}
-                    className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"
-                    title="Add to favorites"
-                  >
-                    <Heart
-                      strokeWidth={1.5}
-                      className={`w-5 h-5 transition-all duration-200 ${
-                        favoriteKeySet?.has(`INVENTORY:${item.id}`)
-                          ? 'text-rose-500 fill-rose-500 scale-110'
-                          : 'text-slate-400 fill-transparent hover:text-rose-400'
-                      }`}
-                    />
-                  </button>
-
-                </div>
+                      {/* Favorite */}
+                      <button
+                        type="button"
+                        aria-label={
+                          favoriteKeySet?.has(`INVENTORY:${item.id}`)
+                            ? 'Remove from favorites'
+                            : 'Add to favorites'
+                        }
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onToggleFavorite?.(item.id, 'INVENTORY');
+                        }}
+                        className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${
+                          favoriteKeySet?.has(`INVENTORY:${item.id}`)
+                            ? 'bg-rose-50 text-rose-500 ring-1 ring-rose-100 hover:scale-105 hover:bg-rose-100 dark:bg-rose-500/15 dark:ring-rose-500/25'
+                            : 'text-slate-400 hover:bg-rose-100 hover:text-rose-500 dark:hover:bg-rose-900/30 dark:hover:text-rose-300'
+                        }`}
+                        title={
+                          favoriteKeySet?.has(`INVENTORY:${item.id}`)
+                            ? 'Remove from favorites'
+                            : 'Add to favorites'
+                        }
+                      >
+                        <Heart
+                          strokeWidth={favoriteKeySet?.has(`INVENTORY:${item.id}`) ? 2.4 : 1.8}
+                          className={`h-5 w-5 transition-all duration-200 ${
+                            favoriteKeySet?.has(`INVENTORY:${item.id}`)
+                              ? 'fill-rose-500 scale-110'
+                              : 'fill-transparent'
+                          }`}
+                        />
+                      </button>
+                    </div>
 
             </div>
 
