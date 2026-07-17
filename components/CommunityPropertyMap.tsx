@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { GoogleMap, InfoWindow, Marker, useLoadScript } from '@react-google-maps/api';
+import { GoogleMap, InfoWindow, Marker, Polygon, useLoadScript } from '@react-google-maps/api';
 import { Community, InventoryItem, SalesItem } from '../types';
 
 const GOOGLE_LIBRARIES: ('marker')[] = ['marker'];
@@ -32,7 +32,6 @@ export const CommunityPropertyMap: React.FC<CommunityPropertyMapProps> = ({ comm
   const mapRef = useRef<google.maps.Map | null>(null);
   const boundsSyncFrameRef = useRef<number | null>(null);
   const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
-  const [mapZoom, setMapZoom] = useState(13);
   const [geocodedItems, setGeocodedItems] = useState<GeocodedMapItem[]>([]);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isGeocoding, setIsGeocoding] = useState(false);
@@ -98,40 +97,33 @@ export const CommunityPropertyMap: React.FC<CommunityPropertyMapProps> = ({ comm
     return geocodedItems.filter((item) => item.lat <= mapBounds.north && item.lat >= mapBounds.south && item.lng <= mapBounds.east && item.lng >= mapBounds.west);
   }, [geocodedItems, mapBounds]);
 
-  const mapPins = useMemo(() => {
-    const scale = 256 * 2 ** mapZoom;
-    const radiusPx = 72;
-    const clusterMap = new Map<string, { id: string; count: number; lat: number; lng: number; items: GeocodedMapItem[] }>();
+  const communityBoundary = useMemo(() => {
+    const centerLat = Number(community.lat);
+    const centerLng = Number(community.lng);
+    const points = geocodedItems.length > 0
+      ? geocodedItems.map((item) => ({ lat: item.lat, lng: item.lng }))
+      : Number.isFinite(centerLat) && Number.isFinite(centerLng)
+        ? [{ lat: centerLat, lng: centerLng }]
+        : [];
 
-    const project = (lat: number, lng: number) => {
-      const sinLat = Math.sin((lat * Math.PI) / 180);
-      return {
-        x: ((lng + 180) / 360) * scale,
-        y: (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale,
-      };
-    };
+    if (points.length === 0) return [];
 
-    visibleItems.forEach((item) => {
-      const point = project(item.lat, item.lng);
-      const key = `${Math.floor(point.x / radiusPx)}:${Math.floor(point.y / radiusPx)}`;
-      const existing = clusterMap.get(key);
-      if (existing) {
-        existing.count += 1;
-        existing.lat += item.lat;
-        existing.lng += item.lng;
-        existing.items.push(item);
-        return;
-      }
+    const latValues = points.map((point) => point.lat);
+    const lngValues = points.map((point) => point.lng);
+    const minLat = Math.min(...latValues);
+    const maxLat = Math.max(...latValues);
+    const minLng = Math.min(...lngValues);
+    const maxLng = Math.max(...lngValues);
+    const latPad = Math.max((maxLat - minLat) * 0.25, 0.006);
+    const lngPad = Math.max((maxLng - minLng) * 0.25, 0.008);
 
-      clusterMap.set(key, { id: key, count: 1, lat: item.lat, lng: item.lng, items: [item] });
-    });
-
-    return Array.from(clusterMap.values()).map((cluster) => ({
-      ...cluster,
-      lat: cluster.lat / cluster.count,
-      lng: cluster.lng / cluster.count,
-    }));
-  }, [mapZoom, visibleItems]);
+    return [
+      { lat: minLat - latPad, lng: minLng - lngPad },
+      { lat: maxLat + latPad, lng: minLng - lngPad },
+      { lat: maxLat + latPad, lng: maxLng + lngPad },
+      { lat: minLat - latPad, lng: maxLng + lngPad },
+    ];
+  }, [community.lat, community.lng, geocodedItems]);
 
   const selectedItem = useMemo(() => geocodedItems.find((item) => item.id === selectedItemId) ?? null, [geocodedItems, selectedItemId]);
 
@@ -139,8 +131,6 @@ export const CommunityPropertyMap: React.FC<CommunityPropertyMapProps> = ({ comm
     if (boundsSyncFrameRef.current) window.cancelAnimationFrame(boundsSyncFrameRef.current);
     boundsSyncFrameRef.current = window.requestAnimationFrame(() => {
       const bounds = mapRef.current?.getBounds();
-      const zoom = mapRef.current?.getZoom();
-      if (typeof zoom === 'number') setMapZoom(zoom);
       if (bounds) setMapBounds(bounds.toJSON());
     });
   };
@@ -189,42 +179,29 @@ export const CommunityPropertyMap: React.FC<CommunityPropertyMapProps> = ({ comm
         }}
         onIdle={syncVisibleMapBounds}
       >
-        {mapPins.map((pin) => {
-          if (pin.count > 1) {
-            return (
-              <Marker
-                key={`cluster-${pin.id}`}
-                position={{ lat: pin.lat, lng: pin.lng }}
-                optimized={true}
-                title={`${pin.count} matching properties`}
-                icon={{
-                  path: google.maps.SymbolPath.CIRCLE,
-                  scale: Math.min(31, 18 + Math.log(pin.count + 1) * 4),
-                  fillColor: pinColor,
-                  fillOpacity: 0.96,
-                  strokeColor: '#ffffff',
-                  strokeWeight: 4,
-                }}
-                label={{ text: String(pin.count), color: '#ffffff', fontSize: '13px', fontWeight: '900' }}
-                onClick={() => {
-                  mapRef.current?.panTo({ lat: pin.lat, lng: pin.lng });
-                  mapRef.current?.setZoom(Math.min((mapRef.current?.getZoom() ?? mapZoom) + 2, 20));
-                }}
-              />
-            );
-          }
+        {communityBoundary.length > 0 && (
+          <Polygon
+            paths={communityBoundary}
+            options={{
+              clickable: false,
+              fillColor: pinColor,
+              fillOpacity: 0.08,
+              strokeColor: pinColor,
+              strokeOpacity: 0.9,
+              strokeWeight: 3,
+            }}
+          />
+        )}
 
-          const item = pin.items[0];
-          return (
-            <Marker
-              key={item.id}
-              position={{ lat: item.lat, lng: item.lng }}
-              optimized={true}
-              title={item.address}
-              onClick={() => setSelectedItemId(item.id)}
-            />
-          );
-        })}
+        {visibleItems.map((item) => (
+          <Marker
+            key={item.id}
+            position={{ lat: item.lat, lng: item.lng }}
+            optimized={true}
+            title={item.address}
+            onClick={() => setSelectedItemId(item.id)}
+          />
+        ))}
 
         {selectedItem && (
           <InfoWindow position={{ lat: selectedItem.lat, lng: selectedItem.lng }} onCloseClick={() => setSelectedItemId(null)}>
