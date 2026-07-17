@@ -33,6 +33,33 @@ export const trackReportDownload = async (payload: ReportDownloadPayload) => {
   return response.json();
 };
 
+
+export type ShareReportPdfPayload = {
+  to: string;
+  fileName: string;
+  pdfBase64: string;
+  subject?: string;
+  message?: string;
+};
+
+export const shareReportPdf = async (payload: ShareReportPdfPayload) => {
+  const response = await fetch(`${BASE_URL}/share`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders()
+    },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.error || 'Failed to email report PDF');
+  }
+
+  return data;
+};
+
 export const fetchReportDownloads = async () => {
   const response = await fetch(BASE_URL, {
     headers: {

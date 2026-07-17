@@ -379,3 +379,57 @@ export async function sendInventoryInquiryEmails(payload: InventoryInquiryEmailP
     },
   });
 }
+
+export async function sendReportPdfEmail({
+  to,
+  fileName,
+  pdfBase64,
+  subject,
+  message,
+  senderName,
+  senderEmail,
+}: {
+  to: string;
+  fileName: string;
+  pdfBase64: string;
+  subject: string;
+  message?: string;
+  senderName?: string;
+  senderEmail?: string;
+}) {
+  const client = getGraphClient();
+  const escapeHtml = (value: string) => value.replace(/[<>&]/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[char] || char));
+  const safeMessage = escapeHtml(message || 'Please find the requested Radar report attached.');
+  const safeSenderName = senderName ? escapeHtml(senderName) : 'Radar user';
+  const safeSenderEmail = senderEmail ? escapeHtml(senderEmail) : '';
+  const senderLine = senderName || senderEmail ? `<p style="margin:16px 0 0;color:#475569;font-size:13px;">Shared by ${safeSenderName}${safeSenderEmail ? ` (${safeSenderEmail})` : ''}.</p>` : '';
+
+  await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
+    message: {
+      subject,
+      body: {
+        contentType: 'HTML',
+        content: `
+          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;padding:28px;">
+            <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;">
+              <h2 style="margin:0 0 12px;color:#0f172a;font-size:20px;">Radar Inventory Report</h2>
+              <p style="margin:0;color:#334155;font-size:14px;line-height:1.6;">${safeMessage}</p>
+              ${senderLine}
+              <p style="margin:24px 0 0;color:#64748b;font-size:12px;">The PDF is attached to this email.</p>
+            </div>
+          </div>
+        `,
+      },
+      toRecipients: [{ emailAddress: { address: to } }],
+      attachments: [
+        {
+          '@odata.type': '#microsoft.graph.fileAttachment',
+          name: fileName,
+          contentType: 'application/pdf',
+          contentBytes: pdfBase64,
+        },
+      ],
+    },
+    saveToSentItems: true,
+  });
+}

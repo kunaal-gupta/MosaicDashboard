@@ -3,8 +3,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Community, InventoryItem, User } from '../types';
 import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
-import { trackReportDownload } from "./api/reportDownloads";
+import { shareReportPdf, trackReportDownload } from "./api/reportDownloads";
 import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
@@ -1472,7 +1471,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
- const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+  const [isSharingPdf, setIsSharingPdf] = useState(false);
+  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mobileResultsMedia = window.matchMedia('(max-width: 767px)');
@@ -1822,390 +1822,155 @@ if (maxPrice !== '') {
     return { total, active, pending, avgPrice, statusData, typeData, garageTypeData, scatterData, prices };
   }, [filteredInventory]);
 
+  const buildInventoryPdf = () => {
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 14;
+    const clusterName = getCommunityClusterName(community.id);
+    const generatedAt = new Date();
+    const generatedTimestamp = generatedAt.toLocaleString('en-CA', {
+      year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit'
+    });
+    const userName = currentUser?.name || 'Unknown User';
+    const userTitle = currentUser?.jobTitle || currentUser?.title || currentUser?.professionalRole || currentUser?.role || 'Agent';
+    const safeText = (value: unknown) => (value === null || value === undefined || value === '' ? '—' : String(value));
+    const money = (value: unknown) => Number.isFinite(Number(value)) && Number(value) > 0 ? `$${Number(value).toLocaleString()}` : '—';
+    const numberText = (value: unknown) => Number.isFinite(Number(value)) ? Number(value).toLocaleString() : '—';
+    const dateText = (value: unknown) => value ? new Date(String(value)).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: '2-digit' }) : '—';
+    const boolText = (value: unknown) => typeof value === 'boolean' ? (value ? 'Yes' : 'No') : formatBooleanLike(value);
+    const statusColor = (status?: string | null): [number, number, number] => {
+      if (status === 'Active') return [16, 185, 129];
+      if (status === 'Pending') return [245, 158, 11];
+      if (status === 'Sold') return [59, 130, 246];
+      return [100, 116, 139];
+    };
+    const addHeader = (subtitle = 'Inventory Report') => {
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, pageWidth, 30, 'F');
+      const logoWidth = 46;
+      const imgProps = doc.getImageProperties(radarLogo);
+      const logoHeight = (imgProps.height * logoWidth) / imgProps.width;
+      doc.addImage(radarLogo, 'PNG', margin, (30 - logoHeight) / 2, logoWidth, logoHeight);
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(17);
+      doc.text(subtitle.toUpperCase(), pageWidth / 2, 13, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.text(`${community.name} • ${clusterName}`, pageWidth / 2, 20, { align: 'center' });
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text(userName, pageWidth - margin, 10, { align: 'right' });
+      doc.setFont('helvetica', 'normal');
+      doc.text(userTitle, pageWidth - margin, 16, { align: 'right' });
+      doc.text(generatedTimestamp, pageWidth - margin, 22, { align: 'right' });
+    };
+    const addFooter = () => {
+      const totalPages = doc.getNumberOfPages();
+      for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
+        doc.setPage(pageNumber);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(100);
+        doc.text('Disclaimer: Prices, availability, specifications, and other details may change over time. Please validate with Radar Support or your licensed real estate agent.', pageWidth / 2, pageHeight - 8, { align: 'center', maxWidth: pageWidth - margin * 2 });
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(71, 85, 105);
+        doc.text(`Page ${pageNumber} of ${totalPages}`, pageWidth - margin, pageHeight - 4, { align: 'right' });
+      }
+    };
+    const drawMetric = (label: string, value: string, x: number, y: number, w: number, accent: [number, number, number]) => {
+      doc.setFillColor(255, 255, 255); doc.setDrawColor(226, 232, 240); doc.roundedRect(x, y, w, 22, 3, 3, 'FD');
+      doc.setFillColor(...accent); doc.roundedRect(x, y, 2.5, 22, 1, 1, 'F');
+      doc.setTextColor(100, 116, 139); doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.text(label.toUpperCase(), x + 7, y + 8);
+      doc.setTextColor(15, 23, 42); doc.setFontSize(14); doc.text(value, x + 7, y + 17);
+    };
+    addHeader('Executive Inventory Report');
+    doc.setFillColor(248, 250, 252); doc.rect(0, 30, pageWidth, pageHeight - 30, 'F');
+    doc.setTextColor(15, 23, 42); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(community.name, margin, 43);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 85, 105);
+    doc.text(`Cluster: ${clusterName}  •  Filtered homes: ${filteredInventory.length}  •  Generated for ${userName}`, margin, 50);
+    const metricW = (pageWidth - margin * 2 - 12) / 4;
+    drawMetric('Total Inventory', String(stats.total), margin, 58, metricW, [15, 23, 42]);
+    drawMetric('Active', String(stats.active), margin + (metricW + 4), 58, metricW, [16, 185, 129]);
+    drawMetric('Pending', String(stats.pending), margin + (metricW + 4) * 2, 58, metricW, [245, 158, 11]);
+    drawMetric('Average Price', `$${stats.avgPrice.toLocaleString()}`, margin + (metricW + 4) * 3, 58, metricW, [59, 130, 246]);
+    let y = 90;
+    const cardW = (pageWidth - margin * 2 - 6) / 2;
+    const cardH = 72;
+    const fields = (item: InventoryItem) => [
+      ['Builder', item.propertyBuilder], ['Class', item.propertyClass], ['Building Type', item.buildingType], ['Style', item.propertyStyle], ['Model', item.model],
+      ['Address', item.address], ['Community', item.community], ['Block/Lot', item.blockLot], ['Legal Plan', item.legalPlan],
+      ['List Price', money(item.listPrice)], ['Previous List', money(item.previousListPrice)], ['Sold Price', money(item.soldPrice)], ['Sold Date', dateText(item.soldDateLabel || item.soldDate)],
+      ['Beds', item.beds], ['Baths', item.baths], ['Sq Ft', numberText(item.size)], ['Floors', item.floors], ['Year Built', item.yearBuilt], ['Den Level', item.denLevel],
+      ['Basement', item.basement], ['Basement Dev.', item.basementDevelopment], ['Separate Entry', boolText(item.separateEntrance)],
+      ['Garage', normalizeGarageType(item.garageType)], ['Landscaped', item.landscaped], ['Zero Lot Line', boolText(item.zeroLotLine)],
+      ['Jr High', item.jrHighSchool], ['Sr High', item.srHighSchool], ['Occupancy', item.occupancy], ['Condo Fees', money(item.condoFees)], ['CDOM', item.cDom], ['DOM', item.dom],
+      ['Possession', item.possession], ['Flooring', item.flooring], ['Appliances', boolText(item.appliancesIncluded)], ['Floor Plan', item.floorPlanUrl ? 'Available' : '—'], ['Added', dateText(item.addedDate)], ['Last Update', dateText(item.lastTransactionUpdate)], ['Our Inventory', boolText(item.isOurInventory)]
+    ];
+    filteredInventory.forEach((item, index) => {
+      const col = index % 2; const x = margin + col * (cardW + 6);
+      if (index > 0 && col === 0) y += cardH + 6;
+      if (y + cardH > pageHeight - 16) { doc.addPage(); addHeader('Inventory Details'); doc.setFillColor(248, 250, 252); doc.rect(0, 30, pageWidth, pageHeight - 30, 'F'); y = 40; }
+      doc.setFillColor(255, 255, 255); doc.setDrawColor(226, 232, 240); doc.roundedRect(x, y, cardW, cardH, 4, 4, 'FD');
+      const [r,g,b] = statusColor(item.status); doc.setFillColor(r,g,b); doc.roundedRect(x, y, cardW, 9, 4, 4, 'F');
+      doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.text(`${item.status || 'Status'} • ${safeText(item.address)}`, x + 4, y + 6);
+      const f = fields(item); const cols = 3; const rowH = 5; const colW = (cardW - 8) / cols;
+      f.forEach(([label, value], i) => {
+        const cx = x + 4 + (i % cols) * colW; const cy = y + 16 + Math.floor(i / cols) * rowH;
+        if (cy > y + cardH - 4) return;
+        doc.setTextColor(100,116,139); doc.setFont('helvetica','bold'); doc.setFontSize(5.5); doc.text(`${label}:`, cx, cy);
+        doc.setTextColor(15,23,42); doc.setFont('helvetica','normal'); doc.setFontSize(6.2); doc.text(safeText(value), cx + 17, cy, { maxWidth: colW - 18 });
+      });
+    });
+    addFooter();
+    return doc;
+  };
+
+  const getInventoryReportMeta = () => ({
+    fileName: `${community.name}_Inventory_Report.pdf`,
+    payload: {
+      reportType: 'inventory' as const,
+      fileName: `${community.name}_Inventory_Report.pdf`,
+      community: community.name,
+      propertyCount: filteredInventory.length,
+      propertyIds: filteredInventory.map(item => item.id),
+      filters: { searchTerm, statusFilter, typeFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice },
+      metadata: { generatedAt: new Date().toISOString() }
+    }
+  });
+
   // --- PDF Download Handler ---
   const handleDownloadPDF = () => {
     setIsGeneratingPdf(true);
-
     try {
-        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
-        const pageWidth = doc.internal.pageSize.getWidth();
-        const pageHeight = doc.internal.pageSize.getHeight();
-
-        const margin = 14;
-        const generatedAt = new Date();
-        const generatedTimestamp = generatedAt.toLocaleString('en-CA', {
-          year: 'numeric',
-          month: 'short',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        const userName = currentUser?.name || 'Unknown User';
-        const userTitle = currentUser?.jobTitle || currentUser?.title || currentUser?.professionalRole || currentUser?.role || 'Agent';
-
-        // --- Header Section ---
-        doc.setFillColor(30, 41, 59);
-        doc.rect(0, 0, pageWidth, 28, "F");
-
-        const logoWidth = 50;
-        const imgProps = doc.getImageProperties(radarLogo);
-        const logoHeight = (imgProps.height * logoWidth) / imgProps.width;
-        doc.addImage(
-          radarLogo,
-          'PNG',
-          margin,
-          (28 - logoHeight) / 2,
-          logoWidth,
-          logoHeight
-        );
-
-        doc.setTextColor(255, 255, 255);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(18); // Bigger font
-        doc.text("INVENTORY REPORT", pageWidth / 2, 16, { align: "center" });
-
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(9);
-        doc.text(userName, pageWidth - margin, 11, { align: 'right' });
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(8);
-        doc.text(userTitle, pageWidth - margin, 16, { align: 'right' });
-        doc.text(`Downloaded: ${generatedTimestamp}`, pageWidth - margin, 21, { align: 'right' });
-
-        // --- Community Info ---
-        const clusterName = getCommunityClusterName(community.id);
-
-        // Cluster
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(11);
-        doc.setTextColor(15, 23, 42); // darker slate instead of plain black
-        doc.text(`Cluster: ${clusterName}`, 14, 40);
-
-        // Community
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(10);
-        doc.setTextColor(71, 85, 105); // softer secondary tone
-        doc.text(`Community: ${community.name}`, 14, 47);
-
-
-
-        // --- Summary Stats ---
-        doc.setFillColor(248, 250, 252);
-        doc.rect(margin, 54, pageWidth - margin * 2, 20, "F");
-        doc.setDrawColor(226, 232, 240);
-        doc.rect(margin, 54, pageWidth - margin * 2, 20, "S");
-
-        doc.setFontSize(10);
-        doc.text("TOTAL INVENTORY", 20, 67);
-        doc.setFont("helvetica", "bold");
-        doc.text(stats.total.toString(), 60, 67);
-
-        doc.setFont("helvetica", "normal");
-        doc.text("ACTIVE", 90, 67);
-        doc.setTextColor(16, 185, 129);
-        doc.setFont("helvetica", "bold");
-        doc.text(stats.active.toString(), 115, 67);
-
-        doc.setTextColor(33, 33, 33);
-        doc.setFont("helvetica", "normal");
-        doc.text("PENDING", 145, 67);
-        doc.setFont("helvetica", "bold");
-        doc.text(stats.pending.toString(), 170, 67);
-
-        doc.setTextColor(33, 33, 33);
-        doc.setFont("helvetica", "normal");
-        doc.text("AVG PRICE", 200, 67);
-        doc.setFont("helvetica", "bold");
-        doc.text(`$${stats.avgPrice.toLocaleString()}`, 230, 67);
-
-        // =============================
-        // Donut Chart Drawer
-        // =============================
-        const drawDonutChart = (
-          centerX: number,
-          centerY: number,
-          radius: number,
-          data: { label: string; value: number; color: string }[],
-          title: string
-        ) => {
-          const total = data.reduce((sum, item) => sum + item.value, 0);
-
-          // ---- Title ----
-          doc.setTextColor(30, 41, 59);
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(9);
-          doc.text(title, centerX, centerY - radius - 8, { align: "center" });
-
-          if (!total) {
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(8);
-            doc.text("No data", centerX, centerY + 2, { align: "center" });
-            return;
-          }
-
-          // ---- Draw Slices ----
-          let startAngle = -Math.PI / 2;
-
-          data.forEach((slice) => {
-            const angle = (slice.value / total) * Math.PI * 2;
-            const segments = Math.max(10, Math.ceil((angle * 180) / (Math.PI * 6)));
-
-            const points: [number, number][] = [[centerX, centerY]];
-
-            for (let i = 0; i <= segments; i++) {
-              const theta = startAngle + (angle * i) / segments;
-              points.push([
-                centerX + radius * Math.cos(theta),
-                centerY + radius * Math.sin(theta),
-              ]);
-            }
-
-            doc.setFillColor(slice.color);
-            doc.setDrawColor(255, 255, 255);
-            doc.setLineWidth(0.6);
-
-            doc.lines(
-              points.slice(1).map(([x, y], idx) => [
-                x - points[idx][0],
-                y - points[idx][1],
-              ]),
-              points[0][0],
-              points[0][1],
-              [1, 1],
-              "FD",
-              false
-            );
-
-            startAngle += angle;
-          });
-
-          // ---- Inner Circle (Thicker Donut) ----
-          doc.setFillColor(255, 255, 255);
-          doc.circle(centerX, centerY, radius * 0.45, "F");
-
-          // ---- Total in Center ----
-          doc.setTextColor(30, 41, 59);
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(10);
-          doc.text(String(total), centerX, centerY + 2, { align: "center" });
-
-          // ---- Legend ----
-          const legendStartY = centerY + radius + 8;
-
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(7);
-
-          data.slice(0, 3).forEach((slice, idx) => {
-            const legendY = legendStartY + idx * 5;
-
-            doc.setFillColor(slice.color);
-            doc.rect(centerX - radius + 2, legendY - 3, 3.5, 3.5, "F");
-
-            doc.setTextColor(71, 85, 105);
-            doc.text(
-              `${slice.label}: ${slice.value}`,
-              centerX - radius + 8,
-              legendY
-            );
-          });
-        };
-
-        // =============================
-        // Chart Panel Layout
-        // =============================
-
-        const chartRowTop = 84;
-        const panelHeight = 90; // Increased for zoomed charts
-
-        doc.setFillColor(255, 255, 255);
-        doc.setDrawColor(226, 232, 240);
-        doc.roundedRect(
-          margin,
-          chartRowTop - 8,
-          pageWidth - margin * 2,
-          panelHeight,
-          3,
-          3,
-          "FD"
-        );
-
-        // ---- Dynamic Even Spacing ----
-        const numberOfCharts = 3;
-        const availableWidth = pageWidth - margin * 2;
-        const spacing = availableWidth / (numberOfCharts + 1);
-
-        const chartCenters = Array.from({ length: numberOfCharts }, (_, i) =>
-          margin + spacing * (i + 1)
-        );
-
-        // ---- Draw Charts (Zoomed In) ----
-        drawDonutChart(
-          chartCenters[0],
-          chartRowTop + 32,
-          18,
-          stats.statusData,
-          "Inventory Status"
-        );
-
-        drawDonutChart(
-          chartCenters[1],
-          chartRowTop + 32,
-          18,
-          stats.typeData,
-          "Property Types"
-        );
-
-        drawDonutChart(
-          chartCenters[2],
-          chartRowTop + 32,
-          18,
-          stats.garageTypeData,
-          "Garage Types"
-        );
-
-        // --- Table ---
-        const tableColumn = [
-          'STATUS',
-          'ADDRESS',
-          'STYLE',
-          'TYPE',
-          'GARAGE',
-          'ZERO LOT LINE',
-          'PRICE',
-          'BED',
-          'BATH',
-          'SQFT',
-          'YEAR BUILT',
-          'BASEMENT',
-          'POSSESSION',
-        ];
-
-        const tableRows = filteredInventory.map(item => [
-          { content: item.status ?? '—', styles: { fontStyle: 'bold', textColor: [16, 185, 129] } },
-          { content: item.address ?? '—', styles: { fontStyle: 'bold' } },
-          item.model ?? '—',
-          item.buildingType ?? '—',
-          normalizeGarageType(item.garageType),
-          formatBooleanLike(item.zeroLotLine),
-          `$${Number(item.listPrice || 0).toLocaleString()}`,
-          item.beds ?? '—',
-          item.baths ?? '—',
-          item.size ? Number(item.size).toLocaleString() : '—',
-          item.yearBuilt ?? '—',
-          [item.basement ?? null, item.basementDevelopment ?? null].filter(Boolean).join(' / ') || '—',
-          item.possession ?? '—',
-        ]);
-
-
-
-        autoTable(doc, {
-          startY: chartRowTop + panelHeight + 2,
-          head: [tableColumn],
-          body: tableRows,
-          margin: { left: 14, right: 14 },
-          theme: 'grid',
-          styles: {
-            fontSize: 8,
-            textColor: [50, 50, 50],
-            cellPadding: 3,
-            valign: 'middle',
-            overflow: 'ellipsize',
-            lineColor: [226, 232, 240],
-            lineWidth: 0.25,
-          },
-          headStyles: {
-              fillColor: [30, 41, 59],
-              textColor: 255,
-              fontStyle: 'bold',
-              fontSize: 7.4,
-              cellPadding: 4,
-              overflow: 'linebreak',
-              lineWidth: 0.4,
-          },
-          alternateRowStyles: {
-              fillColor: [248, 250, 252]
-          },
-            columnStyles: {
-              0: { cellWidth: 18 },
-              1: { cellWidth: 44 },
-              2: { cellWidth: 38 },
-              3: { cellWidth: 38 },
-              4: { cellWidth: 28 },
-              5: { cellWidth: 34 },
-              6: { cellWidth: 20, fontStyle: 'bold' },
-              7: { cellWidth: 16 },
-              8: { cellWidth: 16 },
-              9: { cellWidth: 15 },
-              10: { cellWidth: 17 },
-              11: { cellWidth: 22 },
-              12: { cellWidth: 26 }
-            },
-
-          didParseCell: function(data: any) {
-              if (data.section === 'body' && data.column.index === 0) {
-                  const status = typeof data.cell.raw === 'object' ? data.cell.raw.content : data.cell.raw;
-                  if (status === 'Active') {
-                      data.cell.styles.textColor = [16, 185, 129];
-                  } else if (status === 'Pending') {
-                      data.cell.styles.textColor = [245, 158, 11];
-                  } else {
-                      data.cell.styles.textColor = [236, 72, 153];
-                  }
-              }
-          }
-        });
-
-        const totalPages = doc.getNumberOfPages();
-        for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
-          doc.setPage(pageNumber);
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7);
-          doc.setTextColor(100);
-          doc.text(
-            'Disclaimer: Prices, availability, specifications, and other details may change over time. Please validate it with Radar Support or with your licensed real estate agent',
-            pageWidth / 2,
-            pageHeight - 8,
-            { align: 'center', maxWidth: pageWidth - margin * 2 }
-          );
-
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8);
-          doc.setTextColor(71, 85, 105);
-          doc.text(`Page ${pageNumber} of ${totalPages}`, pageWidth - margin, pageHeight - 4, { align: 'right' });
-        }
-
-        const fileName = `${community.name}_Inventory_Report.pdf`;
-        doc.save(fileName);
-
-        trackReportDownload({
-          reportType: 'inventory',
-          fileName,
-          community: community.name,
-          propertyCount: filteredInventory.length,
-          propertyIds: filteredInventory.map(item => item.id),
-          filters: {
-            searchTerm,
-            statusFilter,
-            typeFilter,
-            garageFilter,
-            possessionFilter,
-            bedFilter,
-            bathFilter,
-            sqftRange,
-            minPrice,
-            maxPrice
-          },
-          metadata: {
-            generatedAt: new Date().toISOString()
-          }
-        }).catch(() => {
-          // Don't block user downloads when activity logging fails.
-        });
+      const doc = buildInventoryPdf();
+      const { fileName, payload } = getInventoryReportMeta();
+      doc.save(fileName);
+      trackReportDownload(payload).catch(() => {});
     } catch (error) {
-        console.error("PDF Generation failed:", error);
-        alert("Failed to generate PDF. Please try again.");
+      console.error('PDF Generation failed:', error);
+      alert('Failed to generate PDF. Please try again.');
     } finally {
-        setIsGeneratingPdf(false);
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  const handleSharePDFByEmail = async () => {
+    const recipientEmail = window.prompt('Enter the recipient email address for this inventory PDF:');
+    if (!recipientEmail) return;
+    setIsSharingPdf(true);
+    try {
+      const doc = buildInventoryPdf();
+      const { fileName, payload } = getInventoryReportMeta();
+      await shareReportPdf({ to: recipientEmail.trim(), fileName, pdfBase64: doc.output('datauristring').split(',')[1], subject: `${community.name} Inventory Report`, message: `Attached is the latest inventory report for ${community.name}.` });
+      trackReportDownload({ ...payload, metadata: { ...payload.metadata, sharedByEmail: true, recipientEmail: recipientEmail.trim() } }).catch(() => {});
+      alert('Inventory PDF emailed successfully.');
+    } catch (error) {
+      console.error('PDF email failed:', error);
+      alert(error instanceof Error ? error.message : 'Failed to email PDF. Please try again.');
+    } finally {
+      setIsSharingPdf(false);
     }
   };
 
@@ -2287,6 +2052,23 @@ if (maxPrice !== '') {
                 >
                     <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
                     Filters
+                </button>
+                <button
+                    onClick={handleSharePDFByEmail}
+                    disabled={isSharingPdf || isGeneratingPdf}
+                    className="flex-1 md:flex-none flex items-center justify-center bg-white text-slate-800 border border-slate-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-lg shadow-slate-900/5 active:scale-95 disabled:opacity-50 disabled:cursor-wait"
+                >
+                    {isSharingPdf ? (
+                        <>
+                           <svg className="animate-spin -ml-1 mr-2 h-3.5 w-3.5" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                           Emailing...
+                        </>
+                    ) : (
+                        <>
+                            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 012 2v-10a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                            Email PDF
+                        </>
+                    )}
                 </button>
                 <button
                     onClick={handleDownloadPDF}

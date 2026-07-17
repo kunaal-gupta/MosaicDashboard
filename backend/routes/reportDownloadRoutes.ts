@@ -1,6 +1,7 @@
 import express from 'express';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 import { pool } from '../db.js';
+import { sendReportPdfEmail } from '../services/emailService.js';
 
 const router = express.Router();
 
@@ -63,6 +64,46 @@ router.post('/', requireAuth, async (req, res) => {
   );
 
   return res.status(201).json(result.rows[0]);
+});
+
+
+router.post('/share', requireAuth, async (req, res) => {
+  const user = req.user;
+  if (!user?.id) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const to = String(req.body?.to || '').trim().toLowerCase();
+  const fileName = String(req.body?.fileName || 'Radar_Report.pdf').replace(/[\\/]/g, '_');
+  const pdfBase64 = String(req.body?.pdfBase64 || '');
+  const subject = String(req.body?.subject || 'Radar report PDF');
+  const message = req.body?.message ? String(req.body.message) : undefined;
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    return res.status(400).json({ error: 'Enter a valid recipient email address' });
+  }
+
+  if (!pdfBase64 || !/^[A-Za-z0-9+/=\r\n]+$/.test(pdfBase64)) {
+    return res.status(400).json({ error: 'A valid PDF payload is required' });
+  }
+
+  const userResult = await pool.query(
+    'SELECT full_name, email FROM public.users WHERE userid = $1 LIMIT 1',
+    [user.id]
+  );
+  const sender = userResult.rows[0];
+
+  await sendReportPdfEmail({
+    to,
+    fileName,
+    pdfBase64,
+    subject,
+    message,
+    senderName: sender?.full_name,
+    senderEmail: sender?.email,
+  });
+
+  return res.json({ ok: true });
 });
 
 router.get('/', requireAuth, requireSuperAdmin, async (_req, res) => {
