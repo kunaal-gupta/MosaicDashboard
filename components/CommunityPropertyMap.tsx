@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { GoogleMap, InfoWindow, Marker, useLoadScript } from '@react-google-maps/api';
+import { GoogleMap, InfoWindow, Marker, Polygon, useLoadScript } from '@react-google-maps/api';
 import { Community, InventoryItem, SalesItem } from '../types';
 
 const GOOGLE_LIBRARIES: ('marker')[] = ['marker'];
@@ -12,6 +12,8 @@ type GeocodedMapItem = PropertyMapItem & {
   lat: number;
   lng: number;
 };
+
+type BoundaryPath = google.maps.LatLngLiteral[];
 
 interface CommunityPropertyMapProps {
   community: Community;
@@ -28,14 +30,45 @@ const getPrice = (item: PropertyMapItem, mode: PropertyMapMode) => (
 
 const getMapPinColor = (mode: PropertyMapMode) => (mode === 'analytics' ? '#db2777' : '#059669');
 
+const getGeoJsonPathArea = (path: BoundaryPath) => {
+  if (path.length < 3) return 0;
+  return Math.abs(path.reduce((sum, point, index) => {
+    const nextPoint = path[(index + 1) % path.length];
+    return sum + point.lng * nextPoint.lat - nextPoint.lng * point.lat;
+  }, 0));
+};
+
+const coordinatesToPath = (coordinates: number[][]): BoundaryPath => coordinates
+  .map(([lng, lat]) => ({ lat: Number(lat), lng: Number(lng) }))
+  .filter((point) => Number.isFinite(point.lat) && Number.isFinite(point.lng));
+
+const extractBoundaryPath = (geoJson: any): BoundaryPath => {
+  if (!geoJson) return [];
+
+  if (geoJson.type === 'Polygon') {
+    return coordinatesToPath(geoJson.coordinates?.[0] ?? []);
+  }
+
+  if (geoJson.type === 'MultiPolygon') {
+    const rings = (geoJson.coordinates ?? [])
+      .map((polygon: number[][][]) => coordinatesToPath(polygon?.[0] ?? []))
+      .filter((path: BoundaryPath) => path.length >= 3);
+
+    return rings.sort((a: BoundaryPath, b: BoundaryPath) => getGeoJsonPathArea(b) - getGeoJsonPathArea(a))[0] ?? [];
+  }
+
+  return [];
+};
+
 export const CommunityPropertyMap: React.FC<CommunityPropertyMapProps> = ({ community, items, mode, onPropertyLink }) => {
   const mapRef = useRef<google.maps.Map | null>(null);
   const boundsSyncFrameRef = useRef<number | null>(null);
   const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
-  const [mapZoom, setMapZoom] = useState(13);
   const [geocodedItems, setGeocodedItems] = useState<GeocodedMapItem[]>([]);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isGeocoding, setIsGeocoding] = useState(false);
+  const [communityBoundary, setCommunityBoundary] = useState<BoundaryPath>([]);
+  const [isBoundaryLoading, setIsBoundaryLoading] = useState(false);
   const pinColor = getMapPinColor(mode);
 
   const { isLoaded, loadError } = useLoadScript({
@@ -98,40 +131,49 @@ export const CommunityPropertyMap: React.FC<CommunityPropertyMapProps> = ({ comm
     return geocodedItems.filter((item) => item.lat <= mapBounds.north && item.lat >= mapBounds.south && item.lng <= mapBounds.east && item.lng >= mapBounds.west);
   }, [geocodedItems, mapBounds]);
 
-  const mapPins = useMemo(() => {
-    const scale = 256 * 2 ** mapZoom;
-    const radiusPx = 72;
-    const clusterMap = new Map<string, { id: string; count: number; lat: number; lng: number; items: GeocodedMapItem[] }>();
+  useEffect(() => {
+    let cancelled = false;
+    const cacheKey = `community-map-boundary:${community.name.toLowerCase()}`;
 
-    const project = (lat: number, lng: number) => {
-      const sinLat = Math.sin((lat * Math.PI) / 180);
-      return {
-        x: ((lng + 180) / 360) * scale,
-        y: (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale,
-      };
-    };
+    const loadBoundary = async () => {
+      setCommunityBoundary([]);
 
-    visibleItems.forEach((item) => {
-      const point = project(item.lat, item.lng);
-      const key = `${Math.floor(point.x / radiusPx)}:${Math.floor(point.y / radiusPx)}`;
-      const existing = clusterMap.get(key);
-      if (existing) {
-        existing.count += 1;
-        existing.lat += item.lat;
-        existing.lng += item.lng;
-        existing.items.push(item);
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        const cachedBoundary = JSON.parse(cached) as BoundaryPath;
+        if (cachedBoundary.length >= 3) setCommunityBoundary(cachedBoundary);
         return;
       }
 
-      clusterMap.set(key, { id: key, count: 1, lat: item.lat, lng: item.lng, items: [item] });
-    });
+      setIsBoundaryLoading(true);
+      try {
+        const query = encodeURIComponent(`${community.name}, Alberta, Canada`);
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&polygon_geojson=1&limit=5&q=${query}`);
+        if (!response.ok) throw new Error(`Boundary search failed with status ${response.status}`);
 
-    return Array.from(clusterMap.values()).map((cluster) => ({
-      ...cluster,
-      lat: cluster.lat / cluster.count,
-      lng: cluster.lng / cluster.count,
-    }));
-  }, [mapZoom, visibleItems]);
+        const results = await response.json();
+        const boundary = (Array.isArray(results) ? results : [])
+          .map((result) => extractBoundaryPath(result.geojson))
+          .filter((path) => path.length >= 3)
+          .sort((a, b) => getGeoJsonPathArea(b) - getGeoJsonPathArea(a))[0] ?? [];
+
+        if (!cancelled && boundary.length >= 3) {
+          localStorage.setItem(cacheKey, JSON.stringify(boundary));
+          setCommunityBoundary(boundary);
+        }
+      } catch (error) {
+        console.warn('Community boundary lookup failed:', community.name, error);
+      } finally {
+        if (!cancelled) setIsBoundaryLoading(false);
+      }
+    };
+
+    loadBoundary();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [community.name]);
 
   const selectedItem = useMemo(() => geocodedItems.find((item) => item.id === selectedItemId) ?? null, [geocodedItems, selectedItemId]);
 
@@ -139,8 +181,6 @@ export const CommunityPropertyMap: React.FC<CommunityPropertyMapProps> = ({ comm
     if (boundsSyncFrameRef.current) window.cancelAnimationFrame(boundsSyncFrameRef.current);
     boundsSyncFrameRef.current = window.requestAnimationFrame(() => {
       const bounds = mapRef.current?.getBounds();
-      const zoom = mapRef.current?.getZoom();
-      if (typeof zoom === 'number') setMapZoom(zoom);
       if (bounds) setMapBounds(bounds.toJSON());
     });
   };
@@ -150,15 +190,16 @@ export const CommunityPropertyMap: React.FC<CommunityPropertyMapProps> = ({ comm
   }, []);
 
   useEffect(() => {
-    if (!mapRef.current || !window.google?.maps || geocodedItems.length === 0) return;
+    if (!mapRef.current || !window.google?.maps || (geocodedItems.length === 0 && communityBoundary.length === 0)) return;
     const bounds = new google.maps.LatLngBounds();
+    communityBoundary.forEach((point) => bounds.extend(point));
     geocodedItems.forEach((item) => bounds.extend({ lat: item.lat, lng: item.lng }));
     mapRef.current.fitBounds(bounds, 72);
     google.maps.event.addListenerOnce(mapRef.current, 'idle', () => {
       if (mapRef.current && (mapRef.current.getZoom() ?? 13) > 16) mapRef.current.setZoom(16);
       syncVisibleMapBounds();
     });
-  }, [geocodedItems]);
+  }, [communityBoundary, geocodedItems]);
 
   if (loadError) {
     return <div className="flex h-[620px] items-center justify-center p-8 text-center text-sm font-bold text-slate-500">Google Maps could not load. Please check the Maps API key configuration.</div>;
@@ -189,42 +230,29 @@ export const CommunityPropertyMap: React.FC<CommunityPropertyMapProps> = ({ comm
         }}
         onIdle={syncVisibleMapBounds}
       >
-        {mapPins.map((pin) => {
-          if (pin.count > 1) {
-            return (
-              <Marker
-                key={`cluster-${pin.id}`}
-                position={{ lat: pin.lat, lng: pin.lng }}
-                optimized={true}
-                title={`${pin.count} matching properties`}
-                icon={{
-                  path: google.maps.SymbolPath.CIRCLE,
-                  scale: Math.min(31, 18 + Math.log(pin.count + 1) * 4),
-                  fillColor: pinColor,
-                  fillOpacity: 0.96,
-                  strokeColor: '#ffffff',
-                  strokeWeight: 4,
-                }}
-                label={{ text: String(pin.count), color: '#ffffff', fontSize: '13px', fontWeight: '900' }}
-                onClick={() => {
-                  mapRef.current?.panTo({ lat: pin.lat, lng: pin.lng });
-                  mapRef.current?.setZoom(Math.min((mapRef.current?.getZoom() ?? mapZoom) + 2, 20));
-                }}
-              />
-            );
-          }
+        {communityBoundary.length > 0 && (
+          <Polygon
+            paths={communityBoundary}
+            options={{
+              clickable: false,
+              fillColor: pinColor,
+              fillOpacity: 0.08,
+              strokeColor: pinColor,
+              strokeOpacity: 0.9,
+              strokeWeight: 3,
+            }}
+          />
+        )}
 
-          const item = pin.items[0];
-          return (
-            <Marker
-              key={item.id}
-              position={{ lat: item.lat, lng: item.lng }}
-              optimized={true}
-              title={item.address}
-              onClick={() => setSelectedItemId(item.id)}
-            />
-          );
-        })}
+        {visibleItems.map((item) => (
+          <Marker
+            key={item.id}
+            position={{ lat: item.lat, lng: item.lng }}
+            optimized={true}
+            title={item.address}
+            onClick={() => setSelectedItemId(item.id)}
+          />
+        ))}
 
         {selectedItem && (
           <InfoWindow position={{ lat: selectedItem.lat, lng: selectedItem.lng }} onCloseClick={() => setSelectedItemId(null)}>
@@ -253,6 +281,9 @@ export const CommunityPropertyMap: React.FC<CommunityPropertyMapProps> = ({ comm
       <div className="absolute left-5 top-5 z-[400] rounded-2xl bg-white/95 px-4 py-3 shadow-xl ring-1 ring-slate-200 backdrop-blur dark:bg-slate-900/95 dark:ring-slate-700">
         <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">{community.name} map</p>
         <p className="mt-1 text-sm font-black text-slate-900 dark:text-white">{visibleItems.length} visible / {geocodedItems.length} mapped</p>
+        <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
+          {communityBoundary.length > 0 ? 'Boundary highlighted' : isBoundaryLoading ? 'Loading boundary…' : 'Boundary unavailable'}
+        </p>
       </div>
 
       {isGeocoding && (
