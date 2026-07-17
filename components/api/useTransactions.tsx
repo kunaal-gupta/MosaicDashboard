@@ -63,7 +63,7 @@ export const useTransactions = () => {
     });
     const data = await res.json();
     if (!res.ok) throw data;
-    setTransactions(prev => [data, ...prev]);
+    setTransactions(prev => prev.map(item => item.id === id ? data : item));
     return data as TransactionRecord;
   };
 
