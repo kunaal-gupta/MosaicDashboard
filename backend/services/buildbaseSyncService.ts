@@ -406,7 +406,8 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
 
   const { rows: existingRows } = await pool.query(
     `
-      SELECT p.property_id, p.community, p.block_lot, p.legal_plan, t.transaction_id, t.status AS last_status, t.dom, t.list_price, t.sold_price, t.sold_date
+      SELECT DISTINCT ON (p.community, p.block_lot)
+        p.property_id, p.community, p.block_lot, p.legal_plan, t.transaction_id, t.status AS last_status, t.dom, t.list_price, t.sold_price, t.sold_date
       FROM properties p
       LEFT JOIN LATERAL (
         SELECT transaction_id, status, dom, list_price, sold_price, sold_date
@@ -415,21 +416,20 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         ORDER BY updated_on DESC
         LIMIT 1
       ) t ON true
-      WHERE (p.community, p.block_lot, p.legal_plan) IN (
-        SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[])
+      WHERE (p.community, p.block_lot) IN (
+        SELECT * FROM UNNEST($1::text[], $2::text[])
       )
+      ORDER BY p.community, p.block_lot, NULLIF(TRIM(p.legal_plan), '') IS NULL ASC, p.added_date DESC NULLS LAST
     `,
-    [keys.map((k) => k[0]), keys.map((k) => k[1]), keys.map((k) => k[2])]
+    [keys.map((k) => k[0]), keys.map((k) => k[1])]
   );
 
   const existingMap = new Map(
-    existingRows.map((row: any) => [`${row.community}__${row.block_lot}__${row.legal_plan ?? ''}`, row])
+    existingRows.map((row: any) => [`${row.community}__${row.block_lot}`, row])
   );
 
   for (const row of rows) {
-    const existing = existingMap.get(
-      `${row.property.community}__${row.property.block_lot}__${row.property.legal_plan ?? ''}`
-    );
+    const existing = existingMap.get(`${row.property.community}__${row.property.block_lot}`);
     if (!existing) continue;
     row.existingPropertyId = existing.property_id;
     row.existingLastStatus = existing.last_status ?? null;
@@ -497,7 +497,12 @@ const fetchPreviousSnapshot = async (
           ) t
         ) AS latest_transaction
       FROM properties p
-      WHERE p.community = $1 AND p.block_lot = $2 AND p.legal_plan = $3
+      WHERE p.community = $1
+        AND (
+          (NULLIF(TRIM($2), '') IS NOT NULL AND p.block_lot = $2)
+          OR (NULLIF(TRIM($2), '') IS NULL AND p.legal_plan = $3)
+        )
+      ORDER BY NULLIF(TRIM(p.legal_plan), '') IS NULL ASC, p.added_date DESC NULLS LAST
       LIMIT 1
     `,
     [community, blockLot, legalPlan]
@@ -538,63 +543,91 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     propertyPayload.legal_plan
   );
 
-  const upsertResult = await client.query(
-    `
-      INSERT INTO properties (
-        property_builder,
-        property_class,
-        building_type,
-        block_lot,
-        legal_plan,
-        community,
-        address,
-        garage_type,
-        beds,
-        baths,
-        size,
-        possession,
-        property_style,
-        model,
-        zero_lot_line,
-        is_our_inventory
+  const upsertResult = previous
+    ? await client.query(
+        `
+          UPDATE properties SET
+            property_builder = $2,
+            property_class = $3,
+            building_type = $4,
+            block_lot = $5,
+            legal_plan = COALESCE(NULLIF($6, ''), legal_plan),
+            community = $7,
+            address = $8,
+            garage_type = $9,
+            beds = $10,
+            baths = $11,
+            size = $12,
+            possession = $13,
+            property_style = $14,
+            model = $15,
+            zero_lot_line = $16,
+            is_our_inventory = $17
+          WHERE property_id = $1
+          RETURNING property_id;
+        `,
+        [
+          previous.property_id,
+          propertyPayload.property_builder,
+          propertyPayload.property_class,
+          propertyPayload.building_type,
+          propertyPayload.block_lot,
+          propertyPayload.legal_plan,
+          propertyPayload.community,
+          propertyPayload.address,
+          propertyPayload.garage_type,
+          propertyPayload.beds,
+          propertyPayload.baths,
+          propertyPayload.size,
+          propertyPayload.possession,
+          propertyPayload.property_style,
+          propertyPayload.model,
+          propertyPayload.zero_lot_line,
+          propertyPayload.is_our_inventory
+        ]
       )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-      ON CONFLICT (community, block_lot, legal_plan)
-      DO UPDATE SET
-        property_builder = EXCLUDED.property_builder,
-        property_class = EXCLUDED.property_class,
-        building_type = EXCLUDED.building_type,
-        address = EXCLUDED.address,
-        garage_type = EXCLUDED.garage_type,
-        beds = EXCLUDED.beds,
-        baths = EXCLUDED.baths,
-        size = EXCLUDED.size,
-        possession = EXCLUDED.possession,
-        property_style = EXCLUDED.property_style,
-        model = EXCLUDED.model,
-        zero_lot_line = EXCLUDED.zero_lot_line,
-        is_our_inventory = EXCLUDED.is_our_inventory
-      RETURNING property_id;
-    `,
-    [
-      propertyPayload.property_builder,
-      propertyPayload.property_class,
-      propertyPayload.building_type,
-      propertyPayload.block_lot,
-      propertyPayload.legal_plan,
-      propertyPayload.community,
-      propertyPayload.address,
-      propertyPayload.garage_type,
-      propertyPayload.beds,
-      propertyPayload.baths,
-      propertyPayload.size,
-      propertyPayload.possession,
-      propertyPayload.property_style,
-      propertyPayload.model,
-      propertyPayload.zero_lot_line,
-      propertyPayload.is_our_inventory
-    ]
-  );
+    : await client.query(
+        `
+          INSERT INTO properties (
+            property_builder,
+            property_class,
+            building_type,
+            block_lot,
+            legal_plan,
+            community,
+            address,
+            garage_type,
+            beds,
+            baths,
+            size,
+            possession,
+            property_style,
+            model,
+            zero_lot_line,
+            is_our_inventory
+          )
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+          RETURNING property_id;
+        `,
+        [
+          propertyPayload.property_builder,
+          propertyPayload.property_class,
+          propertyPayload.building_type,
+          propertyPayload.block_lot,
+          propertyPayload.legal_plan,
+          propertyPayload.community,
+          propertyPayload.address,
+          propertyPayload.garage_type,
+          propertyPayload.beds,
+          propertyPayload.baths,
+          propertyPayload.size,
+          propertyPayload.possession,
+          propertyPayload.property_style,
+          propertyPayload.model,
+          propertyPayload.zero_lot_line,
+          propertyPayload.is_our_inventory
+        ]
+      );
 
   const propertyId = upsertResult.rows[0]?.property_id;
   const inserted = !previous;
