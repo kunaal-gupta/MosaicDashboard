@@ -424,12 +424,21 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
     [keys.map((k) => k[0]), keys.map((k) => k[1])]
   );
 
-  const existingMap = new Map(
-    existingRows.map((row: any) => [`${row.community}__${row.block_lot}`, row])
-  );
+  const existingMap = new Map<string, any[]>();
+  for (const existingRow of existingRows) {
+    const key = `${existingRow.community}__${existingRow.block_lot}`;
+    existingMap.set(key, [...(existingMap.get(key) ?? []), existingRow]);
+  }
 
   for (const row of rows) {
-    const existing = existingMap.get(`${row.property.community}__${row.property.block_lot}`);
+    const existingCandidates = existingMap.get(`${row.property.community}__${row.property.block_lot}`) ?? [];
+    const incomingLegalPlan = String(row.property.legal_plan ?? '').trim().toLowerCase();
+    const existing =
+      (incomingLegalPlan
+        ? existingCandidates.find((candidate: any) =>
+            String(candidate.legal_plan ?? '').trim().toLowerCase() === incomingLegalPlan
+          )
+        : null) ?? existingCandidates[0];
     if (!existing) continue;
     row.existingPropertyId = existing.property_id;
     row.existingLastStatus = existing.last_status ?? null;
@@ -502,7 +511,10 @@ const fetchPreviousSnapshot = async (
           (NULLIF(TRIM($2), '') IS NOT NULL AND p.block_lot = $2)
           OR (NULLIF(TRIM($2), '') IS NULL AND p.legal_plan = $3)
         )
-      ORDER BY NULLIF(TRIM(p.legal_plan), '') IS NULL ASC, p.added_date DESC NULLS LAST
+      ORDER BY
+        (NULLIF(TRIM($3), '') IS NOT NULL AND LOWER(TRIM(p.legal_plan)) = LOWER(TRIM($3))) DESC,
+        NULLIF(TRIM(p.legal_plan), '') IS NULL ASC,
+        p.added_date DESC NULLS LAST
       LIMIT 1
     `,
     [community, blockLot, legalPlan]

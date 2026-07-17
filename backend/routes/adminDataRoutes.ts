@@ -782,10 +782,13 @@ router.post(
                 FROM properties
                 WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
                   AND LOWER(TRIM(COALESCE(block_lot, ''))) = LOWER(TRIM($2))
-                ORDER BY NULLIF(TRIM(legal_plan), '') IS NULL ASC, added_date DESC NULLS LAST
+                ORDER BY
+                  (NULLIF(TRIM($3), '') IS NOT NULL AND LOWER(TRIM(legal_plan)) = LOWER(TRIM($3))) DESC,
+                  NULLIF(TRIM(legal_plan), '') IS NULL ASC,
+                  added_date DESC NULLS LAST
                 LIMIT 1;
               `,
-              [community, blockLot]
+              [community, blockLot, legalPlan]
             )
           : await client.query(
               `
