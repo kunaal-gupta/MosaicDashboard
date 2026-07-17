@@ -35,7 +35,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   try {
-    const transaction = await TransactionService.createFromExisting(String(req.params.id), req.body);
+    const transaction = await TransactionService.update(String(req.params.id), req.body);
     res.json(transaction);
   } catch (err: any) {
     console.error(err);

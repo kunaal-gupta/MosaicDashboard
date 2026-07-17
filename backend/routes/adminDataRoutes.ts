@@ -775,21 +775,31 @@ router.post(
           );
         }
 
-        const existingPropertyResult = await client.query(
-          `
-            SELECT property_id
-            FROM properties
-            WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
-              AND LOWER(TRIM(COALESCE(block_lot, ''))) = LOWER(TRIM($2))
-              AND LOWER(TRIM(legal_plan)) = LOWER(TRIM($3))
-            LIMIT 1;
-          `,
-          [
-            community,
-            blockLot ?? '',
-            legalPlan
-          ]
-        );
+        const existingPropertyResult = blockLot
+          ? await client.query(
+              `
+                SELECT property_id
+                FROM properties
+                WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
+                  AND LOWER(TRIM(COALESCE(block_lot, ''))) = LOWER(TRIM($2))
+                ORDER BY
+                  (NULLIF(TRIM($3), '') IS NOT NULL AND LOWER(TRIM(legal_plan)) = LOWER(TRIM($3))) DESC,
+                  NULLIF(TRIM(legal_plan), '') IS NULL ASC,
+                  added_date DESC NULLS LAST
+                LIMIT 1;
+              `,
+              [community, blockLot, legalPlan]
+            )
+          : await client.query(
+              `
+                SELECT property_id
+                FROM properties
+                WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
+                  AND LOWER(TRIM(legal_plan)) = LOWER(TRIM($2))
+                LIMIT 1;
+              `,
+              [community, legalPlan]
+            );
 
         let propertyId = existingPropertyResult.rows[0]?.property_id as
           | string
@@ -874,7 +884,7 @@ router.post(
                 property_style = $6,
                 model = $7,
                 block_lot = $8,
-                legal_plan = $9,
+                legal_plan = COALESCE(NULLIF($9, ''), legal_plan),
                 community = $10,
                 address = $11,
                 occupancy = $12,

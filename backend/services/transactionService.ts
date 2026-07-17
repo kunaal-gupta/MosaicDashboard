@@ -43,7 +43,7 @@ export const TransactionService = {
     });
   },
 
-  async createFromExisting(id: string, payload: any) {
+  async update(id: string, payload: any) {
     const existing = await TransactionRepo.getById(id);
     if (!existing) {
       throw new Error('Transaction not found');
@@ -53,9 +53,8 @@ export const TransactionService = {
     if (!propertyExists) {
       throw new Error('Property not found');
     }
-    const transactionId = randomUUID();
-    return TransactionRepo.create({
-      transaction_id: transactionId,
+
+    const updated = await TransactionRepo.update(id, {
       ...mapPayload({
         propertyId,
         status: payload.status ?? existing.status,
@@ -67,6 +66,12 @@ export const TransactionService = {
         soldDate: payload.soldDate ?? existing.sold_date
       })
     });
+
+    if (!updated) {
+      throw new Error('Transaction not found');
+    }
+
+    return updated;
   },
 
   async delete(id: string) {

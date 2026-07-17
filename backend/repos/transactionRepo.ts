@@ -172,6 +172,50 @@ export const TransactionRepo = {
     return rows[0];
   },
 
+  async update(id: string, payload: Omit<DBTransaction, 'transaction_id'>) {
+    const cleanSoldDate = toNullableTimestamp(payload.sold_date);
+
+    const { rows } = await pool.query(
+      `
+      UPDATE transactions SET
+        property_id = $2,
+        status = $3,
+        dom = $4,
+        mls_number = $5,
+        mls_source = $6,
+        list_price = $7,
+        sold_price = $8,
+        sold_date = $9,
+        updated_on = NOW()
+      WHERE transaction_id = $1
+      RETURNING
+        transaction_id AS "id",
+        property_id AS "propertyId",
+        status AS "status",
+        dom AS "dom",
+        mls_number AS "mlsNumber",
+        mls_source AS "mlsSource",
+        list_price AS "listPrice",
+        sold_price AS "soldPrice",
+        sold_date AS "soldDate",
+        updated_on AS "updatedOn";
+      `,
+      [
+        id,
+        payload.property_id,
+        payload.status,
+        payload.dom,
+        payload.mls_number,
+        payload.mls_source,
+        payload.list_price,
+        payload.sold_price,
+        cleanSoldDate
+      ]
+    );
+
+    return rows[0] ?? null;
+  },
+
   async delete(id: string) {
     await pool.query(`DELETE FROM transactions WHERE transaction_id = $1;`, [id]);
   }
