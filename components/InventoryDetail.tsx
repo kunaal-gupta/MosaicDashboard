@@ -2672,11 +2672,10 @@ const buildInventoryPdf = () => {
         </div>
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-0 pb-8 space-y-8">
 
-        <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.08)] border border-white/80 dark:border-slate-700 p-4 sm:p-5 animate-slide-up ring-1 ring-emerald-100/60 dark:ring-0">
-          <label htmlFor="inventory-detail-search" className="text-xs font-black uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">Search inventory</label>
-          <div className="mt-3 relative">
+        <div className=" dark:border-slate-700 p-4 sm:p-5 animate-slide-up ring-1 ring-emerald-100/60 dark:ring-0">
+          <div className="relative">
             <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
             <input
               id="inventory-detail-search"
