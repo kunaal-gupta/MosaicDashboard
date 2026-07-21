@@ -1436,6 +1436,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [currentPage, setCurrentPage] = useState(1);
 
     // State for Filters
+  const [searchTerm, setSearchTerm] = useState('');
   const [builderFilter, setBuilderFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
@@ -1512,6 +1513,21 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const filteredInventory = useMemo(() => {
     // USE DATA FROM PROPS INSTEAD OF GLOBAL IMPORT
     let result = inventoryData || [];
+
+    const normalizedSearchTerm = searchTerm.trim().toLowerCase();
+    if (normalizedSearchTerm) {
+      result = result.filter((item) => [
+        item.address,
+        item.community,
+        item.propertyBuilder,
+        item.model,
+        item.buildingType,
+        item.propertyStyle,
+        item.status,
+        item.possession,
+        item.garageType,
+      ].some((value) => String(value ?? '').toLowerCase().includes(normalizedSearchTerm)));
+    }
 
     // 1. Builder Filter
     if (builderFilter.length) {
@@ -1632,12 +1648,13 @@ if (maxPrice !== '') {
     }
 
     return result;
-  }, [builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
+  }, [searchTerm, builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
 
     // --- Pagination Logic ---
 
   const hasActiveFilters = useMemo(() => {
     return (
+      searchTerm.trim() !== '' ||
       builderFilter.length > 0 ||
       statusFilter.length > 0 ||
       typeFilter.length > 0 ||
@@ -1651,7 +1668,7 @@ if (maxPrice !== '') {
       minPrice !== '' ||
       maxPrice !== ''
     );
-  }, [builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
+  }, [searchTerm, builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
 
   const effectiveItemsPerPage = itemsPerPage === 'all' ? Math.max(1, filteredInventory.length) : itemsPerPage;
 
@@ -2509,6 +2526,15 @@ const buildInventoryPdf = () => {
         {/* Collapsible Filter Panel */}
         <div className={`transition-all duration-300 ease-in-out bg-gradient-to-br from-white via-emerald-50/70 to-sky-50/80 dark:from-slate-900/50 dark:via-slate-900/50 dark:to-slate-900/50 border-t border-emerald-100/80 dark:border-slate-800 ${showFilters ? 'max-h-[760px] overflow-visible opacity-100' : 'max-h-0 overflow-hidden opacity-0'}`}>
             <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                {/* Builder */}
+                <MultiSelectDropdown
+                  label="Builder"
+                  placeholder="All Builders"
+                  options={builderOptions}
+                  values={builderFilter}
+                  onChange={setBuilderFilter}
+                />
+
                 {/* Status */}
                 <MultiSelectDropdown
                   label="Status"
@@ -2649,27 +2675,29 @@ const buildInventoryPdf = () => {
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
 
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.08)] border border-white/80 dark:border-slate-700 p-4 sm:p-5 animate-slide-up ring-1 ring-emerald-100/60 dark:ring-0">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">Inventory filter</p>
-              <h2 className="mt-1 text-lg font-bold font-serif text-slate-900 dark:text-white">Filter by builder</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Use this builder dropdown to refine the charts, market analytics, map, and property results below.</p>
-            </div>
-            <div className="w-full md:max-w-sm">
-              <MultiSelectDropdown
-                label="Builder"
-                placeholder="All Builders"
-                options={builderOptions}
-                values={builderFilter}
-                onChange={setBuilderFilter}
-              />
-            </div>
+          <label htmlFor="inventory-detail-search" className="text-xs font-black uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">Search inventory</label>
+          <div className="mt-3 relative">
+            <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
+            <input
+              id="inventory-detail-search"
+              type="search"
+              placeholder="Search address, community, builder, model, status, or possession..."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
+            />
           </div>
         </div>
 
         {hasActiveFilters && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-slate-500 font-semibold mr-2">Filters Applied:</span>
+
+            {searchTerm.trim() && (
+              <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium">
+                Search: {searchTerm.trim()}
+              </span>
+            )}
 
             {builderFilter.map((builder) => (
               <span key={`builder-${builder}`} className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium">
@@ -2739,6 +2767,7 @@ const buildInventoryPdf = () => {
 
             <button
               onClick={() => {
+                setSearchTerm('');
                 setBuilderFilter([]);
                 setStatusFilter([]);
                 setTypeFilter([]);
