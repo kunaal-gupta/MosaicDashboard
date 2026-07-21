@@ -717,6 +717,9 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                     <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
                 </button>
             </td>
+            {/*<td className="p-4">*/}
+            {/*    <img src="assets/RohitLogo.jpg" alt="Logo"   className="h-14 w-auto" />*/}
+            {/*</td>*/}
             <td className="p-4">
                     <span className={propertyStatusBadgeClass(item.status,     'w-20 justify-center py-2 text-xs')}>
                         {formatPropertyStatusLabel(item.status)}
@@ -2837,7 +2840,9 @@ const buildInventoryPdf = () => {
                 <table className="w-full text-left border-collapse">
                     <thead>
                         <tr className="bg-gradient-to-r from-slate-900 via-emerald-900 to-sky-900 dark:bg-slate-900/50 dark:bg-none border-b border-emerald-200/70 dark:border-slate-700 text-xs uppercase tracking-wider text-white/85 dark:text-slate-400">
-                            <th className="p-4 w-12">{/* Expand Toggle */}</th>
+                            <th className="p-4 w-8">{/* Expand Toggle */}</th>
+                            {/*{renderSortableHeader('Builder', 'Builder')}*/}
+
                             {renderSortableHeader('Status', 'status')}
                             {renderSortableHeader('Address', 'address')}
                             {renderSortableHeader('Model', 'propertyStyle')}
