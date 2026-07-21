@@ -73,10 +73,12 @@ export const COMMUNITIES = [
   // Glenridding
   { id: 'glenridding_heights', name: 'Glenridding Heights', lat: 53.41908, lng: -113.60815 },
   { id: 'glenridding_ravines', name: 'Glenridding Ravine', lat: 53.414559182531264, lng: -113.59779891972592 },
+  { id: 'chapelle', name: 'Chapelle', lat: 53.397204, lng: -113.579007 },
 
   // Stillwater & Edgemont
   { id: 'stillwater', name: 'Stillwater', lat: 53.4432475, lng: -113.7156972 },
   { id: 'edgemont', name: 'Edgemont', lat: 53.4697416, lng: -113.6912295 },
+  { id: 'woodhaven', name: 'Woodhaven', lat: 53.4697416, lng: -113.6912295 },
   { id: 'river_edge', name: 'River Edge', lat: 53.45325567477872, lng: -113.6507174 },
   { id: 'upland', name: 'Upland', lat: 53.457976309263664, lng: -113.65061 },
 
@@ -88,7 +90,8 @@ export const COMMUNITIES = [
   { id: 'kinglet', name: 'Kinglet Gardens', lat: 53.5773786, lng: -113.7117375 },
   { id: 'trumpeter', name: 'Trumpeter Area', lat: 53.5909028, lng: -113.686902 },
   { id: 'starling', name: 'Starling', lat: 53.5890511, lng: -113.6784582 },
-  { id: 'hawksridge', name: 'Hawks Ridge', lat: 53.5884566, lng: -113.7117709 },
+  { id: 'starling_south', name: 'Starling South', lat: 53.5890511, lng: -113.6784582 },
+  { id: 'hawks_ridge', name: 'Hawks Ridge', lat: 53.5884566, lng: -113.7117709 },
 
   // Alces
   { id: 'alces', name: 'Alces', lat: 53.4332109, lng: -113.4080063 },
@@ -131,7 +134,11 @@ const COMMUNITY_ALIASES: Record<string, string> = {
   'arbours of keswick': 'keswick',
   orchards: 'orchards',
   'the orchards at ellerslie': 'orchards',
-  'kinglet gardens': 'kinglet'
+  'kinglet gardens': 'kinglet',
+  chappelle: 'chapelle',
+  'woodhaven edgemont': 'woodhaven',
+  'woodhaven in edgemont': 'woodhaven',
+  hawksridge: 'hawks_ridge'
 };
 
 export const resolveCommunityIdByName = (rawName: string): string | null => {
@@ -164,8 +171,10 @@ export const COMMUNITY_CLUSTER_MAP: Record<string, string> = {
   keswick: 'Keswick',
   glenridding_heights: 'Glenridding',
   glenridding_ravines: 'Glenridding',
+  chapelle: 'Glenridding',
   stillwater: 'Stillwater & Edgemont',
   edgemont: 'Stillwater & Edgemont',
+  woodhaven: 'Stillwater & Edgemont',
   river_edge: 'Stillwater & Edgemont',
   upland: 'Stillwater & Edgemont',
   rosenthal: 'Rosenthal & Secord',
@@ -173,7 +182,8 @@ export const COMMUNITY_CLUSTER_MAP: Record<string, string> = {
   kinglet: 'Kinglet',
   trumpeter: 'Kinglet',
   starling: 'Kinglet',
-  hawksridge: 'Kinglet',
+  starling_south: 'Kinglet',
+  hawks_ridge: 'Kinglet',
   alces: 'Alces',
   meltwater: 'Alces',
   mattson: 'Mattson',

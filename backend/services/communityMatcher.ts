@@ -2,8 +2,10 @@ const COMMUNITY_INDEX: Array<{ id: string; name: string }> = [
   { id: 'keswick', name: 'Keswick' },
   { id: 'glenridding_heights', name: 'Glenridding Heights' },
   { id: 'glenridding_ravines', name: 'Glenridding Ravine' },
+  { id: 'chapelle', name: 'Chapelle' },
   { id: 'stillwater', name: 'Stillwater' },
   { id: 'edgemont', name: 'Edgemont' },
+  { id: 'woodhaven', name: 'Woodhaven' },
   { id: 'river_edge', name: 'River Edge' },
   { id: 'upland', name: 'Upland' },
   { id: 'rosenthal', name: 'Rosenthal' },
@@ -11,7 +13,8 @@ const COMMUNITY_INDEX: Array<{ id: string; name: string }> = [
   { id: 'kinglet', name: 'Kinglet Gardens' },
   { id: 'trumpeter', name: 'Trumpeter Area' },
   { id: 'starling', name: 'Starling' },
-  { id: 'hawksridge', name: 'Hawks Ridge' },
+  { id: 'starling_south', name: 'Starling South' },
+  { id: 'hawks_ridge', name: 'Hawks Ridge' },
   { id: 'alces', name: 'Alces' },
   { id: 'meltwater', name: 'Meltwater' },
   { id: 'mattson', name: 'Mattson' },
@@ -39,7 +42,11 @@ const ALIAS_TO_ID: Record<string, string> = {
   'arbours of keswick': 'keswick',
   orchards: 'orchards',
   'the orchards at ellerslie': 'orchards',
-  'kinglet gardens': 'kinglet'
+  'kinglet gardens': 'kinglet',
+  chappelle: 'chapelle',
+  'woodhaven edgemont': 'woodhaven',
+  'woodhaven in edgemont': 'woodhaven',
+  hawksridge: 'hawks_ridge'
 };
 
 const normalizeCommunityToken = (value: string): string =>
