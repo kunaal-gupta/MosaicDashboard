@@ -103,10 +103,13 @@ const allowedBuildbaseCommunityNames = new Set([
   'Cambrian Duplexes',
   'Cambrian ZLL',
   'Edgemont ZLL',
+  'Woodhaven',
+  'Woodhaven Edgemont',
   'Cherot Duplexes',
   'Cherot ZLL',
   'Copperhaven Duplex',
   'Glenridding Ravine Townhomes',
+  'Chapelle',
 
   'KeswickDup',
   'Keswick SF Level 1',
@@ -114,6 +117,8 @@ const allowedBuildbaseCommunityNames = new Set([
   'Keswick ZLL',
 
   'Kinglet Gardens',
+  'Starling South',
+  'Hawks Ridge',
   'Kinglet Gardens ZLL',
   'Mattson Duplexes'
 ]);
