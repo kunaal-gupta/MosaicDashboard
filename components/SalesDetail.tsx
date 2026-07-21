@@ -558,8 +558,22 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
             {isOpen && (
                 <tr>
                   <td colSpan={9} className="bg-slate-950">
-                    <div className="mx-4 my-3 rounded-2xl bg-slate-900/70 p-5 shadow-lg animate-expand">
-                      <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+                    <div className="relative mx-4 my-3 rounded-2xl bg-slate-900/70 p-5 shadow-lg animate-expand">
+
+                        {/* Status Accent */}
+                          <span
+                              className={`absolute left-0 top-5 bottom-5 w-1 rounded-full ${
+                                item.status === "Active"
+                                  ? "bg-emerald-400"
+                                  : item.status === "Pending"
+                                  ? "bg-amber-400"
+                                  : item.status === "Sold"
+                                  ? "bg-red-500"
+                                  : "bg-slate-400"
+                              }`}
+                            />
+
+                        <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
                         <div>
                           <h4 className="mb-4 text-xs font-black uppercase tracking-[0.2em] text-slate-500">
                             Historical Features
@@ -605,11 +619,6 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                                   />
                                 </div>
 
-                                <p className="mt-4 text-xs text-slate-400">
-                                  Sold in:
-                                    <span className="font-semibold text-slate-200"> {item.dom} </span> days within{" "}
-                                    <span className="font-semibold text-slate-200">{item.community} </span>.
-                                </p>
                               </>
                             );
                           })()}
@@ -1595,7 +1604,7 @@ const handleDownloadPDF = async () => {
                 <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">
                   <button type="button" onClick={() => setResultsLayout('list')} className={`hidden md:inline-flex px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
                   <button type="button" onClick={() => setResultsLayout('tiles')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Tiles</button>
-                    {/*<button type="button" onClick={() => setResultsLayout('map')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Map</button>*/}
+                    <button type="button" onClick={() => setResultsLayout('map')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Map</button>
                 </div>
                 <button
                   onClick={() => setShowFilters(v => !v)}

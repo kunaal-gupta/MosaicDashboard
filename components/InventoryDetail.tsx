@@ -208,6 +208,7 @@ const MultiSelectDropdown = ({
 // --- Icons ---
 import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
+import autoTable from "jspdf-autotable";
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -687,44 +688,19 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
     const inquiryEmail = currentUser?.email || '';
     const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
 
-
-    const InventoryDetailField = ({icon: Icon, label, value,}: { icon: React.ElementType; label: string; value: React.ReactNode; }) => {
-      const values =
-        typeof value === "string"
-          ? value
-              .split(",")
-              .map((v) => v.trim())
-              .filter(Boolean)
-          : [];
-
-      return (
-        <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/5 p-2">
-            <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
-            <Icon className="h-3.5 w-3.5" />
-          </span>
-
-          <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-              {label}
-            </p>
-
-            {typeof value === "string" && values.length > 1 ? (
-              <ul className="mt-1 space-y-0.5 text-xs font-semibold text-slate-100 list-disc list-inside">
-                {values.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            ) : (
-              <div className="mt-0.5 text-xs font-semibold text-slate-100">
-                {value}
-              </div>
-            )}
-          </div>
+    const InventoryDetailField = ({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: React.ReactNode }) => (
+      <div className="flex items-start gap-3 rounded-lg border-slate-700/70 bg-slate-900/45 p-2">
+        <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-emerald-300 ring-1 ring-slate-700/70">
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{label}</p>
+          <div className="mt-0.5 text-xs font-semibold text-slate-100">{value}</div>
         </div>
-      );
-    };
+      </div>
+    );
 
-      return (
+    return (
         <React.Fragment>
           <tr
             ref={rowRef}
@@ -889,8 +865,8 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                     Property Details
                   </h3>
 
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <InventoryDetailField icon={Building2} label="Zero Lot Linge" value={item.zeroLotLine == null ? "—" : item.zeroLotLine ? "Yes" : "No"} />
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <InventoryDetailField icon={Building2} label="Zero Lot Line" value={item.zeroLotLine == null ? "—" : item.zeroLotLine ? "Yes" : "No"} />
                     <InventoryDetailField icon={Calendar} label="Year Built" value={item.yearBuilt ?? "—"} />
                     <InventoryDetailField icon={DoorOpen} label="Side Entry" value={item.separateEntrance == null ? "—" : item.separateEntrance ? "Yes" : "No"} />
                     <InventoryDetailField icon={Home} label="Den Level" value={item.denLevel ?? "—"} />
@@ -1822,110 +1798,546 @@ if (maxPrice !== '') {
     return { total, active, pending, avgPrice, statusData, typeData, garageTypeData, scatterData, prices };
   }, [filteredInventory]);
 
-  const buildInventoryPdf = () => {
-    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-    const margin = 14;
-    const clusterName = getCommunityClusterName(community.id);
-    const generatedAt = new Date();
-    const generatedTimestamp = generatedAt.toLocaleString('en-CA', {
-      year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit'
-    });
-    const userName = currentUser?.name || 'Unknown User';
-    const userTitle = currentUser?.jobTitle || currentUser?.title || currentUser?.professionalRole || currentUser?.role || 'Agent';
-    const safeText = (value: unknown) => (value === null || value === undefined || value === '' ? '—' : String(value));
-    const money = (value: unknown) => Number.isFinite(Number(value)) && Number(value) > 0 ? `$${Number(value).toLocaleString()}` : '—';
-    const numberText = (value: unknown) => Number.isFinite(Number(value)) ? Number(value).toLocaleString() : '—';
-    const dateText = (value: unknown) => value ? new Date(String(value)).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: '2-digit' }) : '—';
-    const boolText = (value: unknown) => typeof value === 'boolean' ? (value ? 'Yes' : 'No') : formatBooleanLike(value);
-    const statusColor = (status?: string | null): [number, number, number] => {
-      if (status === 'Active') return [16, 185, 129];
-      if (status === 'Pending') return [245, 158, 11];
-      if (status === 'Sold') return [59, 130, 246];
-      return [100, 116, 139];
-    };
-    const addHeader = (subtitle = 'Inventory Report') => {
-      doc.setFillColor(15, 23, 42);
-      doc.rect(0, 0, pageWidth, 30, 'F');
-      const logoWidth = 46;
-      const imgProps = doc.getImageProperties(radarLogo);
-      const logoHeight = (imgProps.height * logoWidth) / imgProps.width;
-      doc.addImage(radarLogo, 'PNG', margin, (30 - logoHeight) / 2, logoWidth, logoHeight);
-      doc.setTextColor(255, 255, 255);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(17);
-      doc.text(subtitle.toUpperCase(), pageWidth / 2, 13, { align: 'center' });
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.text(`${community.name} • ${clusterName}`, pageWidth / 2, 20, { align: 'center' });
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.text(userName, pageWidth - margin, 10, { align: 'right' });
-      doc.setFont('helvetica', 'normal');
-      doc.text(userTitle, pageWidth - margin, 16, { align: 'right' });
-      doc.text(generatedTimestamp, pageWidth - margin, 22, { align: 'right' });
-    };
-    const addFooter = () => {
-      const totalPages = doc.getNumberOfPages();
-      for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
-        doc.setPage(pageNumber);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7);
-        doc.setTextColor(100);
-        doc.text('Disclaimer: Prices, availability, specifications, and other details may change over time. Please validate with Radar Support or your licensed real estate agent.', pageWidth / 2, pageHeight - 8, { align: 'center', maxWidth: pageWidth - margin * 2 });
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(71, 85, 105);
-        doc.text(`Page ${pageNumber} of ${totalPages}`, pageWidth - margin, pageHeight - 4, { align: 'right' });
-      }
-    };
-    const drawMetric = (label: string, value: string, x: number, y: number, w: number, accent: [number, number, number]) => {
-      doc.setFillColor(255, 255, 255); doc.setDrawColor(226, 232, 240); doc.roundedRect(x, y, w, 22, 3, 3, 'FD');
-      doc.setFillColor(...accent); doc.roundedRect(x, y, 2.5, 22, 1, 1, 'F');
-      doc.setTextColor(100, 116, 139); doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.text(label.toUpperCase(), x + 7, y + 8);
-      doc.setTextColor(15, 23, 42); doc.setFontSize(14); doc.text(value, x + 7, y + 17);
-    };
-    addHeader('Executive Inventory Report');
-    doc.setFillColor(248, 250, 252); doc.rect(0, 30, pageWidth, pageHeight - 30, 'F');
-    doc.setTextColor(15, 23, 42); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(community.name, margin, 43);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 85, 105);
-    doc.text(`Cluster: ${clusterName}  •  Filtered homes: ${filteredInventory.length}  •  Generated for ${userName}`, margin, 50);
-    const metricW = (pageWidth - margin * 2 - 12) / 4;
-    drawMetric('Total Inventory', String(stats.total), margin, 58, metricW, [15, 23, 42]);
-    drawMetric('Active', String(stats.active), margin + (metricW + 4), 58, metricW, [16, 185, 129]);
-    drawMetric('Pending', String(stats.pending), margin + (metricW + 4) * 2, 58, metricW, [245, 158, 11]);
-    drawMetric('Average Price', `$${stats.avgPrice.toLocaleString()}`, margin + (metricW + 4) * 3, 58, metricW, [59, 130, 246]);
-    let y = 90;
-    const cardW = (pageWidth - margin * 2 - 6) / 2;
-    const cardH = 72;
-    const fields = (item: InventoryItem) => [
-      ['Builder', item.propertyBuilder], ['Class', item.propertyClass], ['Building Type', item.buildingType], ['Style', item.propertyStyle], ['Model', item.model],
-      ['Address', item.address], ['Community', item.community], ['Block/Lot', item.blockLot], ['Legal Plan', item.legalPlan],
-      ['List Price', money(item.listPrice)], ['Previous List', money(item.previousListPrice)], ['Sold Price', money(item.soldPrice)], ['Sold Date', dateText(item.soldDateLabel || item.soldDate)],
-      ['Beds', item.beds], ['Baths', item.baths], ['Sq Ft', numberText(item.size)], ['Floors', item.floors], ['Year Built', item.yearBuilt], ['Den Level', item.denLevel],
-      ['Basement', item.basement], ['Basement Dev.', item.basementDevelopment], ['Separate Entry', boolText(item.separateEntrance)],
-      ['Garage', normalizeGarageType(item.garageType)], ['Landscaped', item.landscaped], ['Zero Lot Line', boolText(item.zeroLotLine)],
-      ['Jr High', item.jrHighSchool], ['Sr High', item.srHighSchool], ['Occupancy', item.occupancy], ['Condo Fees', money(item.condoFees)], ['CDOM', item.cDom], ['DOM', item.dom],
-      ['Possession', item.possession], ['Flooring', item.flooring], ['Appliances', boolText(item.appliancesIncluded)], ['Floor Plan', item.floorPlanUrl ? 'Available' : '—'], ['Added', dateText(item.addedDate)], ['Last Update', dateText(item.lastTransactionUpdate)], ['Our Inventory', boolText(item.isOurInventory)]
-    ];
-    filteredInventory.forEach((item, index) => {
-      const col = index % 2; const x = margin + col * (cardW + 6);
-      if (index > 0 && col === 0) y += cardH + 6;
-      if (y + cardH > pageHeight - 16) { doc.addPage(); addHeader('Inventory Details'); doc.setFillColor(248, 250, 252); doc.rect(0, 30, pageWidth, pageHeight - 30, 'F'); y = 40; }
-      doc.setFillColor(255, 255, 255); doc.setDrawColor(226, 232, 240); doc.roundedRect(x, y, cardW, cardH, 4, 4, 'FD');
-      const [r,g,b] = statusColor(item.status); doc.setFillColor(r,g,b); doc.roundedRect(x, y, cardW, 9, 4, 4, 'F');
-      doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.text(`${item.status || 'Status'} • ${safeText(item.address)}`, x + 4, y + 6);
-      const f = fields(item); const cols = 3; const rowH = 5; const colW = (cardW - 8) / cols;
-      f.forEach(([label, value], i) => {
-        const cx = x + 4 + (i % cols) * colW; const cy = y + 16 + Math.floor(i / cols) * rowH;
-        if (cy > y + cardH - 4) return;
-        doc.setTextColor(100,116,139); doc.setFont('helvetica','bold'); doc.setFontSize(5.5); doc.text(`${label}:`, cx, cy);
-        doc.setTextColor(15,23,42); doc.setFont('helvetica','normal'); doc.setFontSize(6.2); doc.text(safeText(value), cx + 17, cy, { maxWidth: colW - 18 });
-      });
-    });
-    addFooter();
-    return doc;
+const buildInventoryPdf = () => {
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'legal',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  const margin = 14;
+  const headerHeight = 28;
+  const footerHeight = 12;
+
+  const clusterName = getCommunityClusterName(community.id);
+  const generatedAt = new Date();
+
+  const generatedTimestamp = generatedAt.toLocaleString('en-CA', {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const userName = currentUser?.name || 'Unknown User';
+
+  const userTitle =
+    currentUser?.jobTitle ||
+    currentUser?.title ||
+    currentUser?.professionalRole ||
+    currentUser?.role ||
+    'Agent';
+
+  const safeText = (value: unknown) => {
+    if (value === null || value === undefined || value === '') return '—';
+    return String(value);
   };
+
+  const money = (value: unknown) => {
+    const amount = Number(value);
+
+    return Number.isFinite(amount) && amount > 0
+      ? `$${amount.toLocaleString('en-CA')}`
+      : '—';
+  };
+
+  const numberText = (value: unknown) => {
+    const amount = Number(value);
+
+    return Number.isFinite(amount)
+      ? amount.toLocaleString('en-CA')
+      : '—';
+  };
+
+  const dateText = (value: unknown) => {
+    if (!value) return '—';
+
+    const date = new Date(String(value));
+
+    if (Number.isNaN(date.getTime())) return safeText(value);
+
+    return date.toLocaleDateString('en-CA', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+    });
+  };
+
+  const statusColor = (
+    status?: string | null,
+  ): [number, number, number] => {
+    switch (String(status ?? '').trim().toLowerCase()) {
+      case 'active':
+        return [5, 150, 105];
+      case 'pending':
+        return [217, 119, 6];
+      case 'sold':
+        return [37, 99, 235];
+      default:
+        return [71, 85, 105];
+    }
+  };
+
+  const normalizeStatus = (status?: string | null) => {
+    const value = String(status ?? '').trim();
+    return value || 'Unknown';
+  };
+
+  const addPageHeader = (reportTitle = 'Inventory Report') => {
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, pageWidth, headerHeight, 'F');
+
+    try {
+      const logoWidth = 40;
+      const imageProperties = doc.getImageProperties(radarLogo);
+
+      const logoHeight =
+        (imageProperties.height * logoWidth) / imageProperties.width;
+
+      doc.addImage(
+        radarLogo,
+        'PNG',
+        margin,
+        (headerHeight - logoHeight) / 2,
+        logoWidth,
+        logoHeight,
+      );
+    } catch {
+      // Continue generating the report if the logo cannot be rendered.
+    }
+
+    doc.setTextColor(255, 255, 255);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(15);
+    doc.text(reportTitle, pageWidth / 2, 11, {
+      align: 'center',
+    });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(203, 213, 225);
+
+    doc.text(
+      `${community.name}  •  ${clusterName}`,
+      pageWidth / 2,
+      18,
+      { align: 'center' },
+    );
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+
+    doc.text(userName, pageWidth - margin, 8, {
+      align: 'right',
+    });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(203, 213, 225);
+    doc.setFontSize(7.5);
+
+    doc.text(userTitle, pageWidth - margin, 14, {
+      align: 'right',
+    });
+
+    doc.text(generatedTimestamp, pageWidth - margin, 20, {
+      align: 'right',
+    });
+  };
+
+  const addPageBackground = () => {
+    doc.setFillColor(248, 250, 252);
+    doc.rect(
+      0,
+      headerHeight,
+      pageWidth,
+      pageHeight - headerHeight,
+      'F',
+    );
+  };
+
+  const drawMetric = (
+    label: string,
+    value: string,
+    x: number,
+    y: number,
+    width: number,
+    accent: [number, number, number],
+  ) => {
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+
+    doc.roundedRect(x, y, width, 20, 2.5, 2.5, 'FD');
+
+    doc.setFillColor(...accent);
+    doc.roundedRect(x, y, 2.2, 20, 1, 1, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+
+    doc.text(label.toUpperCase(), x + 7, y + 7);
+
+    doc.setFontSize(13);
+    doc.setTextColor(15, 23, 42);
+
+    doc.text(value, x + 7, y + 15);
+  };
+
+  const drawFooter = () => {
+    const totalPages = doc.getNumberOfPages();
+
+    for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
+      doc.setPage(pageNumber);
+
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.25);
+
+      doc.line(
+        margin,
+        pageHeight - footerHeight,
+        pageWidth - margin,
+        pageHeight - footerHeight,
+      );
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.5);
+      doc.setTextColor(100, 116, 139);
+
+      doc.text(
+        'Prices, availability and property details are subject to change. Verify all information with Radar Support or a licensed real estate professional.',
+        margin,
+        pageHeight - 5,
+        {
+          maxWidth: pageWidth - margin * 2 - 35,
+        },
+      );
+
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(71, 85, 105);
+
+      doc.text(
+        `Page ${pageNumber} of ${totalPages}`,
+        pageWidth - margin,
+        pageHeight - 5,
+        {
+          align: 'right',
+        },
+      );
+    }
+  };
+
+  // ---------------------------------------------------------------------------
+  // First page
+  // ---------------------------------------------------------------------------
+
+  addPageHeader('Executive Inventory Report');
+  addPageBackground();
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+
+  doc.text(community.name, margin, 40);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+
+  doc.text(
+    `Cluster: ${clusterName}  •  ${filteredInventory.length} filtered homes  •  Prepared for ${userName}`,
+    margin,
+    47,
+  );
+
+  const metricGap = 4;
+  const metricWidth =
+    (pageWidth - margin * 2 - metricGap * 3) / 4;
+
+  drawMetric(
+    'Total Inventory',
+    String(stats.total),
+    margin,
+    54,
+    metricWidth,
+    [15, 23, 42],
+  );
+
+  drawMetric(
+    'Active',
+    String(stats.active),
+    margin + metricWidth + metricGap,
+    54,
+    metricWidth,
+    [5, 150, 105],
+  );
+
+  drawMetric(
+    'Pending',
+    String(stats.pending),
+    margin + (metricWidth + metricGap) * 2,
+    54,
+    metricWidth,
+    [217, 119, 6],
+  );
+
+  drawMetric(
+    'Average Price',
+    money(stats.avgPrice),
+    margin + (metricWidth + metricGap) * 3,
+    54,
+    metricWidth,
+    [37, 99, 235],
+  );
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Property Inventory', margin, 84);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(100, 116, 139);
+
+  doc.text(
+    'Current property availability, pricing and key specifications.',
+    margin,
+    89,
+  );
+
+  // ---------------------------------------------------------------------------
+  // Table data
+  // ---------------------------------------------------------------------------
+
+  const tableRows = filteredInventory.map((item, index) => {
+    const priceDifference =
+      Number(item.previousListPrice || 0) -
+      Number(item.listPrice || 0);
+
+    const priceChange =
+      priceDifference > 0
+        ? `↓ ${money(priceDifference)}`
+        : priceDifference < 0
+          ? `↑ ${money(Math.abs(priceDifference))}`
+          : '—';
+
+    const possessionText = safeText(item.possession);
+
+    return [
+      String(index + 1),
+      normalizeStatus(item.status),
+      safeText(item.address),
+      safeText(item.community),
+      safeText(item.propertyBuilder),
+      safeText(item.model),
+      safeText(item.buildingType),
+      money(item.listPrice),
+      priceChange,
+      `${safeText(item.beds)} / ${safeText(item.baths)}`,
+      numberText(item.size),
+      safeText(item.yearBuilt),
+      normalizeGarageType(item.garageType) || '—',
+      safeText(item.dom),
+      possessionText,
+    ];
+  });
+
+  autoTable(doc, {
+    startY: 94,
+
+    margin: {
+      left: margin,
+      right: margin,
+      top: headerHeight + 9,
+      bottom: footerHeight + 4,
+    },
+
+    head: [[
+      '#',
+      'Status',
+      'Address',
+      'Community',
+      'Builder',
+      'Model',
+      'Property Type',
+      'List Price',
+      'Price Change',
+      'Bed / Bath',
+      'Sq. Ft.',
+      'Year',
+      'Garage',
+      'DOM',
+      'Possession',
+    ]],
+
+    body: tableRows,
+
+    theme: 'plain',
+
+    styles: {
+      font: 'helvetica',
+      fontSize: 6.5,
+      textColor: [30, 41, 59],
+      cellPadding: {
+        top: 3,
+        right: 2,
+        bottom: 3,
+        left: 2,
+      },
+      lineColor: [226, 232, 240],
+      lineWidth: {
+        bottom: 0.25,
+      },
+      valign: 'middle',
+      overflow: 'linebreak',
+    },
+
+    headStyles: {
+      fillColor: [30, 41, 59],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 6.2,
+      cellPadding: {
+        top: 3.5,
+        right: 2,
+        bottom: 3.5,
+        left: 2,
+      },
+      lineWidth: 0,
+      halign: 'left',
+    },
+
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+
+    columnStyles: {
+      0: {
+        cellWidth: 8,
+        halign: 'center',
+        textColor: [100, 116, 139],
+      },
+      1: {
+        cellWidth: 18,
+        fontStyle: 'bold',
+      },
+      2: {
+        cellWidth: 33,
+        fontStyle: 'bold',
+      },
+      3: {
+        cellWidth: 26,
+      },
+      4: {
+        cellWidth: 24,
+      },
+      5: {
+        cellWidth: 18,
+      },
+      6: {
+        cellWidth: 23,
+      },
+      7: {
+        cellWidth: 22,
+        fontStyle: 'bold',
+        halign: 'right',
+      },
+      8: {
+        cellWidth: 19,
+        halign: 'right',
+      },
+      9: {
+        cellWidth: 16,
+        halign: 'center',
+      },
+      10: {
+        cellWidth: 16,
+        halign: 'right',
+      },
+      11: {
+        cellWidth: 12,
+        halign: 'center',
+      },
+      12: {
+        cellWidth: 21,
+      },
+      13: {
+        cellWidth: 10,
+        halign: 'center',
+      },
+      14: {
+        cellWidth: 34,
+      },
+    },
+
+    didParseCell: (data) => {
+      if (data.section !== 'body') return;
+
+      // Status column
+      if (data.column.index === 1) {
+        const status = String(data.cell.raw || '');
+        const [r, g, b] = statusColor(status);
+
+        data.cell.styles.textColor = [r, g, b];
+        data.cell.styles.fontStyle = 'bold';
+      }
+
+      // Price-change column
+      if (data.column.index === 8) {
+        const value = String(data.cell.raw || '');
+
+        if (value.startsWith('↓')) {
+          data.cell.styles.textColor = [5, 150, 105];
+          data.cell.styles.fontStyle = 'bold';
+        }
+
+        if (value.startsWith('↑')) {
+          data.cell.styles.textColor = [220, 38, 38];
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
+    },
+
+    didDrawPage: (data) => {
+      // autoTable creates additional pages automatically.
+      if (data.pageNumber > 1) {
+        addPageHeader('Inventory Report');
+      }
+
+      // Keep the page background behind the table on automatically created pages.
+      if (data.pageNumber > 1) {
+        doc.setFillColor(248, 250, 252);
+
+        // This avoids drawing over the table itself.
+        doc.rect(
+          0,
+          headerHeight,
+          margin - 1,
+          pageHeight - headerHeight,
+          'F',
+        );
+
+        doc.rect(
+          pageWidth - margin + 1,
+          headerHeight,
+          margin,
+          pageHeight - headerHeight,
+          'F',
+        );
+      }
+    },
+  });
+
+  drawFooter();
+
+  return doc;
+};
 
   const getInventoryReportMeta = () => ({
     fileName: `${community.name}_Inventory_Report.pdf`,
@@ -2038,13 +2450,14 @@ if (maxPrice !== '') {
                   >
                     Tiles
                   </button>
-                  {/*<button*/}
-                  {/*  type="button"*/}
-                  {/*  onClick={() => setResultsLayout('map')}*/}
-                  {/*  className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}*/}
-                  {/*>*/}
-                  {/*  Map*/}
-                  {/*</button>*/}
+                  <button
+                    type="button"
+                    onClick={() => setResultsLayout('map')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
+                  >
+                    Map
+                  </button>
+
                 </div>
                 <button
                   onClick={() => setShowFilters(!showFilters)}
