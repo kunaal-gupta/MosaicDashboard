@@ -738,7 +738,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             </td>
             <td className="p-4 font-medium text-slate-700 dark:text-slate-200">
               <div className="font-semibold text-slate-900 dark:text-white">{floorPlanUrl ? (<a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this model floor plan in a new tab" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model ?? '-'}</a>) : (item.model ?? '-')}</div>
-              <div className="text-[10px] text-slate-400 font-bold">{item.yearBuilt}</div>
+              <div className="text-[10px] text-slate-600">{item.propertyBuilder}</div>
             </td>
             <td className="p-4 text-slate-600 dark:text-slate-300">
               <div className="font-semibold text-slate-800 dark:text-slate-200">{item.buildingType ?? 'Type unavailable'}</div>
