@@ -780,6 +780,12 @@ const handleSearchByCommunity = () => {
       }
   }, [dashboardType, inventoryData, analyticsData, filteredCommunities]);
 
+    const isPublicInventoryRoute = !currentUser && (
+      route.page === 'DASHBOARD' && route.dashboardType === 'INVENTORY' ||
+      route.page === 'SEARCH' && route.dashboardType === 'INVENTORY' ||
+      route.page === 'HOTLIST'
+    );
+
     if (!authChecked) {
       return (
         <div className="desktop-zoom-shell h-screen flex items-center justify-center">
@@ -792,7 +798,7 @@ const handleSearchByCommunity = () => {
     return <InviteAcceptancePage token={route.token} onDone={() => navigateTo('/', { replace: true })} />;
   }
 
-  if (!currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
+  if (!currentUser && !isPublicInventoryRoute) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col">
         <AdminLogin
             isOpen={true}
@@ -821,12 +827,12 @@ const handleSearchByCommunity = () => {
         <Header 
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
-            showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
+            showNav={true} currentDashboard={dashboardType} onSwitchDashboard={currentUser ? handleSwitchDashboard : undefined}
             activePath={route.page}
             onNavigate={m => {
-              if (m === 'HOME') navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory');
-              if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
-              if (m === 'FAVORITES') navigateTo('/my-properties');
+              if (m === 'HOME') navigateTo(currentUser && dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory');
+              if (m === 'SEARCH') navigateTo(buildSearchPath(currentUser ? dashboardType : 'INVENTORY'));
+              if (m === 'FAVORITES') navigateTo(currentUser ? '/my-properties' : '/');
               if (m === 'HOTLIST') navigateTo('/hotlist');
             }}
         />

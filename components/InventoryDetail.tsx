@@ -773,6 +773,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
 
               {/* Right side heart */}
                 {/* Property actions */}
+                    {currentUser && (
                     <div className="flex items-center gap-1">
                       {/* Notes */}
                       <button
@@ -837,6 +838,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                         />
                       </button>
                     </div>
+                    )}
 
             </div>
 
@@ -923,7 +925,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
           />
         )}
 
-        {isNoteOpen && (
+        {currentUser && isNoteOpen && (
           <PropertyNotesPopover
             propertyId={item.id}
             address={item.address}
@@ -1452,6 +1454,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
+  const [shareLinkCopied, setShareLinkCopied] = useState(false);
   const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -2388,6 +2391,28 @@ const buildInventoryPdf = () => {
     }
   };
 
+  const handleCopyShareLink = async () => {
+    const params = new URLSearchParams();
+    params.set('community', community.name);
+    if (initialExpandedPropertyId) params.set('property', initialExpandedPropertyId);
+    const shareUrl = `${window.location.origin}/inventory?${params.toString()}`;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${community.name} inventory`, url: shareUrl });
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        setShareLinkCopied(true);
+        window.setTimeout(() => setShareLinkCopied(false), 2000);
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      await navigator.clipboard.writeText(shareUrl);
+      setShareLinkCopied(true);
+      window.setTimeout(() => setShareLinkCopied(false), 2000);
+    }
+  };
+
   const handleSharePDFByEmail = async () => {
     const recipientEmail = window.prompt('Enter the recipient email address for this inventory PDF:');
     if (!recipientEmail) return;
@@ -2479,6 +2504,13 @@ const buildInventoryPdf = () => {
                   </button>
 
                 </div>
+                <button
+                    onClick={handleCopyShareLink}
+                    className="flex-1 md:flex-none flex items-center justify-center bg-white text-slate-800 border border-slate-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-lg shadow-slate-900/5 active:scale-95"
+                >
+                    <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h8m-7 4H6a4 4 0 010-8h3m6 8h3a4 4 0 000-8h-3" /></svg>
+                    {shareLinkCopied ? 'Copied Link' : 'Share Link'}
+                </button>
                 <button
                   onClick={() => setShowFilters(!showFilters)}
                   className={`flex-1 md:flex-none flex items-center justify-center px-4 py-2 border rounded-lg text-sm font-medium transition-all hover:shadow-md active:scale-95 ${showFilters ? 'bg-slate-100 border-slate-300 dark:bg-slate-800 dark:border-slate-500' : 'border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'} text-slate-700 dark:text-slate-200`}
