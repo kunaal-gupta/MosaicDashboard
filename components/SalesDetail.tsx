@@ -448,10 +448,12 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                 `}
                 style={{ animationDelay: `${index * 50}ms` }}
             >
-                 <td className="p-4">
-                    <button className={`p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-transform duration-300 ${isOpen ? 'rotate-180 bg-slate-200 dark:bg-slate-700' : ''}`}>
-                        <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
-                    </button>
+                <td className="w-12 p-1">
+                  <button type="button" className={`flex h-8 w-8 items-center justify-center rounded-full transition-transform ${isOpen ? "rotate-180" : ""}`}>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#334155" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
+                  </button>
                 </td>
                 <td className="p-4">
                     <span className={propertyStatusBadgeClass(item.status,     'w-20 justify-center py-2 text-xs')}>
