@@ -7,6 +7,9 @@ import { shareReportPdf, trackReportDownload } from "./api/reportDownloads";
 import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
+import RohitLogo from '../assets/Rohit-Logo.png';
+import HappyPlanetLogo from '../assets/HappyPlanetLogo.jpg';
+
 import { getCommunityClusterName } from '../constants';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
 interface InventoryDetailProps {
@@ -246,7 +249,7 @@ const PriceDeltaBadge = ({
 
   return (
     <span className="inline-flex items-center rounded-md border border-red-600 bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
-      Save ${savings.toLocaleString()}
+      ▼ ${savings.toLocaleString()}
     </span>
   );
 };
@@ -781,6 +784,15 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
       </div>
     );
 
+    const builder = (item.propertyBuilder ?? '').toLowerCase();
+
+    const builderLogo =
+      builder.includes('rohit')
+        ? RohitLogo
+        : builder.includes('happy planet')
+        ? HappyPlanetLogo
+        : null;
+
     return (
         <React.Fragment>
           <tr
@@ -793,19 +805,31 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             `}
             style={{ animationDelay: `${index * 50}ms` }}
           >
-            <td className="w-12 p-1">
-              <button type="button" className={`flex h-8 w-8 items-center justify-center rounded-full transition-transform ${isOpen ? "rotate-180" : ""}`}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#334155" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
-              </button>
+            <td className="w-20 px-2 py-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-500 transition-all duration-200 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 ${isOpen ? "rotate-180" : ""}`}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+
+                {builderLogo && (
+                    <div className="flex h-11 w-11 items-center justify-center rounded-md bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:bg-white dark:ring-slate-600">
+                      <img src={builderLogo} alt={item.propertyBuilder} className="max-h-9 max-w-9 object-contain" />
+                    </div>
+                )}
+              </div>
             </td>
 
-            <td className="p-4">
-                    <span className={propertyStatusBadgeClass(item.status,     'w-20 justify-center py-2 text-xs')}>
-                        {formatPropertyStatusLabel(item.status)}
-                    </span>
+            <td className="p-2">
+                <span className={propertyStatusBadgeClass(item.status,     'w-20 justify-center py-2 text-xs')}>
+                    {formatPropertyStatusLabel(item.status)}
+                </span>
             </td>
+
             <td className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
