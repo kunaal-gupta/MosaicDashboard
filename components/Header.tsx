@@ -44,14 +44,14 @@ export const Header: React.FC<HeaderProps> = ({
   const navButtonClass = (path: typeof activePath) =>
     `px-4 py-2 rounded-full transition-all ${activePath === path ? 'bg-white/15 text-white shadow-inner' : 'hover:bg-white/10 hover:text-white'}`;
   const isGuest = !user;
-  const LockIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  const LockIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
     <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 11V7a4 4 0 00-8 0v4M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" />
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M16 11V7a4 4 0 00-8 0v4M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" />
     </svg>
   );
   const gatedBadge = isGuest ? (
-    <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-200">
-      <LockIcon className="h-3 w-3" /> Locked
+    <span className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300/60 bg-amber-300/20 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200">
+      <LockIcon className="h-5 w-5" /> Locked
     </span>
   ) : null;
 
@@ -87,10 +87,10 @@ export const Header: React.FC<HeaderProps> = ({
                     Map Search
                 </button>
                 <button onClick={() => onNavigate && onNavigate('FAVORITES')} className={`${navButtonClass('FAVORITES')} flex items-center gap-2`} title={isGuest ? 'Sign in to save and view properties' : undefined}>
-                    My Properties {isGuest && <LockIcon />}
+                    My Properties {isGuest && <LockIcon className="h-5 w-5 text-amber-300" />}
                 </button>
                 <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`} title={isGuest ? 'Sign in to unlock price-drop tracking' : undefined}>
-                    Hotlist {isGuest && <LockIcon />}
+                    Hotlist {isGuest && <LockIcon className="h-5 w-5 text-amber-300" />}
                 </button>
                 </nav>
             )}
@@ -109,7 +109,7 @@ export const Header: React.FC<HeaderProps> = ({
                             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${currentDashboard === 'ANALYTICS' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
                             title={isGuest ? 'Sign in to unlock analytics and sold data' : undefined}
                         >
-                            Analytics {isGuest && <LockIcon className="h-3 w-3 text-amber-300" />}
+                            Analytics {isGuest && <LockIcon className="h-5 w-5 text-amber-300" />}
                         </button>
                     </div>
                 )}
@@ -190,7 +190,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="px-4 py-2 flex gap-2">
                     <button onClick={() => { onSwitchDashboard('INVENTORY'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'INVENTORY' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>Inventory</button>
                     <button onClick={() => { onSwitchDashboard('ANALYTICS'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'ANALYTICS' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>
-                      <span className="inline-flex items-center justify-center gap-1">Analytics {isGuest && <LockIcon className="h-3 w-3 text-amber-300" />}</span>
+                      <span className="inline-flex items-center justify-center gap-1">Analytics {isGuest && <LockIcon className="h-5 w-5 text-amber-300" />}</span>
                     </button>
                 </div>
             )}

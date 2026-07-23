@@ -12,9 +12,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboar
     const { config } = useConfig();
 const firstName = user?.name?.trim().split(' ')[0] || 'there';
 const isGuest = !user;
-const LockIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+const LockIcon = ({ className = 'w-6 h-6' }: { className?: string }) => (
     <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 11V7a4 4 0 00-8 0v4M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M16 11V7a4 4 0 00-8 0v4M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" />
     </svg>
 );
 
@@ -69,8 +69,8 @@ const LockIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
                         className="group relative bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-800 shadow-2xl hover:shadow-brand-accent/20 hover:border-brand-accent/50 dark:hover:border-brand-accent/50 transition-all duration-500 text-left hover:-translate-y-2"
                     >
                         {isGuest && (
-                            <div className="absolute right-6 top-6 z-20 inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.22em] text-amber-600 dark:text-amber-200">
-                                <LockIcon className="h-3.5 w-3.5" /> Sign-in required
+                            <div className="absolute right-6 top-6 z-20 inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300/60 bg-amber-300/20 px-4 py-2 text-[11px] font-black uppercase tracking-[0.22em] text-amber-600 dark:text-amber-200">
+                                <LockIcon className="h-5 w-5" /> Sign-in required
                             </div>
                         )}
                         <div className="absolute inset-0 bg-gradient-to-br from-brand-accent/5 to-transparent rounded-[2.5rem] opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
@@ -83,7 +83,7 @@ const LockIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
                                 Analyze sold data, track market trends, and review historical performance.
                             </p>
                             <div className="mt-auto flex items-center text-sm font-bold text-brand-accent uppercase tracking-widest group-hover:gap-4 gap-2 transition-all">
-                                {isGuest && <LockIcon className="h-4 w-4" />} Unlock Analytics <span className="text-lg">→</span>
+                                {isGuest && <LockIcon className="h-6 w-6" />} Unlock Analytics <span className="text-lg">→</span>
                             </div>
                         </div>
                     </button>
