@@ -491,6 +491,7 @@ const handleSearchByCommunity = () => {
       const favorite = favoriteMap.get(propertyId);
       const property = inventoryById.get(propertyId);
       return {
+        id: propertyId,
         propertyId,
         dashboardType: 'INVENTORY' as const,
         favoritedAt: favorite?.favoritedAt ?? '',
@@ -535,6 +536,7 @@ const handleSearchByCommunity = () => {
       const favorite = favoriteMap.get(propertyId);
       const property = analyticsById.get(propertyId);
       return {
+        id: propertyId,
         propertyId,
         dashboardType: 'ANALYTICS' as const,
         favoritedAt: favorite?.favoritedAt ?? '',
