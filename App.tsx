@@ -897,7 +897,7 @@ const handleSearchByCommunity = () => {
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
-      <LandingPage user={currentUser} onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('Unlock analytics and sold data', 'Create an account or sign in to view sold-property analytics, market trends, and performance insights.', '/analytics') : navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
+      <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length} onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('Unlock analytics and sold data', 'Create an account or sign in to view sold-property analytics, market trends, and performance insights.', '/analytics') : navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
       <LegalFooter isDarkMode={isDarkMode} />
       {loginOverlay}
   </div></div>);
@@ -911,7 +911,7 @@ const handleSearchByCommunity = () => {
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
             onNavigate={m => {
-              if (m === 'HOME') navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory');
+              if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
               if (m === 'FAVORITES') navigateTo('/my-properties');
               if (m === 'HOTLIST') navigateTo('/hotlist');
