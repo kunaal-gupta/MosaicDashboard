@@ -9,6 +9,8 @@ interface AdminLoginProps {
   onLogin: (user: User) => void;
   title?: string;
   subtitle?: string;
+  variant?: 'full' | 'compact';
+  closeLabel?: string;
 }
 type RegisterForm = {
   email: string;
@@ -32,7 +34,7 @@ const initialRegisterForm: RegisterForm = {
   profilePhoto: null,
 };
 
-export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin, title = 'Welcome Back!', subtitle = 'Enter secure credentials to access your analytics dashboard.' }) => {
+export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin, title = 'Welcome Back!', subtitle = 'Enter secure credentials to access your analytics dashboard.', variant = 'full', closeLabel = 'Browse inventory' }) => {
     const [email, setEmail] = useState('');
     const [otp, setOtp] = useState('');
     const [step, setStep] = useState<'EMAIL' | 'OTP'>('EMAIL');
@@ -135,10 +137,22 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-[5000] bg-black flex overflow-hidden">
-      <div className="w-full h-full flex flex-col lg:flex-row">
+  const isCompact = variant === 'compact';
+  const rootClass = isCompact
+    ? 'fixed inset-0 z-[5000] flex items-start justify-center overflow-y-auto bg-slate-950/45 px-4 py-8 pt-24 backdrop-blur-md'
+    : 'fixed inset-0 z-[5000] bg-black flex overflow-hidden';
+  const shellClass = isCompact
+    ? `relative w-full ${mode === 'REGISTER' ? 'max-w-2xl' : 'max-w-xl'} overflow-hidden rounded-[2rem] border border-white/10 bg-slate-950 shadow-2xl shadow-black/40 ring-1 ring-emerald-300/10`
+    : 'w-full h-full flex flex-col lg:flex-row';
+  const formPanelClass = isCompact
+    ? 'w-full flex flex-col items-center justify-center p-6 sm:p-8 bg-slate-950 relative overflow-y-auto'
+    : 'w-full lg:w-[50%] flex flex-col items-center justify-center p-8 md:p-12 bg-black relative overflow-y-auto';
 
+  return (
+    <div className={rootClass}>
+      <div className={shellClass}>
+
+        {!isCompact && (
         <div className="flex lg:w-[50%] flex-col items-center justify-center relative bg-black overflow-hidden border-r border-white/5">
           <div className="absolute inset-0 opacity-[0.03] pointer-events-none"
                style={{ backgroundImage: 'radial-gradient(circle, #000 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
@@ -151,25 +165,31 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
             />
           </div>
         </div>
+        )}
 
-        <div className="w-full lg:w-[50%] flex flex-col items-center justify-center p-8 md:p-12 bg-black relative overflow-y-auto">
+        <div className={formPanelClass}>
           <button
             type="button"
             onClick={onClose}
-            className="absolute right-6 top-6 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-black uppercase tracking-[0.22em] text-slate-300 transition hover:bg-white/10 hover:text-white"
+            className="absolute right-4 top-4 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-black uppercase tracking-[0.22em] text-slate-300 transition hover:bg-white/10 hover:text-white sm:right-6 sm:top-6"
           >
-            Browse inventory
+            {closeLabel}
           </button>
           {mode === 'LOGIN' ? (
-            <div className="w-full max-w-[360px] animate-slide-up">
-              <div className="mb-12">
+            <div className="w-full max-w-[380px] animate-slide-up">
+              {isCompact && (
+                <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.24em] text-emerald-200">
+                  Account required
+                </div>
+              )}
+              <div className={isCompact ? 'mb-7' : 'mb-12'}>
                 <div className="flex items-center gap-3 mb-4">
                   <div className="h-8 w-px bg-slate-200"></div>
-                  <h2 className="text-3xl font-serif font-black text-white tracking-tight leading-none">
+                  <h2 className={`${isCompact ? 'text-2xl' : 'text-3xl'} font-serif font-black text-white tracking-tight leading-none`}>
                     {title}
                   </h2>
                 </div>
-                <p className="text-slate-400 font-medium text-sm">
+                <p className="text-slate-400 font-medium text-sm leading-6">
                   {subtitle}
                 </p>
               </div>

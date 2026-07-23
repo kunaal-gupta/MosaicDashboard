@@ -866,6 +866,8 @@ const handleSearchByCommunity = () => {
       onClose={() => setAuthPrompt(null)}
       title={authPrompt.title}
       subtitle={authPrompt.message}
+      variant="compact"
+      closeLabel="Continue browsing"
       onLogin={u => {
         const returnPath = authPrompt.returnPath;
         setCurrentUser(u);
