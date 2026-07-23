@@ -817,8 +817,8 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 </button>
 
                 {builderLogo && (
-                    <div className="flex h-11 w-11 items-center justify-center rounded-md bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:bg-white dark:ring-slate-600">
-                      <img src={builderLogo} alt={item.propertyBuilder} className="max-h-9 max-w-9 object-contain" />
+                    <div className="flex h-14 w-14 items-center justify-center p-1 dark:rounded-md dark:bg-white dark:shadow-sm dark:ring-1 dark:ring-slate-600">
+                        <img src={builderLogo} alt={item.propertyBuilder}/>
                     </div>
                 )}
               </div>
