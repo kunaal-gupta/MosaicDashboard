@@ -853,6 +853,8 @@ const handleSearchByCommunity = () => {
             onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
+            myPropertiesCount={myInventoryProperties.length + myAnalyticsProperties.length}
+            hotlistCount={hotlistInventoryProperties.length}
             onNavigate={m => {
               if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));

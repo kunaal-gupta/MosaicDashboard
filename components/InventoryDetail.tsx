@@ -7,6 +7,9 @@ import { shareReportPdf, trackReportDownload } from "./api/reportDownloads";
 import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
+import RohitLogo from '../assets/Rohit-Logo.png';
+import HappyPlanetLogo from '../assets/HappyPlanetLogo.jpg';
+
 import { getCommunityClusterName } from '../constants';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
 interface InventoryDetailProps {
@@ -246,7 +249,7 @@ const PriceDeltaBadge = ({
 
   return (
     <span className="inline-flex items-center rounded-md border border-red-600 bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
-      Save ${savings.toLocaleString()}
+      ▼ ${savings.toLocaleString()}
     </span>
   );
 };
@@ -782,6 +785,15 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
       </div>
     );
 
+    const builder = (item.propertyBuilder ?? '').toLowerCase();
+
+    const builderLogo =
+      builder.includes('rohit')
+        ? RohitLogo
+        : builder.includes('happy planet')
+        ? HappyPlanetLogo
+        : null;
+
     return (
         <React.Fragment>
           <tr
@@ -794,19 +806,31 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             `}
             style={{ animationDelay: `${index * 50}ms` }}
           >
-            <td className="w-12 p-1">
-              <button type="button" className={`flex h-8 w-8 items-center justify-center rounded-full transition-transform ${isOpen ? "rotate-180" : ""}`}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#334155" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M6 9l6 6 6-6" />
-                </svg>
-              </button>
+            <td className="w-20 px-2 py-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-500 transition-all duration-200 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 ${isOpen ? "rotate-180" : ""}`}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 9l6 6 6-6" />
+                  </svg>
+                </button>
+
+                {builderLogo && (
+                    <div className="flex h-14 w-14 items-center justify-center p-1 dark:rounded-md dark:bg-white dark:shadow-sm dark:ring-1 dark:ring-slate-600">
+                        <img src={builderLogo} alt={item.propertyBuilder}/>
+                    </div>
+                )}
+              </div>
             </td>
 
-            <td className="p-4">
-                    <span className={propertyStatusBadgeClass(item.status,     'w-20 justify-center py-2 text-xs')}>
-                        {formatPropertyStatusLabel(item.status)}
-                    </span>
+            <td className="p-2">
+                <span className={propertyStatusBadgeClass(item.status,     'w-20 justify-center py-2 text-xs')}>
+                    {formatPropertyStatusLabel(item.status)}
+                </span>
             </td>
+
             <td className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -834,8 +858,8 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 <PriceDeltaBadge item={item} />
               </div>
             </td>
-            <td className="p-4">
-            <div className="flex items-center justify-between">
+            <td className="p-1">
+                <div className="flex items-center gap-2">
 
               {/* Left side stats */}
               <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -864,8 +888,19 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 onToggleFavorite={() => onToggleFavorite?.(item.id, 'INVENTORY')}
               />
 
-            </div>
+              <InventoryActionsMenu
+                isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
+                floorPlanUrl={floorPlanUrl}
+                googleMapsUrl={googleMapsUrl}
+                onOpenNotes={(anchorTop) => {
+                  setNoteAnchorTop(anchorTop);
+                  setIsNoteOpen(true);
+                }}
+                onToggleFavorite={() => onToggleFavorite?.(item.id, 'INVENTORY')}
+              />
 
+                </div>
+                </div>
             </td>
           </tr>
 
@@ -1294,7 +1329,16 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
   const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
   const tileLabelClass = "inline-flex rounded-md bg-gradient-to-r from-slate-900 via-emerald-900 to-sky-900 px-2 py-0.5 text-xs uppercase tracking-wider text-white/85 dark:bg-none dark:bg-slate-900/50 dark:text-slate-400";
 
-  return (
+    const builder = (item.propertyBuilder ?? '').toLowerCase();
+
+    const builderLogo =
+      builder.includes('rohit')
+        ? RohitLogo
+        : builder.includes('happy planet')
+        ? HappyPlanetLogo
+        : null;
+
+    return (
     <div
       role="button"
       tabIndex={0}
@@ -1316,8 +1360,8 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             <div>
               <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-           {(item.model || item.yearBuilt) && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{floorPlanUrl && item.model ? <><a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a>{item.yearBuilt && <> • Year Built: {item.yearBuilt}</>}</> : [item.model, item.yearBuilt && `Year Built: ${item.yearBuilt}`].filter(Boolean).join(" • ")}</p>}
-            {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
+                {(item.model || item.yearBuilt) && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{floorPlanUrl && item.model ? <><a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a>{item.yearBuilt && <> • Year Built: {item.yearBuilt}</>}</> : [item.model, item.yearBuilt && `Year Built: ${item.yearBuilt}`].filter(Boolean).join(" • ")}</p>}
+                {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
 
             </div>
             <div className="flex items-start gap-2 text-right">
@@ -1341,16 +1385,16 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             <div className="rounded-xl border border-sky-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
             <div className="rounded-xl border border-indigo-100 bg-white/80 p-3 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
-        <div className="mt-4 flex items-start text-xs">
-            <span className="flex-[4] text-slate-500 dark:text-slate-400">
-                Garage: {normalizeGarageType(item.garageType)}
-            </span>
+            <div className="mt-4 flex items-start text-xs">
+                <span className="flex-[4] text-slate-500 dark:text-slate-400">
+                    Garage: {normalizeGarageType(item.garageType)}
+                </span>
 
-            <span className="flex-[6] text-right font-medium text-slate-700 dark:text-slate-300 break-words">
-                {item.possession || 'Possession TBD'}
-            </span>
-        </div>
-            
+                <span className="flex-[6] text-right font-medium text-slate-700 dark:text-slate-300 break-words">
+                    {item.possession || 'Possession TBD'}
+                </span>
+            </div>
+
         <div className="mt-5 flex flex-wrap items-center gap-3">
         <button
           type="button"

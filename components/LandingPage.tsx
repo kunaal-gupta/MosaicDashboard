@@ -62,7 +62,17 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                         onClick={() => onSelectDashboard('INVENTORY')}
                         className="group relative bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-800 shadow-2xl hover:shadow-brand-primary/20 hover:border-brand-primary/50 dark:hover:border-brand-primary/50 transition-all duration-500 text-left hover:-translate-y-2"
                     >
-                        <div className="absolute inset-0 bg-gradient-to-br from-brand-primary/5 to-transparent rounded-[2.5rem] opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                        <div className="absolute inset-0 bg-gradient-to-br from-brand-primary/5 to-transparent rounded-[2.5rem] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+
+                        {/* Top Right Info */}
+                        <div className="absolute top-5 right-5 z-20">
+                            <InfoTooltip label="Inventory summary" accentClass="text-brand-primary">
+                                <span className="mt-2 block">
+                                    Total {inventoryPropertyCount.toLocaleString()} properties
+                                </span>
+                            </InfoTooltip>
+                        </div>
+
                         <div className="relative z-10 flex flex-col h-full">
                             <div className="mb-6 flex items-start gap-3">
                                 <div className="w-16 h-16 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
@@ -77,11 +87,16 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                                     <span className="mt-1 block">Total properties: {inventoryPropertyCount.toLocaleString()}</span>
                                 </InfoTooltip>
                             </div>
-                            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2 font-serif">INVENTORY</h3>
-                            <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">
-                                Browse the listings on sale with price drop & promo
+
+                            <h3 className="mb-2 font-serif text-2xl font-bold text-slate-900 dark:text-white">
+                                INVENTORY
+                            </h3>
+
+                            <p className="mb-8 text-sm text-slate-500 dark:text-slate-400">
+                                Browse the listings on sale with price drop &amp; promo
                             </p>
-                            <div className="mt-auto flex items-center text-sm font-bold text-brand-primary uppercase tracking-widest group-hover:gap-4 gap-2 transition-all">
+
+                            <div className="mt-auto flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-brand-primary transition-all group-hover:gap-4">
                                 Access Inventory <span className="text-lg">→</span>
                             </div>
                         </div>
@@ -89,8 +104,8 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
 
                     {/* Sales Dashboard Button */}
                     <button
-                        onClick={() => onSelectDashboard('ANALYTICS')}
-                        className="group relative bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-800 shadow-2xl hover:shadow-brand-accent/20 hover:border-brand-accent/50 dark:hover:border-brand-accent/50 transition-all duration-500 text-left hover:-translate-y-2"
+                    onClick={() => onSelectDashboard('ANALYTICS')}
+                    className="group relative rounded-[2.5rem] border border-slate-200 bg-white p-8 text-left shadow-2xl transition-all duration-500 hover:-translate-y-2 hover:border-brand-accent/50 hover:shadow-brand-accent/20 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-accent/50"
                     >
                         {isGuest && (
                             <div className="absolute right-6 top-6 z-20 inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300/60 bg-amber-300/20 px-4 py-2 text-[11px] font-black uppercase tracking-[0.22em] text-amber-600 dark:text-amber-200">
@@ -108,15 +123,22 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                                     <span className="mt-2 block">Includes the last 90 days of analytics.</span>
                                 </InfoTooltip>
                             </div>
-                            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2 font-serif">ANALYTICS</h3>
-                            <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">
-                                Analyze sold data, track market trends, and review historical performance.
+
+                            <h3 className="mb-2 font-serif text-2xl font-bold text-slate-900 dark:text-white">
+                                ANALYTICS
+                            </h3>
+
+                            <p className="mb-8 text-sm text-slate-500 dark:text-slate-400">
+                                Analyze sold data, identify market trends, and review historical performance.
                             </p>
-                            <div className="mt-auto flex items-center text-sm font-bold text-brand-accent uppercase tracking-widest group-hover:gap-4 gap-2 transition-all">
-                                {isGuest && <LockIcon className="h-6 w-6" />} Unlock Analytics <span className="text-lg">→</span>
-                            </div>
+
+                            <div className="mt-auto flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-brand-accent transition-all group-hover:gap-4">
+                                {isGuest && <LockIcon className="h-6 w-6" />}
+                                {isGuest ? "Unlock Analytics" : "Access Analytics"}
+                                <span className="text-lg">→</span>
                         </div>
-                    </button>
+                    </div>
+                </button>
                 </div>
 
                 <div className="text-xs text-slate-400 dark:text-slate-600 font-medium tracking-wide">
