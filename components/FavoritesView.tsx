@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { InventoryItem, SalesItem, User } from '../types';
+import { Community, InventoryItem, SalesItem, User } from '../types';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser, FavoriteDashboardType, FavoriteRecord } from './api/useFavorites';
 import { PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
-import { Bath, BedDouble, Building2, Calendar, CalendarDays, Clock3, DoorOpen, GraduationCap, Grid2X2, Hammer, Heart, Home, List, Ruler, StickyNote, Trees } from 'lucide-react';
+import { CommunityPropertyMap } from './CommunityPropertyMap';
+import { Bath, BedDouble, Building2, Calendar, CalendarDays, Clock3, DoorOpen, GraduationCap, Grid2X2, Hammer, Heart, Home, List, Map, Ruler, StickyNote, Trees } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 const formatPrice = (value?: number | null) => (typeof value === 'number' ? `$${value.toLocaleString()}` : '—');
@@ -74,15 +75,18 @@ const formatNumber = (value?: number | null) => (typeof value === 'number' && Nu
 const normalizeGarageType = (value?: string | null) => value?.replace(/garage/gi, '').trim() || '—';
 
 
-const LayoutToggle = ({ value, onChange, tone }: { value: 'list' | 'tiles'; onChange: (value: 'list' | 'tiles') => void; tone: 'emerald' | 'fuchsia' }) => {
+const LayoutToggle = ({ value, onChange, tone }: { value: 'list' | 'tiles' | 'map'; onChange: (value: 'list' | 'tiles' | 'map') => void; tone: 'emerald' | 'fuchsia' }) => {
   const activeClass = tone === 'emerald'
     ? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-700 dark:text-emerald-300'
     : 'bg-white text-fuchsia-700 shadow-sm dark:bg-slate-700 dark:text-fuchsia-300';
 
   return (
     <div className="flex rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800" aria-label="Favorite section layout">
-      <button type="button" onClick={() => onChange('list')} className={`hidden items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition md:inline-flex ${value === 'list' ? activeClass : 'text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}>
+      <button type="button" onClick={() => onChange('list')} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${value === 'list' ? activeClass : 'text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}>
         <List className="h-3.5 w-3.5" /> List
+      </button>
+      <button type="button" onClick={() => onChange('map')} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${value === 'map' ? activeClass : 'text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}>
+        <Map className="h-3.5 w-3.5" /> Map
       </button>
       <button type="button" onClick={() => onChange('tiles')} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${value === 'tiles' ? activeClass : 'text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}>
         <Grid2X2 className="h-3.5 w-3.5" /> Tiles
@@ -110,9 +114,20 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
   const [adminOverview, setAdminOverview] = useState<FavoritesAdminUser[]>([]);
   const [openNotesProperty, setOpenNotesProperty] = useState<{ propertyId: string; address: string; anchorTop?: number } | null>(null);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  const [sectionLayouts, setSectionLayouts] = useState<Record<FavoriteDashboardType, 'list' | 'tiles'>>({
+  const [sectionLayouts, setSectionLayouts] = useState<Record<FavoriteDashboardType, 'list' | 'tiles' | 'map'>>({
     INVENTORY: 'list',
     ANALYTICS: 'list',
+  });
+
+
+  const buildMapCommunity = (section: FavoriteDashboardType, properties: MyPropertyRecord[]): Community => ({
+    id: `my-properties-${section.toLowerCase()}`,
+    name: section === 'INVENTORY' ? 'My Inventory Properties' : 'My Analytics Properties',
+    inventoryCount: properties.length,
+    soldCount: section === 'ANALYTICS' ? properties.length : 0,
+    lat: 53.52737772688452,
+    lng: -113.4967814485938,
+    type: 'Single Family',
   });
 
   useEffect(() => {
@@ -199,7 +214,15 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-white/80 bg-white/90 shadow-[0_18px_50px_rgba(15,23,42,0.10)] ring-1 ring-slate-900/5 dark:border-slate-700 dark:bg-slate-800 dark:ring-0">
-              {sectionLayouts[section] === 'tiles' ? (
+              {sectionLayouts[section] === 'map' ? (
+                <div className="h-[620px] overflow-hidden rounded-2xl bg-slate-100 p-3 dark:bg-slate-900">
+                  {properties.length > 0 ? (
+                    <CommunityPropertyMap community={buildMapCommunity(section, properties)} items={properties as unknown as Array<InventoryItem | SalesItem>} mode={section === 'INVENTORY' ? 'inventory' : 'analytics'} />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm font-semibold text-slate-500 dark:text-slate-400">No saved properties to map yet.</div>
+                  )}
+                </div>
+              ) : sectionLayouts[section] === 'tiles' ? (
                 <div className={`grid grid-cols-1 gap-5 p-5 md:grid-cols-2 xl:grid-cols-3 ${section === 'INVENTORY' ? 'bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40' : 'bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40'}`}>
                   {properties.length > 0 ? properties.map((item) => {
                     const rowKey = `${item.dashboardType}:${item.propertyId}`;

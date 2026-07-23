@@ -6,9 +6,11 @@ import { User } from '../types';
 interface LandingPageProps {
     user: User | null;
     onSelectDashboard: (type: 'INVENTORY' | 'ANALYTICS') => void;
+    inventoryCommunityCount: number;
+    inventoryPropertyCount: number;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboard }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboard, inventoryCommunityCount, inventoryPropertyCount }) => {
     const { config } = useConfig();
 const firstName = user?.name?.trim().split(' ')[0] || 'there';
 const isGuest = !user;
@@ -16,6 +18,21 @@ const LockIcon = ({ className = 'w-6 h-6' }: { className?: string }) => (
     <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M16 11V7a4 4 0 00-8 0v4M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" />
     </svg>
+);
+const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { label: string; children: React.ReactNode; accentClass?: string }) => (
+    <span className="relative inline-flex" onClick={(event) => event.stopPropagation()}>
+        <span
+            className={`peer inline-flex h-7 w-7 items-center justify-center rounded-full border border-current/25 bg-white/80 dark:bg-slate-950/80 ${accentClass} shadow-sm transition-transform hover:scale-110`}
+            aria-label={label}
+        >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M12 21a9 9 0 100-18 9 9 0 000 18z" />
+            </svg>
+        </span>
+        <span className="pointer-events-none absolute left-1/2 top-full z-30 mt-3 w-56 -translate-x-1/2 rounded-2xl border border-slate-200 bg-white p-4 text-left text-xs font-semibold normal-case tracking-normal text-slate-600 opacity-0 shadow-2xl transition-all duration-200 peer-hover:opacity-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+            {children}
+        </span>
+    </span>
 );
 
     return (
@@ -47,11 +64,18 @@ const LockIcon = ({ className = 'w-6 h-6' }: { className?: string }) => (
                     >
                         <div className="absolute inset-0 bg-gradient-to-br from-brand-primary/5 to-transparent rounded-[2.5rem] opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
                         <div className="relative z-10 flex flex-col h-full">
-                            <div className="w-16 h-16 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500">
-                                <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5"
-                                    d="M3 10.5l9-7 9 7M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9M8 21h8" />
-                                </svg>
+                            <div className="mb-6 flex items-start gap-3">
+                                <div className="w-16 h-16 rounded-2xl bg-brand-primary/10 text-brand-primary flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
+                                    <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5"
+                                        d="M3 10.5l9-7 9 7M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9M8 21h8" />
+                                    </svg>
+                                </div>
+                                <InfoTooltip label="Inventory summary" accentClass="text-brand-primary">
+                                    <span className="block font-black uppercase tracking-widest text-brand-primary">Inventory</span>
+                                    <span className="mt-2 block">Total communities: {inventoryCommunityCount.toLocaleString()}</span>
+                                    <span className="mt-1 block">Total properties: {inventoryPropertyCount.toLocaleString()}</span>
+                                </InfoTooltip>
                             </div>
                             <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2 font-serif">INVENTORY</h3>
                             <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">
@@ -75,8 +99,14 @@ const LockIcon = ({ className = 'w-6 h-6' }: { className?: string }) => (
                         )}
                         <div className="absolute inset-0 bg-gradient-to-br from-brand-accent/5 to-transparent rounded-[2.5rem] opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
                         <div className="relative z-10 flex flex-col h-full">
-                            <div className="w-16 h-16 rounded-2xl bg-brand-accent/10 text-brand-accent flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-500">
-                                <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                            <div className="mb-6 flex items-start gap-3">
+                                <div className="w-16 h-16 rounded-2xl bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
+                                    <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                                </div>
+                                <InfoTooltip label="Analytics summary" accentClass="text-brand-accent">
+                                    <span className="block font-black uppercase tracking-widest text-brand-accent">Analytics</span>
+                                    <span className="mt-2 block">Includes the last 90 days of analytics.</span>
+                                </InfoTooltip>
                             </div>
                             <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2 font-serif">ANALYTICS</h3>
                             <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">

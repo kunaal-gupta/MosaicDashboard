@@ -206,7 +206,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 import autoTable from "jspdf-autotable";
 
@@ -662,6 +662,88 @@ const getEmbeddableFloorPlanUrl = (url?: string | null) => {
 
 
 // --- Collapsible Row with Animations ---
+
+const InventoryActionsMenu: React.FC<{
+  isFavorite?: boolean;
+  floorPlanUrl?: string;
+  googleMapsUrl?: string;
+  onOpenNotes: (anchorTop?: number) => void;
+  onToggleFavorite?: () => void;
+}> = ({ isFavorite = false, floorPlanUrl, googleMapsUrl, onOpenNotes, onToggleFavorite }) => {
+  const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (ref.current?.contains(target) || buttonRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const closeOnScroll = () => setOpen(false);
+    document.addEventListener('mousedown', close);
+    window.addEventListener('scroll', closeOnScroll, true);
+    window.addEventListener('resize', closeOnScroll);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      window.removeEventListener('scroll', closeOnScroll, true);
+      window.removeEventListener('resize', closeOnScroll);
+    };
+  }, [open]);
+
+  const itemClass = 'flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-bold text-slate-600 transition hover:bg-slate-100 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent dark:text-slate-200 dark:hover:bg-slate-700 dark:disabled:hover:bg-transparent';
+  const openMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    setMenuPosition({ top: rect.bottom + 8, left: Math.max(12, rect.right - 224) });
+    setOpen((value) => !value);
+  };
+
+  const menu = open && menuPosition ? createPortal(
+    <div
+      ref={ref}
+      className="fixed z-[9999] w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-2xl dark:border-slate-700 dark:bg-slate-800"
+      style={{ top: menuPosition.top, left: menuPosition.left }}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <button type="button" className={itemClass} onClick={(event) => { event.stopPropagation(); setOpen(false); onOpenNotes(menuPosition.top); }}>
+        <StickyNote className="h-4 w-4 text-amber-500" /> Add Note
+      </button>
+      <button type="button" className={itemClass} disabled={isFavorite} onClick={(event) => { event.stopPropagation(); if (!isFavorite) onToggleFavorite?.(); setOpen(false); }}>
+        <Heart className={`h-4 w-4 text-rose-500 ${isFavorite ? 'fill-rose-500' : ''}`} /> {isFavorite ? 'Saved to Favorites' : 'Save to Favorites'}
+      </button>
+      {googleMapsUrl && (
+        <a className={itemClass} href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.stopPropagation(); setOpen(false); }}>
+          <MapPin className="h-4 w-4 text-sky-500" /> Open in Google Maps
+        </a>
+      )}
+      {floorPlanUrl && (
+        <a className={itemClass} href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.stopPropagation(); setOpen(false); }}>
+          <FileText className="h-4 w-4 text-violet-500" /> View Floor Plan
+        </a>
+      )}
+    </div>,
+    document.body
+  ) : null;
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label="Property actions"
+        onClick={openMenu}
+        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+      >
+        <MoreVertical className="h-5 w-5" />
+      </button>
+      {menu}
+    </>
+  );
+};
+
 const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; favoriteKeySet?:
         Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; onPropertyLink?: (propertyId: string) => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }>
     = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote, onPropertyLink }) => {
@@ -771,72 +853,16 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
 
               </div>
 
-              {/* Right side heart */}
-                {/* Property actions */}
-                    <div className="flex items-center gap-1">
-                      {/* Notes */}
-                      <button
-                        type="button"
-                        aria-label={hasNotes ? `View ${notes.length} saved notes` : 'Add note'}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setNoteAnchorTop(event.currentTarget.getBoundingClientRect().top);
-                          setIsNoteOpen(true);
-                        }}
-                        className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${
-                          hasNotes
-                            ? 'bg-amber-100 text-amber-600 shadow-sm ring-1 ring-amber-200 hover:bg-amber-200 hover:scale-105 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30 dark:hover:bg-amber-500/25'
-                            : 'text-slate-400 hover:bg-amber-100 hover:text-amber-600 dark:hover:bg-amber-900/30 dark:hover:text-amber-300'
-                        }`}
-                        title={hasNotes ? `${notes.length} saved note${notes.length === 1 ? '' : 's'}` : 'Add note'}
-                      >
-                        <StickyNote
-                          strokeWidth={hasNotes ? 2.25 : 1.75}
-                          className={`h-5 w-5 transition-transform duration-200 ${
-                            hasNotes ? 'fill-amber-200/80 dark:fill-amber-400/20' : ''
-                          }`}
-                        />
-
-                        {hasNotes && (
-                          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-black leading-none text-white ring-2 ring-white dark:ring-slate-900">
-                            {notes.length > 9 ? '9+' : notes.length}
-                          </span>
-                        )}
-                      </button>
-
-                      {/* Favorite */}
-                      <button
-                        type="button"
-                        aria-label={
-                          favoriteKeySet?.has(`INVENTORY:${item.id}`)
-                            ? 'Remove from favorites'
-                            : 'Add to favorites'
-                        }
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onToggleFavorite?.(item.id, 'INVENTORY');
-                        }}
-                        className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${
-                          favoriteKeySet?.has(`INVENTORY:${item.id}`)
-                            ? 'bg-rose-50 text-rose-500 ring-1 ring-rose-100 hover:scale-105 hover:bg-rose-100 dark:bg-rose-500/15 dark:ring-rose-500/25'
-                            : 'text-slate-400 hover:bg-rose-100 hover:text-rose-500 dark:hover:bg-rose-900/30 dark:hover:text-rose-300'
-                        }`}
-                        title={
-                          favoriteKeySet?.has(`INVENTORY:${item.id}`)
-                            ? 'Remove from favorites'
-                            : 'Add to favorites'
-                        }
-                      >
-                        <Heart
-                          strokeWidth={favoriteKeySet?.has(`INVENTORY:${item.id}`) ? 2.4 : 1.8}
-                          className={`h-5 w-5 transition-all duration-200 ${
-                            favoriteKeySet?.has(`INVENTORY:${item.id}`)
-                              ? 'fill-rose-500 scale-110'
-                              : 'fill-transparent'
-                          }`}
-                        />
-                      </button>
-                    </div>
+              <InventoryActionsMenu
+                isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
+                floorPlanUrl={floorPlanUrl}
+                googleMapsUrl={googleMapsUrl}
+                onOpenNotes={(anchorTop) => {
+                  setNoteAnchorTop(anchorTop);
+                  setIsNoteOpen(true);
+                }}
+                onToggleFavorite={() => onToggleFavorite?.(item.id, 'INVENTORY')}
+              />
 
             </div>
 
@@ -1258,9 +1284,11 @@ const formatBooleanLike = (value?: string | boolean | null) => {
   return String(value);
 };
 
-const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink }) => {
+const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink, favoriteKeySet, onToggleFavorite, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
+  const [isNoteOpen, setIsNoteOpen] = useState(false);
+  const [noteAnchorTop, setNoteAnchorTop] = useState<number>();
   const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
   const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
   const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
@@ -1292,11 +1320,20 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
 
             </div>
-            <div className="text-right">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
-              <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
-              {item.condoFees ? <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</p> : null}
-              <div className="mt-1 flex justify-end"><PriceDeltaBadge item={item} /></div>
+            <div className="flex items-start gap-2 text-right">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
+                <p className="text-lg font-black text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p>
+                {item.condoFees ? <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Condo ${Number(item.condoFees).toLocaleString()}</p> : null}
+                <div className="mt-1 flex justify-end"><PriceDeltaBadge item={item} /></div>
+              </div>
+              <InventoryActionsMenu
+                isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
+                floorPlanUrl={floorPlanUrl}
+                googleMapsUrl={googleMapsUrl}
+                onOpenNotes={(anchorTop) => { setNoteAnchorTop(anchorTop); setIsNoteOpen(true); }}
+                onToggleFavorite={() => onToggleFavorite?.(item.id, 'INVENTORY')}
+              />
             </div>
           </div>
           <div className="mt-5 grid grid-cols-3 gap-3 text-center text-sm">
@@ -1365,6 +1402,20 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
       )}
       {isInquiryOpen && (
         <InventoryInquiryModal item={item} toEmail={inquiryEmail} initialValues={inquiryDefaults} onClose={() => setIsInquiryOpen(false)} />
+      )}
+      {isNoteOpen && (
+        <PropertyNotesPopover
+          propertyId={item.id}
+          address={item.address}
+          notes={notes}
+          currentUserId={currentUser?.id}
+          isSuperAdmin={currentUser?.role === 'SuperAdmin'}
+          anchorTop={noteAnchorTop}
+          onClose={() => setIsNoteOpen(false)}
+          onAddNote={onAddNote}
+          onUpdateNote={onUpdateNote}
+          onDeleteNote={onDeleteNote}
+        />
       )}
     </div>
   );
@@ -2873,7 +2924,7 @@ const buildInventoryPdf = () => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5">
                 {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
-                  <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} />
+                  <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} hasNotes={notePropertyIdSet.has(item.id)} notes={notesByPropertyId[item.id] ?? []} onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
               </div>
             </div>
