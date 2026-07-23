@@ -14,6 +14,8 @@ interface HeaderProps {
   currentDashboard?: 'INVENTORY' | 'ANALYTICS' ;
   onSwitchDashboard?: (type: 'INVENTORY' | 'ANALYTICS') => void;
   activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'HOTLIST' | 'ADMIN' | 'INVITE';
+  myPropertiesCount?: number;
+  hotlistCount?: number;
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
@@ -26,7 +28,9 @@ export const Header: React.FC<HeaderProps> = ({
   showNav = true,
   currentDashboard,
   onSwitchDashboard,
-  activePath
+  activePath,
+  myPropertiesCount = 0,
+  hotlistCount = 0
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { config } = useConfig();
@@ -54,6 +58,19 @@ export const Header: React.FC<HeaderProps> = ({
       <LockIcon className="h-5 w-5" /> Locked
     </span>
   ) : null;
+  const CountBadge = ({ count, tone = 'emerald' }: { count: number; tone?: 'emerald' | 'orange' }) => {
+    if (!user) return null;
+
+    const toneClass = tone === 'orange'
+      ? 'border-orange-300/40 bg-orange-400/15 text-orange-200 shadow-orange-500/10'
+      : 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200 shadow-emerald-500/10';
+
+    return (
+      <span className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded-full border px-2 text-[11px] font-black leading-none shadow-sm ${toneClass}`}>
+        {count > 99 ? '99+' : count}
+      </span>
+    );
+  };
 
   return (
 <header className="always-dark-header dark bg-slate-950/95 backdrop-blur-xl shadow-lg shadow-slate-950/20 border-b border-slate-800 sticky top-0 z-50 transition-colors duration-300">    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
@@ -87,10 +104,10 @@ export const Header: React.FC<HeaderProps> = ({
                     Map Search
                 </button>
                 <button onClick={() => onNavigate && onNavigate('FAVORITES')} className={`${navButtonClass('FAVORITES')} flex items-center gap-2`} title={isGuest ? 'Sign in to save and view properties' : undefined}>
-                    My Properties {isGuest && <LockIcon className="h-5 w-5 text-amber-300" />}
+                    My Properties {isGuest ? <LockIcon className="h-5 w-5 text-amber-300" /> : <CountBadge count={myPropertiesCount} />}
                 </button>
                 <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`} title={isGuest ? 'Sign in to unlock price-drop tracking' : undefined}>
-                    Hotlist {isGuest && <LockIcon className="h-5 w-5 text-amber-300" />}
+                    Hotlist {isGuest ? <LockIcon className="h-5 w-5 text-amber-300" /> : <CountBadge count={hotlistCount} tone="orange" />}
                 </button>
                 </nav>
             )}
@@ -178,10 +195,10 @@ export const Header: React.FC<HeaderProps> = ({
                         {currentDashboard === 'ANALYTICS' ? 'Market Search' : 'Search'}
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('FAVORITES'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-rose-400 hover:bg-slate-800">
-                        <span>My Properties</span>{gatedBadge}
+                        <span>My Properties</span>{isGuest ? gatedBadge : <CountBadge count={myPropertiesCount} />}
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('HOTLIST'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
-                        <span>Hotlist</span>{gatedBadge}
+                        <span>Hotlist</span>{isGuest ? gatedBadge : <CountBadge count={hotlistCount} tone="orange" />}
                     </button>
                 </>
             )}

@@ -835,23 +835,17 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               </div>
             </td>
             <td className="p-4">
-            <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between">
 
-              {/* Left side stats */}
-              <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
-                <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                  <BedIcon /> {ceilToHalf(item.beds)}
-                </span>
+                  {/* Left side stats */}
+                  <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
+                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                      <BedIcon /> {ceilToHalf(item.beds)}
+                    </span>
 
-                <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                  <BathIcon /> {ceilToHalf(item.baths)}
-                </span>
-
-                <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                  <AreaIcon /> {item.size}
-                </span>
-
-              </div>
+                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                      <BathIcon /> {ceilToHalf(item.baths)}
+                    </span>
 
               <InventoryActionsMenu
                 isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
@@ -864,7 +858,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 onToggleFavorite={() => onToggleFavorite?.(item.id, 'INVENTORY')}
               />
 
-            </div>
+                </div>
 
             </td>
           </tr>
