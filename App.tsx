@@ -913,7 +913,7 @@ const handleSearchByCommunity = () => {
             myPropertiesCount={myInventoryProperties.length + myAnalyticsProperties.length}
             hotlistCount={hotlistInventoryProperties.length}
             onNavigate={m => {
-              if (m === 'HOME') navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory');
+              if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
               if (m === 'FAVORITES') navigateTo('/my-properties');
               if (m === 'HOTLIST') navigateTo('/hotlist');
