@@ -859,7 +859,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               />
 
                 </div>
-
+                </div>
             </td>
           </tr>
 
