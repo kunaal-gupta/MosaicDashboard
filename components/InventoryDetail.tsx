@@ -847,6 +847,10 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                       <BathIcon /> {ceilToHalf(item.baths)}
                     </span>
 
+                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
+                      <AreaIcon /> {ceilToHalf(item.size)}
+                    </span>
+
               <InventoryActionsMenu
                 isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
                 floorPlanUrl={floorPlanUrl}
