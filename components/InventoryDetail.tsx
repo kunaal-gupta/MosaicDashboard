@@ -206,7 +206,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText, PlusCircle } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 import autoTable from "jspdf-autotable";
 
@@ -665,63 +665,82 @@ const getEmbeddableFloorPlanUrl = (url?: string | null) => {
 
 const InventoryActionsMenu: React.FC<{
   isFavorite?: boolean;
-  hasNotes?: boolean;
-  notesCount?: number;
   floorPlanUrl?: string;
   googleMapsUrl?: string;
   onOpenNotes: (anchorTop?: number) => void;
   onToggleFavorite?: () => void;
-  onAddToMyProperties?: () => void;
-  includeLinks?: boolean;
-}> = ({ isFavorite = false, hasNotes = false, notesCount = 0, floorPlanUrl, googleMapsUrl, onOpenNotes, onToggleFavorite, onAddToMyProperties, includeLinks = false }) => {
+}> = ({ isFavorite = false, floorPlanUrl, googleMapsUrl, onOpenNotes, onToggleFavorite }) => {
   const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const close = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (ref.current?.contains(target) || buttonRef.current?.contains(target)) return;
+      setOpen(false);
     };
+    const closeOnScroll = () => setOpen(false);
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    window.addEventListener('scroll', closeOnScroll, true);
+    window.addEventListener('resize', closeOnScroll);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      window.removeEventListener('scroll', closeOnScroll, true);
+      window.removeEventListener('resize', closeOnScroll);
+    };
   }, [open]);
 
-  const itemClass = 'flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-bold text-slate-600 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700';
+  const itemClass = 'flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-bold text-slate-600 transition hover:bg-slate-100 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent dark:text-slate-200 dark:hover:bg-slate-700 dark:disabled:hover:bg-transparent';
+  const openMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    setMenuPosition({ top: rect.bottom + 8, left: Math.max(12, rect.right - 224) });
+    setOpen((value) => !value);
+  };
+
+  const menu = open && menuPosition ? createPortal(
+    <div
+      ref={ref}
+      className="fixed z-[9999] w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-2xl dark:border-slate-700 dark:bg-slate-800"
+      style={{ top: menuPosition.top, left: menuPosition.left }}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <button type="button" className={itemClass} onClick={(event) => { event.stopPropagation(); setOpen(false); onOpenNotes(menuPosition.top); }}>
+        <StickyNote className="h-4 w-4 text-amber-500" /> Add Note
+      </button>
+      <button type="button" className={itemClass} disabled={isFavorite} onClick={(event) => { event.stopPropagation(); if (!isFavorite) onToggleFavorite?.(); setOpen(false); }}>
+        <Heart className={`h-4 w-4 text-rose-500 ${isFavorite ? 'fill-rose-500' : ''}`} /> {isFavorite ? 'Saved to Favorites' : 'Save to Favorites'}
+      </button>
+      {googleMapsUrl && (
+        <a className={itemClass} href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.stopPropagation(); setOpen(false); }}>
+          <MapPin className="h-4 w-4 text-sky-500" /> Open in Google Maps
+        </a>
+      )}
+      {floorPlanUrl && (
+        <a className={itemClass} href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.stopPropagation(); setOpen(false); }}>
+          <FileText className="h-4 w-4 text-violet-500" /> View Floor Plan
+        </a>
+      )}
+    </div>,
+    document.body
+  ) : null;
 
   return (
-    <div ref={ref} className="relative">
+    <>
       <button
+        ref={buttonRef}
         type="button"
         aria-label="Property actions"
-        onClick={(event) => { event.stopPropagation(); setOpen((value) => !value); }}
+        onClick={openMenu}
         className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
       >
         <MoreVertical className="h-5 w-5" />
       </button>
-      {open && (
-        <div className="absolute right-0 top-10 z-40 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-2xl dark:border-slate-700 dark:bg-slate-800">
-          <button type="button" className={itemClass} onClick={(event) => { event.stopPropagation(); setOpen(false); onOpenNotes((event.currentTarget as HTMLElement).getBoundingClientRect().top); }}>
-            <StickyNote className="h-4 w-4 text-amber-500" /> {hasNotes ? `Open notes (${notesCount})` : 'Add notes'}
-          </button>
-          <button type="button" className={itemClass} onClick={(event) => { event.stopPropagation(); setOpen(false); onToggleFavorite?.(); }}>
-            <Heart className={`h-4 w-4 text-rose-500 ${isFavorite ? 'fill-rose-500' : ''}`} /> {isFavorite ? 'Remove favorite' : 'Favorite it'}
-          </button>
-          <button type="button" className={itemClass} onClick={(event) => { event.stopPropagation(); setOpen(false); onAddToMyProperties?.(); }}>
-            <PlusCircle className="h-4 w-4 text-emerald-500" /> {isFavorite ? 'In My Properties' : 'Add to My Properties'}
-          </button>
-          {includeLinks && googleMapsUrl && (
-            <a className={itemClass} href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.stopPropagation(); setOpen(false); }}>
-              <MapPin className="h-4 w-4 text-sky-500" /> View location by Google Maps
-            </a>
-          )}
-          {includeLinks && floorPlanUrl && (
-            <a className={itemClass} href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.stopPropagation(); setOpen(false); }}>
-              <FileText className="h-4 w-4 text-violet-500" /> View floor plan
-            </a>
-          )}
-        </div>
-      )}
-    </div>
+      {menu}
+    </>
   );
 };
 
@@ -828,25 +847,16 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                       <BathIcon /> {ceilToHalf(item.baths)}
                     </span>
 
-                    <span className="flex items-center bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-600">
-                      <AreaIcon /> {item.size}
-                    </span>
-
-                  </div>
-
-                  <InventoryActionsMenu
-                    isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
-                    hasNotes={hasNotes}
-                    notesCount={notes.length}
-                    onOpenNotes={(anchorTop) => {
-                      setNoteAnchorTop(anchorTop);
-                      setIsNoteOpen(true);
-                    }}
-                    onToggleFavorite={() => onToggleFavorite?.(item.id, 'INVENTORY')}
-                    onAddToMyProperties={() => {
-                      if (!favoriteKeySet?.has(`INVENTORY:${item.id}`)) onToggleFavorite?.(item.id, 'INVENTORY');
-                    }}
-                  />
+              <InventoryActionsMenu
+                isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
+                floorPlanUrl={floorPlanUrl}
+                googleMapsUrl={googleMapsUrl}
+                onOpenNotes={(anchorTop) => {
+                  setNoteAnchorTop(anchorTop);
+                  setIsNoteOpen(true);
+                }}
+                onToggleFavorite={() => onToggleFavorite?.(item.id, 'INVENTORY')}
+              />
 
                 </div>
 
@@ -1313,14 +1323,10 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
               </div>
               <InventoryActionsMenu
                 isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
-                hasNotes={hasNotes}
-                notesCount={notes.length}
                 floorPlanUrl={floorPlanUrl}
                 googleMapsUrl={googleMapsUrl}
-                includeLinks
                 onOpenNotes={(anchorTop) => { setNoteAnchorTop(anchorTop); setIsNoteOpen(true); }}
                 onToggleFavorite={() => onToggleFavorite?.(item.id, 'INVENTORY')}
-                onAddToMyProperties={() => { if (!favoriteKeySet?.has(`INVENTORY:${item.id}`)) onToggleFavorite?.(item.id, 'INVENTORY'); }}
               />
             </div>
           </div>
