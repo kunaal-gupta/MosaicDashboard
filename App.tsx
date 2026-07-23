@@ -15,7 +15,7 @@ import { SalesSearchFilterView } from './components/SalesSearchFilterView';
 import { InviteAcceptancePage } from './components/InviteAcceptancePage';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { useFavorites } from './components/api/useFavorites';
-import { FavoritesView, MyPropertyRecord } from './components/FavoritesView';
+import type { MyPropertyRecord } from './components/FavoritesView';
 import { AGENT_DATA, COMMUNITIES, getCommunityClusterName } from './constants';
 import { useInventoryData } from "./components/api/useData";
 import { usePropertyNotes } from './components/api/usePropertyNotes';
@@ -469,12 +469,6 @@ const handleSearchByCommunity = () => {
     return map;
   }, [inventoryData]);
 
-  const analyticsById = useMemo(() => {
-    const map = new Map<string, SalesItem>();
-    Object.values(analyticsData).flat().forEach((item) => map.set(item.id, item));
-    return map;
-  }, [analyticsData]);
-
 
   const myInventoryProperties = useMemo<MyPropertyRecord[]>(() => {
     const favoriteMap = new Map(
@@ -491,6 +485,8 @@ const handleSearchByCommunity = () => {
       const favorite = favoriteMap.get(propertyId);
       const property = inventoryById.get(propertyId);
       return {
+        ...property,
+        id: propertyId,
         propertyId,
         dashboardType: 'INVENTORY' as const,
         favoritedAt: favorite?.favoritedAt ?? '',
@@ -520,49 +516,18 @@ const handleSearchByCommunity = () => {
     });
   }, [favorites, inventoryById, notePropertyIdSet, notesByPropertyId]);
 
-  const myAnalyticsProperties = useMemo<MyPropertyRecord[]>(() => {
-    const favoriteMap = new Map(
-      favorites
-        .filter((item) => item.dashboardType === 'ANALYTICS')
-        .map((item) => [item.propertyId, item])
-    );
-    const propertyIds = new Set<string>([...favoriteMap.keys()]);
-    notePropertyIdSet.forEach((propertyId) => {
-      if (analyticsById.has(propertyId)) propertyIds.add(propertyId);
-    });
 
-    return [...propertyIds].map((propertyId) => {
-      const favorite = favoriteMap.get(propertyId);
-      const property = analyticsById.get(propertyId);
-      return {
-        propertyId,
-        dashboardType: 'ANALYTICS' as const,
-        favoritedAt: favorite?.favoritedAt ?? '',
-        community: favorite?.community ?? property?.community ?? '',
-        address: favorite?.address ?? property?.address ?? '',
-        propertyStyle: favorite?.propertyStyle ?? property?.propertyStyle ?? null,
-        buildingType: favorite?.buildingType ?? property?.buildingType ?? null,
-        model: property?.model ?? null,
-        yearBuilt: property?.yearBuilt ?? null,
-        garageType: property?.garageType ?? null,
-        condoFees: property?.condoFees ?? null,
-        dom: property?.dom ?? null,
-        cDom: property?.cDom ?? null,
-        beds: favorite?.beds ?? property?.beds ?? null,
-        baths: favorite?.baths ?? property?.baths ?? null,
-        size: favorite?.size ?? property?.size ?? null,
-        status: favorite?.status ?? property?.status ?? null,
-        listPrice: favorite?.listPrice ?? property?.listPrice ?? null,
-        previousListPrice: favorite?.previousListPrice ?? property?.previousListPrice ?? null,
-        soldPrice: favorite?.soldPrice ?? property?.soldPrice ?? null,
-        soldDate: property?.soldDate ?? null,
-        soldDateLabel: property?.soldDateLabel ?? null,
-        isFavorite: Boolean(favorite),
-        hasNotes: notePropertyIdSet.has(propertyId),
-        noteCount: notesByPropertyId[propertyId]?.length ?? 0,
-      };
-    });
-  }, [analyticsById, favorites, notePropertyIdSet, notesByPropertyId]);
+    const myPropertiesCommunity = useMemo<Community>(() => ({
+      id: 'my-properties-inventory',
+      name: 'My Properties',
+      inventoryCount: myInventoryProperties.filter((property) => property.status === 'Active').length,
+      pendingCount: myInventoryProperties.filter((property) => property.status === 'Pending').length,
+      soldCount: 0,
+      lat: 0,
+      lng: 0,
+      type: 'Single Family'
+    }), [myInventoryProperties]);
+
 
   const requireAccount = useCallback((title: string, message: string, returnPath?: string) => {
     setAuthPrompt({ title, message, returnPath });
@@ -581,28 +546,6 @@ const handleSearchByCommunity = () => {
     toggleFavorite(propertyId, type);
   }, [currentUser, requireAccount, toggleFavorite]);
 
-  const handleOpenFavoriteDetailedList = (targetDashboardType: 'INVENTORY' | 'ANALYTICS') => {
-    if (targetDashboardType === 'INVENTORY') {
-      const properties = myInventoryProperties
-        .map((item) => inventoryById.get(item.propertyId))
-        .filter((item): item is InventoryItem => Boolean(item));
-
-      setDashboardType('INVENTORY');
-      navigateTo('/search?dashboard=inventory');
-      setNavigationMode('SEARCH');
-      handleOpenFilteredInventoryList(properties);
-      return;
-    }
-
-    const properties = myAnalyticsProperties
-      .map((item) => analyticsById.get(item.propertyId))
-      .filter((item): item is SalesItem => Boolean(item));
-
-    setDashboardType('ANALYTICS');
-    navigateTo('/search?dashboard=analytics');
-    setNavigationMode('SEARCH');
-    handleOpenFilteredSalesList(properties);
-  };
 
     const handleSelectCluster = (clusterName: string) => {
       const clusterCommunityNames = new Set(
@@ -897,7 +840,7 @@ const handleSearchByCommunity = () => {
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
-      <LandingPage user={currentUser} onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('Unlock analytics and sold data', 'Create an account or sign in to view sold-property analytics, market trends, and performance insights.', '/analytics') : navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
+      <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length} onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('Unlock analytics and sold data', 'Create an account or sign in to view sold-property analytics, market trends, and performance insights.', '/analytics') : navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
       <LegalFooter isDarkMode={isDarkMode} />
       {loginOverlay}
   </div></div>);
@@ -911,7 +854,7 @@ const handleSearchByCommunity = () => {
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
             onNavigate={m => {
-              if (m === 'HOME') navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory');
+              if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
               if (m === 'FAVORITES') navigateTo('/my-properties');
               if (m === 'HOTLIST') navigateTo('/hotlist');
@@ -929,16 +872,14 @@ const handleSearchByCommunity = () => {
               onPropertyLink={() => undefined}
             />
           ) : navigationMode === 'FAVORITES' ? (
-            <FavoritesView
-              inventoryProperties={myInventoryProperties}
-              analyticsProperties={myAnalyticsProperties}
-              user={currentUser}
-              notesByPropertyId={notesByPropertyId}
+            <InventoryDetail
+              community={myPropertiesCommunity}
+              onBack={() => navigateTo('/inventory')}
+              inventoryData={myInventoryProperties as unknown as InventoryItem[]}
+              currentUser={currentUser}
+              favoriteKeySet={favoriteKeySet}
               onToggleFavorite={handleToggleFavorite}
-              onOpenDetailedListView={handleOpenFavoriteDetailedList}
-              onAddNote={addNote}
-              onUpdateNote={updateNote}
-              onDeleteNote={deleteNote}
+              onPropertyLink={() => undefined}
             />
           ) : viewMode === ViewMode.SEARCH && !selectedCommunity ? (
             dashboardType === 'INVENTORY' ? (
