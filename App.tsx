@@ -911,7 +911,7 @@ const handleSearchByCommunity = () => {
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
             onNavigate={m => {
-              if (m === 'HOME') navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory');
+              if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
               if (m === 'FAVORITES') navigateTo('/my-properties');
               if (m === 'HOTLIST') navigateTo('/hotlist');
