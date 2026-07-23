@@ -955,6 +955,7 @@ const handleSearchByCommunity = () => {
               />
             ) : (
               <SalesSearchFilterView
+                analyticsData={analyticsData}
                 onSelectCommunity={handleSelectCommunity}
                 onOpenFilteredList={handleOpenFilteredSalesList}
                 favoriteKeySet={favoriteKeySet}

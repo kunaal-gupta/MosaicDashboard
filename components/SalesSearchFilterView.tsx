@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
-import { useInventoryData } from "../components/api/useData";
 import {Bath, BedDouble, Heart, Ruler, MapPin, Pentagon, Square, X, CarFront, Clock3} from "lucide-react";
 import {
   GoogleMap,
@@ -209,7 +208,15 @@ return (
 );
 };
 
-export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community, propertyId?: string) => void; onOpenFilteredList?: (properties: SalesItem[]) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void }> = ({ onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
+type SalesSearchFilterViewProps = {
+  analyticsData: Record<string, SalesItem[]>;
+  onSelectCommunity: (c: Community, propertyId?: string) => void;
+  onOpenFilteredList?: (properties: SalesItem[]) => void;
+  favoriteKeySet?: Set<string>;
+  onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void;
+};
+
+export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ analyticsData, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'list' | 'map'>('list');
@@ -232,7 +239,6 @@ export const SalesSearchFilterView: React.FC<{ onSelectCommunity: (c: Community,
     const [separateEntranceFilter, setSeparateEntranceFilter] = useState<string>('Any');
     const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 
-    const { analyticsData } = useInventoryData();
     const [isLoading, setIsLoading] = useState(true);
     const [geocodedSales, setGeocodedSales] = useState<ExtendedSalesItem[]>([]);
 
