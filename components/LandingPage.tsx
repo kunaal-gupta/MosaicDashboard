@@ -68,9 +68,6 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                         <div className="absolute top-5 right-5 z-20">
                             <InfoTooltip label="Inventory summary" accentClass="text-brand-primary">
                                 <span className="mt-2 block">
-                                    Total communities: {inventoryCommunityCount.toLocaleString()}
-                                </span>
-                                <span className="mt-1 block">
                                     Total {inventoryPropertyCount.toLocaleString()} properties
                                 </span>
                             </InfoTooltip>
@@ -111,34 +108,64 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
 
                     {/* Sales Dashboard Button */}
                     <button
-                        onClick={() => onSelectDashboard('ANALYTICS')}
-                        className="group relative bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-800 shadow-2xl hover:shadow-brand-accent/20 hover:border-brand-accent/50 dark:hover:border-brand-accent/50 transition-all duration-500 text-left hover:-translate-y-2"
+                    onClick={() => onSelectDashboard('ANALYTICS')}
+                    className="group relative rounded-[2.5rem] border border-slate-200 bg-white p-8 text-left shadow-2xl transition-all duration-500 hover:-translate-y-2 hover:border-brand-accent/50 hover:shadow-brand-accent/20 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-accent/50"
                     >
-                        {isGuest && (
-                            <div className="absolute right-6 top-6 z-20 inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300/60 bg-amber-300/20 px-4 py-2 text-[11px] font-black uppercase tracking-[0.22em] text-amber-600 dark:text-amber-200">
-                                <LockIcon className="h-5 w-5" /> Sign-in required
-                            </div>
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-br from-brand-accent/5 to-transparent rounded-[2.5rem] opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                        <div className="relative z-10 flex flex-col h-full">
-                            <div className="mb-6 flex items-start gap-3">
-                                <div className="w-16 h-16 rounded-2xl bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
-                                    <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+                        <div className="absolute inset-0 rounded-[2.5rem] bg-gradient-to-br from-brand-accent/5 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+
+                        {/* Top Right */}
+                        <div className="absolute top-5 right-5 z-20 flex items-center gap-3">
+                            <InfoTooltip label="Analytics summary" accentClass="text-brand-accent">
+                                <span className="block font-black uppercase tracking-widest text-brand-accent">
+                                    Analytics
+                                </span>
+                                <span className="mt-2 block">
+                                    Includes the last 90 days of market analytics.
+                                </span>
+                            </InfoTooltip>
+
+                            {isGuest && (
+                                <div className="inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300/60 bg-amber-300/20 px-4 py-2 text-[11px] font-black uppercase tracking-[0.22em] text-amber-600 dark:text-amber-200">
+                                    <LockIcon className="h-5 w-5" />
+                                    Sign-in required
                                 </div>
-                                <InfoTooltip label="Analytics summary" accentClass="text-brand-accent">
-                                    <span className="block font-black uppercase tracking-widest text-brand-accent">Analytics</span>
-                                    <span className="mt-2 block">Includes the last 90 days of analytics.</span>
-                                </InfoTooltip>
-                            </div>
-                            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2 font-serif">ANALYTICS</h3>
-                            <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">
-                                Analyze sold data, track market trends, and review historical performance.
-                            </p>
-                            <div className="mt-auto flex items-center text-sm font-bold text-brand-accent uppercase tracking-widest group-hover:gap-4 gap-2 transition-all">
-                                {isGuest && <LockIcon className="h-6 w-6" />} Unlock Analytics <span className="text-lg">→</span>
-                            </div>
+                            )}
                         </div>
-                    </button>
+
+                        <div className="relative z-10 flex h-full flex-col">
+                            <div className="mb-6">
+                                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-accent/10 text-brand-accent transition-transform duration-500 group-hover:scale-110">
+                                    <svg
+                                        className="h-8 w-8"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        viewBox="0 0 24 24"
+                                    >
+                                        <path
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            strokeWidth="1.5"
+                                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+                                        />
+                                    </svg>
+                                </div>
+                            </div>
+
+                            <h3 className="mb-2 font-serif text-2xl font-bold text-slate-900 dark:text-white">
+                                ANALYTICS
+                            </h3>
+
+                            <p className="mb-8 text-sm text-slate-500 dark:text-slate-400">
+                                Analyze sold data, identify market trends, and review historical performance.
+                            </p>
+
+                            <div className="mt-auto flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-brand-accent transition-all group-hover:gap-4">
+                                {isGuest && <LockIcon className="h-6 w-6" />}
+                                {isGuest ? "Unlock Analytics" : "Access Analytics"}
+                                <span className="text-lg">→</span>
+                        </div>
+                    </div>
+                </button>
                 </div>
 
                 <div className="text-xs text-slate-400 dark:text-slate-600 font-medium tracking-wide">
