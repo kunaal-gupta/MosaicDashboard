@@ -2374,6 +2374,11 @@ const buildInventoryPdf = () => {
 
   // --- PDF Download Handler ---
   const handleDownloadPDF = () => {
+    if (!currentUser) {
+      alert('Create an account to download inventory reports and keep a private record of your shortlist.');
+      return;
+    }
+
     setIsGeneratingPdf(true);
     try {
       const doc = buildInventoryPdf();
@@ -2389,6 +2394,11 @@ const buildInventoryPdf = () => {
   };
 
   const handleSharePDFByEmail = async () => {
+    if (!currentUser) {
+      alert('Sign in to share professional inventory reports by email.');
+      return;
+    }
+
     const recipientEmail = window.prompt('Enter the recipient email address for this inventory PDF:');
     if (!recipientEmail) return;
     setIsSharingPdf(true);

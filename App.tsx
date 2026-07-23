@@ -45,7 +45,8 @@ const Dashboard: React.FC = () => {
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
-  const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData();
+  const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
+  const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
   type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string };
 
   const parseRoute = useCallback((): AppRoute => {
@@ -73,6 +74,7 @@ const Dashboard: React.FC = () => {
   }, []);
 
   const [route, setRoute] = useState<AppRoute>(() => parseRoute());
+  const [authPrompt, setAuthPrompt] = useState<{ title: string; message: string; returnPath?: string } | null>(null);
 
   const navigateTo = useCallback((path: string, options?: { replace?: boolean }) => {
     const nextUrl = new URL(path, window.location.origin);
@@ -99,6 +101,15 @@ const Dashboard: React.FC = () => {
   ), []);
 
   const handleSwitchDashboard = useCallback((type: 'INVENTORY' | 'ANALYTICS') => {
+    if (type === 'ANALYTICS' && !currentUser) {
+      setAuthPrompt({
+        title: 'Unlock analytics and sold data',
+        message: 'Create an account or sign in to view sold-property analytics, market trends, and performance insights.',
+        returnPath: '/analytics',
+      });
+      return;
+    }
+
     if (type === dashboardType) return;
 
     if (navigationMode === 'SEARCH') {
@@ -112,7 +123,7 @@ const Dashboard: React.FC = () => {
     }
 
     navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory');
-  }, [buildDashboardPath, buildSearchPath, dashboardType, navigateTo, navigationMode, selectedCommunity, selectedPropertyId]);
+  }, [buildDashboardPath, buildSearchPath, currentUser, dashboardType, navigateTo, navigationMode, selectedCommunity, selectedPropertyId]);
 
   useEffect(() => {
     const handlePopState = () => setRoute(parseRoute());
@@ -553,6 +564,23 @@ const handleSearchByCommunity = () => {
     });
   }, [analyticsById, favorites, notePropertyIdSet, notesByPropertyId]);
 
+  const requireAccount = useCallback((title: string, message: string, returnPath?: string) => {
+    setAuthPrompt({ title, message, returnPath });
+  }, []);
+
+  const handleToggleFavorite = useCallback((propertyId: string, type: 'INVENTORY' | 'ANALYTICS') => {
+    if (!currentUser) {
+      requireAccount(
+        'Sign in to save this property',
+        'Create an account to save favorites, build your property shortlist, and return to your picks anytime.',
+        window.location.pathname + window.location.search
+      );
+      return;
+    }
+
+    toggleFavorite(propertyId, type);
+  }, [currentUser, requireAccount, toggleFavorite]);
+
   const handleOpenFavoriteDetailedList = (targetDashboardType: 'INVENTORY' | 'ANALYTICS') => {
     if (targetDashboardType === 'INVENTORY') {
       const properties = myInventoryProperties
@@ -669,6 +697,16 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'SEARCH') {
+      if (route.dashboardType === 'ANALYTICS' && !currentUser) {
+        setAuthPrompt({
+          title: 'Sign in to search analytics',
+          message: 'Market search, sold data, and historical performance tools are available after account creation.',
+          returnPath: '/search?dashboard=analytics',
+        });
+        navigateTo('/search?dashboard=inventory', { replace: true });
+        return;
+      }
+
       setNavigationMode('SEARCH');
       setViewMode(ViewMode.SEARCH);
       setSelectedCommunity(null);
@@ -679,6 +717,16 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'FAVORITES') {
+      if (!currentUser) {
+        setAuthPrompt({
+          title: 'Create an account to view saved properties',
+          message: 'Save homes, add notes, and track your shortlist in one private workspace.',
+          returnPath: '/my-properties',
+        });
+        navigateTo('/inventory', { replace: true });
+        return;
+      }
+
       setNavigationMode('FAVORITES');
       setSelectedCommunity(null);
       setSelectedClusterName(null);
@@ -686,6 +734,16 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'HOTLIST') {
+      if (!currentUser) {
+        setAuthPrompt({
+          title: 'Get notified when prices drop',
+          message: 'Sign in to unlock hotlist price-drop tracking and personalized property alerts.',
+          returnPath: '/hotlist',
+        });
+        navigateTo('/inventory', { replace: true });
+        return;
+      }
+
       setNavigationMode('HOTLIST');
       setDashboardType('INVENTORY');
       setSelectedCommunity(null);
@@ -697,6 +755,16 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'DASHBOARD') {
+      if (route.dashboardType === 'ANALYTICS' && !currentUser) {
+        setAuthPrompt({
+          title: 'Unlock sold data and market intelligence',
+          message: 'Analytics is reserved for signed-in users. Create an account to view sold prices, DOM trends, and market performance.',
+          returnPath: '/analytics',
+        });
+        navigateTo('/inventory', { replace: true });
+        return;
+      }
+
       setNavigationMode('HOME');
       setViewMode(ViewMode.MAP);
       setSelectedClusterName(null);
@@ -725,7 +793,7 @@ const handleSearchByCommunity = () => {
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
     }
-  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory]);
+  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, currentUser, navigateTo]);
 
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();
@@ -792,27 +860,44 @@ const handleSearchByCommunity = () => {
     return <InviteAcceptancePage token={route.token} onDone={() => navigateTo('/', { replace: true })} />;
   }
 
-  if (!currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
-      <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col">
-        <AdminLogin
-            isOpen={true}
-            onClose={() => {}}
-            onLogin={u => {
-              setCurrentUser(u);
-              navigateTo('/', { replace: true });
-            }}
-          />
-        <LegalFooter isDarkMode={isDarkMode} />
-      </div>
+  const loginOverlay = authPrompt ? (
+    <AdminLogin
+      isOpen={true}
+      onClose={() => setAuthPrompt(null)}
+      title={authPrompt.title}
+      subtitle={authPrompt.message}
+      onLogin={u => {
+        const returnPath = authPrompt.returnPath;
+        setCurrentUser(u);
+        setAuthPrompt(null);
+        navigateTo(returnPath || '/', { replace: true });
+      }}
+    />
+  ) : null;
+
+  if ((route.page === 'ADMIN' || isAdminPanelOpen) && !currentUser) {
+    return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
+      <AdminLogin
+        isOpen={true}
+        onClose={() => navigateTo('/inventory', { replace: true })}
+        onLogin={u => {
+          setCurrentUser(u);
+          navigateTo('/admin', { replace: true });
+        }}
+      />
+      <LegalFooter isDarkMode={isDarkMode} />
     </div>);
-  if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser.role === 'Builder/Client') {
+  }
+
+  if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser?.role === 'Builder/Client') {
     navigateTo('/', { replace: true });
     return null;
   }
-  if (route.page === 'ADMIN' || isAdminPanelOpen) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} /></div>);
+  if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
-      <LandingPage user={currentUser} onSelectDashboard={type => navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
+      <LandingPage user={currentUser} onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('Unlock analytics and sold data', 'Create an account or sign in to view sold-property analytics, market trends, and performance insights.', '/analytics') : navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
       <LegalFooter isDarkMode={isDarkMode} />
+      {loginOverlay}
   </div></div>);
 
   return wrapInDesktopScale(
@@ -838,7 +923,7 @@ const handleSearchByCommunity = () => {
               inventoryData={hotlistInventoryProperties}
               currentUser={currentUser}
               favoriteKeySet={favoriteKeySet}
-              onToggleFavorite={toggleFavorite}
+              onToggleFavorite={handleToggleFavorite}
               onPropertyLink={() => undefined}
             />
           ) : navigationMode === 'FAVORITES' ? (
@@ -847,7 +932,7 @@ const handleSearchByCommunity = () => {
               analyticsProperties={myAnalyticsProperties}
               user={currentUser}
               notesByPropertyId={notesByPropertyId}
-              onToggleFavorite={toggleFavorite}
+              onToggleFavorite={handleToggleFavorite}
               onOpenDetailedListView={handleOpenFavoriteDetailedList}
               onAddNote={addNote}
               onUpdateNote={updateNote}
@@ -860,14 +945,14 @@ const handleSearchByCommunity = () => {
                 onSelectCommunity={handleSelectCommunity}
                 onOpenFilteredList={handleOpenFilteredInventoryList}
                 favoriteKeySet={favoriteKeySet}
-                onToggleFavorite={toggleFavorite}
+                onToggleFavorite={handleToggleFavorite}
               />
             ) : (
               <SalesSearchFilterView
                 onSelectCommunity={handleSelectCommunity}
                 onOpenFilteredList={handleOpenFilteredSalesList}
                 favoriteKeySet={favoriteKeySet}
-                onToggleFavorite={toggleFavorite}
+                onToggleFavorite={handleToggleFavorite}
               />
             )
           ) : selectedCommunity ? (
@@ -879,14 +964,14 @@ const handleSearchByCommunity = () => {
                     currentUser={currentUser}
                     initialExpandedPropertyId={selectedPropertyId}
                     favoriteKeySet={favoriteKeySet}
-                    onToggleFavorite={toggleFavorite}
+                    onToggleFavorite={handleToggleFavorite}
                     onPropertyLink={handlePropertyLink} /> :
                 <SalesDetail community={selectedCommunity}
                      onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
                      salesData={detailSalesData}
                      currentUser={currentUser}
                      favoriteKeySet={favoriteKeySet}
-                     onToggleFavorite={toggleFavorite}
+                     onToggleFavorite={handleToggleFavorite}
                      onPropertyLink={handlePropertyLink} />
           ) : (
             <>
@@ -1141,6 +1226,7 @@ const handleSearchByCommunity = () => {
           )}
         </main>
         <LegalFooter isDarkMode={isDarkMode} />
+        {loginOverlay}
       </div>
     </div>
   );
