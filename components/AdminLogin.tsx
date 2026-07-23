@@ -7,6 +7,8 @@ interface AdminLoginProps {
   isOpen: boolean;
   onClose: () => void;
   onLogin: (user: User) => void;
+  title?: string;
+  subtitle?: string;
 }
 type RegisterForm = {
   email: string;
@@ -30,7 +32,7 @@ const initialRegisterForm: RegisterForm = {
   profilePhoto: null,
 };
 
-export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin }) => {
+export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin, title = 'Welcome Back!', subtitle = 'Enter secure credentials to access your analytics dashboard.' }) => {
     const [email, setEmail] = useState('');
     const [otp, setOtp] = useState('');
     const [step, setStep] = useState<'EMAIL' | 'OTP'>('EMAIL');
@@ -131,6 +133,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
       setRegisterForm((prev) => ({ ...prev, [key]: value }));
     };
 
+  if (!isOpen) return null;
+
   return (
     <div className="fixed inset-0 z-[5000] bg-black flex overflow-hidden">
       <div className="w-full h-full flex flex-col lg:flex-row">
@@ -149,17 +153,24 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
         </div>
 
         <div className="w-full lg:w-[50%] flex flex-col items-center justify-center p-8 md:p-12 bg-black relative overflow-y-auto">
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute right-6 top-6 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-black uppercase tracking-[0.22em] text-slate-300 transition hover:bg-white/10 hover:text-white"
+          >
+            Browse inventory
+          </button>
           {mode === 'LOGIN' ? (
             <div className="w-full max-w-[360px] animate-slide-up">
               <div className="mb-12">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="h-8 w-px bg-slate-200"></div>
                   <h2 className="text-3xl font-serif font-black text-white tracking-tight leading-none">
-                    Welcome Back!
+                    {title}
                   </h2>
                 </div>
                 <p className="text-slate-400 font-medium text-sm">
-                  Enter secure credentials to access your analytics dashboard.
+                  {subtitle}
                 </p>
               </div>
 
