@@ -735,8 +735,7 @@ const InventoryActionsMenu: React.FC<{
         type="button"
         aria-label="Property actions"
         onClick={openMenu}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
-      >
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"      >
         <MoreVertical className="h-5 w-5" />
       </button>
       {menu}
@@ -834,8 +833,8 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                 <PriceDeltaBadge item={item} />
               </div>
             </td>
-            <td className="p-4">
-                <div className="flex items-center justify-between">
+            <td className="p-1">
+                <div className="flex items-center gap-2">
 
                   {/* Left side stats */}
                   <div className="flex gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
