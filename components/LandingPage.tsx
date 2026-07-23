@@ -4,8 +4,8 @@ import { useConfig } from '../contexts/ConfigContext';
 import { User } from '../types';
 
 interface LandingPageProps {
-    user: User;
-    onSelectDashboard: (type: 'INVENTORY' | 'SALES') => void;
+    user: User | null;
+    onSelectDashboard: (type: 'INVENTORY' | 'ANALYTICS') => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboard }) => {
@@ -25,10 +25,10 @@ const firstName = user?.name?.trim().split(' ')[0] || 'there';
                 {/* Header */}
                 <div className="space-y-4 animate-fade-in">
                     <h1 className="text-5xl md:text-7xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
-                        {`Welcome back, ${firstName}!`}
+                        {`Welcome, ${firstName}!`}
                     </h1>
                     <p className="text-lg text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
-                        Select a dashboard to access real-time data and insights.
+                        Explore public inventory instantly, or sign in to unlock analytics and saved property tools.
                     </p>
                 </div>
 
@@ -59,7 +59,7 @@ const firstName = user?.name?.trim().split(' ')[0] || 'there';
 
                     {/* Sales Dashboard Button */}
                     <button
-                        onClick={() => onSelectDashboard('SALES')}
+                        onClick={() => onSelectDashboard('ANALYTICS')}
                         className="group relative bg-white dark:bg-slate-900 rounded-[2.5rem] p-8 border border-slate-200 dark:border-slate-800 shadow-2xl hover:shadow-brand-accent/20 hover:border-brand-accent/50 dark:hover:border-brand-accent/50 transition-all duration-500 text-left hover:-translate-y-2"
                     >
                         <div className="absolute inset-0 bg-gradient-to-br from-brand-accent/5 to-transparent rounded-[2.5rem] opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
@@ -72,14 +72,14 @@ const firstName = user?.name?.trim().split(' ')[0] || 'there';
                                 Analyze sold data, track market trends, and review historical performance.
                             </p>
                             <div className="mt-auto flex items-center text-sm font-bold text-brand-accent uppercase tracking-widest group-hover:gap-4 gap-2 transition-all">
-                                Access Analytics Data <span className="text-lg">→</span>
+                                Unlock Analytics <span className="text-lg">→</span>
                             </div>
                         </div>
                     </button>
                 </div>
 
                 <div className="text-xs text-slate-400 dark:text-slate-600 font-medium tracking-wide">
-                    Authorized Access: {user.role} Level
+                    {user ? `Authorized Access: ${user.role} Level` : 'Public inventory access is open. Account required for analytics, saved properties, and reports.'}
                 </div>
             </div>
         </div>
