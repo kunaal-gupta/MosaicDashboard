@@ -79,7 +79,7 @@ export const Header: React.FC<HeaderProps> = ({
                     My Properties
                 </button>
                 <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={navButtonClass('HOTLIST')}>
-                    Hotlist
+                    Price Drops
                 </button>
                 </nav>
             )}
@@ -169,7 +169,7 @@ export const Header: React.FC<HeaderProps> = ({
                         My Properties
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('HOTLIST'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
-                        Hotlist
+                        Price Drops
                     </button>
                 </>
             )}
