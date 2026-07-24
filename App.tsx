@@ -74,7 +74,7 @@ const Dashboard: React.FC = () => {
   }, []);
 
   const [route, setRoute] = useState<AppRoute>(() => parseRoute());
-  const [authPrompt, setAuthPrompt] = useState<{ title: string; message: string; returnPath?: string } | null>(null);
+  const [authPrompt, setAuthPrompt] = useState<{ returnPath?: string } | null>(null);
 
   const navigateTo = useCallback((path: string, options?: { replace?: boolean }) => {
     const nextUrl = new URL(path, window.location.origin);
@@ -103,8 +103,6 @@ const Dashboard: React.FC = () => {
   const handleSwitchDashboard = useCallback((type: 'INVENTORY' | 'ANALYTICS') => {
     if (type === 'ANALYTICS' && !currentUser) {
       setAuthPrompt({
-        title: 'Unlock analytics and sold data',
-        message: 'Create an account or sign in to view sold-property analytics, market trends, and performance insights.',
         returnPath: '/analytics',
       });
       return;
@@ -701,8 +699,8 @@ const handleSearchByCommunity = () => {
     if (route.page === 'SEARCH') {
       if (route.dashboardType === 'ANALYTICS' && !currentUser) {
         setAuthPrompt({
-          title: 'Sign in to search analytics',
-          message: 'Market search, sold data, and historical performance tools are available after account creation.',
+          title: '',
+          message: '',
           returnPath: '/search?dashboard=analytics',
         });
         navigateTo('/search?dashboard=inventory', { replace: true });
@@ -721,8 +719,8 @@ const handleSearchByCommunity = () => {
     if (route.page === 'FAVORITES') {
       if (!currentUser) {
         setAuthPrompt({
-          title: 'Create an account to view saved properties',
-          message: 'Save homes, add notes, and track your shortlist in one private workspace.',
+          title: '',
+          message: '',
           returnPath: '/my-properties',
         });
         navigateTo('/inventory', { replace: true });
@@ -738,8 +736,8 @@ const handleSearchByCommunity = () => {
     if (route.page === 'HOTLIST') {
       if (!currentUser) {
         setAuthPrompt({
-          title: 'Get notified when prices drop',
-          message: 'Sign in to unlock hotlist price-drop tracking and personalized property alerts.',
+          title: '',
+          message: '',
           returnPath: '/hotlist',
         });
         navigateTo('/inventory', { replace: true });
@@ -759,8 +757,8 @@ const handleSearchByCommunity = () => {
     if (route.page === 'DASHBOARD') {
       if (route.dashboardType === 'ANALYTICS' && !currentUser) {
         setAuthPrompt({
-          title: 'Unlock sold data and market intelligence',
-          message: 'Analytics is reserved for signed-in users. Create an account to view sold prices, DOM trends, and market performance.',
+          title: '',
+          message: '',
           returnPath: '/analytics',
         });
         navigateTo('/inventory', { replace: true });
@@ -869,7 +867,7 @@ const handleSearchByCommunity = () => {
       title={authPrompt.title}
       subtitle={authPrompt.message}
       variant="compact"
-      closeLabel="Continue browsing"
+      closeLabel="X"
       onLogin={u => {
         const returnPath = authPrompt.returnPath;
         setCurrentUser(u);
@@ -899,7 +897,9 @@ const handleSearchByCommunity = () => {
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
-      <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length} onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('Unlock analytics and sold data', 'Create an account or sign in to view sold-property analytics, market trends, and performance insights.', '/analytics') : navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
+      <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
+                   onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
+                       navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
       <LegalFooter isDarkMode={isDarkMode} />
       {loginOverlay}
   </div></div>);

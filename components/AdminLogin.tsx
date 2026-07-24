@@ -34,7 +34,7 @@ const initialRegisterForm: RegisterForm = {
   profilePhoto: null,
 };
 
-export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin, title = 'Welcome Back!', subtitle = 'Enter secure credentials to access your analytics dashboard.', variant = 'full', closeLabel = 'Browse inventory' }) => {
+export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin, title = "Welcome Back!", subtitle = "a f", variant = 'full', closeLabel = 'Browse inventory' }) => {
     const [email, setEmail] = useState('');
     const [otp, setOtp] = useState('');
     const [step, setStep] = useState<'EMAIL' | 'OTP'>('EMAIL');
@@ -155,7 +155,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
         {!isCompact && (
         <div className="flex lg:w-[50%] flex-col items-center justify-center relative bg-black overflow-hidden border-r border-white/5">
           <div className="absolute inset-0 opacity-[0.03] pointer-events-none"
-               style={{ backgroundImage: 'radial-gradient(circle, #000 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
+               style={{ backgroundImage: 'radial-gradient(circle, #000 1px, transparent 1px)', backgroundSize: 'px 40px' }} />
 
           <div className="relative z-10">
             <img
@@ -176,22 +176,22 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
             {closeLabel}
           </button>
           {mode === 'LOGIN' ? (
-            <div className="w-full max-w-[380px] animate-slide-up">
+            <div className=" max-w-[380px] animate-slide-up">
               {isCompact && (
                 <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.24em] text-emerald-200">
-                  Account required
+                  Sign-in required
                 </div>
               )}
               <div className={isCompact ? 'mb-7' : 'mb-12'}>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="h-8 w-px bg-slate-200"></div>
+                <div className="flex items-center gap-3 mb-2">
+                  {/*<div className="h-8 w-px bg-slate-200"></div>*/}
                   <h2 className={`${isCompact ? 'text-2xl' : 'text-3xl'} font-serif font-black text-white tracking-tight leading-none`}>
                     {title}
                   </h2>
                 </div>
-                <p className="text-slate-400 font-medium text-sm leading-6">
-                  {subtitle}
-                </p>
+                {/*<p className="text-slate-400 font-medium text-sm leading-6">*/}
+                {/*  {subtitle}*/}
+                {/*</p>*/}
               </div>
 
               <form

@@ -32,7 +32,7 @@ export const AgentCard: React.FC = () => {
           {/* Decorative Header Background */}
           <div className="absolute top-0 left-0 w-full h-36 overflow-hidden">
             {bannerLogoUrl && (
-                <div className="bg-slate-500/80 p-5 dark:bg-transparent">
+                <div className="bg-slate-500/80 p-10 dark:bg-transparent centered">
                   <img
                     src={bannerLogoUrl}
                     alt={`${agent.company} banner logo`}

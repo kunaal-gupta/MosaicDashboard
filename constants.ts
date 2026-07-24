@@ -4,13 +4,13 @@ import { AgentProfile } from './types';
 import fallbackAgentImg from "@/assets/User.jpg";
 
 export const AGENT_DATA = {
-  name: "Agent",
-  title: "Licensed Realtor",
-  company: "No Company (Indenpendent)",
-  location: "Edmonton, AB",
-  phone: "",
-  email: "",
-  licenseNumber: "",
+    name: "John Smith",
+    title: "Licensed Realtor®",
+    company: "ABC Realty",
+    location: "Edmonton, AB",
+    phone: "(780) 555-1234",
+    email: "john.smith@example.com",
+    licenseNumber: "RECA-123456",
   imageUrl: fallbackAgentImg,
   companyBanner:
 
