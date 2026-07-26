@@ -10,7 +10,7 @@ import { AccessRequestRecord, ModelDefaultsSyncRow, applyBuildbaseInventorySync,
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
-import { fetchInquiryEmailSettings, InquiryEmailSettings, updateInquiryEmailSettings } from './api/inquirySettings';
+import { fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
 
 interface AdminPanelProps {
   user: User;
@@ -93,7 +93,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -3010,6 +3010,87 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
     );
 };
 
+const InquiriesView = ({ showToast }: { showToast: (message: string, type: 'success' | 'error') => void }) => {
+    const [inquiries, setInquiries] = useState<InventoryInquiry[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [search, setSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('All');
+    const [selected, setSelected] = useState<InventoryInquiry | null>(null);
+
+    const loadInquiries = async () => {
+        try {
+            setLoading(true);
+            const result = await fetchInventoryInquiries();
+            setInquiries(result.inquiries);
+        } catch (error: any) {
+            showToast(error?.message || 'Unable to load inquiries', 'error');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => { loadInquiries(); }, []);
+
+    const filteredInquiries = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        return inquiries.filter(inquiry => {
+            if (statusFilter !== 'All' && inquiry.emailDeliveryStatus !== statusFilter) return false;
+            if (!term) return true;
+            return [inquiry.fullName, inquiry.email, inquiry.phone, inquiry.propertyAddress, inquiry.propertyCommunity, inquiry.propertyModel]
+                .some(value => String(value ?? '').toLowerCase().includes(term));
+        });
+    }, [inquiries, search, statusFilter]);
+
+    const statusClasses: Record<InventoryInquiry['emailDeliveryStatus'], string> = {
+        Sent: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-900/25 dark:text-emerald-300',
+        Pending: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-900/25 dark:text-amber-300',
+        Failed: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-900/25 dark:text-red-300',
+    };
+    const formatDate = (value: string) => new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+    const formatPrice = (value?: string | number | null) => value ? new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 }).format(Number(value)) : '—';
+
+    return (
+        <div className="space-y-5 animate-fade-in">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Total inquiries</p><p className="mt-2 text-3xl font-bold text-slate-950 dark:text-white">{inquiries.length}</p></div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Delivered</p><p className="mt-2 text-3xl font-bold text-emerald-600">{inquiries.filter(item => item.emailDeliveryStatus === 'Sent').length}</p></div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Needs attention</p><p className="mt-2 text-3xl font-bold text-red-600">{inquiries.filter(item => item.emailDeliveryStatus === 'Failed').length}</p></div>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                <div className="flex flex-col gap-4 border-b border-slate-200 p-5 dark:border-slate-700 lg:flex-row lg:items-center lg:justify-between">
+                    <div><h2 className="text-xl font-bold text-slate-950 dark:text-white">Inventory inquiries</h2><p className="mt-1 text-sm text-slate-500">Every inquiry submitted from an inventory property.</p></div>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                        <div className="relative"><svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 11-16 0 8 8 0 0116 0z" /></svg><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search inquiries…" className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-600 dark:bg-slate-800 dark:text-white sm:w-64" /></div>
+                        <select value={statusFilter} onChange={event => setStatusFilter(event.target.value)} className="rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white"><option>All</option><option>Sent</option><option>Pending</option><option>Failed</option></select>
+                        <button onClick={loadInquiries} disabled={loading} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Refresh</button>
+                    </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[980px] text-left">
+                        <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-800/60"><tr><th className="px-5 py-3.5">Submitted</th><th className="px-5 py-3.5">Client</th><th className="px-5 py-3.5">Property</th><th className="px-5 py-3.5">Contact preference</th><th className="px-5 py-3.5">Email</th><th className="px-5 py-3.5 text-right">Details</th></tr></thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {loading ? <tr><td colSpan={6} className="px-5 py-16 text-center text-sm text-slate-500">Loading inquiries…</td></tr> : filteredInquiries.length === 0 ? <tr><td colSpan={6} className="px-5 py-16 text-center text-sm text-slate-500">No inquiries match your filters.</td></tr> : filteredInquiries.map(inquiry => (
+                                <tr key={inquiry.inquiryId} className="transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                                    <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600 dark:text-slate-300">{formatDate(inquiry.submittedAt)}</td>
+                                    <td className="px-5 py-4"><p className="font-bold text-slate-950 dark:text-white">{inquiry.fullName}</p><a href={`mailto:${inquiry.email}`} className="text-xs text-emerald-600 hover:underline">{inquiry.email}</a><p className="text-xs text-slate-500">{inquiry.phone}</p></td>
+                                    <td className="px-5 py-4"><p className="max-w-xs truncate font-semibold text-slate-900 dark:text-slate-100">{inquiry.propertyAddress}</p><p className="text-xs text-slate-500">{[inquiry.propertyCommunity, inquiry.propertyModel].filter(Boolean).join(' • ') || '—'} · {formatPrice(inquiry.propertyListPrice)}</p></td>
+                                    <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-300"><p>{inquiry.preferredContact}</p><p className="text-xs text-slate-500">{inquiry.timeline}</p></td>
+                                    <td className="px-5 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${statusClasses[inquiry.emailDeliveryStatus]}`}>{inquiry.emailDeliveryStatus}</span></td>
+                                    <td className="px-5 py-4 text-right"><button onClick={() => setSelected(inquiry)} className="rounded-lg px-3 py-2 text-sm font-bold text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/20">View inquiry</button></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {selected && <div className="fixed inset-0 z-[2100] flex justify-end bg-slate-950/60 backdrop-blur-sm" onClick={() => setSelected(null)}><aside className="h-full w-full max-w-xl overflow-y-auto bg-white shadow-2xl dark:bg-slate-900" onClick={event => event.stopPropagation()}><div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white/95 px-6 py-5 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"><div><p className="text-xs font-bold uppercase tracking-wider text-emerald-600">Inquiry details</p><h3 className="mt-1 text-xl font-bold text-slate-950 dark:text-white">{selected.fullName}</h3></div><button onClick={() => setSelected(null)} aria-label="Close inquiry details" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18 18 6M6 6l12 12" /></svg></button></div><div className="space-y-6 p-6"><div className="rounded-2xl bg-slate-50 p-5 dark:bg-slate-800"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Property</p><p className="mt-2 text-lg font-bold text-slate-950 dark:text-white">{selected.propertyAddress}</p><p className="mt-1 text-sm text-slate-500">{[selected.propertyCommunity, selected.propertyModel, selected.propertyBuildingType].filter(Boolean).join(' • ')}</p><p className="mt-3 text-xl font-bold text-emerald-600">{formatPrice(selected.propertyListPrice)}</p></div><div className="grid grid-cols-2 gap-4 text-sm"><div><p className="text-xs font-bold uppercase text-slate-500">Email</p><a href={`mailto:${selected.email}`} className="mt-1 block break-all text-emerald-600 hover:underline">{selected.email}</a></div><div><p className="text-xs font-bold uppercase text-slate-500">Phone</p><a href={`tel:${selected.phone}`} className="mt-1 block text-slate-900 dark:text-white">{selected.phone}</a></div><div><p className="text-xs font-bold uppercase text-slate-500">Preferred contact</p><p className="mt-1 text-slate-900 dark:text-white">{selected.preferredContact}</p></div><div><p className="text-xs font-bold uppercase text-slate-500">Timeline</p><p className="mt-1 text-slate-900 dark:text-white">{selected.timeline}</p></div><div><p className="text-xs font-bold uppercase text-slate-500">Home type</p><p className="mt-1 text-slate-900 dark:text-white">{selected.homeType}</p></div><div><p className="text-xs font-bold uppercase text-slate-500">Submitted</p><p className="mt-1 text-slate-900 dark:text-white">{formatDate(selected.submittedAt)}</p></div></div><div><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Message</p><p className="mt-2 whitespace-pre-wrap rounded-2xl border border-slate-200 p-5 text-sm leading-7 text-slate-700 dark:border-slate-700 dark:text-slate-200">{selected.message}</p></div>{selected.emailDeliveryStatus === 'Failed' && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300"><p className="font-bold">Email delivery failed</p><p className="mt-1 break-words text-xs">{selected.emailDeliveryError || 'No error details were recorded.'}</p></div>}</div></aside></div>}
+        </div>
+    );
+};
+
 const InquiryEmailSettingsView = ({ showToast }: { showToast: (message: string, type: 'success' | 'error') => void }) => {
     const [settings, setSettings] = useState<InquiryEmailSettings>({ to: [], cc: [], bcc: [] });
     const [loading, setLoading] = useState(true);
@@ -4175,6 +4256,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                 <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
+                                <SidebarItem tab="INQUIRIES" label="Inquiries" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
                                 <SidebarItem tab="INQUIRY_EMAILS" label="Inquiry Emails" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
@@ -4319,6 +4401,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     {/* Public Views (Only for SuperAdmin in this setup) */}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
+                    {isSuperAdmin && activeTab === 'INQUIRIES' && <InquiriesView showToast={showToast} />}
                     {isSuperAdmin && activeTab === 'INQUIRY_EMAILS' && <InquiryEmailSettingsView showToast={showToast} />}
 
                     {/* Profile View - Visible to SuperAdmin AND Client */}

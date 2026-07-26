@@ -53,6 +53,61 @@ router.put('/settings', requireAuth, requireSuperAdmin, async (req, res) => {
   return res.json(result.rows[0]);
 });
 
+router.get('/admin', requireAuth, requireSuperAdmin, async (req, res) => {
+  const search = normalizeString(req.query.search);
+  const deliveryStatus = normalizeString(req.query.deliveryStatus);
+  const params: string[] = [];
+  const conditions: string[] = [];
+
+  if (search) {
+    params.push(`%${search}%`);
+    conditions.push(`(
+      full_name ILIKE $${params.length}
+      OR email ILIKE $${params.length}
+      OR phone ILIKE $${params.length}
+      OR property_address ILIKE $${params.length}
+      OR property_community ILIKE $${params.length}
+      OR property_model ILIKE $${params.length}
+    )`);
+  }
+  if (deliveryStatus && ['Pending', 'Sent', 'Failed'].includes(deliveryStatus)) {
+    params.push(deliveryStatus);
+    conditions.push(`email_delivery_status = $${params.length}`);
+  }
+
+  const result = await pool.query(`
+    SELECT
+      inquiry_id AS "inquiryId",
+      full_name AS "fullName",
+      email,
+      phone,
+      preferred_contact AS "preferredContact",
+      timeline,
+      home_type AS "homeType",
+      message,
+      property_id AS "propertyId",
+      property_address AS "propertyAddress",
+      property_community AS "propertyCommunity",
+      property_model AS "propertyModel",
+      property_list_price AS "propertyListPrice",
+      property_building_type AS "propertyBuildingType",
+      property_style AS "propertyStyle",
+      property_beds AS "propertyBeds",
+      property_baths AS "propertyBaths",
+      property_size AS "propertySize",
+      property_possession AS "propertyPossession",
+      email_delivery_status AS "emailDeliveryStatus",
+      email_delivery_error AS "emailDeliveryError",
+      submitted_at AS "submittedAt",
+      email_sent_at AS "emailSentAt"
+    FROM public.inventory_inquiries
+    ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
+    ORDER BY submitted_at DESC
+  `, params);
+
+  return res.json({ inquiries: result.rows, total: result.rowCount ?? result.rows.length });
+});
+
 router.post('/inventory', async (req, res) => {
   try {
     const inquiry = {
