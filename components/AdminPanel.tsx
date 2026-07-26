@@ -114,6 +114,7 @@ type DataTable = {
     fields: DataField[];
     rows: Record<string, any>[];
     allowBulkUpload?: boolean;
+    hiddenFromTabs?: boolean;
 };
 
 type ValidationResult = {
@@ -1066,6 +1067,7 @@ const DataManagerView = ({
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
     const [isTablePending, startTableTransition] = React.useTransition();
     const [search, setSearch] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
     const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
     const [filtersByTable, setFiltersByTable] = useState<Record<string, Record<string, { value?: string; min?: string; max?: string }>>>({});
     const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
@@ -1155,6 +1157,18 @@ const DataManagerView = ({
         });
         return sortConfig.direction === 'asc' ? sorted : sorted.reverse();
     }, [filteredRows, sortConfig]);
+
+    const pageSize = 50;
+    const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+    const visiblePage = Math.min(currentPage, pageCount);
+    const paginatedRows = useMemo(
+        () => sortedRows.slice((visiblePage - 1) * pageSize, visiblePage * pageSize),
+        [sortedRows, visiblePage]
+    );
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [activeTableId, search, filtersByTable]);
 
     const activeFilterCount = useMemo(() => {
         if (!activeTable) return 0;
@@ -1534,7 +1548,7 @@ const DataManagerView = ({
                     <p className="text-sm text-slate-500">Manage core tables, apply edits, and import structured datasets.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    {tables.map(table => (
+                    {tables.filter(table => !table.hiddenFromTabs).map(table => (
                         <button
                             key={table.id}
                             onClick={() => startTableTransition(() => setActiveTableId(table.id))}
@@ -1748,9 +1762,9 @@ const DataManagerView = ({
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {sortedRows.map((row, idx) => (
+                                {paginatedRows.map((row, idx) => (
                                     <tr
-                                        key={row.id ?? idx}
+                                        key={row.id ?? (visiblePage - 1) * pageSize + idx}
                                         className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${activeTable.id.startsWith('properties-') ? 'cursor-pointer' : ''}`}
                                         onClick={() => {
                                             if (!activeTable.id.startsWith('properties-')) return;
@@ -1797,6 +1811,34 @@ const DataManagerView = ({
                         </table>
                         </div>
                     </div>
+                    {sortedRows.length > pageSize && (
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-xs font-medium text-slate-500">
+                                Showing {(visiblePage - 1) * pageSize + 1}–{Math.min(visiblePage * pageSize, sortedRows.length)} of {sortedRows.length} records
+                            </p>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPage(page => Math.max(1, page - 1))}
+                                    disabled={visiblePage === 1}
+                                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-200"
+                                >
+                                    Previous
+                                </button>
+                                <span className="min-w-24 text-center text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                    Page {visiblePage} of {pageCount}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPage(page => Math.min(pageCount, page + 1))}
+                                    disabled={visiblePage === pageCount}
+                                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-200"
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        </div>
+                    )}
             </div>
 
             {modalState && (
@@ -2198,6 +2240,12 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     useEffect(() => {
         loadActivity();
         loadSchedule();
+        const refreshTimer = window.setInterval(() => {
+            loadActivity();
+            loadSchedule();
+        }, 30_000);
+
+        return () => window.clearInterval(refreshTimer);
     }, []);
 
     const saveSchedule = async (updates: { enabled?: boolean; runAtTime?: string; timezone?: string }) => {
@@ -2356,21 +2404,9 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
         });
 
         (activity?.batches ?? []).forEach((batch: any) => {
-            feed.push({
-                id: `batch-apply-${batch.batch_id}`,
-                at: batch.applied_at,
-                userName: batch.applied_by_name || 'Unknown',
-                userRole: batch.applied_by_role || 'Unknown Role',
-                userTitle: batch.applied_by_title || '',
-                source: 'batch',
-                actionType: 'saved',
-                actionLabel: 'Saved DB',
-                meta: {
-                    ...batch?.summary,
-                    batchId: batch.batch_id
-                }
-            });
-
+            // Completed applies already appear in buildbase_sync_events. Batches
+            // are only used here for legacy rollback entries to avoid showing the
+            // same database save twice in the activity timeline.
             if (batch.rolled_back_at) {
                 feed.push({
                     id: `batch-rollback-${batch.batch_id}`,
@@ -2389,10 +2425,25 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
             }
         });
 
+        const scheduledDailyActions = new Set<string>();
         return feed
             .filter((entry) => entry.at)
-            .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-    }, [activity]);
+            .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+            .filter((entry) => {
+                const isCompletedScheduledAction =
+                    entry.userName === 'system@scheduled.buildbase' &&
+                    (entry.actionType === 'sync' || entry.actionType === 'saved');
+                if (!isCompletedScheduledAction) return true;
+
+                const day = new Date(entry.at).toLocaleDateString('en-CA', {
+                    timeZone: schedule?.timezone || 'America/Edmonton'
+                });
+                const dailyActionKey = `${entry.actionType}-${day}`;
+                if (scheduledDailyActions.has(dailyActionKey)) return false;
+                scheduledDailyActions.add(dailyActionKey);
+                return true;
+            });
+    }, [activity, schedule?.timezone]);
 
 
     return (
@@ -2473,7 +2524,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
           {/* Status Footer */}
           <div className="bg-slate-50 px-5 py-2.5 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2 text-xs text-slate-500">
-              <div className={`h-1.5 w-1.5 rounded-full ${schedule?.lastStatus === 'Success' ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+              <div className={`h-1.5 w-1.5 rounded-full ${schedule?.lastStatus === 'Completed' ? 'bg-emerald-500' : schedule?.lastStatus === 'Failed' ? 'bg-red-500' : 'bg-slate-300'}`} />
               <span>Last Run:</span>
               <span className="font-medium text-slate-700 dark:text-slate-300">
                 {schedule?.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString() : 'Never'}
@@ -2552,7 +2603,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
 
             <SectionCard
   title="API Activity Timeline"
-  description="Simple unified log of Sync DB, Saved DB, Rolled Back and Cancelled actions."
+  description="All Sync DB, Saved DB, Rolled Back and Cancelled actions retained from the last 30 days."
   /* Optional: If SectionCard has an action prop, put the button there to save even more space */
 >
   {/* Positioned absolute or flex-end with negative margin to sit closer to the header */}
@@ -3219,7 +3270,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Default property attributes by model used to sync analytics and inventory property records.',
             fields: MODEL_DEFAULT_TABLE_FIELDS,
             rows: modelDefaults,
-            allowBulkUpload: false
+            allowBulkUpload: false,
+            hiddenFromTabs: true
         },
         {
             id: 'transactions',
@@ -3227,7 +3279,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Transaction history records tied to individual properties.',
             fields: TRANSACTION_TABLE_FIELDS,
             rows: transactions,
-            allowBulkUpload: false
+            allowBulkUpload: false,
+            hiddenFromTabs: true
         },
         {
             id: 'report-download-logs',
@@ -3235,7 +3288,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Tracks which user downloaded which report, time, and filter/property details.',
             fields: REPORT_DOWNLOAD_LOG_FIELDS,
             rows: reportDownloadLogs,
-            allowBulkUpload: false
+            allowBulkUpload: false,
+            hiddenFromTabs: true
         }
     ]), [modelDefaults, partners, propertyAnalyticsRows, propertyInventoryRows, reportDownloadLogs, transactions, users]);
 
