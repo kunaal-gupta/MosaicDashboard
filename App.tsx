@@ -104,26 +104,23 @@ const Dashboard: React.FC = () => {
   ), []);
 
   const handleSwitchDashboard = useCallback((type: 'INVENTORY' | 'ANALYTICS') => {
+    const currentLayout = route.view || (viewMode === ViewMode.LIST ? 'list' : 'map');
+    const targetPath = navigationMode === 'SEARCH'
+      ? buildSearchPath(type)
+      : selectedCommunity && !selectedCommunity.id.startsWith('filtered-')
+        ? buildDashboardPath(type, selectedCommunity.name, selectedPropertyId, currentLayout)
+        : buildDashboardPath(type, undefined, undefined, currentLayout);
+
     if (type === 'ANALYTICS' && !currentUser) {
       setAuthPrompt({
-        returnPath: '/analytics',
+        returnPath: targetPath,
       });
       return;
     }
 
     if (type === dashboardType) return;
 
-    if (navigationMode === 'SEARCH') {
-      navigateTo(buildSearchPath(type));
-      return;
-    }
-
-    if (selectedCommunity && !selectedCommunity.id.startsWith('filtered-')) {
-      navigateTo(buildDashboardPath(type, selectedCommunity.name, selectedPropertyId, route.view));
-      return;
-    }
-
-    navigateTo(buildDashboardPath(type, undefined, undefined, viewMode === ViewMode.LIST ? 'list' : 'map'));
+    navigateTo(targetPath);
   }, [buildDashboardPath, buildSearchPath, currentUser, dashboardType, navigateTo, navigationMode, selectedCommunity, selectedPropertyId, route.view, viewMode]);
 
   useEffect(() => {
