@@ -67,10 +67,17 @@ type NormalizedPreviewRow = {
     beds: number | null;
     baths: number | null;
     size: number | null;
+    flooring: string | null;
+    condo_fees: number | null;
     possession: string | null;
     property_style: string | null;
     model: string | null;
+    den_level: string | null;
+    separate_entrance: boolean | null;
+    landscaped: boolean | null;
+    basement: string | null;
     zero_lot_line: boolean;
+    floor_plan_url: string | null;
     is_our_inventory: boolean;
   };
   transaction: {
@@ -182,6 +189,12 @@ const normalizeComparableNumber = (value: unknown): number | null => {
   return Number.isFinite(normalized) ? normalized : null;
 };
 
+const normalizeComparableDate = (value: unknown): string | null => {
+  if (!value) return null;
+  const date = new Date(value as string | number | Date);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toISOString();
+};
+
 const hasTransactionSnapshotChange = (
   previous: NormalizedPreviewRow['existingTransaction'],
   next: NormalizedPreviewRow['transaction']
@@ -191,7 +204,8 @@ const hasTransactionSnapshotChange = (
   return (
     normalizeComparableStatus(previous.status) !== normalizeComparableStatus(next.status) ||
     normalizeComparableNumber(previous.list_price) !== normalizeComparableNumber(next.list_price) ||
-    normalizeComparableNumber(previous.sold_price) !== normalizeComparableNumber(next.sold_price)
+    normalizeComparableNumber(previous.sold_price) !== normalizeComparableNumber(next.sold_price) ||
+    normalizeComparableDate(previous.sold_date) !== normalizeComparableDate(next.sold_date)
   );
 };
 
@@ -201,6 +215,7 @@ const hasDomChange = (
 ) => (
   Boolean(previous?.transaction_id) &&
   next.dom !== undefined &&
+  next.dom !== null &&
   normalizeComparableNumber(previous?.dom) !== normalizeComparableNumber(next.dom)
 );
 
@@ -328,6 +343,24 @@ const logBuildbaseEvent = async (
   );
 };
 
+export const cleanupBuildbaseSyncHistory = async () => {
+  const [eventsResult, batchesResult] = await Promise.all([
+    pool.query(`
+      DELETE FROM buildbase_sync_events
+      WHERE created_at < now() - INTERVAL '30 days'
+    `),
+    pool.query(`
+      DELETE FROM buildbase_sync_batches
+      WHERE applied_at < now() - INTERVAL '30 days'
+    `)
+  ]);
+
+  return {
+    eventsDeleted: eventsResult.rowCount ?? 0,
+    batchesDeleted: batchesResult.rowCount ?? 0
+  };
+};
+
 const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<NormalizedPreviewRow[]> => {
   const communityListings = Array.isArray(body?.communityListings) ? body.communityListings : [];
   const rows: NormalizedPreviewRow[] = [];
@@ -364,6 +397,8 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         const [sourceStatusForMapping] = getBuildbaseSourceStatuses(listing);
         const status = normalizeStatus(sourceStatusForMapping);
         const listPrice = toNumber(listing?.listPrice ?? listing?.price);
+        const soldPrice = toNumber(listing?.soldPrice ?? listing?.salePrice ?? listing?.actualSalePrice);
+        const dom = toNumber(listing?.dom ?? listing?.daysOnMarket);
         const soldDateRaw = listing?.actualDateClosed ?? listing?.lastConditionRemovalDate;
         const soldDate = status === 'Sold' && soldDateRaw ? new Date(soldDateRaw) : null;
         const normalizedSoldDate = soldDate && !Number.isNaN(soldDate.getTime()) ? soldDate.toISOString() : null;
@@ -388,16 +423,24 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
             beds: toNumber(listing?.bedroom),
             baths: normalizeBaths(listing),
             size: toNumber(listing?.area),
+            flooring: null,
+            condo_fees: null,
             possession: possessionLabel,
             property_style: null,
             model: modelInfo.model,
+            den_level: null,
+            separate_entrance: null,
+            landscaped: null,
+            basement: null,
             zero_lot_line: modelInfo.zeroLotLine,
+            floor_plan_url: null,
             is_our_inventory: true
           },
           transaction: {
             status,
+            dom,
             list_price: listPrice,
-            sold_price: null,
+            sold_price: soldPrice,
             sold_date: normalizedSoldDate,
             mls_source: 'Buildbase API'
           }
@@ -549,6 +592,48 @@ const prunePropertyTransactions = async (client: any, propertyId: string) => {
   );
 };
 
+const applyModelDefaultsForNewProperty = async (
+  client: any,
+  propertyPayload: NormalizedPreviewRow['property']
+) => {
+  if (!propertyPayload.model) return propertyPayload;
+
+  const { rows } = await client.query(
+    `
+      SELECT beds, baths, size, flooring, condo_fees, garage_type,
+        property_class, building_type, property_style, den_level, side_entry,
+        landscaped, basement, zero_lot_line, floor_plan_url
+      FROM model_defaults
+      WHERE LOWER(TRIM(model_type)) = LOWER(TRIM($1))
+      LIMIT 1
+    `,
+    [propertyPayload.model]
+  );
+  const defaults = rows[0];
+  if (!defaults) return propertyPayload;
+
+  // A matching model definition is authoritative for every value it defines.
+  // Null defaults do not erase useful values supplied by BuildBase.
+  return {
+    ...propertyPayload,
+    beds: defaults.beds ?? propertyPayload.beds,
+    baths: defaults.baths ?? propertyPayload.baths,
+    size: defaults.size ?? propertyPayload.size,
+    flooring: defaults.flooring ?? propertyPayload.flooring,
+    condo_fees: defaults.condo_fees ?? propertyPayload.condo_fees,
+    garage_type: defaults.garage_type ?? propertyPayload.garage_type,
+    property_class: defaults.property_class ?? propertyPayload.property_class,
+    building_type: defaults.building_type ?? propertyPayload.building_type,
+    property_style: defaults.property_style ?? propertyPayload.property_style,
+    den_level: defaults.den_level ?? propertyPayload.den_level,
+    separate_entrance: defaults.side_entry ?? propertyPayload.separate_entrance,
+    landscaped: defaults.landscaped ?? propertyPayload.landscaped,
+    basement: defaults.basement ?? propertyPayload.basement,
+    zero_lot_line: defaults.zero_lot_line ?? propertyPayload.zero_lot_line,
+    floor_plan_url: defaults.floor_plan_url ?? propertyPayload.floor_plan_url
+  };
+};
+
 const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   const propertyPayload = row.property;
   const transactionPayload = row.transaction;
@@ -559,48 +644,30 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     propertyPayload.block_lot,
     propertyPayload.legal_plan
   );
+  const newPropertyPayload = previous
+    ? propertyPayload
+    : await applyModelDefaultsForNewProperty(client, propertyPayload);
+  const previousTransaction = previous?.latest_transaction ?? null;
+  const effectiveTransactionPayload = previousTransaction
+    ? {
+        ...transactionPayload,
+        dom: transactionPayload.dom ?? previousTransaction.dom ?? null,
+        sold_price: transactionPayload.sold_price ?? previousTransaction.sold_price ?? null,
+        sold_date: transactionPayload.sold_date ?? previousTransaction.sold_date ?? null
+      }
+    : transactionPayload;
 
   const upsertResult = previous
     ? await client.query(
         `
           UPDATE properties SET
-            property_builder = $2,
-            property_class = $3,
-            building_type = $4,
-            block_lot = $5,
-            legal_plan = COALESCE(NULLIF($6, ''), legal_plan),
-            community = $7,
-            address = $8,
-            garage_type = $9,
-            beds = $10,
-            baths = $11,
-            size = $12,
-            possession = $13,
-            property_style = $14,
-            model = $15,
-            zero_lot_line = $16,
-            is_our_inventory = $17
+            possession = COALESCE($2, possession)
           WHERE property_id = $1
           RETURNING property_id;
         `,
         [
           previous.property_id,
-          propertyPayload.property_builder,
-          propertyPayload.property_class,
-          propertyPayload.building_type,
-          propertyPayload.block_lot,
-          propertyPayload.legal_plan,
-          propertyPayload.community,
-          propertyPayload.address,
-          propertyPayload.garage_type,
-          propertyPayload.beds,
-          propertyPayload.baths,
-          propertyPayload.size,
-          propertyPayload.possession,
-          propertyPayload.property_style,
-          propertyPayload.model,
-          propertyPayload.zero_lot_line,
-          propertyPayload.is_our_inventory
+          propertyPayload.possession
         ]
       )
     : await client.query(
@@ -617,32 +684,46 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             beds,
             baths,
             size,
+            flooring,
+            condo_fees,
             possession,
             property_style,
             model,
+            den_level,
+            separate_entrance,
+            landscaped,
+            basement,
             zero_lot_line,
+            floor_plan_url,
             is_our_inventory
           )
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
           RETURNING property_id;
         `,
         [
-          propertyPayload.property_builder,
-          propertyPayload.property_class,
-          propertyPayload.building_type,
-          propertyPayload.block_lot,
-          propertyPayload.legal_plan,
-          propertyPayload.community,
-          propertyPayload.address,
-          propertyPayload.garage_type,
-          propertyPayload.beds,
-          propertyPayload.baths,
-          propertyPayload.size,
-          propertyPayload.possession,
-          propertyPayload.property_style,
-          propertyPayload.model,
-          propertyPayload.zero_lot_line,
-          propertyPayload.is_our_inventory
+          newPropertyPayload.property_builder,
+          newPropertyPayload.property_class,
+          newPropertyPayload.building_type,
+          newPropertyPayload.block_lot,
+          newPropertyPayload.legal_plan,
+          newPropertyPayload.community,
+          newPropertyPayload.address,
+          newPropertyPayload.garage_type,
+          newPropertyPayload.beds,
+          newPropertyPayload.baths,
+          newPropertyPayload.size,
+          newPropertyPayload.flooring,
+          newPropertyPayload.condo_fees,
+          newPropertyPayload.possession,
+          newPropertyPayload.property_style,
+          newPropertyPayload.model,
+          newPropertyPayload.den_level,
+          newPropertyPayload.separate_entrance,
+          newPropertyPayload.landscaped,
+          newPropertyPayload.basement,
+          newPropertyPayload.zero_lot_line,
+          newPropertyPayload.floor_plan_url,
+          newPropertyPayload.is_our_inventory
         ]
       );
 
@@ -650,7 +731,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   const inserted = !previous;
   if (!propertyId) return { inserted: false, updated: false, transactionInserted: false, transactionUpdated: false, action: null };
 
-  const shouldInsertTransaction = inserted || hasTransactionSnapshotChange(previous?.latest_transaction ?? null, transactionPayload);
+  const shouldInsertTransaction = inserted || hasTransactionSnapshotChange(previousTransaction, effectiveTransactionPayload);
 
   if (shouldInsertTransaction) {
     await client.query(
@@ -670,11 +751,11 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
       `,
       [
         propertyId,
-        transactionPayload.status,
-        normalizeComparableNumber(transactionPayload.dom),
-        transactionPayload.list_price,
-        transactionPayload.sold_price,
-        transactionPayload.sold_date,
+        effectiveTransactionPayload.status,
+        normalizeComparableNumber(effectiveTransactionPayload.dom),
+        effectiveTransactionPayload.list_price,
+        effectiveTransactionPayload.sold_price,
+        effectiveTransactionPayload.sold_date,
         'Buildbase API'
       ]
     );
@@ -689,8 +770,8 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     };
   }
 
-  const latestTransaction = previous?.latest_transaction ?? null;
-  if (hasDomChange(latestTransaction, transactionPayload)) {
+  const latestTransaction = previousTransaction;
+  if (hasDomChange(latestTransaction, effectiveTransactionPayload)) {
     await client.query(
       `
         UPDATE transactions
@@ -698,7 +779,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             updated_on = now()
         WHERE transaction_id = $1
       `,
-      [latestTransaction.transaction_id, normalizeComparableNumber(transactionPayload.dom)]
+      [latestTransaction.transaction_id, normalizeComparableNumber(effectiveTransactionPayload.dom)]
     );
 
     return {
@@ -892,6 +973,27 @@ export const updateBuildbaseSyncSchedule = async (
     `
       UPDATE buildbase_sync_schedule
       SET
+        last_run_at = CASE
+          WHEN ($1::boolean IS TRUE AND enabled IS FALSE)
+            OR ($2::text IS NOT NULL AND $2::text IS DISTINCT FROM run_at_time)
+            OR ($3::text IS NOT NULL AND $3::text IS DISTINCT FROM timezone)
+          THEN NULL
+          ELSE last_run_at
+        END,
+        last_status = CASE
+          WHEN ($1::boolean IS TRUE AND enabled IS FALSE)
+            OR ($2::text IS NOT NULL AND $2::text IS DISTINCT FROM run_at_time)
+            OR ($3::text IS NOT NULL AND $3::text IS DISTINCT FROM timezone)
+          THEN 'Scheduled'
+          ELSE last_status
+        END,
+        last_error = CASE
+          WHEN ($1::boolean IS TRUE AND enabled IS FALSE)
+            OR ($2::text IS NOT NULL AND $2::text IS DISTINCT FROM run_at_time)
+            OR ($3::text IS NOT NULL AND $3::text IS DISTINCT FROM timezone)
+          THEN NULL
+          ELSE last_error
+        END,
         enabled = COALESCE($1, enabled),
         run_at_time = COALESCE($2, run_at_time),
         timezone = COALESCE($3, timezone),
@@ -956,7 +1058,31 @@ export const executeScheduledBuildbaseSync = async () => {
     return { skipped: true, reason: 'too-early' };
   }
 
+  // The scheduler runs in every server process and ticks once per minute. Hold a
+  // database-level lock for the entire sync so overlapping ticks or app replicas
+  // cannot start another daily sync before the first one records completion.
+  const lockClient = await pool.connect();
+  let lockAcquired = false;
   try {
+    const lockResult = await lockClient.query(`
+      SELECT pg_try_advisory_lock(hashtext('mosaic-buildbase-scheduled-sync')) AS acquired
+    `);
+    lockAcquired = Boolean(lockResult.rows[0]?.acquired);
+    if (!lockAcquired) {
+      return { skipped: true, reason: 'already-running' };
+    }
+
+    // Another process may have completed today's run between the initial
+    // schedule check and this process acquiring the lock.
+    const lockedSchedule = await getBuildbaseSyncSchedule();
+    const lockedRunDay = lockedSchedule.lastRunAt
+      ? new Date(lockedSchedule.lastRunAt).toLocaleDateString('en-CA', { timeZone: lockedSchedule.timezone })
+      : null;
+    const lockedToday = new Date().toLocaleDateString('en-CA', { timeZone: lockedSchedule.timezone });
+    if (lockedRunDay === lockedToday && lockedSchedule.lastStatus === 'Completed') {
+      return { skipped: true, reason: 'already-ran-today' };
+    }
+
     await syncBuildbaseInventory({
       id: 'system',
       email: 'system@scheduled.buildbase',
@@ -985,5 +1111,15 @@ export const executeScheduledBuildbaseSync = async () => {
       [error?.message ?? 'Unknown scheduled sync error']
     );
     throw error;
+  } finally {
+    try {
+      if (lockAcquired) {
+        await lockClient.query(`
+          SELECT pg_advisory_unlock(hashtext('mosaic-buildbase-scheduled-sync'))
+        `);
+      }
+    } finally {
+      lockClient.release();
+    }
   }
 };

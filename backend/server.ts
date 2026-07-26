@@ -19,7 +19,10 @@ import clientInvitesRoutes from './routes/clientInvitesRoutes.js';
 import inquiryRoutes from './routes/inquiryRoutes.js';
 import propertyNotesRoutes from './routes/propertyNotesRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
-import { executeScheduledBuildbaseSync } from './services/buildbaseSyncService.js';
+import {
+  cleanupBuildbaseSyncHistory,
+  executeScheduledBuildbaseSync
+} from './services/buildbaseSyncService.js';
 
 const startServer = async () => {
   try {
@@ -77,6 +80,16 @@ const startServer = async () => {
       console.log(`🔥 SERVER LISTENING ON ${PORT}`);
       cleanupExpiredOtps();
       setInterval(cleanupExpiredOtps, 60 * 60 * 1000);
+
+      cleanupBuildbaseSyncHistory().catch((error) => {
+        console.error('Initial BuildBase history cleanup failed:', error);
+      });
+      // Enforce the 30-day activity retention window throughout long-running deployments.
+      setInterval(() => {
+        cleanupBuildbaseSyncHistory().catch((error) => {
+          console.error('Scheduled BuildBase history cleanup failed:', error);
+        });
+      }, 60 * 60 * 1000);
 
       executeScheduledBuildbaseSync().catch((error) => {
         console.error('Initial scheduled BuildBase check failed:', error);
