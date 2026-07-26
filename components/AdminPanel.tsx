@@ -2198,6 +2198,12 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     useEffect(() => {
         loadActivity();
         loadSchedule();
+        const refreshTimer = window.setInterval(() => {
+            loadActivity();
+            loadSchedule();
+        }, 30_000);
+
+        return () => window.clearInterval(refreshTimer);
     }, []);
 
     const saveSchedule = async (updates: { enabled?: boolean; runAtTime?: string; timezone?: string }) => {
@@ -2356,21 +2362,9 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
         });
 
         (activity?.batches ?? []).forEach((batch: any) => {
-            feed.push({
-                id: `batch-apply-${batch.batch_id}`,
-                at: batch.applied_at,
-                userName: batch.applied_by_name || 'Unknown',
-                userRole: batch.applied_by_role || 'Unknown Role',
-                userTitle: batch.applied_by_title || '',
-                source: 'batch',
-                actionType: 'saved',
-                actionLabel: 'Saved DB',
-                meta: {
-                    ...batch?.summary,
-                    batchId: batch.batch_id
-                }
-            });
-
+            // Completed applies already appear in buildbase_sync_events. Batches
+            // are only used here for legacy rollback entries to avoid showing the
+            // same database save twice in the activity timeline.
             if (batch.rolled_back_at) {
                 feed.push({
                     id: `batch-rollback-${batch.batch_id}`,
@@ -2389,10 +2383,25 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
             }
         });
 
+        const scheduledDailyActions = new Set<string>();
         return feed
             .filter((entry) => entry.at)
-            .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-    }, [activity]);
+            .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+            .filter((entry) => {
+                const isCompletedScheduledAction =
+                    entry.userName === 'system@scheduled.buildbase' &&
+                    (entry.actionType === 'sync' || entry.actionType === 'saved');
+                if (!isCompletedScheduledAction) return true;
+
+                const day = new Date(entry.at).toLocaleDateString('en-CA', {
+                    timeZone: schedule?.timezone || 'America/Edmonton'
+                });
+                const dailyActionKey = `${entry.actionType}-${day}`;
+                if (scheduledDailyActions.has(dailyActionKey)) return false;
+                scheduledDailyActions.add(dailyActionKey);
+                return true;
+            });
+    }, [activity, schedule?.timezone]);
 
 
     return (
@@ -2473,7 +2482,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
           {/* Status Footer */}
           <div className="bg-slate-50 px-5 py-2.5 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2 text-xs text-slate-500">
-              <div className={`h-1.5 w-1.5 rounded-full ${schedule?.lastStatus === 'Success' ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+              <div className={`h-1.5 w-1.5 rounded-full ${schedule?.lastStatus === 'Completed' ? 'bg-emerald-500' : schedule?.lastStatus === 'Failed' ? 'bg-red-500' : 'bg-slate-300'}`} />
               <span>Last Run:</span>
               <span className="font-medium text-slate-700 dark:text-slate-300">
                 {schedule?.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString() : 'Never'}
@@ -2552,7 +2561,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
 
             <SectionCard
   title="API Activity Timeline"
-  description="Simple unified log of Sync DB, Saved DB, Rolled Back and Cancelled actions."
+  description="All Sync DB, Saved DB, Rolled Back and Cancelled actions retained from the last 30 days."
   /* Optional: If SectionCard has an action prop, put the button there to save even more space */
 >
   {/* Positioned absolute or flex-end with negative margin to sit closer to the header */}
