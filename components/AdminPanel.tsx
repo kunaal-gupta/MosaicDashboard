@@ -2356,21 +2356,9 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
         });
 
         (activity?.batches ?? []).forEach((batch: any) => {
-            feed.push({
-                id: `batch-apply-${batch.batch_id}`,
-                at: batch.applied_at,
-                userName: batch.applied_by_name || 'Unknown',
-                userRole: batch.applied_by_role || 'Unknown Role',
-                userTitle: batch.applied_by_title || '',
-                source: 'batch',
-                actionType: 'saved',
-                actionLabel: 'Saved DB',
-                meta: {
-                    ...batch?.summary,
-                    batchId: batch.batch_id
-                }
-            });
-
+            // Completed applies already appear in buildbase_sync_events. Batches
+            // are only used here for legacy rollback entries to avoid showing the
+            // same database save twice in the activity timeline.
             if (batch.rolled_back_at) {
                 feed.push({
                     id: `batch-rollback-${batch.batch_id}`,
@@ -2389,10 +2377,25 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
             }
         });
 
+        const scheduledDailyActions = new Set<string>();
         return feed
             .filter((entry) => entry.at)
-            .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-    }, [activity]);
+            .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+            .filter((entry) => {
+                const isCompletedScheduledAction =
+                    entry.userName === 'system@scheduled.buildbase' &&
+                    (entry.actionType === 'sync' || entry.actionType === 'saved');
+                if (!isCompletedScheduledAction) return true;
+
+                const day = new Date(entry.at).toLocaleDateString('en-CA', {
+                    timeZone: schedule?.timezone || 'America/Edmonton'
+                });
+                const dailyActionKey = `${entry.actionType}-${day}`;
+                if (scheduledDailyActions.has(dailyActionKey)) return false;
+                scheduledDailyActions.add(dailyActionKey);
+                return true;
+            });
+    }, [activity, schedule?.timezone]);
 
 
     return (
