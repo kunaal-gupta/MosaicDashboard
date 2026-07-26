@@ -343,6 +343,24 @@ const logBuildbaseEvent = async (
   );
 };
 
+export const cleanupBuildbaseSyncHistory = async () => {
+  const [eventsResult, batchesResult] = await Promise.all([
+    pool.query(`
+      DELETE FROM buildbase_sync_events
+      WHERE created_at < now() - INTERVAL '30 days'
+    `),
+    pool.query(`
+      DELETE FROM buildbase_sync_batches
+      WHERE applied_at < now() - INTERVAL '30 days'
+    `)
+  ]);
+
+  return {
+    eventsDeleted: eventsResult.rowCount ?? 0,
+    batchesDeleted: batchesResult.rowCount ?? 0
+  };
+};
+
 const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<NormalizedPreviewRow[]> => {
   const communityListings = Array.isArray(body?.communityListings) ? body.communityListings : [];
   const rows: NormalizedPreviewRow[] = [];
