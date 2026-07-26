@@ -1,10 +1,57 @@
 import { Router } from 'express';
 import { sendInventoryInquiryEmails } from '../services/emailService.js';
+import { pool } from '../db.js';
+import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 
 const router = Router();
 
 const normalizeString = (value: unknown) => String(value ?? '').trim();
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const normalizeRecipients = (value: unknown) => {
+  const values = Array.isArray(value) ? value : String(value ?? '').split(/[\n,;]/);
+  return [...new Set(values.map(item => normalizeString(item).toLowerCase()).filter(Boolean))];
+};
+
+router.get('/settings', requireAuth, requireSuperAdmin, async (_req, res) => {
+  const result = await pool.query(`
+    SELECT to_recipients AS "to", cc_recipients AS "cc", bcc_recipients AS "bcc", updated_at AS "updatedAt"
+    FROM public.inquiry_email_settings WHERE settings_id = 1
+  `);
+  return res.json(result.rows[0] ?? { to: ['technology@radarre.com'], cc: [], bcc: [] });
+});
+
+router.put('/settings', requireAuth, requireSuperAdmin, async (req, res) => {
+  const recipients = {
+    to: normalizeRecipients(req.body?.to),
+    cc: normalizeRecipients(req.body?.cc),
+    bcc: normalizeRecipients(req.body?.bcc),
+  };
+  const invalid = Object.entries(recipients).flatMap(([field, addresses]) =>
+    addresses.filter(address => !emailRegex.test(address)).map(address => ({ field, address }))
+  );
+  if (!recipients.to.length) {
+    return res.status(400).json({ error: 'Add at least one To recipient.' });
+  }
+  if (invalid.length) {
+    return res.status(400).json({ error: `Invalid email address: ${invalid[0].address}` });
+  }
+
+  const result = await pool.query(`
+    INSERT INTO public.inquiry_email_settings
+      (settings_id, to_recipients, cc_recipients, bcc_recipients, updated_at, updated_by_user_id, updated_by_email)
+    VALUES (1, $1, $2, $3, now(), $4, $5)
+    ON CONFLICT (settings_id) DO UPDATE SET
+      to_recipients = EXCLUDED.to_recipients,
+      cc_recipients = EXCLUDED.cc_recipients,
+      bcc_recipients = EXCLUDED.bcc_recipients,
+      updated_at = now(),
+      updated_by_user_id = EXCLUDED.updated_by_user_id,
+      updated_by_email = EXCLUDED.updated_by_email
+    RETURNING to_recipients AS "to", cc_recipients AS "cc", bcc_recipients AS "bcc", updated_at AS "updatedAt"
+  `, [recipients.to, recipients.cc, recipients.bcc, req.user?.id, req.user?.email]);
+  return res.json(result.rows[0]);
+});
 
 router.post('/inventory', async (req, res) => {
   try {
