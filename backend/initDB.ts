@@ -551,6 +551,23 @@ const initDb = async () => {
       );
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.inquiry_email_settings
+      (
+          settings_id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (settings_id = 1),
+          to_recipients TEXT[] NOT NULL DEFAULT ARRAY['technology@radarre.com']::TEXT[],
+          cc_recipients TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+          bcc_recipients TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+          updated_at TIMESTAMP NOT NULL DEFAULT now(),
+          updated_by_user_id TEXT,
+          updated_by_email TEXT
+      );
+
+      INSERT INTO public.inquiry_email_settings (settings_id)
+      VALUES (1)
+      ON CONFLICT (settings_id) DO NOTHING;
+    `);
+
 
   } finally {
     client.release();

@@ -10,6 +10,7 @@ import { AccessRequestRecord, ModelDefaultsSyncRow, applyBuildbaseInventorySync,
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
+import { fetchInquiryEmailSettings, InquiryEmailSettings, updateInquiryEmailSettings } from './api/inquirySettings';
 
 interface AdminPanelProps {
   user: User;
@@ -92,7 +93,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -3009,6 +3010,91 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
     );
 };
 
+const InquiryEmailSettingsView = ({ showToast }: { showToast: (message: string, type: 'success' | 'error') => void }) => {
+    const [settings, setSettings] = useState<InquiryEmailSettings>({ to: [], cc: [], bcc: [] });
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        fetchInquiryEmailSettings()
+            .then(setSettings)
+            .catch((error) => showToast(error.message, 'error'))
+            .finally(() => setLoading(false));
+    }, []);
+
+    const setRecipients = (field: 'to' | 'cc' | 'bcc', value: string) => {
+        setSettings(prev => ({
+            ...prev,
+            [field]: value.split(/[\n,;]/).map(email => email.trim()).filter(Boolean),
+        }));
+    };
+
+    const handleSubmit = async (event: React.FormEvent) => {
+        event.preventDefault();
+        try {
+            setSaving(true);
+            const saved = await updateInquiryEmailSettings(settings);
+            setSettings(saved);
+            showToast('Inquiry email recipients saved', 'success');
+        } catch (error: any) {
+            showToast(error?.message || 'Unable to save inquiry email recipients', 'error');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const fields: Array<{ key: 'to' | 'cc' | 'bcc'; label: string; help: string; required?: boolean }> = [
+        { key: 'to', label: 'To', help: 'Primary team inboxes that receive every new inquiry.', required: true },
+        { key: 'cc', label: 'CC', help: 'Recipients visible to everyone on the internal inquiry email.' },
+        { key: 'bcc', label: 'BCC', help: 'Recipients hidden from all other recipients.' },
+    ];
+
+    return (
+        <form onSubmit={handleSubmit} className="mx-auto max-w-4xl space-y-6 animate-fade-in">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">
+                <div className="mb-7 flex items-start gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                        <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>
+                    </div>
+                    <div>
+                        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Inquiry email delivery</h2>
+                        <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">Choose the internal recipients for every inventory inquiry. The client will still receive their separate confirmation email.</p>
+                    </div>
+                </div>
+
+                {loading ? (
+                    <div className="py-12 text-center text-sm text-slate-500">Loading email settings…</div>
+                ) : (
+                    <div className="space-y-6">
+                        {fields.map(field => (
+                            <div key={field.key}>
+                                <label htmlFor={`inquiry-${field.key}`} className="mb-2 block text-sm font-bold text-slate-800 dark:text-slate-200">
+                                    {field.label}{field.required && <span className="ml-1 text-red-500">*</span>}
+                                </label>
+                                <textarea
+                                    id={`inquiry-${field.key}`}
+                                    rows={field.key === 'to' ? 3 : 2}
+                                    required={field.required}
+                                    value={settings[field.key].join('\n')}
+                                    onChange={event => setRecipients(field.key, event.target.value)}
+                                    placeholder="email@example.com"
+                                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                                />
+                                <p className="mt-1.5 text-xs text-slate-500">{field.help} Enter one address per line, or separate addresses with commas.</p>
+                            </div>
+                        ))}
+                        <div className="flex justify-end border-t border-slate-200 pt-6 dark:border-slate-700">
+                            <button type="submit" disabled={saving} className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
+                                {saving ? 'Saving…' : 'Save email recipients'}
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </form>
+    );
+};
+
 const ContentView = ({ localConfig, handleUpdateLocal }: any) => (
     <div className="max-w-4xl mx-auto space-y-8 overflow-y-auto custom-scrollbar h-full pb-32">
             <div className="flex justify-between items-center">
@@ -4089,6 +4175,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                 <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
+                                <SidebarItem tab="INQUIRY_EMAILS" label="Inquiry Emails" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
                                 <SidebarItem tab="MODEL_DEFAULTS" label="Model Defaults" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
@@ -4232,6 +4319,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                     {/* Public Views (Only for SuperAdmin in this setup) */}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
+                    {isSuperAdmin && activeTab === 'INQUIRY_EMAILS' && <InquiryEmailSettingsView showToast={showToast} />}
 
                     {/* Profile View - Visible to SuperAdmin AND Client */}
                     {(isSuperAdmin || isClient) && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}
