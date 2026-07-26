@@ -1024,6 +1024,7 @@ const sendInventoryInquiry = async (item: InventoryItem, values: InquiryFormValu
     body: JSON.stringify({
       ...values,
       property: {
+        id: item.id,
         address: item.address,
         community: item.community,
         model: item.model,
