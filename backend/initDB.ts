@@ -551,6 +551,59 @@ const initDb = async () => {
       );
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.inquiry_email_settings
+      (
+          settings_id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (settings_id = 1),
+          to_recipients TEXT[] NOT NULL DEFAULT ARRAY['technology@radarre.com']::TEXT[],
+          cc_recipients TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+          bcc_recipients TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+          updated_at TIMESTAMP NOT NULL DEFAULT now(),
+          updated_by_user_id TEXT,
+          updated_by_email TEXT
+      );
+
+      INSERT INTO public.inquiry_email_settings (settings_id)
+      VALUES (1)
+      ON CONFLICT (settings_id) DO NOTHING;
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.inventory_inquiries
+      (
+          inquiry_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          full_name TEXT NOT NULL,
+          email TEXT NOT NULL,
+          phone TEXT NOT NULL,
+          preferred_contact TEXT NOT NULL,
+          timeline TEXT NOT NULL,
+          home_type TEXT NOT NULL,
+          message TEXT NOT NULL,
+          property_id TEXT,
+          property_address TEXT NOT NULL,
+          property_community TEXT,
+          property_model TEXT,
+          property_list_price NUMERIC(14, 2),
+          property_building_type TEXT,
+          property_style TEXT,
+          property_beds TEXT,
+          property_baths TEXT,
+          property_size TEXT,
+          property_possession TEXT,
+          email_delivery_status TEXT NOT NULL DEFAULT 'Pending'
+            CHECK (email_delivery_status IN ('Pending', 'Sent', 'Failed')),
+          email_delivery_error TEXT,
+          submitted_at TIMESTAMP NOT NULL DEFAULT now(),
+          email_sent_at TIMESTAMP
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_inventory_inquiries_submitted_at
+      ON public.inventory_inquiries(submitted_at DESC);
+
+      CREATE INDEX IF NOT EXISTS idx_inventory_inquiries_email
+      ON public.inventory_inquiries(LOWER(email));
+    `);
+
 
   } finally {
     client.release();

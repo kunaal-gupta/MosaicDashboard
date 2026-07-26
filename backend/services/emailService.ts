@@ -1,6 +1,7 @@
 import { ClientSecretCredential } from "@azure/identity";
 import { Client } from "@microsoft/microsoft-graph-client";
 import "isomorphic-fetch";
+import { pool } from '../db.js';
 
 let graphClient: Client | null = null;
 
@@ -361,12 +362,30 @@ export async function sendInventoryInquiryEmails(payload: InventoryInquiryEmailP
   const client = getGraphClient();
   const subject = `Radar Property Inquiry: ${payload.property.address}`;
   const replyTo = [{ emailAddress: { address: payload.email, name: payload.fullName } }];
+  const settingsResult = await pool.query<{
+    to_recipients: string[];
+    cc_recipients: string[];
+    bcc_recipients: string[];
+  }>(`
+    SELECT to_recipients, cc_recipients, bcc_recipients
+    FROM public.inquiry_email_settings
+    WHERE settings_id = 1
+  `);
+  const settings = settingsResult.rows[0] ?? {
+    to_recipients: ['technology@radarre.com'],
+    cc_recipients: [],
+    bcc_recipients: [],
+  };
+  const asRecipients = (addresses: string[]) =>
+    addresses.map(address => ({ emailAddress: { address } }));
 
   await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
     message: {
       subject,
       body: { contentType: 'HTML', content: buildInventoryInquiryEmail(payload, 'internal') },
-      toRecipients: [{ emailAddress: { address: 'technology@radarre.com' } }],
+      toRecipients: asRecipients(settings.to_recipients),
+      ccRecipients: asRecipients(settings.cc_recipients),
+      bccRecipients: asRecipients(settings.bcc_recipients),
       replyTo,
     },
   });
