@@ -3294,18 +3294,25 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     const defaultTab = isClient ? 'PROFILE' : isAgent ? 'INVITES' : 'DASHBOARD';
     const tabSlugs: Record<Tab, string> = {
         DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content',
-        INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
+        INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
         DATA: 'data-manager', MODEL_DEFAULTS: 'model-defaults', BUILDBASE: 'buildbase', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
     const allowedTabs: Tab[] = isSuperAdmin
-        ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'SCHOOLS', 'MY_SETTINGS']
+        ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'SCHOOLS', 'MY_SETTINGS']
         : isAgent ? ['INVITES', 'PROFILE'] : ['PROFILE'];
     const sectionTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
     const [activeTab, setActiveTab] = useState<Tab>(sectionTab || defaultTab);
     useEffect(() => {
         const requestedTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
-        setActiveTab(requestedTab || defaultTab);
-    }, [initialSection, defaultTab]);
+        const resolvedTab = requestedTab || defaultTab;
+        setActiveTab(resolvedTab);
+
+        // Give the default section (and invalid/disallowed section fallbacks) a
+        // canonical, shareable URL too.
+        if (initialSection !== tabSlugs[resolvedTab]) {
+            onSectionChange?.(tabSlugs[resolvedTab]);
+        }
+    }, [initialSection, defaultTab, onSectionChange]);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const handleTabChange = (tab: Tab) => {
         setActiveTab(tab);
