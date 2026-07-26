@@ -1241,19 +1241,19 @@ export const CommunityPropertyMap: React.FC<
                 </p>
               </div>
 
-              {onPropertyLink && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onPropertyLink(
-                      selectedItem.id,
-                    )
-                  }
-                  className="mt-3 w-full rounded-xl bg-slate-900 px-3 py-2 text-xs font-black uppercase tracking-wider text-white transition hover:bg-slate-700"
-                >
-                  Open property
-                </button>
-              )}
+              {/*{onPropertyLink && (*/}
+              {/*  <button*/}
+              {/*    type="button"*/}
+              {/*    onClick={() =>*/}
+              {/*      onPropertyLink(*/}
+              {/*        selectedItem.id,*/}
+              {/*      )*/}
+              {/*    }*/}
+              {/*    className="mt-3 w-full rounded-xl bg-slate-900 px-3 py-2 text-xs font-black uppercase tracking-wider text-white transition hover:bg-slate-700"*/}
+              {/*  >*/}
+              {/*    Open property*/}
+              {/*  </button>*/}
+              {/*)}*/}
             </div>
           </InfoWindow>
         )}
