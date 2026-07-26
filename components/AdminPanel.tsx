@@ -14,6 +14,9 @@ import { AgentInviteManager } from './admin/AgentInviteManager';
 interface AdminPanelProps {
   user: User;
   onExit: () => void;
+  initialSection?: string;
+  onSectionChange?: (section: string) => void;
+  onUpdateUser?: (user: User) => void;
 }
 
 // --- Constants ---
@@ -93,6 +96,24 @@ const INITIAL_PARTNERS: Partner[] = [
 // --- Types ---
 
 type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
+
+const ADMIN_SECTION_BY_TAB: Record<Tab, string> = {
+    DASHBOARD: 'overview',
+    BRANDING: 'visual-style',
+    PROFILE: 'agent-profile',
+    CONTENT: 'site-content',
+    ACCESS: 'users-roles',
+    INVITES: 'invite-center',
+    PARTNERS: 'agencies',
+    DATA: 'data-manager',
+    MODEL_DEFAULTS: 'model-defaults',
+    BUILDBASE: 'buildbase-api',
+    SCHOOLS: 'community-schools',
+    MY_SETTINGS: 'my-settings'
+};
+const ADMIN_TAB_BY_SECTION = Object.fromEntries(
+    Object.entries(ADMIN_SECTION_BY_TAB).map(([tab, section]) => [section, tab])
+) as Record<string, Tab>;
 
 type DataField = {
     key: string;
@@ -1297,6 +1318,9 @@ const DataManagerView = ({
                 return bTime - aTime;
             });
     };
+    const selectedPropertyTransactions = selectedProperty
+        ? getPropertyTransactions(selectedProperty.id)
+        : [];
 
     const handleDelete = async (row: Record<string, any>) => {
         if (!activeTable) return;
@@ -1969,22 +1993,53 @@ const DataManagerView = ({
                             >
                                 + Add Transaction
                             </button>
-                            {getPropertyTransactions(selectedProperty.id).length === 0 && (
+                            {selectedPropertyTransactions.length > 0 && (
+                                <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-900">
+                                    <span className="font-bold text-slate-700 dark:text-slate-200">Newest updates appear first</span>
+                                    <span className="text-slate-400">
+                                        {selectedPropertyTransactions.length} timeline {selectedPropertyTransactions.length === 1 ? 'entry' : 'entries'}
+                                    </span>
+                                </div>
+                            )}
+                            {selectedPropertyTransactions.length === 0 && (
                                 <div className="text-center text-sm text-slate-400 py-10">
                                     No transactions found for this property.
                                 </div>
                             )}
-                            {getPropertyTransactions(selectedProperty.id).map((transaction, index) => (
-                                <div key={transaction.id ?? index} className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-slate-50 dark:bg-slate-900/40">
+                            {selectedPropertyTransactions.map((transaction, index, transactions) => (
+                                <div key={transaction.id ?? index} className={`relative border rounded-xl p-4 bg-slate-50 dark:bg-slate-900/40 ${index === 0 ? 'border-emerald-400 ring-1 ring-emerald-200 dark:border-emerald-600 dark:ring-emerald-900' : 'border-slate-200 dark:border-slate-800'}`}>
+                                    <div className="mb-3 flex items-center gap-2">
+                                        <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                            #{transactions.length - index} of {transactions.length}
+                                        </span>
+                                        {index === 0 && (
+                                            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                                                Latest
+                                            </span>
+                                        )}
+                                        {index === transactions.length - 1 && transactions.length > 1 && (
+                                            <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                                Oldest
+                                            </span>
+                                        )}
+                                    </div>
                                     <div className="flex items-center justify-between mb-3">
                                         <div>
                                             <p className="text-xs uppercase tracking-widest text-slate-400 font-semibold">Status</p>
                                             <p className="text-sm font-bold text-slate-900 dark:text-white">{transaction.status}</p>
                                         </div>
                                         <div className="text-right">
-                                            <p className="text-xs text-slate-400">Updated</p>
+                                            <p className="text-xs text-slate-400">Updated date</p>
                                             <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                                                {transaction.updatedOn ? new Date(transaction.updatedOn).toLocaleDateString() : '—'}
+                                                {transaction.updatedOn
+                                                    ? new Date(transaction.updatedOn).toLocaleString(undefined, {
+                                                          year: 'numeric',
+                                                          month: 'short',
+                                                          day: 'numeric',
+                                                          hour: 'numeric',
+                                                          minute: '2-digit'
+                                                      })
+                                                    : '—'}
                                             </p>
                                         </div>
                                     </div>
@@ -3053,7 +3108,7 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
 
 // --- Main Component ---
 
-const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) => {
+const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, initialSection, onSectionChange }) => {
     const { config, updateConfig } = useConfig();
     const { users, loading, error, refetch, createUser, updateUser, deleteUser } = useUsers();
     const {
@@ -3088,12 +3143,18 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
     // Default tab logic
     const defaultTab = isClient ? 'PROFILE' : isAgent ? 'INVITES' : 'DASHBOARD';
-    const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
+    const [activeTab, setActiveTab] = useState<Tab>(() => ADMIN_TAB_BY_SECTION[initialSection ?? ''] ?? defaultTab);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const handleTabChange = (tab: Tab) => {
         setActiveTab(tab);
+        onSectionChange?.(ADMIN_SECTION_BY_TAB[tab]);
         setIsMobileMenuOpen(false);
     };
+    useEffect(() => {
+        const requestedTab = ADMIN_TAB_BY_SECTION[initialSection ?? ''];
+        if (requestedTab && requestedTab !== activeTab) setActiveTab(requestedTab);
+        if (!initialSection) onSectionChange?.(ADMIN_SECTION_BY_TAB[activeTab]);
+    }, [initialSection, onSectionChange]);
 
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
 
