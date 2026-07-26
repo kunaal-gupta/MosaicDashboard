@@ -1212,37 +1212,42 @@ const InventoryInquiryModal: React.FC<{
                 />
               </label>
 
-              <label className="block">
-                {/*<span className={labelClass}>Preferred contact</span>*/}
-                <select
-                  disabled={isSending}
-                  className={fieldClass}
-                  value={values.preferredContact}
-                    onChange={(e) => updateField('preferredContact', e.target.value)}
-                >
-                    <option value="Preferred Contact" disabled>    Preferred Contact   </option>
-                    <option>No preference</option>
-                  <option>Email</option>
-                  <option>Phone</option>
-                  <option>Text message</option>
-                </select>
-              </label>
+                 <label className="block">
+                  <select
+                    required
+                    disabled={isSending}
+                    className={fieldClass}
+                    value={values.preferredContact}
+                    onChange={(e) => updateField("preferredContact", e.target.value)}
+                  >
+                    <option value="Preferred Contact" disabled hidden>
+                      Preferred Contact
+                    </option>
+                    <option value="No preference">No preference</option>
+                    <option value="Email">Email</option>
+                    <option value="Phone">Phone</option>
+                    <option value="Text message">Text message</option>
+                  </select>
+                </label>
 
-              <label className="block">
-                <select
-                  disabled={isSending}
-                  className={fieldClass}
-                  value={values.timeline}
-                  onChange={(e) => updateField('timeline', e.target.value)}
-                >
-                  <option value="Possession Timeline" disabled> Possession Timeline </option>
-                  <option>Not sure yet</option>
-                  <option>Immediately</option>
-                  <option>1–3 months</option>
-                  <option>3–6 months</option>
-                  <option>6+ months</option>
-                </select>
-              </label>
+                <label className="block">
+                  <select
+                    required
+                    disabled={isSending}
+                    className={fieldClass}
+                    value={values.timeline}
+                    onChange={(e) => updateField("timeline", e.target.value)}
+                  >
+                    <option value="Possession Timeline" disabled hidden>
+                      Possession Timeline
+                    </option>
+                    <option value="Not sure yet">Not sure yet</option>
+                    <option value="Immediately">Immediately</option>
+                    <option value="1–3 months">1–3 months</option>
+                    <option value="3–6 months">3–6 months</option>
+                    <option value="6+ months">6+ months</option>
+                  </select>
+                </label>
 
               <label className="block">
                 <input
