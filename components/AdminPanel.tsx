@@ -2198,6 +2198,12 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     useEffect(() => {
         loadActivity();
         loadSchedule();
+        const refreshTimer = window.setInterval(() => {
+            loadActivity();
+            loadSchedule();
+        }, 30_000);
+
+        return () => window.clearInterval(refreshTimer);
     }, []);
 
     const saveSchedule = async (updates: { enabled?: boolean; runAtTime?: string; timezone?: string }) => {
@@ -2476,7 +2482,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
           {/* Status Footer */}
           <div className="bg-slate-50 px-5 py-2.5 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2 text-xs text-slate-500">
-              <div className={`h-1.5 w-1.5 rounded-full ${schedule?.lastStatus === 'Success' ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+              <div className={`h-1.5 w-1.5 rounded-full ${schedule?.lastStatus === 'Completed' ? 'bg-emerald-500' : schedule?.lastStatus === 'Failed' ? 'bg-red-500' : 'bg-slate-300'}`} />
               <span>Last Run:</span>
               <span className="font-medium text-slate-700 dark:text-slate-300">
                 {schedule?.lastRunAt ? new Date(schedule.lastRunAt).toLocaleString() : 'Never'}

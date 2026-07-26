@@ -955,6 +955,27 @@ export const updateBuildbaseSyncSchedule = async (
     `
       UPDATE buildbase_sync_schedule
       SET
+        last_run_at = CASE
+          WHEN ($1::boolean IS TRUE AND enabled IS FALSE)
+            OR ($2::text IS NOT NULL AND $2::text IS DISTINCT FROM run_at_time)
+            OR ($3::text IS NOT NULL AND $3::text IS DISTINCT FROM timezone)
+          THEN NULL
+          ELSE last_run_at
+        END,
+        last_status = CASE
+          WHEN ($1::boolean IS TRUE AND enabled IS FALSE)
+            OR ($2::text IS NOT NULL AND $2::text IS DISTINCT FROM run_at_time)
+            OR ($3::text IS NOT NULL AND $3::text IS DISTINCT FROM timezone)
+          THEN 'Scheduled'
+          ELSE last_status
+        END,
+        last_error = CASE
+          WHEN ($1::boolean IS TRUE AND enabled IS FALSE)
+            OR ($2::text IS NOT NULL AND $2::text IS DISTINCT FROM run_at_time)
+            OR ($3::text IS NOT NULL AND $3::text IS DISTINCT FROM timezone)
+          THEN NULL
+          ELSE last_error
+        END,
         enabled = COALESCE($1, enabled),
         run_at_time = COALESCE($2, run_at_time),
         timezone = COALESCE($3, timezone),
