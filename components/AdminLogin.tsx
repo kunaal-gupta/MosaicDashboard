@@ -167,7 +167,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
         </div>
         )}
 
-        <div className={formPanelClass}>
+        <div className={formPanelClass} >
           <button
             type="button"
             onClick={onClose}
@@ -176,7 +176,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
             {closeLabel}
           </button>
           {mode === 'LOGIN' ? (
-            <div className=" max-w-[380px] animate-slide-up">
+            <div className="w-full max-w-[320px] animate-slide-up">
               {isCompact && (
                 <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.24em] text-emerald-200">
                   Sign-in required

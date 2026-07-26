@@ -1011,8 +1011,8 @@ const getInventoryInquiryDefaults = (item: InventoryItem, currentUser?: User | n
   fullName: currentUser?.fullName || currentUser?.name || '',
   email: currentUser?.email || '',
   phone: currentUser?.phoneNumber || currentUser?.phone || '',
-  preferredContact: 'No preference',
-  timeline: 'Not sure yet',
+preferredContact: 'Preferred Contact',
+    timeline: 'Possession Timeline',
   homeType: item.buildingType || item.propertyStyle || 'No preference',
   message: `Hi, I'd like more information about ${item.address} in ${item.community || 'this community'}.`,
 });
@@ -1176,7 +1176,7 @@ const InventoryInquiryModal: React.FC<{
             {/* Form */}
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className="block">
-                <span className={labelClass}>Full name *</span>
+                {/*<span className={labelClass}>Full name *</span>*/}
                 <input
                   required
                   disabled={isSending}
@@ -1188,7 +1188,7 @@ const InventoryInquiryModal: React.FC<{
               </label>
 
               <label className="block">
-                <span className={labelClass}>Email *</span>
+                {/*<span className={labelClass}>Email *</span>*/}
                 <input
                   required
                   disabled={isSending}
@@ -1201,7 +1201,6 @@ const InventoryInquiryModal: React.FC<{
               </label>
 
               <label className="block">
-                <span className={labelClass}>Phone *</span>
                 <input
                   required
                   disabled={isSending}
@@ -1214,14 +1213,15 @@ const InventoryInquiryModal: React.FC<{
               </label>
 
               <label className="block">
-                <span className={labelClass}>Preferred contact</span>
+                {/*<span className={labelClass}>Preferred contact</span>*/}
                 <select
                   disabled={isSending}
                   className={fieldClass}
                   value={values.preferredContact}
-                  onChange={(e) => updateField('preferredContact', e.target.value)}
+                    onChange={(e) => updateField('preferredContact', e.target.value)}
                 >
-                  <option>No preference</option>
+                    <option value="Preferred Contact" disabled>    Preferred Contact   </option>
+                    <option>No preference</option>
                   <option>Email</option>
                   <option>Phone</option>
                   <option>Text message</option>
@@ -1229,13 +1229,13 @@ const InventoryInquiryModal: React.FC<{
               </label>
 
               <label className="block">
-                <span className={labelClass}>Timeline</span>
                 <select
                   disabled={isSending}
                   className={fieldClass}
                   value={values.timeline}
                   onChange={(e) => updateField('timeline', e.target.value)}
                 >
+                  <option value="Possession Timeline" disabled> Possession Timeline </option>
                   <option>Not sure yet</option>
                   <option>Immediately</option>
                   <option>1–3 months</option>
@@ -1245,13 +1245,12 @@ const InventoryInquiryModal: React.FC<{
               </label>
 
               <label className="block">
-                <span className={labelClass}>Home type</span>
                 <input
                   disabled={isSending}
                   className={fieldClass}
                   value={values.homeType}
                   onChange={(e) => updateField('homeType', e.target.value)}
-                  placeholder="Detached, duplex, townhome..."
+                  placeholder="Home Type"
                 />
               </label>
             </div>
@@ -1368,8 +1367,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                         <PriceDeltaBadge item={item} />
 
                         {builderLogo && (
-                          <div className="flex h-14 w-14 items-center justify-center p-1 dark:rounded-md dark:bg-white dark:shadow-sm dark:ring-1 dark:ring-slate-600">
-                            <img
+                              <div className="flex h-14 w-14 items-center justify-center p-1 transition-transform duration-300 hover:scale-150 dark:rounded-md dark:bg-white dark:shadow-sm dark:ring-1 dark:ring-slate-600">                            <img
                               src={builderLogo}
                               alt={item.propertyBuilder}
                               className="max-h-12 w-auto object-contain"
