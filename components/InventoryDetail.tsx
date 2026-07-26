@@ -21,6 +21,8 @@ interface InventoryDetailProps {
   favoriteKeySet?: Set<string>;
   onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void;
   onPropertyLink?: (propertyId: string) => void;
+  initialResultsLayout?: 'list' | 'tiles' | 'map';
+  onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
 }
 
 // --- Custom Dual Range Slider Component ---
@@ -1541,7 +1543,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink, initialResultsLayout, onResultsLayoutChange }) => {
 
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
   const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
@@ -1564,17 +1566,24 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+  const changeResultsLayout = (layout: 'list' | 'tiles' | 'map') => {
+    setResultsLayout(layout);
+    onResultsLayoutChange?.(layout);
+  };
+  useEffect(() => {
+    if (initialResultsLayout) setResultsLayout(initialResultsLayout);
+  }, [initialResultsLayout]);
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mobileResultsMedia = window.matchMedia('(max-width: 767px)');
     const syncMobileResultsLayout = () => {
-      if (mobileResultsMedia.matches) setResultsLayout('tiles');
+      if (mobileResultsMedia.matches && !initialResultsLayout) changeResultsLayout('tiles');
     };
     syncMobileResultsLayout();
     mobileResultsMedia.addEventListener('change', syncMobileResultsLayout);
     return () => mobileResultsMedia.removeEventListener('change', syncMobileResultsLayout);
-  }, []);
+  }, [initialResultsLayout]);
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
 
   // State for Sorting
@@ -2580,21 +2589,21 @@ const buildInventoryPdf = () => {
                 <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
                   <button
                     type="button"
-                    onClick={() => setResultsLayout('list')}
+                    onClick={() => changeResultsLayout('list')}
                     className={`hidden md:inline-flex px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
                   >
                     List
                   </button>
                   <button
                     type="button"
-                    onClick={() => setResultsLayout('tiles')}
+                    onClick={() => changeResultsLayout('tiles')}
                     className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
                   >
                     Tiles
                   </button>
                   <button
                     type="button"
-                    onClick={() => setResultsLayout('map')}
+                    onClick={() => changeResultsLayout('map')}
                     className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
                   >
                     Map
