@@ -64,6 +64,7 @@ router.post('/inventory', async (req, res) => {
       homeType: normalizeString(req.body.homeType) || 'No preference',
       message: normalizeString(req.body.message),
       property: {
+        id: normalizeString(req.body.property?.id),
         address: normalizeString(req.body.property?.address),
         community: normalizeString(req.body.property?.community),
         model: normalizeString(req.body.property?.model),
@@ -89,8 +90,47 @@ router.post('/inventory', async (req, res) => {
       return res.status(400).json({ message: 'Please complete the required fields.', errors });
     }
 
-    await sendInventoryInquiryEmails(inquiry);
-    return res.status(200).json({ message: 'Inquiry sent successfully' });
+    const savedInquiry = await pool.query<{ inquiry_id: string }>(`
+      INSERT INTO public.inventory_inquiries (
+        full_name, email, phone, preferred_contact, timeline, home_type, message,
+        property_id, property_address, property_community, property_model, property_list_price,
+        property_building_type, property_style, property_beds, property_baths, property_size,
+        property_possession
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7,
+        $8, $9, $10, $11, NULLIF($12, 0),
+        $13, $14, $15, $16, $17, $18
+      )
+      RETURNING inquiry_id
+    `, [
+      inquiry.fullName, inquiry.email, inquiry.phone, inquiry.preferredContact,
+      inquiry.timeline, inquiry.homeType, inquiry.message, inquiry.property.id || null,
+      inquiry.property.address, inquiry.property.community || null, inquiry.property.model || null,
+      inquiry.property.listPrice, inquiry.property.buildingType || null,
+      inquiry.property.propertyStyle || null, inquiry.property.beds || null,
+      inquiry.property.baths || null, inquiry.property.size || null,
+      inquiry.property.possession || null,
+    ]);
+    const inquiryId = savedInquiry.rows[0].inquiry_id;
+
+    try {
+      await sendInventoryInquiryEmails(inquiry);
+      await pool.query(`
+        UPDATE public.inventory_inquiries
+        SET email_delivery_status = 'Sent', email_sent_at = now(), email_delivery_error = NULL
+        WHERE inquiry_id = $1
+      `, [inquiryId]);
+    } catch (emailError) {
+      const deliveryError = emailError instanceof Error ? emailError.message : 'Unknown email delivery error';
+      await pool.query(`
+        UPDATE public.inventory_inquiries
+        SET email_delivery_status = 'Failed', email_delivery_error = $2
+        WHERE inquiry_id = $1
+      `, [inquiryId, deliveryError.slice(0, 2000)]);
+      throw emailError;
+    }
+
+    return res.status(200).json({ message: 'Inquiry sent successfully', inquiryId });
   } catch (error) {
     console.error('Failed to send inventory inquiry', error);
     return res.status(500).json({ message: 'Unable to send inquiry right now. Please try again.' });
