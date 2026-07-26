@@ -1019,7 +1019,31 @@ export const executeScheduledBuildbaseSync = async () => {
     return { skipped: true, reason: 'too-early' };
   }
 
+  // The scheduler runs in every server process and ticks once per minute. Hold a
+  // database-level lock for the entire sync so overlapping ticks or app replicas
+  // cannot start another daily sync before the first one records completion.
+  const lockClient = await pool.connect();
+  let lockAcquired = false;
   try {
+    const lockResult = await lockClient.query(`
+      SELECT pg_try_advisory_lock(hashtext('mosaic-buildbase-scheduled-sync')) AS acquired
+    `);
+    lockAcquired = Boolean(lockResult.rows[0]?.acquired);
+    if (!lockAcquired) {
+      return { skipped: true, reason: 'already-running' };
+    }
+
+    // Another process may have completed today's run between the initial
+    // schedule check and this process acquiring the lock.
+    const lockedSchedule = await getBuildbaseSyncSchedule();
+    const lockedRunDay = lockedSchedule.lastRunAt
+      ? new Date(lockedSchedule.lastRunAt).toLocaleDateString('en-CA', { timeZone: lockedSchedule.timezone })
+      : null;
+    const lockedToday = new Date().toLocaleDateString('en-CA', { timeZone: lockedSchedule.timezone });
+    if (lockedRunDay === lockedToday && lockedSchedule.lastStatus === 'Completed') {
+      return { skipped: true, reason: 'already-ran-today' };
+    }
+
     await syncBuildbaseInventory({
       id: 'system',
       email: 'system@scheduled.buildbase',
@@ -1048,5 +1072,15 @@ export const executeScheduledBuildbaseSync = async () => {
       [error?.message ?? 'Unknown scheduled sync error']
     );
     throw error;
+  } finally {
+    try {
+      if (lockAcquired) {
+        await lockClient.query(`
+          SELECT pg_advisory_unlock(hashtext('mosaic-buildbase-scheduled-sync'))
+        `);
+      }
+    } finally {
+      lockClient.release();
+    }
   }
 };
