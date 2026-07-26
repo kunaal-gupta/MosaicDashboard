@@ -433,26 +433,6 @@ const normalizeComparable = (value: any) => {
 };
 
 
-const prunePropertyTransactions = async (client: Pool | PoolClient, propertyId: string) => {
-  await client.query(
-    `
-      DELETE FROM public.transactions
-      WHERE transaction_id IN (
-        SELECT transaction_id
-        FROM (
-          SELECT
-            transaction_id,
-            ROW_NUMBER() OVER (PARTITION BY property_id ORDER BY updated_on DESC, transaction_id DESC) AS row_number
-          FROM public.transactions
-          WHERE property_id = $1
-        ) ranked_transactions
-        WHERE row_number > 5
-      );
-    `,
-    [propertyId]
-  );
-};
-
 const mapModelSyncRow = (row: any) => {
   const differences = MODEL_SYNC_FIELDS
     .filter(({ propertyColumn, defaultColumn }) => {
@@ -1059,7 +1039,6 @@ router.post(
           ]
         );
 
-        await prunePropertyTransactions(client, propertyId);
         insertedTransactions += 1;
       }
 
