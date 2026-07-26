@@ -114,6 +114,7 @@ type DataTable = {
     fields: DataField[];
     rows: Record<string, any>[];
     allowBulkUpload?: boolean;
+    hiddenFromTabs?: boolean;
 };
 
 type ValidationResult = {
@@ -1534,7 +1535,7 @@ const DataManagerView = ({
                     <p className="text-sm text-slate-500">Manage core tables, apply edits, and import structured datasets.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    {tables.map(table => (
+                    {tables.filter(table => !table.hiddenFromTabs).map(table => (
                         <button
                             key={table.id}
                             onClick={() => startTableTransition(() => setActiveTableId(table.id))}
@@ -3228,7 +3229,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Default property attributes by model used to sync analytics and inventory property records.',
             fields: MODEL_DEFAULT_TABLE_FIELDS,
             rows: modelDefaults,
-            allowBulkUpload: false
+            allowBulkUpload: false,
+            hiddenFromTabs: true
         },
         {
             id: 'transactions',
@@ -3236,7 +3238,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Transaction history records tied to individual properties.',
             fields: TRANSACTION_TABLE_FIELDS,
             rows: transactions,
-            allowBulkUpload: false
+            allowBulkUpload: false,
+            hiddenFromTabs: true
         },
         {
             id: 'report-download-logs',
@@ -3244,7 +3247,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             description: 'Tracks which user downloaded which report, time, and filter/property details.',
             fields: REPORT_DOWNLOAD_LOG_FIELDS,
             rows: reportDownloadLogs,
-            allowBulkUpload: false
+            allowBulkUpload: false,
+            hiddenFromTabs: true
         }
     ]), [modelDefaults, partners, propertyAnalyticsRows, propertyInventoryRows, reportDownloadLogs, transactions, users]);
 
