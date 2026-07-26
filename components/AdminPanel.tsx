@@ -1067,6 +1067,7 @@ const DataManagerView = ({
     const [activeTableId, setActiveTableId] = useState(tables[0]?.id ?? '');
     const [isTablePending, startTableTransition] = React.useTransition();
     const [search, setSearch] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
     const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
     const [filtersByTable, setFiltersByTable] = useState<Record<string, Record<string, { value?: string; min?: string; max?: string }>>>({});
     const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
@@ -1156,6 +1157,18 @@ const DataManagerView = ({
         });
         return sortConfig.direction === 'asc' ? sorted : sorted.reverse();
     }, [filteredRows, sortConfig]);
+
+    const pageSize = 50;
+    const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+    const visiblePage = Math.min(currentPage, pageCount);
+    const paginatedRows = useMemo(
+        () => sortedRows.slice((visiblePage - 1) * pageSize, visiblePage * pageSize),
+        [sortedRows, visiblePage]
+    );
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [activeTableId, search, filtersByTable]);
 
     const activeFilterCount = useMemo(() => {
         if (!activeTable) return 0;
@@ -1749,9 +1762,9 @@ const DataManagerView = ({
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {sortedRows.map((row, idx) => (
+                                {paginatedRows.map((row, idx) => (
                                     <tr
-                                        key={row.id ?? idx}
+                                        key={row.id ?? (visiblePage - 1) * pageSize + idx}
                                         className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${activeTable.id.startsWith('properties-') ? 'cursor-pointer' : ''}`}
                                         onClick={() => {
                                             if (!activeTable.id.startsWith('properties-')) return;
@@ -1798,6 +1811,34 @@ const DataManagerView = ({
                         </table>
                         </div>
                     </div>
+                    {sortedRows.length > pageSize && (
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-xs font-medium text-slate-500">
+                                Showing {(visiblePage - 1) * pageSize + 1}–{Math.min(visiblePage * pageSize, sortedRows.length)} of {sortedRows.length} records
+                            </p>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPage(page => Math.max(1, page - 1))}
+                                    disabled={visiblePage === 1}
+                                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-200"
+                                >
+                                    Previous
+                                </button>
+                                <span className="min-w-24 text-center text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                    Page {visiblePage} of {pageCount}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPage(page => Math.min(pageCount, page + 1))}
+                                    disabled={visiblePage === pageCount}
+                                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-200"
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        </div>
+                    )}
             </div>
 
             {modalState && (
