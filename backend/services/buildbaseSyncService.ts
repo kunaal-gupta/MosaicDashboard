@@ -882,8 +882,8 @@ export const getBuildbaseSyncActivity = async () => {
         e.created_at
       FROM buildbase_sync_events e
       LEFT JOIN users u ON u.userid = e.user_id
+      WHERE e.created_at >= now() - INTERVAL '30 days'
       ORDER BY e.created_at DESC
-      LIMIT 30
     `
   );
 
@@ -901,8 +901,8 @@ export const getBuildbaseSyncActivity = async () => {
         b.rolled_back_by_user_id
       FROM buildbase_sync_batches b
       LEFT JOIN users u ON u.userid = b.applied_by_user_id
+      WHERE b.applied_at >= now() - INTERVAL '30 days'
       ORDER BY b.applied_at DESC
-      LIMIT 10
     `
   );
 
