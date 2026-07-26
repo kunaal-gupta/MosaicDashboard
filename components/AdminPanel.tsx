@@ -1505,6 +1505,32 @@ const DataManagerView = ({
         URL.revokeObjectURL(url);
     };
 
+    const handleExportCsv = () => {
+        if (!activeTable) return;
+        const escapeCsvValue = (value: unknown) => {
+            const normalized = value === null || value === undefined ? '' : String(value);
+            return `"${normalized.replace(/"/g, '""')}"`;
+        };
+        const headers = activeTable.fields.map(field => escapeCsvValue(field.label));
+        const rows = sortedRows.map(row =>
+            activeTable.fields.map(field => escapeCsvValue(row[field.key])).join(',')
+        );
+        const csvContent = `\uFEFF${[headers.join(','), ...rows].join('\n')}`;
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute(
+            'download',
+            `${activeTable.name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`
+        );
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${sortedRows.length} ${activeTable.name} records`, 'success');
+    };
+
 
     const handlePreviewModelDefaultsSync = async () => {
         setIsModelSyncing(true);
@@ -1560,7 +1586,7 @@ const DataManagerView = ({
                 </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm space-y-6">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-3 sm:p-6 shadow-sm space-y-6">
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
                         <div>
                             <h4 className="text-sm font-bold text-slate-900 dark:text-white">{activeTable.name}</h4>
@@ -1590,6 +1616,9 @@ const DataManagerView = ({
                             )}
                             <button onClick={handleDownloadTemplate} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-200 rounded-xl text-xs font-bold">
                                 Download Template
+                            </button>
+                            <button onClick={handleExportCsv} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/20 transition-all">
+                                Export CSV ({sortedRows.length})
                             </button>
                         </div>
                     </div>
@@ -3060,6 +3089,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
     // Default tab logic
     const defaultTab = isClient ? 'PROFILE' : isAgent ? 'INVITES' : 'DASHBOARD';
     const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const handleTabChange = (tab: Tab) => {
+        setActiveTab(tab);
+        setIsMobileMenuOpen(false);
+    };
 
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
 
@@ -3974,7 +4008,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
         <div className="fixed inset-0 z-[9999] bg-slate-950 flex font-sans text-slate-200 overflow-hidden">
             {/* Notifications */}
             {toast && (
-              <div className={`fixed bottom-6 right-6 z-[10001] px-4 py-2 rounded-lg shadow-lg
+              <div className={`fixed bottom-4 inset-x-4 sm:bottom-6 sm:left-auto sm:right-6 z-[10001] px-4 py-2 rounded-lg shadow-lg
                 ${toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-green-600 text-white'}`}>
                 {toast.msg}
               </div>
@@ -3985,7 +4019,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             {isPartnerModalOpen && <PartnerModal partner={editingPartner} onClose={() => setIsPartnerModalOpen(false)} onSave={handleSavePartner} />}
 
             {/* Sidebar */}
-            <aside className="w-72 h-full bg-slate-900 flex flex-col border-r border-slate-800 flex-shrink-0 relative">
+            {isMobileMenuOpen && (
+                <button
+                    type="button"
+                    aria-label="Close admin navigation"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+                />
+            )}
+            <aside className={`fixed inset-y-0 left-0 z-50 h-full w-[min(18rem,88vw)] bg-slate-900 flex flex-col border-r border-slate-800 flex-shrink-0 transition-transform duration-200 lg:static lg:w-72 lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
                 <div className="flex-shrink-0 p-6 pb-4">
                     <button onClick={onExit} className="mb-6 inline-flex items-center gap-2 text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-700 px-3 py-2 rounded-xl transition-all text-xs font-bold uppercase tracking-wide">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
@@ -4001,29 +4043,29 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                 </div>
 
                 <nav className="flex-1 overflow-y-auto px-6 pb-6 space-y-1 custom-scrollbar">
-                        {isSuperAdmin && <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />}
+                        {isSuperAdmin && <SidebarItem tab="DASHBOARD" label="Overview" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>} />}
 
                         {(isSuperAdmin || isAgent) && (
                             <>
                                 {isSuperAdmin && (
                                   <>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Design & Content</div>
-                                <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
-                                <SidebarItem tab="PROFILE" label="Agent Profile (Site)" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
-                                <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
+                                <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
+                                <SidebarItem tab="PROFILE" label="Agent Profile (Site)" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
+                                <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
-                                <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
-                                <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
-                                <SidebarItem tab="MODEL_DEFAULTS" label="Model Defaults" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
-                                <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
-                                <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
+                                <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
+                                <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
+                                <SidebarItem tab="MODEL_DEFAULTS" label="Model Defaults" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
+                                <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
+                                <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
                                   </>
                                 )}
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Client Access</div>
-                                <SidebarItem tab="INVITES" label="Invite Center" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 12H8m0 0l3-3m-3 3l3 3M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
-                                {isSuperAdmin && <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />}
+                                <SidebarItem tab="INVITES" label="Invite Center" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 12H8m0 0l3-3m-3 3l3 3M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
+                                {isSuperAdmin && <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />}
                             </>
                         )}
 
@@ -4032,10 +4074,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Personal</div>
                                 {/* Clients only see Profile Tab (which is the Site Agent Profile for them) */}
                                 {!isSuperAdmin && (
-                                    <SidebarItem tab="PROFILE" label="Agent Profile" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
+                                    <SidebarItem tab="PROFILE" label="Agent Profile" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
                                 )}
                                 {/*{isSuperAdmin && (*/}
-                                {/*    <SidebarItem tab="MY_SETTINGS" label="My Profile" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>} />*/}
+                                {/*    <SidebarItem tab="MY_SETTINGS" label="My Profile" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>} />*/}
                                 {/*)}*/}
                             </>
                         )}
@@ -4058,7 +4100,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
             </aside>
 
             {/* Main Content */}
-            <main className="flex-1 overflow-y-auto flex flex-col bg-slate-50 dark:bg-slate-950 relative custom-scrollbar">
+            <main className="min-w-0 flex-1 overflow-y-auto flex flex-col bg-slate-50 dark:bg-slate-950 relative custom-scrollbar">
                   {dataError && (
                     <div className="mx-8 mt-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 flex items-center justify-between">
                       <span>{dataError}</span>
@@ -4074,22 +4116,32 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                       </button>
                     </div>
                   )}
-                <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur border-b border-slate-200 dark:border-slate-800 h-20 flex items-center justify-between px-8 z-10 sticky top-0">
-                     <div>
-                        <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">{activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
-                        <p className="text-xs text-slate-500">Welcome back, {currentUser.name}</p>
+                <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur border-b border-slate-200 dark:border-slate-800 min-h-16 sm:h-20 flex items-center justify-between gap-3 px-4 sm:px-8 z-10 sticky top-0">
+                     <div className="flex min-w-0 items-center gap-3">
+                        <button
+                            type="button"
+                            aria-label="Open admin navigation"
+                            onClick={() => setIsMobileMenuOpen(true)}
+                            className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm lg:hidden dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        >
+                            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+                        </button>
+                        <div className="min-w-0">
+                        <h1 className="truncate text-base sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">{activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
+                        <p className="hidden text-xs text-slate-500 sm:block">Welcome back, {currentUser.name}</p>
+                        </div>
                      </div>
                      <div className="flex items-center gap-4">
                          {(activeTab === 'BRANDING' || activeTab === 'CONTENT' || activeTab === 'PROFILE') && (
-                             <button onClick={handleSave} className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-600/20 transition-all hover:scale-105 active:scale-95">
+                             <button onClick={handleSave} className="flex items-center gap-2 px-3 sm:px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all hover:scale-105 active:scale-95">
                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
-                                 Save Site Config
+                                 <span className="hidden sm:inline">Save Site Config</span><span className="sm:hidden">Save</span>
                              </button>
                          )}
                      </div>
                 </header>
 
-                <div className="flex-1 overflow-y-auto p-8 min-h-0 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-8 min-h-0 custom-scrollbar">
                     {activeTab === 'DASHBOARD' && (
                         <div className="space-y-6 animate-fade-in">
                              <div className="flex flex-col items-center justify-center text-center space-y-4">
