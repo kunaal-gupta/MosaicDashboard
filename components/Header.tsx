@@ -59,8 +59,6 @@ export const Header: React.FC<HeaderProps> = ({
     </span>
   ) : null;
   const CountBadge = ({ count, tone = 'emerald' }: { count: number; tone?: 'emerald' | 'orange' }) => {
-    if (!user) return null;
-
     const toneClass = tone === 'orange'
       ? 'border-orange-300/40 bg-orange-400/15 text-orange-200 shadow-orange-500/10'
       : 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200 shadow-emerald-500/10';
@@ -106,8 +104,8 @@ export const Header: React.FC<HeaderProps> = ({
                 <button onClick={() => onNavigate && onNavigate('FAVORITES')} className={`${navButtonClass('FAVORITES')} flex items-center gap-2`} title={isGuest ? 'Sign in to save and view properties' : undefined}>
                     My Properties {isGuest ? <LockIcon className="h-5 w-5 text-amber-300" /> : <CountBadge count={myPropertiesCount} />}
                 </button>
-                <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`} title={isGuest ? 'Sign in to unlock price-drop tracking' : undefined}>
-                    Hotlist {isGuest ? <LockIcon className="h-5 w-5 text-amber-300" /> : <CountBadge count={hotlistCount} tone="orange" />}
+                <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`}>
+                    Hotlist <CountBadge count={hotlistCount} tone="orange" />
                 </button>
                 </nav>
             )}
@@ -198,7 +196,7 @@ export const Header: React.FC<HeaderProps> = ({
                         <span>My Properties</span>{isGuest ? gatedBadge : <CountBadge count={myPropertiesCount} />}
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('HOTLIST'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
-                        <span>Hotlist</span>{isGuest ? gatedBadge : <CountBadge count={hotlistCount} tone="orange" />}
+                        <span>Hotlist</span><CountBadge count={hotlistCount} tone="orange" />
                     </button>
                 </>
             )}
