@@ -103,6 +103,10 @@ const Dashboard: React.FC = () => {
     `/search?dashboard=${type === 'ANALYTICS' ? 'analytics' : 'inventory'}`
   ), []);
 
+  const handleAdminSectionChange = useCallback((section: string) => {
+    navigateTo(`/admin/${section}`);
+  }, [navigateTo]);
+
   const handleSwitchDashboard = useCallback((type: 'INVENTORY' | 'ANALYTICS') => {
     const currentLayout = route.view || (viewMode === ViewMode.LIST ? 'list' : 'map');
     const targetPath = navigationMode === 'SEARCH'
@@ -692,6 +696,10 @@ const handleSearchByCommunity = () => {
 
 
   useEffect(() => {
+    // Do not treat an authenticated deep link as a guest route while the saved
+    // session is still being restored.
+    if (!authChecked) return;
+
     if (route.dashboardType && route.dashboardType !== dashboardType) {
       setDashboardType(route.dashboardType);
     }
@@ -759,7 +767,7 @@ const handleSearchByCommunity = () => {
         setAuthPrompt({
           title: '',
           message: '',
-          returnPath: '/analytics',
+          returnPath: `${window.location.pathname}${window.location.search}`,
         });
         navigateTo('/inventory', { replace: true });
         return;
@@ -793,7 +801,7 @@ const handleSearchByCommunity = () => {
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
     }
-  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, currentUser, navigateTo]);
+  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, authChecked, currentUser, navigateTo]);
 
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();
@@ -884,7 +892,7 @@ const handleSearchByCommunity = () => {
         onClose={() => navigateTo('/inventory', { replace: true })}
         onLogin={u => {
           setCurrentUser(u);
-          navigateTo('/admin', { replace: true });
+          navigateTo(route.adminSection ? `/admin/${route.adminSection}` : '/admin', { replace: true });
         }}
       />
       <LegalFooter isDarkMode={isDarkMode} />
@@ -895,7 +903,7 @@ const handleSearchByCommunity = () => {
     navigateTo('/', { replace: true });
     return null;
   }
-  if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={(section) => navigateTo(`/admin/${section}`)} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
+  if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
       <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
                    onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
