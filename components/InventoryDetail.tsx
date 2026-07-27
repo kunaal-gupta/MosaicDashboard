@@ -1007,12 +1007,12 @@ type InquiryFormValues = {
   message: string;
 };
 
-const getInventoryInquiryDefaults = (item: InventoryItem, currentUser?: User | null): InquiryFormValues => ({
+const getInventoryInquiryDefaults = (  item: InventoryItem,   currentUser?: User | null ): InquiryFormValues => ({
   fullName: currentUser?.fullName || currentUser?.name || '',
   email: currentUser?.email || '',
   phone: currentUser?.phoneNumber || currentUser?.phone || '',
-preferredContact: 'Preferred Contact',
-    timeline: 'Possession Timeline',
+  preferredContact: '',
+  timeline: '',
   homeType: item.buildingType || item.propertyStyle || 'No preference',
   message: `Hi, I'd like more information about ${item.address} in ${item.community || 'this community'}.`,
 });
@@ -1213,41 +1213,43 @@ const InventoryInquiryModal: React.FC<{
                 />
               </label>
 
-                 <label className="block">
-                  <select
-                    required
-                    disabled={isSending}
-                    className={fieldClass}
-                    value={values.preferredContact}
-                    onChange={(e) => updateField("preferredContact", e.target.value)}
-                  >
-                    <option value="Preferred Contact" disabled hidden>
-                      Preferred Contact
-                    </option>
-                    <option value="No preference">No preference</option>
-                    <option value="Email">Email</option>
-                    <option value="Phone">Phone</option>
-                    <option value="Text message">Text message</option>
-                  </select>
-                </label>
+                 <select
+                      required
+                      autoComplete="off"
+                      name="preferredContactMethod"
+                      disabled={isSending}
+                      className={`${fieldClass} ${ !values.preferredContact ? "text-slate-400" : "text-slate-900"}`}
+                      value={values.preferredContact}
+                      onChange={(e) => updateField("preferredContact", e.target.value)}
+                    >
+                      <option value="" disabled>
+                        Preferred Contact
+                      </option>
+                      <option value="No preference">No preference</option>
+                      <option value="Email">Email</option>
+                      <option value="Phone">Phone</option>
+                      <option value="Text message">Text message</option>
+                    </select>
 
                 <label className="block">
-                  <select
-                    required
-                    disabled={isSending}
-                    className={fieldClass}
-                    value={values.timeline}
-                    onChange={(e) => updateField("timeline", e.target.value)}
-                  >
-                    <option value="Possession Timeline" disabled hidden>
-                      Possession Timeline
-                    </option>
-                    <option value="Not sure yet">Not sure yet</option>
-                    <option value="Immediately">Immediately</option>
-                    <option value="1–3 months">1–3 months</option>
-                    <option value="3–6 months">3–6 months</option>
-                    <option value="6+ months">6+ months</option>
-                  </select>
+                    <select
+                      required     autoComplete="off"
+                      value={values.timeline}
+                      onChange={(e) => updateField("timeline", e.target.value)}
+                      className={`${fieldClass} ${
+                        !values.timeline ? "text-slate-400" : "text-slate-900"
+                      }`}
+                    >
+                      <option value="" disabled>
+                        Possession Timeline
+                      </option>
+
+                      <option value="Not sure yet">Not sure yet</option>
+                      <option value="Immediately">Immediately</option>
+                      <option value="1–3 months">1–3 months</option>
+                      <option value="3–6 months">3–6 months</option>
+                      <option value="6+ months">6+ months</option>
+                    </select>
                 </label>
 
               <label className="block">
