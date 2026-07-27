@@ -742,16 +742,6 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'HOTLIST') {
-      if (!currentUser) {
-        setAuthPrompt({
-          title: '',
-          message: '',
-          returnPath: '/hotlist',
-        });
-        navigateTo('/inventory', { replace: true });
-        return;
-      }
-
       setNavigationMode('HOTLIST');
       setDashboardType('INVENTORY');
       setSelectedCommunity(null);
