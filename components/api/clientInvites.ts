@@ -24,7 +24,7 @@ export type ClientInvite = {
 };
 
 export const fetchClientInvites = async (agentId: string): Promise<ClientInvite[]> => {
-  const response = await fetch(`api/client-invites?agentId=${encodeURIComponent(agentId)}`);
+  const response = await fetch(`/api/client-invites?agentId=${encodeURIComponent(agentId)}`);
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     throw new Error(payload.message || 'Failed to fetch invites');
@@ -42,7 +42,7 @@ export const createClientInvite = async (payload: {
   company?: string;
   permissions: InvitePermissions;
 }): Promise<{ invite: ClientInvite; inviteLink: string }> => {
-  const response = await fetch('api/client-invites', {
+  const response = await fetch('/api/client-invites', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -57,7 +57,7 @@ export const createClientInvite = async (payload: {
 };
 
 export const validateInvite = async (token: string) => {
-  const response = await fetch(`api/client-invites/validate/${encodeURIComponent(token)}`);
+  const response = await fetch(`/api/client-invites/validate/${encodeURIComponent(token)}`);
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.message || 'Invite is invalid');
@@ -66,7 +66,7 @@ export const validateInvite = async (token: string) => {
 };
 
 export const resendInvite = async (inviteId: string, agentId: string) => {
-  const response = await fetch(`api/client-invites/${encodeURIComponent(inviteId)}/resend`, {
+  const response = await fetch(`/api/client-invites/${encodeURIComponent(inviteId)}/resend`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ agentId }),
@@ -80,7 +80,7 @@ export const resendInvite = async (inviteId: string, agentId: string) => {
 };
 
 export const revokeInvite = async (inviteId: string, agentId: string) => {
-  const response = await fetch(`api/client-invites/${encodeURIComponent(inviteId)}/revoke`, {
+  const response = await fetch(`/api/client-invites/${encodeURIComponent(inviteId)}/revoke`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ agentId }),
@@ -112,7 +112,7 @@ export const acceptInvite = async (
   if (payload.company) formData.append('company', payload.company);
   if (payload.profilePhoto) formData.append('profilePhoto', payload.profilePhoto);
 
-  const response = await fetch(`api/client-invites/accept/${encodeURIComponent(token)}`, {
+  const response = await fetch(`/api/client-invites/accept/${encodeURIComponent(token)}`, {
     method: 'POST',
     body: formData,
   });

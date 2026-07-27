@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 // @ts-ignore
 import { User } from '../../types.ts';
 
-const BASE_URL = 'api/users';
+const BASE_URL = '/api/users';
 const buildFormData = (payload: any) => {
   const fd = new FormData();
 

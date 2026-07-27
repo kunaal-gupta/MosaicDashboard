@@ -1020,7 +1020,7 @@ preferredContact: 'Preferred Contact',
 });
 
 const sendInventoryInquiry = async (item: InventoryItem, values: InquiryFormValues) => {
-  const response = await fetch('api/inquiries/inventory', {
+  const response = await fetch('/api/inquiries/inventory', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
