@@ -326,9 +326,9 @@ const buildInventoryInquiryEmail = (payload: InventoryInquiryEmailPayload, varia
     <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;padding:32px;">
       <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;">
         <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);padding:26px 30px;color:white;">
-          <p style="margin:0 0 8px;color:#bae6fd;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;">Radar Real Estate</p>
+          <p style="margin:0 0 8px;color:#2563eb;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;">Radar Real Estate</p>
           <h1 style="margin:0;font-size:24px;line-height:1.2;">${escapeHtml(title)}</h1>
-          <p style="margin:10px 0 0;color:#dbeafe;font-size:14px;line-height:1.6;">${escapeHtml(intro)}</p>
+          <p style="margin:10px 0 0;color:#000000;font-size:14px;line-height:1.6;">${escapeHtml(intro)}</p>
         </div>
         <div style="padding:26px 30px;">
           <div style="border:1px solid #dbeafe;background:#eff6ff;border-radius:14px;padding:16px;margin-bottom:18px;">
