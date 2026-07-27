@@ -147,7 +147,7 @@ export const useInventoryData = (analyticsToken?: string | null) => {
   >({});
 
   useEffect(() => {
-    fetch("api/inventory")
+    fetch("/api/inventory")
       .then((res) => res.json())
       .then((data) => {
         const normalizedAll = normalizeInventory(data);
@@ -173,7 +173,7 @@ export const useInventoryData = (analyticsToken?: string | null) => {
       return;
     }
 
-    fetch("api/analytics", {
+    fetch("/api/analytics", {
       headers: { Authorization: `Bearer ${analyticsToken}` },
     })
       .then((res) => {

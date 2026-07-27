@@ -182,7 +182,7 @@ const Dashboard: React.FC = () => {
     return;
   }
 
-  fetch('api/auth/me', {
+  fetch('/api/auth/me', {
     headers: {
       Authorization: `Bearer ${token}`,
     },

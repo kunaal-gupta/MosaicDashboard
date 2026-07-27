@@ -17,7 +17,7 @@ export type TransactionRecord = TransactionPayload & {
   updatedOn?: string | null;
 };
 
-const BASE_URL = 'api/transactions';
+const BASE_URL = '/api/transactions';
 
 export const useTransactions = () => {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);

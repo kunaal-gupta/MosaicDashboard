@@ -64,7 +64,7 @@ export const useFavorites = () => {
 
     setLoading(true);
     try {
-      const response = await fetch('api/favorites', {
+      const response = await fetch('/api/favorites', {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) throw new Error('Unable to fetch favorites');
@@ -92,7 +92,7 @@ export const useFavorites = () => {
     const exists = favoriteKeySet.has(key);
 
     if (exists) {
-      const response = await fetch(`api/favorites/${propertyId}?dashboardType=${dashboardType}`, {
+      const response = await fetch(`/api/favorites/${propertyId}?dashboardType=${dashboardType}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -101,7 +101,7 @@ export const useFavorites = () => {
       return;
     }
 
-    const response = await fetch('api/favorites', {
+    const response = await fetch('/api/favorites', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -121,7 +121,7 @@ export const fetchFavoritesAdminOverview = async (): Promise<FavoritesAdminUser[
   const token = getToken();
   if (!token) return [];
 
-  const response = await fetch('api/favorites/admin/overview', {
+  const response = await fetch('/api/favorites/admin/overview', {
     headers: { Authorization: `Bearer ${token}` },
   });
 

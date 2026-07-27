@@ -27,7 +27,7 @@ export const usePropertyNotes = () => {
 
     setLoading(true);
     try {
-      const response = await fetch('api/property-notes', {
+      const response = await fetch('/api/property-notes', {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) throw new Error('Unable to fetch property notes');
@@ -57,7 +57,7 @@ export const usePropertyNotes = () => {
     const token = getToken();
     if (!token) return null;
 
-    const response = await fetch('api/property-notes', {
+    const response = await fetch('/api/property-notes', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -76,7 +76,7 @@ export const usePropertyNotes = () => {
     const token = getToken();
     if (!token) return null;
 
-    const response = await fetch(`api/property-notes/${noteId}`, {
+    const response = await fetch(`/api/property-notes/${noteId}`, {
       method: 'PUT',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -95,7 +95,7 @@ export const usePropertyNotes = () => {
     const token = getToken();
     if (!token) return;
 
-    const response = await fetch(`api/property-notes/${noteId}`, {
+    const response = await fetch(`/api/property-notes/${noteId}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });

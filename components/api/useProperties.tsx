@@ -44,7 +44,7 @@ export type PropertyRecord = PropertyPayload & {
   lastTransactionUpdate?: string | null;
 };
 
-const BASE_URL = 'api/properties';
+const BASE_URL = '/api/properties';
 
 export const useProperties = () => {
   const [properties, setProperties] = useState<PropertyRecord[]>([]);
