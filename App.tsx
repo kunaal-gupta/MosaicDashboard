@@ -47,7 +47,7 @@ const Dashboard: React.FC = () => {
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -58,7 +58,7 @@ const Dashboard: React.FC = () => {
       return { page: 'INVITE', token: invite || params.get('token') || undefined };
     }
 
-    if (path === '/admin') return { page: 'ADMIN' };
+    if (path === '/admin' || path.startsWith('/admin/')) return { page: 'ADMIN', adminSection: path.split('/')[2] || undefined };
     if (path === '/my-properties') return { page: 'FAVORITES' };
     if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY' };
     if (path === '/search') {
@@ -67,8 +67,10 @@ const Dashboard: React.FC = () => {
         dashboardType: params.get('dashboard') === 'analytics' ? 'ANALYTICS' : 'INVENTORY',
       };
     }
-    if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS', community: params.get('community') || undefined, propertyId: params.get('property') || undefined };
-    if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY', community: params.get('community') || undefined, propertyId: params.get('property') || undefined };
+    const requestedView = params.get('view');
+    const view = requestedView === 'list' || requestedView === 'tiles' || requestedView === 'map' ? requestedView : undefined;
+    if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, view };
+    if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, view };
 
     return { page: 'LANDING' };
   }, []);
@@ -88,10 +90,11 @@ const Dashboard: React.FC = () => {
   }, [parseRoute]);
 
 
-  const buildDashboardPath = useCallback((type: 'INVENTORY' | 'ANALYTICS', community?: string, propertyId?: string) => {
+  const buildDashboardPath = useCallback((type: 'INVENTORY' | 'ANALYTICS', community?: string, propertyId?: string, view?: 'list' | 'tiles' | 'map') => {
     const params = new URLSearchParams();
     if (community) params.set('community', community);
     if (propertyId) params.set('property', propertyId);
+    if (view) params.set('view', view);
     const query = params.toString();
     return `${type === 'ANALYTICS' ? '/analytics' : '/inventory'}${query ? `?${query}` : ''}`;
   }, []);
@@ -100,28 +103,29 @@ const Dashboard: React.FC = () => {
     `/search?dashboard=${type === 'ANALYTICS' ? 'analytics' : 'inventory'}`
   ), []);
 
+  const handleAdminSectionChange = useCallback((section: string) => {
+    navigateTo(`/admin/${section}`);
+  }, [navigateTo]);
+
   const handleSwitchDashboard = useCallback((type: 'INVENTORY' | 'ANALYTICS') => {
+    const currentLayout = route.view || (viewMode === ViewMode.LIST ? 'list' : 'map');
+    const targetPath = navigationMode === 'SEARCH'
+      ? buildSearchPath(type)
+      : selectedCommunity && !selectedCommunity.id.startsWith('filtered-')
+        ? buildDashboardPath(type, selectedCommunity.name, selectedPropertyId, currentLayout)
+        : buildDashboardPath(type, undefined, undefined, currentLayout);
+
     if (type === 'ANALYTICS' && !currentUser) {
       setAuthPrompt({
-        returnPath: '/analytics',
+        returnPath: targetPath,
       });
       return;
     }
 
     if (type === dashboardType) return;
 
-    if (navigationMode === 'SEARCH') {
-      navigateTo(buildSearchPath(type));
-      return;
-    }
-
-    if (selectedCommunity && !selectedCommunity.id.startsWith('filtered-')) {
-      navigateTo(buildDashboardPath(type, selectedCommunity.name, selectedPropertyId));
-      return;
-    }
-
-    navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory');
-  }, [buildDashboardPath, buildSearchPath, currentUser, dashboardType, navigateTo, navigationMode, selectedCommunity, selectedPropertyId]);
+    navigateTo(targetPath);
+  }, [buildDashboardPath, buildSearchPath, currentUser, dashboardType, navigateTo, navigationMode, selectedCommunity, selectedPropertyId, route.view, viewMode]);
 
   useEffect(() => {
     const handlePopState = () => setRoute(parseRoute());
@@ -637,7 +641,7 @@ const handleSearchByCommunity = () => {
     setSelectedClusterName(null);
     setSelectedCommunity(community);
     setSelectedPropertyId(propertyId);
-    navigateTo(buildDashboardPath(dashboardType, community.name, propertyId));
+    navigateTo(buildDashboardPath(dashboardType, community.name, propertyId, 'list'));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -651,8 +655,8 @@ const handleSearchByCommunity = () => {
     const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('cluster-');
     if (isVirtualDetailList) return;
 
-    navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId));
-  }, [buildDashboardPath, dashboardType, navigateTo, selectedCommunity]);
+    navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId, route.view || 'list'));
+  }, [buildDashboardPath, dashboardType, navigateTo, route.view, selectedCommunity]);
 
 
   const handleOpenFilteredInventoryList = (properties: InventoryItem[]) => {
@@ -692,6 +696,10 @@ const handleSearchByCommunity = () => {
 
 
   useEffect(() => {
+    // Do not treat an authenticated deep link as a guest route while the saved
+    // session is still being restored.
+    if (!authChecked) return;
+
     if (route.dashboardType && route.dashboardType !== dashboardType) {
       setDashboardType(route.dashboardType);
     }
@@ -759,14 +767,14 @@ const handleSearchByCommunity = () => {
         setAuthPrompt({
           title: '',
           message: '',
-          returnPath: '/analytics',
+          returnPath: `${window.location.pathname}${window.location.search}`,
         });
         navigateTo('/inventory', { replace: true });
         return;
       }
 
       setNavigationMode('HOME');
-      setViewMode(ViewMode.MAP);
+      setViewMode(route.view === 'list' ? ViewMode.LIST : ViewMode.MAP);
       setSelectedClusterName(null);
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
@@ -793,7 +801,7 @@ const handleSearchByCommunity = () => {
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
     }
-  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, currentUser, navigateTo]);
+  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, authChecked, currentUser, navigateTo]);
 
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();
@@ -884,7 +892,7 @@ const handleSearchByCommunity = () => {
         onClose={() => navigateTo('/inventory', { replace: true })}
         onLogin={u => {
           setCurrentUser(u);
-          navigateTo('/admin', { replace: true });
+          navigateTo(route.adminSection ? `/admin/${route.adminSection}` : '/admin', { replace: true });
         }}
       />
       <LegalFooter isDarkMode={isDarkMode} />
@@ -895,7 +903,7 @@ const handleSearchByCommunity = () => {
     navigateTo('/', { replace: true });
     return null;
   }
-  if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser}  onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
+  if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
       <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
                    onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
@@ -972,6 +980,8 @@ const handleSearchByCommunity = () => {
                     initialExpandedPropertyId={selectedPropertyId}
                     favoriteKeySet={favoriteKeySet}
                     onToggleFavorite={handleToggleFavorite}
+                    initialResultsLayout={route.view}
+                    onResultsLayoutChange={(layout) => navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, selectedPropertyId, layout), { replace: true })}
                     onPropertyLink={handlePropertyLink} /> :
                 <SalesDetail community={selectedCommunity}
                      onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
@@ -979,6 +989,8 @@ const handleSearchByCommunity = () => {
                      currentUser={currentUser}
                      favoriteKeySet={favoriteKeySet}
                      onToggleFavorite={handleToggleFavorite}
+                     initialResultsLayout={route.view}
+                     onResultsLayoutChange={(layout) => navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, selectedPropertyId, layout), { replace: true })}
                      onPropertyLink={handlePropertyLink} />
           ) : (
             <>
@@ -1102,8 +1114,8 @@ const handleSearchByCommunity = () => {
                      <div className="flex justify-between items-center bg-white dark:bg-slate-800 p-2 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700">
                         <div className="px-4"><h2 className="text-lg font-bold font-serif text-slate-900 dark:text-white">{dashboardType === 'INVENTORY' ? 'Active Inventory' : 'Analytics Snapshot'}</h2></div>
                         <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
-                            <button onClick={() => setViewMode(ViewMode.MAP)} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${viewMode === 'MAP' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md' : 'text-slate-500 hover:text-slate-900'}`}>Map</button>
-                            <button onClick={() => setViewMode(ViewMode.LIST)} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${viewMode === 'LIST' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md' : 'text-slate-500 hover:text-slate-900'}`}>List</button>
+                            <button onClick={() => { setViewMode(ViewMode.MAP); navigateTo(buildDashboardPath(dashboardType, undefined, undefined, 'map')); }} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${viewMode === 'MAP' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md' : 'text-slate-500 hover:text-slate-900'}`}>Map</button>
+                            <button onClick={() => { setViewMode(ViewMode.LIST); navigateTo(buildDashboardPath(dashboardType, undefined, undefined, 'list')); }} className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${viewMode === 'LIST' ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-md' : 'text-slate-500 hover:text-slate-900'}`}>List</button>
                         </div>
                      </div>
                      {viewMode === ViewMode.MAP ? (

@@ -15,6 +15,9 @@ import { fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSetting
 interface AdminPanelProps {
   user: User;
   onExit: () => void;
+  onUpdateUser?: (user: User) => void;
+  initialSection?: string;
+  onSectionChange?: (section: string) => void;
 }
 
 // --- Constants ---
@@ -3254,7 +3257,7 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
 
 // --- Main Component ---
 
-const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) => {
+const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, initialSection, onSectionChange }) => {
     const { config, updateConfig } = useConfig();
     const { users, loading, error, refetch, createUser, updateUser, deleteUser } = useUsers();
     const {
@@ -3289,10 +3292,31 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
 
     // Default tab logic
     const defaultTab = isClient ? 'PROFILE' : isAgent ? 'INVITES' : 'DASHBOARD';
-    const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
+    const tabSlugs: Record<Tab, string> = {
+        DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content',
+        INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
+        DATA: 'data-manager', MODEL_DEFAULTS: 'model-defaults', BUILDBASE: 'buildbase', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
+    };
+    const allowedTabs: Tab[] = isSuperAdmin
+        ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'SCHOOLS', 'MY_SETTINGS']
+        : isAgent ? ['INVITES', 'PROFILE'] : ['PROFILE'];
+    const sectionTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
+    const [activeTab, setActiveTab] = useState<Tab>(sectionTab || defaultTab);
+    useEffect(() => {
+        const requestedTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
+        const resolvedTab = requestedTab || defaultTab;
+        setActiveTab(resolvedTab);
+
+        // Give the default section (and invalid/disallowed section fallbacks) a
+        // canonical, shareable URL too.
+        if (initialSection !== tabSlugs[resolvedTab]) {
+            onSectionChange?.(tabSlugs[resolvedTab]);
+        }
+    }, [initialSection, defaultTab, onSectionChange]);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const handleTabChange = (tab: Tab) => {
         setActiveTab(tab);
+        onSectionChange?.(tabSlugs[tab]);
         setIsMobileMenuOpen(false);
     };
 
@@ -4358,9 +4382,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit }) =>
                                         : "Manage your profile and account settings."}
                                  </p>
                                  {isSuperAdmin ? (
-                                     <button onClick={() => setActiveTab('BRANDING')} className="mt-2 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">Customize Visuals</button>
+                                     <button onClick={() => handleTabChange('BRANDING')} className="mt-2 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">Customize Visuals</button>
                                  ) : (
-                                     <button onClick={() => setActiveTab('MY_SETTINGS')} className="mt-2 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">My Settings</button>
+                                     <button onClick={() => handleTabChange('MY_SETTINGS')} className="mt-2 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">My Settings</button>
                                  )}
                              </div>
 

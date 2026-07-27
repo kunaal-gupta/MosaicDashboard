@@ -18,6 +18,8 @@ interface SalesDetailProps {
   favoriteKeySet?: Set<string>;
   onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void;
   onPropertyLink?: (propertyId: string) => void;
+  initialResultsLayout?: 'list' | 'tiles' | 'map';
+  onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
 }
 
 // --- Sorting Types ---
@@ -942,7 +944,7 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
 };
 
 
-export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink }) => {
+export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink, initialResultsLayout, onResultsLayoutChange }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -957,7 +959,12 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));  const [currentPage, setCurrentPage] = useState(1);
+  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+  const changeResultsLayout = (layout: 'list' | 'tiles' | 'map') => {
+    setResultsLayout(layout);
+    onResultsLayoutChange?.(layout);
+  };
+  const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
   const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
 
@@ -965,12 +972,15 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     if (typeof window === 'undefined') return;
     const mobileResultsMedia = window.matchMedia('(max-width: 767px)');
     const syncMobileResultsLayout = () => {
-      if (mobileResultsMedia.matches) setResultsLayout('tiles');
+      if (mobileResultsMedia.matches && !initialResultsLayout) changeResultsLayout('tiles');
     };
     syncMobileResultsLayout();
     mobileResultsMedia.addEventListener('change', syncMobileResultsLayout);
     return () => mobileResultsMedia.removeEventListener('change', syncMobileResultsLayout);
-  }, []);
+  }, [initialResultsLayout]);
+  useEffect(() => {
+    if (initialResultsLayout) setResultsLayout(initialResultsLayout);
+  }, [initialResultsLayout]);
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const [sortConfig, setSortConfig] = useState<SalesSortConfig>({ key: 'soldPrice', direction: 'desc' });
 
@@ -1604,9 +1614,9 @@ const handleDownloadPDF = async () => {
             </div>
             <div className="flex flex-wrap gap-3 w-full md:w-auto">
                 <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">
-                  <button type="button" onClick={() => setResultsLayout('list')} className={`hidden md:inline-flex px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
-                  <button type="button" onClick={() => setResultsLayout('tiles')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Tiles</button>
-                    <button type="button" onClick={() => setResultsLayout('map')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Map</button>
+                  <button type="button" onClick={() => changeResultsLayout('list')} className={`hidden md:inline-flex px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
+                  <button type="button" onClick={() => changeResultsLayout('tiles')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Tiles</button>
+                    <button type="button" onClick={() => changeResultsLayout('map')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Map</button>
                 </div>
                 <button
                   onClick={() => setShowFilters(v => !v)}
