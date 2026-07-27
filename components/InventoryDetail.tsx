@@ -1207,7 +1207,7 @@ const InventoryInquiryModal: React.FC<{
                   className={fieldClass}
                   value={values.fullName}
                   onChange={(e) => updateField('fullName', e.target.value)}
-                  placeholder="Your full name"
+                  placeholder="Your full name*"
                 />
               </label>
 
@@ -1220,7 +1220,7 @@ const InventoryInquiryModal: React.FC<{
                   className={fieldClass}
                   value={values.email}
                   onChange={(e) => updateField('email', e.target.value)}
-                  placeholder="name@email.com"
+                  placeholder="name@email.com *"
                 />
               </label>
 
@@ -1238,11 +1238,21 @@ const InventoryInquiryModal: React.FC<{
                       const cleaned = e.target.value.replace(/[^\d+().\-\s]/g, "");
                       updateField("phone", cleaned);
                     }}
-                    placeholder="(555) 555-5555"
+                    placeholder="(555) 555-5555*"
                     pattern="^(\+1\s?)?(\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}$"
                     title="Please enter a valid Canadian or U.S. phone number"
                   />
                 </label>
+
+              <label className="block">
+                <input
+                  disabled={isSending}
+                  className={fieldClass}
+                  value={values.homeType}
+                  onChange={(e) => updateField('homeType', e.target.value)}
+                  placeholder="Home Type *"
+                />
+              </label>
 
                  <select
                       required
@@ -1254,7 +1264,7 @@ const InventoryInquiryModal: React.FC<{
                       onChange={(e) => updateField("preferredContact", e.target.value)}
                     >
                       <option value="" disabled>
-                        Preferred Contact
+                        Preferred Contact*
                       </option>
                       <option value="No preference">No preference</option>
                       <option value="Email">Email</option>
@@ -1272,7 +1282,7 @@ const InventoryInquiryModal: React.FC<{
                       }`}
                     >
                       <option value="" disabled>
-                        Possession Timeline
+                        Possession Timeline*
                       </option>
 
                       <option value="Not sure yet">Not sure yet</option>
@@ -1283,15 +1293,7 @@ const InventoryInquiryModal: React.FC<{
                     </select>
                 </label>
 
-              <label className="block">
-                <input
-                  disabled={isSending}
-                  className={fieldClass}
-                  value={values.homeType}
-                  onChange={(e) => updateField('homeType', e.target.value)}
-                  placeholder="Home Type"
-                />
-              </label>
+
             </div>
 
             <label className="mt-4 block">
