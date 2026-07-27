@@ -1070,18 +1070,41 @@ const InventoryInquiryModal: React.FC<{
   };
 
   const submitInquiry = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setStatus('sending');
-    setErrorMessage('');
+      event.preventDefault();
 
-    try {
-      await sendInventoryInquiry(item, values);
-      setStatus('sent');
-    } catch (error) {
-      setStatus('error');
-      setErrorMessage(error instanceof Error ? error.message : 'Unable to send inquiry right now.');
-    }
-  };
+      const phoneDigits = values.phone.replace(/\D/g, "");
+
+      if (phoneDigits.length !== 10 && phoneDigits.length !== 11) {
+        setStatus("error");
+        setErrorMessage(
+          "Please enter a valid 10-digit Canadian or U.S. phone number."
+        );
+        return;
+      }
+
+      if (phoneDigits.length === 11 && !phoneDigits.startsWith("1")) {
+        setStatus("error");
+        setErrorMessage(
+          "Please enter a valid Canadian or U.S. phone number."
+        );
+        return;
+      }
+
+      setStatus("sending");
+      setErrorMessage("");
+
+      try {
+        await sendInventoryInquiry(item, values);
+        setStatus("sent");
+      } catch (error) {
+        setStatus("error");
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Unable to send inquiry right now."
+        );
+      }
+    };
 
   const fieldClass = "mt-1.5 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-blue-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100";
   const labelClass = "text-[11px] font-black uppercase tracking-[0.16em] text-slate-500";
@@ -1202,18 +1225,24 @@ const InventoryInquiryModal: React.FC<{
               </label>
 
               <label className="block">
-                <input
-                  required
-                  disabled={isSending}
-                  inputMode="numeric"
-                  type="tel"
-                  className={fieldClass}
-                  value={values.phone}
-                  onChange={(e) => updateField('phone', e.target.value)}
-                  placeholder="(555) 555-5555"
-                  pattern="^(\+1\s?)?(\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}$"
-                />
-              </label>
+                  <input
+                    required
+                    disabled={isSending}
+                    type="tel"
+                    name="phone"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    className={fieldClass}
+                    value={values.phone}
+                    onChange={(e) => {
+                      const cleaned = e.target.value.replace(/[^\d+().\-\s]/g, "");
+                      updateField("phone", cleaned);
+                    }}
+                    placeholder="(555) 555-5555"
+                    pattern="^(\+1\s?)?(\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}$"
+                    title="Please enter a valid Canadian or U.S. phone number"
+                  />
+                </label>
 
                  <select
                       required
