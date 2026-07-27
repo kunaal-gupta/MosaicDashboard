@@ -1205,11 +1205,13 @@ const InventoryInquiryModal: React.FC<{
                 <input
                   required
                   disabled={isSending}
+                  inputMode="numeric"
                   type="tel"
                   className={fieldClass}
                   value={values.phone}
                   onChange={(e) => updateField('phone', e.target.value)}
                   placeholder="(555) 555-5555"
+                  pattern="^(\+1\s?)?(\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}$"
                 />
               </label>
 
