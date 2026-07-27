@@ -18,6 +18,7 @@ import favoritesRoutes from './routes/favoritesRoutes.js';
 import clientInvitesRoutes from './routes/clientInvitesRoutes.js';
 import inquiryRoutes from './routes/inquiryRoutes.js';
 import propertyNotesRoutes from './routes/propertyNotesRoutes.js';
+import siteSettingsRoutes from './routes/siteSettingsRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
 import {
   cleanupBuildbaseSyncHistory,
@@ -72,6 +73,7 @@ const startServer = async () => {
     app.use('/api/client-invites', clientInvitesRoutes);
     app.use('/api/inquiries', inquiryRoutes);
     app.use('/api/property-notes', propertyNotesRoutes);
+    app.use('/api/site-settings', siteSettingsRoutes);
 
 
     const PORT = Number(process.env.PORT || 3001);

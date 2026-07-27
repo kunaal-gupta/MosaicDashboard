@@ -8,7 +8,7 @@ const parseNullableNumber = (value: unknown): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-export const useInventoryData = (analyticsToken?: string | null) => {
+export const useInventoryData = (analyticsToken?: string | null, analyticsPublic = false) => {
   const formatDate = (date?: string | null) => {
     if (!date) return null;
 
@@ -168,13 +168,13 @@ export const useInventoryData = (analyticsToken?: string | null) => {
   }, []);
 
   useEffect(() => {
-    if (!analyticsToken) {
+    if (!analyticsToken && !analyticsPublic) {
       setAnalyticsData({});
       return;
     }
 
     fetch("/api/analytics", {
-      headers: { Authorization: `Bearer ${analyticsToken}` },
+      headers: analyticsToken ? { Authorization: `Bearer ${analyticsToken}` } : {},
     })
       .then((res) => {
         if (!res.ok) throw new Error("Unable to fetch analytics");
@@ -185,7 +185,7 @@ export const useInventoryData = (analyticsToken?: string | null) => {
         console.error(error);
         setAnalyticsData({});
       });
-  }, [analyticsToken]);
+  }, [analyticsPublic, analyticsToken]);
 
   const communitiesWithInventory = useMemo<Community[]>(() => {
     return COMMUNITIES.map((c) => {

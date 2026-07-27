@@ -1,7 +1,7 @@
 
 import React, { useState } from 'react';
 import { useConfig } from '../contexts/ConfigContext';
-import { User } from '../types';
+import { SectionAccessSettings, User } from '../types';
 
 interface HeaderProps {
   isDarkMode: boolean;
@@ -16,6 +16,7 @@ interface HeaderProps {
   activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'HOTLIST' | 'ADMIN' | 'INVITE';
   myPropertiesCount?: number;
   hotlistCount?: number;
+  sectionAccess?: SectionAccessSettings;
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
@@ -30,7 +31,8 @@ export const Header: React.FC<HeaderProps> = ({
   onSwitchDashboard,
   activePath,
   myPropertiesCount = 0,
-  hotlistCount = 0
+  hotlistCount = 0,
+  sectionAccess = { inventory: false, analytics: true, search: false, hotlist: false }
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { config } = useConfig();
@@ -48,6 +50,7 @@ export const Header: React.FC<HeaderProps> = ({
   const navButtonClass = (path: typeof activePath) =>
     `px-4 py-2 rounded-full transition-all ${activePath === path ? 'bg-white/15 text-white shadow-inner' : 'hover:bg-white/10 hover:text-white'}`;
   const isGuest = !user;
+  const isRestricted = (section: keyof SectionAccessSettings) => isGuest && sectionAccess[section];
   const LockIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
     <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M16 11V7a4 4 0 00-8 0v4M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" />
@@ -59,8 +62,6 @@ export const Header: React.FC<HeaderProps> = ({
     </span>
   ) : null;
   const CountBadge = ({ count, tone = 'emerald' }: { count: number; tone?: 'emerald' | 'orange' }) => {
-    if (!user) return null;
-
     const toneClass = tone === 'orange'
       ? 'border-orange-300/40 bg-orange-400/15 text-orange-200 shadow-orange-500/10'
       : 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200 shadow-emerald-500/10';
@@ -101,13 +102,13 @@ export const Header: React.FC<HeaderProps> = ({
                 <button onClick={() => onNavigate && onNavigate('HOME')} className={navButtonClass('LANDING')}>Home</button>
                 <button onClick={() => onNavigate && onNavigate('SEARCH')} className={`${navButtonClass('SEARCH')} flex items-center gap-2`}>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                    Map Search
+                    Map Search {isRestricted('search') && <LockIcon className="h-5 w-5 text-amber-300" />}
                 </button>
                 <button onClick={() => onNavigate && onNavigate('FAVORITES')} className={`${navButtonClass('FAVORITES')} flex items-center gap-2`} title={isGuest ? 'Sign in to save and view properties' : undefined}>
                     My Properties {isGuest ? <LockIcon className="h-5 w-5 text-amber-300" /> : <CountBadge count={myPropertiesCount} />}
                 </button>
-                <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`} title={isGuest ? 'Sign in to unlock price-drop tracking' : undefined}>
-                    Hotlist {isGuest ? <LockIcon className="h-5 w-5 text-amber-300" /> : <CountBadge count={hotlistCount} tone="orange" />}
+                <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`}>
+                    Hotlist {isRestricted('hotlist') ? <LockIcon className="h-5 w-5 text-amber-300" /> : <CountBadge count={hotlistCount} tone="orange" />}
                 </button>
                 </nav>
             )}
@@ -119,14 +120,14 @@ export const Header: React.FC<HeaderProps> = ({
                             onClick={() => onSwitchDashboard('INVENTORY')}
                             className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${currentDashboard === 'INVENTORY' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
                         >
-                            Inventory
+                            Inventory {isRestricted('inventory') && <LockIcon className="ml-1 inline h-5 w-5 text-amber-300" />}
                         </button>
                         <button
                             onClick={() => onSwitchDashboard('ANALYTICS')}
                             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all ${currentDashboard === 'ANALYTICS' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
-                            title={isGuest ? 'Sign in to unlock analytics and sold data' : undefined}
+                            title={isRestricted('analytics') ? 'Sign in to unlock analytics and sold data' : undefined}
                         >
-                            Analytics {isGuest && <LockIcon className="h-5 w-5 text-amber-300" />}
+                            Analytics {isRestricted('analytics') && <LockIcon className="h-5 w-5 text-amber-300" />}
                         </button>
                     </div>
                 )}
@@ -192,22 +193,22 @@ export const Header: React.FC<HeaderProps> = ({
                 <>
                     <button onClick={() => { onNavigate && onNavigate('HOME'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">Home</button>
                     <button onClick={() => { onNavigate && onNavigate('SEARCH'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">
-                        {currentDashboard === 'ANALYTICS' ? 'Market Search' : 'Search'}
+                        {currentDashboard === 'ANALYTICS' ? 'Market Search' : 'Search'} {isRestricted('search') && <LockIcon className="ml-2 inline h-5 w-5 text-amber-300" />}
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('FAVORITES'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-rose-400 hover:bg-slate-800">
                         <span>My Properties</span>{isGuest ? gatedBadge : <CountBadge count={myPropertiesCount} />}
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('HOTLIST'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
-                        <span>Hotlist</span>{isGuest ? gatedBadge : <CountBadge count={hotlistCount} tone="orange" />}
+                        <span>Hotlist</span>{isRestricted('hotlist') ? gatedBadge : <CountBadge count={hotlistCount} tone="orange" />}
                     </button>
                 </>
             )}
             
             {currentDashboard && onSwitchDashboard && (
                 <div className="px-4 py-2 flex gap-2">
-                    <button onClick={() => { onSwitchDashboard('INVENTORY'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'INVENTORY' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>Inventory</button>
+                    <button onClick={() => { onSwitchDashboard('INVENTORY'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'INVENTORY' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>Inventory {isRestricted('inventory') && <LockIcon className="ml-1 inline h-5 w-5 text-amber-300" />}</button>
                     <button onClick={() => { onSwitchDashboard('ANALYTICS'); setIsMenuOpen(false); }} className={`flex-1 py-2 text-xs font-bold rounded-lg border ${currentDashboard === 'ANALYTICS' ? 'bg-slate-700 text-white border-slate-700' : 'border-slate-700 text-slate-400'}`}>
-                      <span className="inline-flex items-center justify-center gap-1">Analytics {isGuest && <LockIcon className="h-5 w-5 text-amber-300" />}</span>
+                      <span className="inline-flex items-center justify-center gap-1">Analytics {isRestricted('analytics') && <LockIcon className="h-5 w-5 text-amber-300" />}</span>
                     </button>
                 </div>
             )}

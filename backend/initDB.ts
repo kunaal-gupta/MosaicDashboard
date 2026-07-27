@@ -7,6 +7,16 @@ const initDb = async () => {
     await client.query(`
       CREATE EXTENSION IF NOT EXISTS "pgcrypto";
       SET search_path TO public;
+
+      CREATE TABLE IF NOT EXISTS public.site_settings (
+          settings_key   TEXT PRIMARY KEY,
+          settings_value JSONB NOT NULL,
+          updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      INSERT INTO public.site_settings (settings_key, settings_value)
+      VALUES ('section_access', '{"inventory": false, "analytics": true, "search": false, "hotlist": false}'::jsonb)
+      ON CONFLICT (settings_key) DO NOTHING;
     `);
 
     await client.query(`

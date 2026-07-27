@@ -180,6 +180,14 @@ export interface BrandConfig {
   heroSubtitle?: string;
   agent: AgentProfile;
   terms: string[];
+  sectionAccess: SectionAccessSettings;
+}
+
+export interface SectionAccessSettings {
+  inventory: boolean;
+  analytics: boolean;
+  search: boolean;
+  hotlist: boolean;
 }
 
 export interface CreateUserInput {

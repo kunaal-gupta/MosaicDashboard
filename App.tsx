@@ -46,7 +46,7 @@ const Dashboard: React.FC = () => {
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
-  const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
+  const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken, !config.sectionAccess.analytics);
   type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
 
   const parseRoute = useCallback((): AppRoute => {
@@ -115,7 +115,8 @@ const Dashboard: React.FC = () => {
         ? buildDashboardPath(type, selectedCommunity.name, selectedPropertyId, currentLayout)
         : buildDashboardPath(type, undefined, undefined, currentLayout);
 
-    if (type === 'ANALYTICS' && !currentUser) {
+    const sectionKey = type === 'ANALYTICS' ? 'analytics' : 'inventory';
+    if (!currentUser && config.sectionAccess[sectionKey]) {
       setAuthPrompt({
         returnPath: targetPath,
       });
@@ -125,7 +126,7 @@ const Dashboard: React.FC = () => {
     if (type === dashboardType) return;
 
     navigateTo(targetPath);
-  }, [buildDashboardPath, buildSearchPath, currentUser, dashboardType, navigateTo, navigationMode, selectedCommunity, selectedPropertyId, route.view, viewMode]);
+  }, [buildDashboardPath, buildSearchPath, config.sectionAccess, currentUser, dashboardType, navigateTo, navigationMode, selectedCommunity, selectedPropertyId, route.view, viewMode]);
 
   useEffect(() => {
     const handlePopState = () => setRoute(parseRoute());
@@ -705,13 +706,14 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'SEARCH') {
-      if (route.dashboardType === 'ANALYTICS' && !currentUser) {
+      const searchRestricted = config.sectionAccess.search || (route.dashboardType === 'ANALYTICS' ? config.sectionAccess.analytics : config.sectionAccess.inventory);
+      if (!currentUser && searchRestricted) {
         setAuthPrompt({
           title: '',
           message: '',
-          returnPath: '/search?dashboard=analytics',
+          returnPath: route.dashboardType === 'ANALYTICS' ? '/search?dashboard=analytics' : '/search?dashboard=inventory',
         });
-        navigateTo('/search?dashboard=inventory', { replace: true });
+        navigateTo('/', { replace: true });
         return;
       }
 
@@ -742,13 +744,9 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'HOTLIST') {
-      if (!currentUser) {
-        setAuthPrompt({
-          title: '',
-          message: '',
-          returnPath: '/hotlist',
-        });
-        navigateTo('/inventory', { replace: true });
+      if (!currentUser && config.sectionAccess.hotlist) {
+        setAuthPrompt({ title: '', message: '', returnPath: '/hotlist' });
+        navigateTo('/', { replace: true });
         return;
       }
 
@@ -763,13 +761,14 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'DASHBOARD') {
-      if (route.dashboardType === 'ANALYTICS' && !currentUser) {
+      const dashboardSection = route.dashboardType === 'ANALYTICS' ? 'analytics' : 'inventory';
+      if (!currentUser && config.sectionAccess[dashboardSection]) {
         setAuthPrompt({
           title: '',
           message: '',
           returnPath: `${window.location.pathname}${window.location.search}`,
         });
-        navigateTo('/inventory', { replace: true });
+        navigateTo('/', { replace: true });
         return;
       }
 
@@ -801,7 +800,7 @@ const handleSearchByCommunity = () => {
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
     }
-  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, authChecked, currentUser, navigateTo]);
+  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, authChecked, config.sectionAccess, currentUser, navigateTo]);
 
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();
@@ -906,7 +905,7 @@ const handleSearchByCommunity = () => {
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
       <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
-                   onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
+                   onSelectDashboard={type => !currentUser && config.sectionAccess[type === 'ANALYTICS' ? 'analytics' : 'inventory'] ? requireAccount('', '', type === 'ANALYTICS' ? '/analytics' : '/inventory') :
                        navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
       <LegalFooter isDarkMode={isDarkMode} />
       {loginOverlay}
@@ -922,6 +921,7 @@ const handleSearchByCommunity = () => {
             activePath={route.page}
             myPropertiesCount={myInventoryProperties.length + myAnalyticsProperties.length}
             hotlistCount={hotlistInventoryProperties.length}
+            sectionAccess={config.sectionAccess}
             onNavigate={m => {
               if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));

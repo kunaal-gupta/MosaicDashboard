@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { BrandConfig } from '../types';
+import { BrandConfig, SectionAccessSettings } from '../types';
 import { AGENT_DATA, TERMS_TEXT } from '../constants';
 // @ts-ignore
 import radarLogo from '../assets/Radar.png';
@@ -54,13 +54,28 @@ const defaultConfig: BrandConfig = {
   heroSubtitle: "Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today.",
 
   agent: AGENT_DATA,
-  terms: TERMS_TEXT
+  terms: TERMS_TEXT,
+  sectionAccess: {
+    inventory: false,
+    analytics: true,
+    search: false,
+    hotlist: false,
+  }
 };
 
 const ConfigContext = createContext<ConfigContextType | undefined>(undefined);
 
 export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [config, setConfig] = useState<BrandConfig>(defaultConfig);
+
+  useEffect(() => {
+    fetch('/api/site-settings/access')
+      .then((response) => response.ok ? response.json() : Promise.reject())
+      .then((sectionAccess: SectionAccessSettings) => {
+        setConfig((previous) => ({ ...previous, sectionAccess }));
+      })
+      .catch(() => undefined);
+  }, []);
 
   // Apply colors to :root dynamically for full white-labeling support
   useEffect(() => {

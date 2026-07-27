@@ -11,6 +11,7 @@ import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
 import { fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
+import { updateSectionAccess } from './api/siteSettings';
 
 interface AdminPanelProps {
   user: User;
@@ -85,7 +86,8 @@ const INITIAL_PARTNERS: Partner[] = [
         website: 'https://apexhomes.com', address: '123 Builder Way', city: 'Edmonton', province: 'AB', phone: '780-555-1234', description: 'Premier home builder in Edmonton specializing in modern single-family homes.',
         brandConfig: {
             companyName: 'Apex Homes', logoUrl: null, primaryColor: '#2563eb', secondaryColor: '#1e293b', accentColor: '#f97316',
-            agent: { ...AGENT_DATA, name: 'David Miller', email: 'david@apexhomes.com' }, terms: TERMS_TEXT
+            agent: { ...AGENT_DATA, name: 'David Miller', email: 'david@apexhomes.com' }, terms: TERMS_TEXT,
+            sectionAccess: { inventory: false, analytics: true, search: false, hotlist: false }
         }
     },
     {
@@ -96,7 +98,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'SECTION_ACCESS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -3257,6 +3259,109 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
 
 // --- Main Component ---
 
+const SECTION_ACCESS_OPTIONS = [
+    { key: 'inventory', name: 'Inventory', path: '/inventory', description: 'Active and pending homes, community maps, and property details.', icon: '⌂' },
+    { key: 'analytics', name: 'Analytics', path: '/analytics', description: 'Sold-property insights, market performance, and historical data.', icon: '↗' },
+    { key: 'search', name: 'Map Search', path: '/search', description: 'Property discovery, filters, and map-based search tools.', icon: '⌖' },
+    { key: 'hotlist', name: 'Hotlist', path: '/hotlist', description: 'Curated inventory with recent price reductions.', icon: '↓' },
+] as const;
+
+const SectionAccessView: React.FC<{
+    settings: BrandConfig['sectionAccess'];
+    onChange: (settings: BrandConfig['sectionAccess']) => void;
+    onSave: () => void;
+    saving: boolean;
+}> = ({ settings, onChange, onSave, saving }) => {
+    const restrictedCount = Object.values(settings).filter(Boolean).length;
+
+    return (
+        <div className="mx-auto max-w-6xl space-y-6 animate-fade-in">
+            <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 p-6 text-white shadow-xl shadow-slate-950/10 sm:p-8 dark:border-slate-800">
+                <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-emerald-500/20 blur-3xl" />
+                <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                    <div className="max-w-2xl">
+                        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">
+                            <span className="h-2 w-2 rounded-full bg-emerald-400" /> Public access control
+                        </div>
+                        <h2 className="text-2xl font-black tracking-tight sm:text-3xl">Choose what visitors can explore</h2>
+                        <p className="mt-3 text-sm leading-6 text-slate-300 sm:text-base">Restricted sections prompt signed-out visitors to authenticate. Public sections remain available without an account.</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="rounded-2xl border border-white/10 bg-white/5 px-5 py-3 backdrop-blur">
+                            <p className="text-2xl font-black text-emerald-300">{SECTION_ACCESS_OPTIONS.length - restrictedCount}</p>
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Public</p>
+                        </div>
+                        <div className="rounded-2xl border border-white/10 bg-white/5 px-5 py-3 backdrop-blur">
+                            <p className="text-2xl font-black text-amber-300">{restrictedCount}</p>
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Restricted</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7 dark:border-slate-800">
+                    <div>
+                        <h3 className="font-black text-slate-950 dark:text-white">Website sections</h3>
+                        <p className="mt-1 text-sm text-slate-500">Changes apply to desktop, mobile, and direct links.</p>
+                    </div>
+                    <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold dark:bg-slate-800">
+                        <span className="rounded-lg bg-white px-3 py-2 text-emerald-700 shadow-sm dark:bg-slate-700 dark:text-emerald-300">Public</span>
+                        <span className="px-3 py-2 text-slate-500">Sign-in required</span>
+                    </div>
+                </div>
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {SECTION_ACCESS_OPTIONS.map((section) => {
+                        const restricted = settings[section.key];
+                        return (
+                            <div key={section.key} className="group flex flex-col gap-4 px-5 py-5 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center sm:justify-between sm:px-7 dark:hover:bg-slate-800/40">
+                                <div className="flex min-w-0 items-start gap-4">
+                                    <div className={`flex h-12 w-12 flex-none items-center justify-center rounded-2xl text-xl font-black ${restricted ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300'}`}>{section.icon}</div>
+                                    <div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <h4 className="font-extrabold text-slate-900 dark:text-white">{section.name}</h4>
+                                            <code className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:bg-slate-800">{section.path}</code>
+                                        </div>
+                                        <p className="mt-1 max-w-2xl text-sm leading-5 text-slate-500 dark:text-slate-400">{section.description}</p>
+                                    </div>
+                                </div>
+                                <div className="flex flex-none items-center justify-between gap-4 pl-16 sm:pl-0">
+                                    <span className={`text-xs font-extrabold ${restricted ? 'text-amber-600 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-300'}`}>{restricted ? 'Sign-in required' : 'Public'}</span>
+                                    <button type="button" role="switch" aria-checked={restricted} aria-label={`Require sign-in for ${section.name}`} onClick={() => onChange({ ...settings, [section.key]: !restricted })} className={`relative h-7 w-12 rounded-full transition-colors focus:outline-none focus:ring-4 focus:ring-emerald-500/20 ${restricted ? 'bg-amber-500' : 'bg-emerald-500'}`}>
+                                        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-md transition-transform ${restricted ? 'translate-x-6' : 'translate-x-1'}`} />
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {[
+                        { name: 'Home', path: '/', state: 'Always public', detail: 'Your public welcome page and entry point.', tone: 'emerald' },
+                        { name: 'My Properties', path: '/my-properties', state: 'Always protected', detail: 'Contains each user’s saved properties and private notes.', tone: 'slate' },
+                        { name: 'Admin Suite', path: '/admin', state: 'Always protected', detail: 'Reserved for authorized administrators and agents.', tone: 'slate' },
+                    ].map((section) => (
+                        <div key={section.path} className="flex flex-col gap-4 bg-slate-50/60 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7 dark:bg-slate-950/20">
+                            <div className="flex items-start gap-4">
+                                <div className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-slate-100 text-lg text-slate-400 dark:bg-slate-800">◆</div>
+                                <div>
+                                    <div className="flex flex-wrap items-center gap-2"><h4 className="font-extrabold text-slate-900 dark:text-white">{section.name}</h4><code className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500 shadow-sm dark:bg-slate-800">{section.path}</code></div>
+                                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{section.detail}</p>
+                                </div>
+                            </div>
+                            <span className={`pl-16 text-xs font-extrabold sm:pl-0 ${section.tone === 'emerald' ? 'text-emerald-600 dark:text-emerald-300' : 'text-slate-500'}`}>{section.state}</span>
+                        </div>
+                    ))}
+                </div>
+                <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7 dark:border-slate-800 dark:bg-slate-950/40">
+                    <p className="text-xs leading-5 text-slate-500"><strong className="text-slate-700 dark:text-slate-300">Always protected:</strong> My Properties and Admin remain account-only because they contain personal data.</p>
+                    <button type="button" disabled={saving} onClick={onSave} className="inline-flex min-w-40 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60">
+                        {saving ? 'Saving…' : 'Publish access rules'}
+                    </button>
+                </div>
+            </section>
+        </div>
+    );
+};
+
 const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, initialSection, onSectionChange }) => {
     const { config, updateConfig } = useConfig();
     const { users, loading, error, refetch, createUser, updateUser, deleteUser } = useUsers();
@@ -3293,12 +3398,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     // Default tab logic
     const defaultTab = isClient ? 'PROFILE' : isAgent ? 'INVITES' : 'DASHBOARD';
     const tabSlugs: Record<Tab, string> = {
-        DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content',
+        DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', SECTION_ACCESS: 'section-access',
         INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
         DATA: 'data-manager', MODEL_DEFAULTS: 'model-defaults', BUILDBASE: 'buildbase', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
     const allowedTabs: Tab[] = isSuperAdmin
-        ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'SCHOOLS', 'MY_SETTINGS']
+        ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'SECTION_ACCESS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'SCHOOLS', 'MY_SETTINGS']
         : isAgent ? ['INVITES', 'PROFILE'] : ['PROFILE'];
     const sectionTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
     const [activeTab, setActiveTab] = useState<Tab>(sectionTab || defaultTab);
@@ -3321,6 +3426,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     };
 
     const [localConfig, setLocalConfig] = useState<BrandConfig>(config);
+    const [savingSectionAccess, setSavingSectionAccess] = useState(false);
 
     // Initial Data
     const [partners, setPartners] = useState<Partner[]>([]);
@@ -3410,6 +3516,20 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
       }
 
     showToast('Settings saved successfully', 'success');
+    };
+
+    const handleSaveSectionAccess = async () => {
+      setSavingSectionAccess(true);
+      try {
+        const sectionAccess = await updateSectionAccess(localConfig.sectionAccess);
+        updateConfig({ sectionAccess });
+        setLocalConfig((previous) => ({ ...previous, sectionAccess }));
+        showToast('Section access rules published', 'success');
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'Unable to publish access rules', 'error');
+      } finally {
+        setSavingSectionAccess(false);
+      }
     };
 
 
@@ -4280,6 +4400,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
+                                <SidebarItem tab="SECTION_ACCESS" label="Section Access" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 11c1.657 0 3-1.567 3-3.5S13.657 4 12 4 9 5.567 9 7.5s1.343 3.5 3 3.5zm0 0v3m-5 6h10a2 2 0 002-2v-3a2 2 0 00-2-2H7a2 2 0 00-2 2v3a2 2 0 002 2z" /></svg>} />
                                 <SidebarItem tab="INQUIRIES" label="Inquiries" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
                                 <SidebarItem tab="INQUIRY_EMAILS" label="Inquiry Emails" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
@@ -4425,6 +4546,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                     {/* Public Views (Only for SuperAdmin in this setup) */}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
+                    {isSuperAdmin && activeTab === 'SECTION_ACCESS' && <SectionAccessView settings={localConfig.sectionAccess} onChange={(sectionAccess) => setLocalConfig((previous) => ({ ...previous, sectionAccess }))} onSave={handleSaveSectionAccess} saving={savingSectionAccess} />}
                     {isSuperAdmin && activeTab === 'INQUIRIES' && <InquiriesView showToast={showToast} />}
                     {isSuperAdmin && activeTab === 'INQUIRY_EMAILS' && <InquiryEmailSettingsView showToast={showToast} />}
 
