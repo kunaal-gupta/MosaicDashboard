@@ -111,11 +111,11 @@ router.post('/register', upload.single('profilePhoto'), async (req, res) => {
 /* REQUEST OTP */
 router.post('/request-otp', async (req, res) => {
   const { email } = req.body;
-  if (!email) {
+  if (typeof email !== 'string' || !email.trim()) {
     return res.status(400).json({ message: 'Email required' });
   }
 
-  const normalizedEmail = email.toLowerCase();
+  const normalizedEmail = email.trim().toLowerCase();
 
   // ✅ Check ACTIVE user exists
   const userRes = await pool.query(
@@ -133,31 +133,45 @@ router.post('/request-otp', async (req, res) => {
     return res.json({ success: true });
   }
 
-  // ✅ Invalidate previous OTPs FIRST
-  await pool.query(
-    `
-    UPDATE login_otps
-    SET used = true
-    WHERE email = $1 AND used = false
-    `,
-    [normalizedEmail]
-  );
-
-  // ✅ Generate new OTP
   const otp = generateOTP();
   const otpHash = hashOTP(otp);
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  const client = await pool.connect();
+  let otpId: string | undefined;
 
-  await pool.query(
-    `
-    INSERT INTO login_otps (email, otp_hash, expires_at)
-    VALUES ($1, $2, $3)
-    `,
-    [normalizedEmail, otpHash, expiresAt]
-  );
+  try {
+    await client.query('BEGIN');
+    // Serialize requests for this address so two simultaneous resends cannot
+    // leave more than one valid code behind.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [normalizedEmail]);
+    await client.query(
+      `UPDATE login_otps SET used = true WHERE email = $1 AND used = false`,
+      [normalizedEmail]
+    );
+    const insertResult = await client.query(
+      `
+      INSERT INTO login_otps (email, otp_hash, expires_at)
+      VALUES ($1, $2, $3)
+      RETURNING id
+      `,
+      [normalizedEmail, otpHash, expiresAt]
+    );
+    otpId = insertResult.rows[0].id;
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 
-  await sendOTPEmail(email, otp);
-
+  try {
+    await sendOTPEmail(normalizedEmail, otp);
+  } catch (error) {
+    // Never leave an undelivered code valid.
+    await pool.query(`UPDATE login_otps SET used = true WHERE id = $1`, [otpId]);
+    throw error;
+  }
 
   return res.json({ success: true });
 });

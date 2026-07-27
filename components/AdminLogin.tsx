@@ -47,7 +47,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
 
     const [loading, setLoading] = useState(false);
 
-    const requestOTP = async () => {
+    const requestOTP = async (isResend = false) => {
       if (loading) return;
       setLoading(true);
 
@@ -63,7 +63,9 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
 
         if (!res.ok) throw new Error();
 
-        setInfoMsg('If you are registered, you will receive an OTP.');
+        setInfoMsg(isResend
+          ? 'A new code has been sent. Your previous code will no longer work.'
+          : 'If you are registered, you will receive an OTP.');
         setStep('OTP');
         setOtp('');
       } catch {
@@ -243,6 +245,17 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
                       placeholder="000000"
                       required
                     />
+                    <div className="flex items-center justify-between px-1 pt-1 text-xs">
+                      <span className="text-slate-400">Didn't receive the code?</span>
+                      <button
+                        type="button"
+                        onClick={() => requestOTP(true)}
+                        disabled={loading}
+                        className="font-black text-emerald-300 transition hover:text-emerald-200 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {loading ? 'Sending…' : 'Resend code'}
+                      </button>
+                    </div>
                   </div>
                 )}
 
