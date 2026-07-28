@@ -18,6 +18,8 @@ export interface UserDTO {
   licenseExpiry?: string;
   notes?: string;
   lastActive?: string;
+  isActive?: boolean;
+  activeSessionCount?: number;
 }
 
 const mapDBUser = (u: DBUser): UserDTO => ({
@@ -37,6 +39,8 @@ const mapDBUser = (u: DBUser): UserDTO => ({
   licenseExpiry: u.license_expiry,
   notes: u.internal_notes,
   lastActive: u.last_active,
+  isActive: u.is_active ?? false,
+  activeSessionCount: u.active_session_count ?? 0,
 });
 
 export const UserService = {

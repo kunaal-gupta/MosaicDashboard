@@ -3,6 +3,10 @@ import { useEffect, useState } from 'react';
 import { User } from '../../types.ts';
 
 const BASE_URL = '/api/users';
+const authHeaders = () => {
+  const token = localStorage.getItem('mozaic_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 const buildFormData = (payload: any) => {
   const fd = new FormData();
 
@@ -49,7 +53,7 @@ export const useUsers = () => {
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      const res = await fetch(BASE_URL);
+      const res = await fetch(BASE_URL, { headers: authHeaders() });
       if (!res.ok) throw new Error('Failed to fetch users');
       const data = await res.json();
       setUsers(data.map((user: User) => normalizeUser(user)));
@@ -85,6 +89,7 @@ const createUser = async (payload: User) => {
 
   const res = await fetch(BASE_URL, {
     method: 'POST',
+    headers: authHeaders(),
     body: formData, // ❌ NO headers
   });
 
@@ -117,6 +122,7 @@ const createUser = async (payload: User) => {
 
   const res = await fetch(`${BASE_URL}/${payload.id}`, {
     method: 'PUT',
+    headers: authHeaders(),
     body: formData,
   });
 
@@ -134,6 +140,7 @@ const createUser = async (payload: User) => {
 const deleteUser = async (id: string) => {
   const res = await fetch(`${BASE_URL}/${id}`, {
     method: 'DELETE',
+    headers: authHeaders(),
   });
 
   if (!res.ok) {

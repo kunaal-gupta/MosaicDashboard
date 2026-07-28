@@ -297,9 +297,17 @@ type UserActivitySummary = {
     user: User;
     loginTimeline: {
         id: string;
-        type: 'LOGIN_REQUESTED' | 'LOGIN_VERIFIED';
+        type: 'LOGIN_SUCCESS' | 'LOGOUT';
         happenedAt: string;
-        expiresAt?: string;
+        sessionId: string;
+        ipAddress?: string;
+        userAgent?: string;
+        metadata?: Record<string, any>;
+    }[];
+    presence: { isActive: boolean; lastSeenAt?: string; activeSessionCount: number };
+    sessions: {
+        sessionId: string; loginAt: string; lastSeenAt: string; expiresAt: string;
+        logoutAt?: string; logoutReason?: string; ipAddress?: string; userAgent?: string; isActive: boolean;
     }[];
     communitiesViewed: string[];
     propertyActivity: {
@@ -313,6 +321,10 @@ type UserActivitySummary = {
         beds?: number;
         baths?: number;
         listPrice?: number;
+    }[];
+    propertyNotes: {
+        id: string; propertyId: string; note: string; address: string; community: string;
+        createdAt: string; updatedAt: string;
     }[];
     reportDownloads: {
         happenedAt: string;
@@ -658,6 +670,13 @@ const formatActivityDateTime = (value?: string | null) => {
     return date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 };
 
+const getDeviceLabel = (userAgent?: string) => {
+    if (!userAgent) return 'Unknown device';
+    const browser = userAgent.includes('Edg/') ? 'Edge' : userAgent.includes('Chrome/') ? 'Chrome' : userAgent.includes('Firefox/') ? 'Firefox' : userAgent.includes('Safari/') ? 'Safari' : 'Browser';
+    const platform = userAgent.includes('Windows') ? 'Windows' : userAgent.includes('Mac OS') ? 'macOS' : userAgent.includes('Android') ? 'Android' : /iPhone|iPad/.test(userAgent) ? 'iOS' : 'Unknown OS';
+    return `${browser} on ${platform}`;
+};
+
 const AccessRequestsPanel = ({ requests, onApprove, onReject }: { requests: AccessRequestRecord[]; onApprove: (id: string) => void; onReject: (id: string) => void }) => {
     const [showArchive, setShowArchive] = useState(false);
     const pending = requests.filter((request) => request.status === 'Pending');
@@ -746,7 +765,7 @@ const AccessView = ({ users, requests, onEdit, onAdd, onDeleteUser, onOpenInsigh
         <div className="responsive-table-shell bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-x-auto shadow-sm">
             <table className="mobile-card-table w-full text-left border-collapse">
                 <thead><tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400"><th className="p-4 font-bold">User</th><th className="p-4 font-bold">Access Role</th><th className="p-4 font-bold">Professional Role</th><th className="p-4 font-bold">Status</th><th className="p-4 font-bold">Last Active</th><th className="p-4 font-bold text-right">Title</th><th className="p-4 font-bold text-right w-32">Actions</th></tr></thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">{users.map((u) => (<tr key={u.id} onClick={() => onOpenInsights(u)} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group cursor-pointer"><td className="p-4"><div className="flex items-center gap-3">{u.profilePhoto ? <img src={u.profilePhoto} alt={u.name} className="w-9 h-9 rounded-full object-cover" /> : <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">{u.name.charAt(0)}</div>}<div><div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div><div className="text-xs text-slate-500">{u.company || u.email}</div></div></div></td><td className="p-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' : u.role === 'Builder/Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>{u.role === 'Builder/Client' ? 'Buyer Client' : u.role}</span></td><td className="p-4 text-sm text-slate-600 dark:text-slate-300">{u.professionalRole || 'N/A'}</td><td className="p-4"><span className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>{u.status}</span></td><td className="p-4 text-sm text-slate-500">{u.lastActive}</td><td className="p-4 text-right text-sm text-slate-600 dark:text-slate-400">{u.title || '—'}</td><td className="p-4"><div className="flex justify-end gap-2"><button onClick={(e) => {e.stopPropagation(); onEdit(u);}} className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Edit user"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg></button><button onClick={(e) => {e.stopPropagation(); onDeleteUser(u);}} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete user"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0H7m3-3h4a1 1 0 011 1v2H9V5a1 1 0 011-1z" /></svg></button></div></td></tr>))}</tbody>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">{users.map((u) => (<tr key={u.id} onClick={() => onOpenInsights(u)} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group cursor-pointer"><td className="p-4"><div className="flex items-center gap-3">{u.profilePhoto ? <img src={u.profilePhoto} alt={u.name} className="w-9 h-9 rounded-full object-cover" /> : <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">{u.name.charAt(0)}</div>}<div><div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div><div className="text-xs text-slate-500">{u.company || u.email}</div></div></div></td><td className="p-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' : u.role === 'Builder/Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>{u.role === 'Builder/Client' ? 'Buyer Client' : u.role}</span></td><td className="p-4 text-sm text-slate-600 dark:text-slate-300">{u.professionalRole || 'N/A'}</td><td className="p-4"><span className={`flex items-center gap-2 text-xs font-bold ${u.status === 'Active' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}`}><span className={`w-1.5 h-1.5 rounded-full ${u.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>{u.status}</span></td><td className="p-4 text-sm text-slate-500"><div className={`inline-flex items-center gap-2 font-semibold ${u.isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}`}><span className={`h-2 w-2 rounded-full ${u.isActive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300 dark:bg-slate-600'}`} />{u.isActive ? 'Active now' : formatActivityDateTime(u.lastActive)}</div></td><td className="p-4 text-right text-sm text-slate-600 dark:text-slate-400">{u.title || '—'}</td><td className="p-4"><div className="flex justify-end gap-2"><button onClick={(e) => {e.stopPropagation(); onEdit(u);}} className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Edit user"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg></button><button onClick={(e) => {e.stopPropagation(); onDeleteUser(u);}} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete user"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0H7m3-3h4a1 1 0 011 1v2H9V5a1 1 0 011-1z" /></svg></button></div></td></tr>))}</tbody>
             </table>
         </div>
     </div>
@@ -762,7 +781,10 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
         const load = async () => {
             try {
                 setLoading(true);
-                const response = await fetch(`/api/users/${user.id}/activity-summary`);
+                const token = localStorage.getItem('mozaic_token');
+                const response = await fetch(`/api/users/${user.id}/activity-summary`, {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                });
                 if (!response.ok) throw new Error('Failed to load user activity summary');
                 const data = await response.json();
                 if (!mounted) return;
@@ -794,13 +816,16 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-white shadow-xl">
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
                     {resolved.profilePhoto ? <img src={resolved.profilePhoto} alt={resolved.name} className="w-16 h-16 rounded-2xl object-cover ring-2 ring-white/20" /> : <div className="w-16 h-16 rounded-2xl bg-white/15 flex items-center justify-center text-xl font-bold">{resolved.name.charAt(0)}</div>}
                     <div>
                         <h3 className="text-2xl font-bold">{resolved.name}</h3>
                         <p className="text-sm text-slate-300">{resolved.role} • {resolved.company || resolved.email}</p>
-                        <p className="text-xs text-slate-400 mt-1">Last active: {formatActivityDateTime(resolved.lastActive)}</p>
+                        <p className="text-xs text-slate-400 mt-1">Last active: {formatActivityDateTime(summary?.presence.lastSeenAt ?? resolved.lastActive)}</p>
                     </div>
+                  </div>
+                  {summary && <div className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ${summary.presence.isActive ? 'bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30' : 'bg-white/10 text-slate-300 ring-1 ring-white/10'}`}><span className={`h-2.5 w-2.5 rounded-full ${summary.presence.isActive ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />{summary.presence.isActive ? `Active now${summary.presence.activeSessionCount > 1 ? ` · ${summary.presence.activeSessionCount} sessions` : ''}` : 'Offline'}</div>}
                 </div>
             </div>
 
@@ -815,8 +840,8 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
                             {summary.loginTimeline.length === 0 && <p className="text-sm text-slate-500">No authentication timeline available yet.</p>}
                             {summary.loginTimeline.map((event) => (
                                 <div key={`${event.id}-${event.happenedAt}`} className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{event.type === 'LOGIN_VERIFIED' ? 'Successful login' : 'OTP requested'}</p>
-                                    <p className="text-xs text-slate-500 mt-1">{formatActivityDateTime(event.happenedAt)}</p>
+                                    <div className="flex items-center justify-between gap-3"><p className={`text-sm font-semibold ${event.type === 'LOGIN_SUCCESS' ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-900 dark:text-white'}`}>{event.type === 'LOGIN_SUCCESS' ? 'Successful login' : 'Signed out'}</p><span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{event.ipAddress || 'IP unavailable'}</span></div>
+                                    <p className="text-xs text-slate-500 mt-1">{formatActivityDateTime(event.happenedAt)} · {getDeviceLabel(event.userAgent)}</p>
                                 </div>
                             ))}
                         </div>
@@ -831,9 +856,9 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
                     </section>
 
                     <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 xl:col-span-2">
-                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">Property exploration timeline (favorites & filters inferred)</h4>
+                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">Favorited properties</h4>
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 max-h-96 overflow-auto pr-2">
-                            {summary.propertyActivity.length === 0 && <p className="text-sm text-slate-500">No property-level activity captured yet.</p>}
+                            {summary.propertyActivity.length === 0 && <p className="text-sm text-slate-500">No properties favorited yet.</p>}
                             {summary.propertyActivity.map((item) => (
                                 <div key={`${item.propertyId}-${item.happenedAt}`} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 bg-slate-50 dark:bg-slate-800/40 space-y-1">
                                     <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.address}</p>
@@ -842,6 +867,14 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
                                     <p className="text-xs text-slate-500">{formatActivityDateTime(item.happenedAt)}</p>
                                 </div>
                             ))}
+                        </div>
+                    </section>
+
+                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 xl:col-span-2">
+                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">Property notes</h4>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 max-h-96 overflow-auto pr-2">
+                            {summary.propertyNotes.length === 0 && <p className="text-sm text-slate-500">No property notes added yet.</p>}
+                            {summary.propertyNotes.map((note) => <div key={note.id} className="rounded-xl border border-slate-100 dark:border-slate-800 bg-amber-50/60 dark:bg-amber-500/5 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-slate-900 dark:text-white">{note.address}</p><p className="text-xs text-slate-500">{note.community}</p></div><span className="text-xs text-slate-400">{formatActivityDateTime(note.updatedAt)}</span></div><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700 dark:text-slate-300">{note.note}</p></div>)}
                         </div>
                     </section>
 

@@ -281,6 +281,41 @@ const initDb = async () => {
     `);
 
     await client.query(`
+      CREATE TABLE IF NOT EXISTS public.auth_sessions (
+        session_id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id          TEXT NOT NULL REFERENCES public.users(userid) ON DELETE CASCADE,
+        login_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+        last_seen_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+        expires_at       TIMESTAMPTZ NOT NULL,
+        logout_at        TIMESTAMPTZ,
+        logout_reason    TEXT,
+        revoked_at       TIMESTAMPTZ,
+        ip_address       TEXT,
+        user_agent       TEXT
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_activity
+        ON public.auth_sessions(user_id, last_seen_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_auth_sessions_active
+        ON public.auth_sessions(user_id, expires_at, last_seen_at DESC)
+        WHERE logout_at IS NULL AND revoked_at IS NULL;
+
+      CREATE TABLE IF NOT EXISTS public.auth_events (
+        event_id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id          TEXT NOT NULL REFERENCES public.users(userid) ON DELETE CASCADE,
+        session_id       UUID REFERENCES public.auth_sessions(session_id) ON DELETE SET NULL,
+        event_type       TEXT NOT NULL CHECK (event_type IN ('LOGIN_SUCCESS', 'LOGOUT')),
+        occurred_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+        ip_address       TEXT,
+        user_agent       TEXT,
+        metadata         JSONB NOT NULL DEFAULT '{}'::jsonb
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_auth_events_user_time
+        ON public.auth_events(user_id, occurred_at DESC);
+    `);
+
+    await client.query(`
       CREATE TABLE IF NOT EXISTS public.client_invites
       (
           invite_id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
