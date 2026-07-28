@@ -16,6 +16,8 @@ export interface DBUser {
   license_expiry?: string;
   internal_notes?: string;
   last_active?: string;
+  is_active?: boolean;
+  active_session_count?: number;
   created_at: string;
   updated_at: string;
   profile_photo: string;
@@ -44,7 +46,16 @@ async function generateNextUserId(client: any): Promise<string> {
 export const UserRepo = {
   async getAll(): Promise<DBUser[]> {
     const { rows } = await pool.query(
-      `SELECT * FROM users ORDER BY created_at DESC`
+      `SELECT u.*,
+              EXISTS (
+                SELECT 1 FROM public.auth_sessions s
+                WHERE s.user_id = u.userid AND s.logout_at IS NULL AND s.revoked_at IS NULL
+                  AND s.expires_at > now() AND s.last_seen_at >= now() - interval '5 minutes'
+              ) AS is_active,
+              (SELECT COUNT(*)::int FROM public.auth_sessions s
+               WHERE s.user_id = u.userid AND s.logout_at IS NULL AND s.revoked_at IS NULL
+                 AND s.expires_at > now() AND s.last_seen_at >= now() - interval '5 minutes') AS active_session_count
+       FROM users u ORDER BY u.created_at DESC`
     );
     return rows;
   },

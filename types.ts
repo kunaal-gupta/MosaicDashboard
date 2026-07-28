@@ -212,6 +212,8 @@ export interface User {
   role: 'SuperAdmin' | 'Agent' | 'Builder/Client';
   status: 'Active' | 'Inactive';
   lastActive: string;
+  isActive?: boolean;
+  activeSessionCount?: number;
   phone?: string;
   company?: string;
   professionalRole?: 'Agent' | 'Buyer Client' | 'Property Builder';

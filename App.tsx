@@ -75,6 +75,25 @@ const Dashboard: React.FC = () => {
     return { page: 'LANDING' };
   }, []);
 
+  useEffect(() => {
+    if (!currentUser) return;
+    const sendHeartbeat = () => {
+      const token = localStorage.getItem('mozaic_token');
+      if (!token || document.visibilityState === 'hidden') return;
+      fetch('/api/auth/heartbeat', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => undefined);
+    };
+    sendHeartbeat();
+    const timer = window.setInterval(sendHeartbeat, 60_000);
+    document.addEventListener('visibilitychange', sendHeartbeat);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', sendHeartbeat);
+    };
+  }, [currentUser]);
+
   const [route, setRoute] = useState<AppRoute>(() => parseRoute());
   const [authPrompt, setAuthPrompt] = useState<{ returnPath?: string } | null>(null);
 
@@ -255,6 +274,14 @@ const Dashboard: React.FC = () => {
   }, [themeStorageKey, isDarkMode]);
 
   const handleLogout = () => {
+      const token = localStorage.getItem('mozaic_token');
+      if (token) {
+        fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          keepalive: true,
+        }).catch(() => undefined);
+      }
       setCurrentUser(null);
       setIsAdminPanelOpen(false);
       localStorage.removeItem('mozaic_token'); // ✅ only token

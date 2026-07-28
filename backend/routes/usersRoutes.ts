@@ -2,9 +2,12 @@ import { Router } from 'express';
 import { upload } from '../middleware/upload.js';
 import { UserService } from '../services/userService.js';
 import { pool } from '../db.js';
+import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 
 
 const router = Router();
+
+router.use(requireAuth, requireSuperAdmin);
 
 /* ✅ GET USERS (MISSING) */
 router.get('/', async (_req, res) => {
@@ -14,27 +17,42 @@ router.get('/', async (_req, res) => {
 
 router.get('/:id/activity-summary', async (req, res) => {
   try {
-    const { id } = req.params;
+    const rawId = req.params.id;
+    const id = Array.isArray(rawId) ? rawId[0] : rawId;
     const user = await UserService.getById(id);
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    const [otpResult, favoriteResult, reportResult] = await Promise.all([
+    const [authResult, sessionResult, favoriteResult, noteResult, reportResult] = await Promise.all([
       pool.query(
         `
           SELECT
-            id,
-            created_at,
-            expires_at,
-            used
-          FROM login_otps
-          WHERE LOWER(email) = LOWER($1)
-          ORDER BY created_at DESC
-          LIMIT 40
+            event_id AS id, event_type AS type, occurred_at AS "happenedAt",
+            session_id AS "sessionId", ip_address AS "ipAddress", user_agent AS "userAgent", metadata
+          FROM public.auth_events WHERE user_id = $1
+          ORDER BY occurred_at DESC LIMIT 100
         `,
-        [user.email]
+        [id]
+      ),
+      pool.query(
+        `SELECT session_id AS "sessionId", login_at AS "loginAt", last_seen_at AS "lastSeenAt",
+                expires_at AS "expiresAt", logout_at AS "logoutAt", logout_reason AS "logoutReason",
+                ip_address AS "ipAddress", user_agent AS "userAgent",
+                (logout_at IS NULL AND revoked_at IS NULL AND expires_at > now()
+                 AND last_seen_at >= now() - interval '5 minutes') AS "isActive"
+         FROM public.auth_sessions WHERE user_id = $1 ORDER BY login_at DESC LIMIT 50`,
+        [id]
+      ),
+      pool.query(
+        `SELECT pn.id, pn.property_id AS "propertyId", pn.note,
+                pn.created_at AS "createdAt", pn.updated_at AS "updatedAt",
+                p.address, p.community
+         FROM public.property_notes pn
+         JOIN public.properties p ON p.property_id = pn.property_id
+         WHERE pn.user_id = $1 ORDER BY pn.updated_at DESC LIMIT 100`,
+        [id]
       ),
       pool.query(
         `
@@ -83,12 +101,7 @@ router.get('/:id/activity-summary', async (req, res) => {
       ),
     ]);
 
-    const loginTimeline = otpResult.rows.map((row) => ({
-      id: row.id,
-      type: row.used ? 'LOGIN_VERIFIED' : 'LOGIN_REQUESTED',
-      happenedAt: row.created_at,
-      expiresAt: row.expires_at,
-    }));
+    const loginTimeline = authResult.rows;
 
     const propertyActivity = favoriteResult.rows.map((row) => ({
       happenedAt: row.created_at,
@@ -123,8 +136,15 @@ router.get('/:id/activity-summary', async (req, res) => {
     return res.json({
       user,
       loginTimeline,
+      presence: {
+        isActive: sessionResult.rows.some((session) => session.isActive),
+        lastSeenAt: sessionResult.rows[0]?.lastSeenAt ?? user.lastActive ?? null,
+        activeSessionCount: sessionResult.rows.filter((session) => session.isActive).length,
+      },
+      sessions: sessionResult.rows,
       communitiesViewed,
       propertyActivity,
+      propertyNotes: noteResult.rows,
       reportDownloads,
     });
   } catch (error: any) {

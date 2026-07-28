@@ -3,9 +3,9 @@ import jwt from 'jsonwebtoken';
 import { pool } from '../db.js';
 import { hashOTP, generateOTP } from '../util/otp.js';
 import { sendAccessRequestReceivedEmail, sendOTPEmail } from '../services/emailService.js';
-import { verifyToken } from '../util/jwt.js';
 import { UserRepo } from '../repos/userRepo.js';
 import { upload } from '../middleware/upload.js';
+import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -200,8 +200,24 @@ router.post('/verify-otp', async (req, res) => {
 
   const user = userRes.rows[0];
 
+  const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
+  const ipAddress = req.ip || req.socket.remoteAddress || null;
+  const userAgent = req.get('user-agent') || null;
+  const sessionResult = await pool.query(
+    `INSERT INTO public.auth_sessions (user_id, expires_at, ip_address, user_agent)
+     VALUES ($1, $2, $3, $4) RETURNING session_id`,
+    [user.userid, expiresAt, ipAddress, userAgent]
+  );
+  const sessionId = sessionResult.rows[0].session_id;
+  await pool.query(
+    `INSERT INTO public.auth_events (user_id, session_id, event_type, ip_address, user_agent)
+     VALUES ($1, $2, 'LOGIN_SUCCESS', $3, $4)`,
+    [user.userid, sessionId, ipAddress, userAgent]
+  );
+  await pool.query('UPDATE public.users SET last_active = now() WHERE userid = $1', [user.userid]);
+
   const token = jwt.sign(
-    { userid: user.userid, role: user.access_role },
+    { userid: user.userid, role: user.access_role, sessionId },
     process.env.JWT_SECRET!,
     { expiresIn: '12h' }
   );
@@ -224,16 +240,32 @@ router.post('/verify-otp', async (req, res) => {
   });
 });
 
+router.post('/heartbeat', requireAuth, (_req, res) => res.status(204).send());
+
+router.post('/logout', requireAuth, async (req, res) => {
+  const ipAddress = req.ip || req.socket.remoteAddress || null;
+  const userAgent = req.get('user-agent') || null;
+  const result = await pool.query(
+    `UPDATE public.auth_sessions
+     SET logout_at = COALESCE(logout_at, now()), logout_reason = COALESCE(logout_reason, 'USER_LOGOUT')
+     WHERE session_id = $1 AND user_id = $2 AND logout_at IS NULL
+     RETURNING logout_at`,
+    [req.user!.sessionId, req.user!.id]
+  );
+  if (result.rows.length) {
+    await pool.query(
+      `INSERT INTO public.auth_events (user_id, session_id, event_type, ip_address, user_agent, metadata)
+       VALUES ($1, $2, 'LOGOUT', $3, $4, $5::jsonb)`,
+      [req.user!.id, req.user!.sessionId, ipAddress, userAgent, JSON.stringify({ reason: 'USER_LOGOUT' })]
+    );
+  }
+  return res.status(204).send();
+});
+
 /* KEEP THIS */
-router.get('/me', async (req, res) => {
+router.get('/me', requireAuth, async (req, res) => {
   try {
-    const auth = req.headers.authorization;
-    if (!auth) return res.status(401).json(null);
-
-    const token = auth.split(' ')[1];
-    const decoded = verifyToken(token) as { userid: string };
-
-    const user = await UserRepo.getUserById(decoded.userid);
+    const user = await UserRepo.getUserById(req.user!.id);
     if (!user) return res.status(401).json(null);
 
     const accessScope = user.access_role === 'Builder/Client'
