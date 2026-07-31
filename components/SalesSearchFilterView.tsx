@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
+import { DateRangePicker } from './DateRangePicker';
 import {Bath, BedDouble, Heart, Ruler, MapPin, Pentagon, Square, X, CarFront, Clock3} from "lucide-react";
 import {
   GoogleMap,
@@ -231,12 +232,16 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
     });
 
     // --- Filter States ---
-    const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000000]);
-    const [sqftRange, setSqftRange] = useState<[number, number]>([0, 5000]);
-    const [minBeds, setMinBeds] = useState(0);
-    const [minBaths, setMinBaths] = useState(0);
-    const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
-    const [separateEntranceFilter, setSeparateEntranceFilter] = useState<string>('Any');
+    const [minPrice, setMinPrice] = useState('');
+    const [maxPrice, setMaxPrice] = useState('');
+    const [areaRange, setAreaRange] = useState<[number, number]>([0, 5000]);
+    const [statusFilter, setStatusFilter] = useState<string[]>([]);
+    const [propertyTypeFilter, setPropertyTypeFilter] = useState<string[]>([]);
+    const [garageTypeFilter, setGarageTypeFilter] = useState<string[]>([]);
+    const [bedFilter, setBedFilter] = useState<number[]>([]);
+    const [bathFilter, setBathFilter] = useState<number[]>([]);
+    const [sideEntryFilter, setSideEntryFilter] = useState<'Any' | 'Yes' | 'No'>('Any');
+    const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
     const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 
     const [isLoading, setIsLoading] = useState(true);
@@ -264,6 +269,14 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
 
       return items;
     }, [analyticsData]);
+
+    const filterOptions = useMemo(() => ({
+      statuses: [...new Set(allSales.map(item => item.status).filter(Boolean))].sort(),
+      types: [...new Set(allSales.map(item => item.buildingType).filter(Boolean))].sort(),
+      garages: [...new Set(allSales.map(item => item.garageType || 'Not specified'))].sort(),
+      beds: [...new Set(allSales.map(item => item.beds).filter((v): v is number => v !== null))].sort((a,b) => a-b),
+      baths: [...new Set(allSales.map(item => item.baths).filter((v): v is number => v !== null))].sort((a,b) => a-b),
+    }), [allSales]);
 
     useEffect(() => {
       if (!isLoaded || allSales.length === 0) return;
@@ -337,97 +350,36 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
     }, [isLoaded, allSales]);
 
 
-    const filtered = useMemo(() => {
-    return geocodedSales.filter(item => {
-    if (searchTerm) {
-                const lower = searchTerm.toLowerCase();
-                if (!item.address.toLowerCase().includes(lower) && !item.community.toLowerCase().includes(lower)) return false;
-            }
-            const price = Number(item.soldPrice) || 0;
-            if (price < priceRange[0] || price > priceRange[1]) return false;
-            const sqft = Number(item.size) || 0;
-            if (sqft < sqftRange[0] || sqft > sqftRange[1]) return false;
-            if ((item.beds ?? 0) < minBeds) return false;
-
-            const bathsNum = Number(item.baths) || 0;
-            if (bathsNum < minBaths) return false;
-
-            if (selectedTypes.length > 0) {
-                const itemBuildingType = item.buildingType?.toLowerCase() ?? '';
-                const matchesType = selectedTypes.some(t => itemBuildingType.includes(t.toLowerCase()));
-                if (!matchesType) return false;
-            }
-
-            if (separateEntranceFilter !== 'Any') {
-                if (separateEntranceFilter === 'Yes' && item.separateEntrance !== true) return false;
-                if (separateEntranceFilter === 'No' && item.separateEntrance === true) return false;
-            }
-
-            if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
-            return true;
-        });
-    }, [searchTerm, geocodedSales, priceRange, sqftRange, minBeds, minBaths, selectedTypes, separateEntranceFilter, searchArea]);
+    const filtered = useMemo(() => geocodedSales.filter(item => {
+      if (searchTerm && ![item.address, item.community].some(value => value.toLowerCase().includes(searchTerm.toLowerCase()))) return false;
+      if (statusFilter.length && !statusFilter.includes(item.status)) return false;
+      if (propertyTypeFilter.length && !propertyTypeFilter.includes(item.buildingType)) return false;
+      if (garageTypeFilter.length && !garageTypeFilter.includes(item.garageType || 'Not specified')) return false;
+      const price = Number(item.soldPrice) || 0;
+      if (minPrice && price < Number(minPrice)) return false;
+      if (maxPrice && price > Number(maxPrice)) return false;
+      const size = Number(item.size) || 0;
+      if (size < areaRange[0] || size > areaRange[1]) return false;
+      if (bedFilter.length && (item.beds === null || !bedFilter.includes(item.beds))) return false;
+      if (bathFilter.length && (item.baths === null || !bathFilter.includes(item.baths))) return false;
+      if (sideEntryFilter === 'Yes' && item.separateEntrance !== true) return false;
+      if (sideEntryFilter === 'No' && item.separateEntrance === true) return false;
+      if (dateRange.from || dateRange.to) {
+        const soldDate = item.soldDate ? new Date(item.soldDate) : null;
+        if (!soldDate || (dateRange.from && soldDate < dateRange.from) || (dateRange.to && soldDate > dateRange.to)) return false;
+      }
+      if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
+      return true;
+    }), [searchTerm, geocodedSales, minPrice, maxPrice, areaRange, statusFilter, propertyTypeFilter, garageTypeFilter, bedFilter, bathFilter, sideEntryFilter, dateRange, searchArea]);
 
 
     const resetFilters = () => {
-        setSearchTerm('');
-        setPriceRange([0, 1200000]);
-        setSqftRange([0, 5000]);
-        setMinBeds(0);
-        setMinBaths(0);
-        setSelectedTypes([]);
-        setSeparateEntranceFilter('Any');
-        setSearchArea(null);
-        setDrawnPolygon(null);
-        setDrawingMode(null);
-        setDrawingPath([]);
+        setSearchTerm(''); setMinPrice(''); setMaxPrice(''); setAreaRange([0, 5000]);
+        setStatusFilter([]); setPropertyTypeFilter([]); setGarageTypeFilter([]);
+        setBedFilter([]); setBathFilter([]); setSideEntryFilter('Any'); setDateRange({});
+        setSearchArea(null); setDrawnPolygon(null); setDrawingMode(null); setDrawingPath([]);
     };
 
-    const toggleType = (type: string) => {
-        if (selectedTypes.includes(type)) { setSelectedTypes(selectedTypes.filter(t => t !== type)); }
-        else { setSelectedTypes([...selectedTypes, type]); }
-    };
-
-    const renderPropertyTypeCard = (type: string, Icon: React.ElementType) => {
-        const isSelected = selectedTypes.includes(type);
-        return (
-          <button onClick={() => toggleType(type)} className={`w-full flex items-center justify-between p-2 rounded-lg border transition-all duration-200 ${isSelected ? 'border-pink-500 bg-pink-50 dark:bg-pink-900/20 shadow-sm' : 'border-slate-200 dark:border-slate-700 hover:border-pink-300 bg-white dark:bg-slate-800'}`}>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <div className={`w-10 h-8 flex items-center justify-center rounded ${isSelected ? 'bg-white/80 dark:bg-slate-800' : 'bg-slate-100 dark:bg-slate-700/50'}`}>
-                    <Icon className={`w-6 h-6 ${isSelected ? 'text-pink-600 dark:text-pink-400' : 'text-slate-500 dark:text-slate-400'}`} accentClass={isSelected ? 'text-pink-400' : 'text-emerald-400'} />
-                </div>
-                <span className={`font-medium text-xs ${isSelected ? 'text-pink-900 dark:text-pink-100' : 'text-slate-700 dark:text-slate-200'}`}>{type}</span>
-            </div>
-          </button>
-        );
-    };
-
-    const renderCounter = (label: string, value: number, onChange: (val: number) => void, Icon: React.ElementType) => (
-        <div className="flex-1">
-            <label className={SECTION_LABEL_CLASS}>{label}</label>
-            <div className="flex items-center gap-2">
-                <div className="w-10 h-10 flex-shrink-0 flex items-center justify-center bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm"><Icon className="w-6 h-6" accentClass="text-pink-400" /></div>
-                <div className="flex-grow flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden p-1">
-                    <button onClick={() => onChange(Math.max(0, value - 1))} className="w-8 h-8 flex items-center justify-center bg-white roundeddark:bg-slate-700 hover:text-pink-600 font-black transition leading-none text-lg">-</button>
-                    <div className="flex-1 flex items-center justify-center font-bold text-sm text-slate-800 dark:text-white">{value === 0 ? 'Any' : `${value}+`}</div>
-                    <button onClick={() => onChange(value + 1)} className="w-8 h-8 flex items-center justify-center bg-white roundeddark:bg-slate-700 hover:text-pink-600 font-black transition leading-none text-lg">+</button>
-                </div>
-            </div>
-        </div>
-    );
-
-    const renderIconToggle = (label: string, value: string, onChange: (val: string) => void, Icon: React.ElementType) => (
-        <div>
-            <label className={SECTION_LABEL_CLASS}>{label}</label>
-            <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-1 gap-1">
-                {['Any', 'Yes', 'No'].map((opt) => (
-                    <button key={opt} onClick={() => onChange(opt)} className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-medium transition-all ${value === opt ? 'bg-white dark:bg-slate-700 text-pink-600 dark:text-pink-400 shadow-sm ring-1 ring-pink-500/20' : 'text-slate-500 dark:text-slate-400'}`}>
-                        {opt === 'Yes' && <Icon className="w-3 h-3" accentClass="text-pink-400" />}{opt}
-                    </button>
-                ))}
-            </div>
-        </div>
-    );
 
     const mapRef = useRef<google.maps.Map | null>(null);
     const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
@@ -867,41 +819,14 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
                             <button onClick={resetFilters} className="text-xs font-bold text-pink-600 hover:text-pink-700 uppercase tracking-widest bg-pink-50 dark:bg-pink-900/30 px-3 py-1.5 rounded-full transition-colors">Reset</button>
                         </div>
                         <div className="min-h-0 flex-1 overflow-y-auto p-4 custom-scrollbar sm:p-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                <div className="space-y-8">
-                                    <div>
-                                        <label className={SECTION_LABEL_CLASS}>Keywords</label>
-                                        <div className="relative">
-                                            <input type="text" placeholder="Search Address, Community..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-pink-500 outline-none transition-shadow" />
-                                            <svg className="w-5 h-5 text-slate-400 absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label className={SECTION_LABEL_CLASS}>Property Type</label>
-                                        <div className="grid grid-cols-2 gap-3">
-                                            {renderPropertyTypeCard('Detached', IllustrationSingleFamily)}
-                                            {renderPropertyTypeCard('Duplex', IllustrationDuplex)}
-                                            {renderPropertyTypeCard('Townhouse', IllustrationTownhouse)}
-                                            {renderPropertyTypeCard('Bungalow', IllustrationBungalow)}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label className={SECTION_LABEL_CLASS}>Features</label>
-                                        <div className="grid grid-cols-1 gap-4">
-                                            {renderIconToggle("Separate Entrance", separateEntranceFilter, setSeparateEntranceFilter, IconDoor)}
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="space-y-8">
-                                    <div className="space-y-6">
-                                        <div><label className={SECTION_LABEL_CLASS}>Sold Price Range</label><DualRangeSlider min={0} max={1200000} value={priceRange} onChange={setPriceRange} formatLabel={(v) => `$${(v/1000).toFixed(0)}k`} /></div>
-                                        <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeSlider min={0} max={5000} value={sqftRange} onChange={setSqftRange} formatLabel={(v) => `${v} SqFt`} /></div>
-                                    </div>
-                                    <div className="space-y-4">
-                                        {renderCounter("Bedrooms", minBeds, setMinBeds, BedIcon)}
-                                        {renderCounter("Bathrooms", minBaths, setMinBaths, BathIcon)}
-                                    </div>
-                                </div>
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                              <div className="sm:col-span-2 lg:col-span-3"><label className={SECTION_LABEL_CLASS}>Search</label><input type="search" placeholder="Address or community" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" /></div>
+                              {([['Status', filterOptions.statuses, statusFilter, setStatusFilter], ['Home Type', filterOptions.types, propertyTypeFilter, setPropertyTypeFilter], ['Garage Type', filterOptions.garages, garageTypeFilter, setGarageTypeFilter]] as Array<[string, string[], string[], React.Dispatch<React.SetStateAction<string[]>>]>).map(([label, options, values, setter]) => <div key={label}><label className={SECTION_LABEL_CLASS}>{label}</label><select multiple value={values} onChange={e => setter(Array.from(e.currentTarget.selectedOptions, option => option.value))} className="h-28 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-800" aria-label={`${label}; select one or more`}>{options.map(option => <option key={option} value={option} className="rounded px-2 py-1">{option}</option>)}</select></div>)}
+                              <div className="sm:col-span-2"><label className={SECTION_LABEL_CLASS}>Area Range (Sq Ft)</label><DualRangeSlider min={0} max={5000} value={areaRange} onChange={setAreaRange} formatLabel={v => `${v.toLocaleString()} sqft`} /></div>
+                              <div><label className={SECTION_LABEL_CLASS}>Sold Price Range</label><div className="grid grid-cols-2 gap-2"><input type="number" inputMode="numeric" placeholder="Min $" value={minPrice} onChange={e => setMinPrice(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm dark:border-slate-700 dark:bg-slate-800"/><input type="number" inputMode="numeric" placeholder="Max $" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm dark:border-slate-700 dark:bg-slate-800"/></div></div>
+                              {([['Beds', filterOptions.beds, bedFilter, setBedFilter], ['Baths', filterOptions.baths, bathFilter, setBathFilter]] as Array<[string, number[], number[], React.Dispatch<React.SetStateAction<number[]>>]>).map(([label, options, values, setter]) => <div key={label}><label className={SECTION_LABEL_CLASS}>{label}</label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setter([])} className={`rounded-full border px-3 py-2 text-xs font-bold ${values.length === 0 ? 'border-pink-600 bg-pink-600 text-white' : 'border-slate-300'}`}>Any</button>{options.map(option => <button type="button" key={option} onClick={() => setter(current => current.includes(option) ? current.filter(v => v !== option) : [...current, option])} className={`rounded-full border px-3 py-2 text-xs font-bold ${values.includes(option) ? 'border-pink-600 bg-pink-600 text-white' : 'border-slate-300 dark:border-slate-600'}`}>{option}</button>)}</div></div>)}
+                              <div><label className={SECTION_LABEL_CLASS}>Side Entry</label><div className="grid grid-cols-3 gap-2">{(['Any','Yes','No'] as const).map(option => <button type="button" key={option} onClick={() => setSideEntryFilter(option)} className={`rounded-xl border px-2 py-3 text-xs font-bold ${sideEntryFilter === option ? 'border-pink-600 bg-pink-600 text-white' : 'border-slate-300 dark:border-slate-600'}`}>{option}</button>)}</div></div>
+                              <div className="sm:col-span-2"><DateRangePicker label="Sold Date Range" value={dateRange} onChange={setDateRange} /></div>
                             </div>
                         </div>
                         <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end bg-slate-50/50 dark:bg-slate-900/50 rounded-b-3xl">
