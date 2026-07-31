@@ -11,6 +11,7 @@ import {
   InfoWindow,
   Polygon,
 } from "@react-google-maps/api";
+import { PropertySearchDetails } from './PropertySearchDetails';
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -608,6 +609,10 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
                       {/*</div>*/}
                     </div>
 
+                    <div className="mb-4">
+                      <PropertySearchDetails property={item} />
+                    </div>
+
                     <div className="flex flex-col gap-2 border-slate-100 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
@@ -730,9 +735,12 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
                       if (!item) return null;
                       return (
                         <InfoWindow position={{ lat: item.lat, lng: item.lng }} options={{ disableAutoPan: true }} onCloseClick={() => setHoveredPinId(null)}>
-                          <div onMouseEnter={() => openPinPreview(item.id)} onMouseLeave={scheduleClosePinPreview} className="min-w-[240px] max-w-[280px] rounded-2xl bg-white p-1 text-slate-900">
+                          <div onMouseEnter={() => openPinPreview(item.id)} onMouseLeave={scheduleClosePinPreview} className="min-w-[280px] max-w-[320px] rounded-2xl bg-white p-1 text-slate-900">
                             <div className="mb-2 flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-pink-600" /><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-pink-600">{item.community}</p><p className="text-sm font-bold leading-snug">{item.address}</p></div></div>
                             <div className="grid grid-cols-4 gap-2 text-xs"><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛏 {item.beds ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛁 {item.baths ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">📐 {item.size ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">⏱ {item.dom ?? '—'}</span></div>
+                            <div className="mt-2 rounded-xl bg-slate-50 p-2">
+                              <PropertySearchDetails property={item} compact />
+                            </div>
                             <div className="mt-2 grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-100 px-3 py-2"><p className="text-[9px] font-black uppercase tracking-widest text-slate-500">List</p><p className="text-sm font-black">{formatCurrency(item.listPrice)}</p></div><div className="rounded-xl bg-pink-600 px-3 py-2 text-white"><p className="text-[9px] font-black uppercase tracking-widest text-pink-100">Sold</p><p className="text-sm font-black">{formatCurrency(item.soldPrice)}</p></div></div>
                           </div>
                         </InfoWindow>

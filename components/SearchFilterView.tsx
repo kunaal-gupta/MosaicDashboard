@@ -11,6 +11,7 @@ import {
   InfoWindow,
   Polygon,
 } from "@react-google-maps/api";
+import { PropertySearchDetails } from './PropertySearchDetails';
 import { FilterMultiSelect } from './FilterMultiSelect';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
@@ -758,6 +759,10 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                                {item.buildingType}
                             </p>
 
+                            <div className="mb-4">
+                              <PropertySearchDetails property={item} />
+                            </div>
+
                             {/*// --- Icons ---*/}
 
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -948,6 +953,10 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
           </div>
 
           {/* Price */}
+          <div className="px-3 py-2">
+            <PropertySearchDetails property={item} compact />
+          </div>
+
           <div className="flex items-center justify-between bg-slate-950 px-3 py-2.5">
             <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">
               List price
