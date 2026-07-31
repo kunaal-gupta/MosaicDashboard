@@ -76,9 +76,7 @@ export const FavoriteRepo = {
             WHERE previous.property_id = latest.property_id
               AND previous.transaction_id <> latest.transaction_id
               AND previous.list_price IS NOT NULL
-              AND previous.list_price IS DISTINCT FROM latest.list_price
-              AND previous.updated_on <= latest.updated_on
-            ORDER BY previous.updated_on DESC, previous.transaction_id DESC
+            ORDER BY previous.updated_on ASC, previous.transaction_id ASC
             LIMIT 1
           ) AS previous_list_price,
           latest.sold_price
