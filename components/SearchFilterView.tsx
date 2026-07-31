@@ -11,6 +11,7 @@ import {
   InfoWindow,
   Polygon,
 } from "@react-google-maps/api";
+import { FilterMultiSelect } from './FilterMultiSelect';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 interface SearchFilterViewProps {
@@ -1056,20 +1057,29 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
 
                     {/* Scrollable Body */}
                     <div className="min-h-0 flex-1 overflow-y-auto p-4 custom-scrollbar sm:p-6">
-                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                          <div className="sm:col-span-2 lg:col-span-3"><label className={SECTION_LABEL_CLASS}>Search</label><input type="search" placeholder="Address, community, builder, model, status or possession" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-slate-700 dark:bg-slate-800" /></div>
-                          {([
-                            ['Builder', filterOptions.builders, builderFilter, setBuilderFilter],
-                            ['Status', filterOptions.statuses, statusFilter, setStatusFilter],
-                            ['Home Type', filterOptions.types, typeFilter, setTypeFilter],
-                            ['Model Type', filterOptions.models, modelFilter, setModelFilter],
-                            ['Style Type', filterOptions.styles, styleFilter, setStyleFilter],
-                            ['Garage Type', filterOptions.garages, garageFilter, setGarageFilter],
-                            ['Possession', ['<6 months', '6-12 months', '12+ months'], possessionFilter, setPossessionFilter],
-                          ] as Array<[string, string[], string[], React.Dispatch<React.SetStateAction<string[]>>]>).map(([label, options, values, setter]) => <div key={label}><label className={SECTION_LABEL_CLASS}>{label}</label><select multiple value={values} onChange={e => setter(Array.from(e.currentTarget.selectedOptions, option => option.value))} className="h-28 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-800" aria-label={`${label}; select one or more`}>{options.map(option => <option key={option} value={option} className="rounded px-2 py-1">{option}</option>)}</select></div>)}
-                          {([['Beds', filterOptions.beds, bedFilter, setBedFilter], ['Baths', filterOptions.baths, bathFilter, setBathFilter]] as Array<[string, number[], number[], React.Dispatch<React.SetStateAction<number[]>>]>).map(([label, options, values, setter]) => <div key={label}><label className={SECTION_LABEL_CLASS}>{label}</label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setter([])} className={`rounded-full border px-3 py-2 text-xs font-bold ${values.length === 0 ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'}`}>Any</button>{options.map(option => <button type="button" key={option} onClick={() => setter(current => current.includes(option) ? current.filter(v => v !== option) : [...current, option])} className={`rounded-full border px-3 py-2 text-xs font-bold ${values.includes(option) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 dark:border-slate-600'}`}>{option}</button>)}</div></div>)}
-                          <div className="sm:col-span-2"><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeWithInputs min={0} max={5000} step={100} value={sqftRange} onChange={setSqftRange} unit=" sqft" /></div>
-                          <div><label className={SECTION_LABEL_CLASS}>Price Range</label><div className="grid grid-cols-2 gap-2"><input type="number" inputMode="numeric" placeholder="Min $" value={minPrice} onChange={e => setMinPrice(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm dark:border-slate-700 dark:bg-slate-800"/><input type="number" inputMode="numeric" placeholder="Max $" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm dark:border-slate-700 dark:bg-slate-800"/></div></div>
+                        <div className="space-y-6">
+                          <section className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/40 sm:p-5">
+                            <div className="mb-4"><p className="text-sm font-bold text-slate-900 dark:text-white">Property details</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Narrow inventory by its core listing information.</p></div>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                              <div className="sm:col-span-2 lg:col-span-3"><label className={SECTION_LABEL_CLASS}>Search</label><input type="search" placeholder="Address, community, builder, model, status or possession" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800" /></div>
+                              <FilterMultiSelect label="Builder" placeholder="All builders" options={filterOptions.builders} values={builderFilter} onChange={setBuilderFilter} />
+                              <FilterMultiSelect label="Status" placeholder="All statuses" options={filterOptions.statuses} values={statusFilter} onChange={setStatusFilter} />
+                              <FilterMultiSelect label="Home Type" placeholder="All home types" options={filterOptions.types} values={typeFilter} onChange={setTypeFilter} />
+                              <FilterMultiSelect label="Model Type" placeholder="All models" options={filterOptions.models} values={modelFilter} onChange={setModelFilter} />
+                              <FilterMultiSelect label="Style Type" placeholder="All styles" options={filterOptions.styles} values={styleFilter} onChange={setStyleFilter} />
+                              <FilterMultiSelect label="Garage Type" placeholder="All garage types" options={filterOptions.garages} values={garageFilter} onChange={setGarageFilter} />
+                              <FilterMultiSelect label="Possession" placeholder="All timelines" options={['<6 months', '6-12 months', '12+ months']} values={possessionFilter} onChange={setPossessionFilter} />
+                              <FilterMultiSelect label="Beds" placeholder="Any beds" options={filterOptions.beds.map(String)} values={bedFilter.map(String)} onChange={values => setBedFilter(values.map(Number))} />
+                              <FilterMultiSelect label="Baths" placeholder="Any baths" options={filterOptions.baths.map(String)} values={bathFilter.map(String)} onChange={values => setBathFilter(values.map(Number))} />
+                            </div>
+                          </section>
+                          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/20 sm:p-5">
+                            <div className="mb-4"><p className="text-sm font-bold text-slate-900 dark:text-white">Size & price</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Set the range that fits your search.</p></div>
+                            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+                              <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeWithInputs min={0} max={5000} step={100} value={sqftRange} onChange={setSqftRange} unit=" sqft" /></div>
+                              <div><label className={SECTION_LABEL_CLASS}>Price Range</label><div className="grid grid-cols-2 gap-3"><input type="number" inputMode="numeric" placeholder="Minimum $" value={minPrice} onChange={e => setMinPrice(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800"/><input type="number" inputMode="numeric" placeholder="Maximum $" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800"/></div></div>
+                            </div>
+                          </section>
                         </div>
                     </div>
 
