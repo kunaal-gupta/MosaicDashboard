@@ -4212,6 +4212,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                 const chunk = validRows.slice(i, i + chunkSize);
                 const result = await bulkUploadPropertyTransactions(chunk, uploadedAt);
                 added += result.insertedTransactions ?? chunk.length;
+                skipped += result.skippedTransactions ?? 0;
             }
             skipped += rows.length - validRows.length;
             if (validRows.length) {
