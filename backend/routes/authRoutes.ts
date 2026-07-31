@@ -289,8 +289,9 @@ router.get('/me', requireAuth, async (req, res) => {
       companyBanner: user.company_banner,
       accessScope,
     });
-  } catch {
-    res.status(401).json(null);
+  } catch (error) {
+    console.error('SESSION RESTORE ERROR', error);
+    res.status(500).json({ error: 'Unable to restore session' });
   }
 });
 

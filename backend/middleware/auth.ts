@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyToken } from '../util/jwt.js';
 import { pool } from '../db.js';
+import { JsonWebTokenError, TokenExpiredError } from 'jsonwebtoken';
 
 export const requireAuth = async (
   req: Request,
@@ -44,8 +45,13 @@ export const requireAuth = async (
     };
 
     next();
-  } catch {
-    return res.status(401).json({ error: 'Unauthorized' });
+  } catch (error) {
+    if (error instanceof JsonWebTokenError || error instanceof TokenExpiredError) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    console.error('AUTHENTICATION CHECK ERROR', error);
+    return res.status(500).json({ error: 'Unable to verify session' });
   }
 };
 

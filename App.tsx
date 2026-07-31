@@ -206,21 +206,27 @@ const Dashboard: React.FC = () => {
       Authorization: `Bearer ${token}`,
     },
   })
-    .then(res => (res.ok ? res.json() : null))
-    .then(user => {
-      if (user) {
-        setCurrentUser(user);
-      } else {
+    .then(async res => {
+      if (res.ok) {
+        setCurrentUser(await res.json());
+        return;
+      }
+
+      // Only a definitive authentication response should destroy a session.
+      // A rapid reload can cancel this request, and temporary server errors do
+      // not mean that the locally stored token is invalid.
+      if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('mozaic_token');
         setCurrentUser(null);
+        return;
       }
-      setAuthChecked(true);
+
+      console.warn(`Unable to restore session (HTTP ${res.status}); keeping the saved session.`);
     })
-    .catch(() => {
-      localStorage.removeItem('mozaic_token');
-      setCurrentUser(null);
-      setAuthChecked(true);
-    });
+    .catch(error => {
+      console.warn('Unable to restore session; keeping the saved session for the next reload.', error);
+    })
+    .finally(() => setAuthChecked(true));
 }, []);
 
 
