@@ -363,7 +363,7 @@ export const cleanupBuildbaseSyncHistory = async () => {
 
 const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<NormalizedPreviewRow[]> => {
   const communityListings = Array.isArray(body?.communityListings) ? body.communityListings : [];
-  const rows: NormalizedPreviewRow[] = [];
+  const rowsByProperty = new Map<string, NormalizedPreviewRow>();
 
   for (const communityItem of communityListings) {
     const buildbaseCommunityName = String(communityItem?.communityName ?? '').trim();
@@ -403,7 +403,7 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         const soldDate = status === 'Sold' && soldDateRaw ? new Date(soldDateRaw) : null;
         const normalizedSoldDate = soldDate && !Number.isNaN(soldDate.getTime()) ? soldDate.toISOString() : null;
 
-        rows.push({
+        const row: NormalizedPreviewRow = {
           rowId: String(listing?.unitId ?? listing?.externalID ?? `${communityName}-${blockLot}`),
           sourceStatus: sourceStatusForMapping || null,
           sourceCommunity: String(rawCommunityName),
@@ -444,10 +444,28 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
             sold_date: normalizedSoldDate,
             mls_source: 'Buildbase API'
           }
-        });
+        };
+
+        // BuildBase can return the same home in more than one quick-possession
+        // group. Applying every copy creates two transaction snapshots whenever
+        // those copies contain different prices. The upsert below identifies a
+        // property by community/block-lot/legal-plan, so collapse the payload by
+        // that same identity before comparing it with the database. Keep the
+        // last API occurrence: it is also the value that the old sequential
+        // apply left as the current (latest) transaction.
+        const propertyKey = [
+          row.property.community,
+          row.property.block_lot,
+          row.property.legal_plan
+        ]
+          .map((value) => String(value ?? '').trim().toLowerCase())
+          .join('__');
+        rowsByProperty.set(propertyKey, row);
       }
     }
   }
+
+  const rows = [...rowsByProperty.values()];
 
   const keys = rows.map((row) => [row.property.community, row.property.block_lot, row.property.legal_plan]);
   if (!keys.length) return rows;
