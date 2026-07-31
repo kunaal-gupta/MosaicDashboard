@@ -723,6 +723,8 @@ router.post(
       let insertedProperties = 0;
       let updatedProperties = 0;
       let insertedTransactions = 0;
+      let skippedTransactions = 0;
+      const transactionPropertyIds = new Set<string>();
       const uploadSelectedAt =
         toNullableTimestamp(req.body?.uploadedAt) ?? new Date().toISOString();
 
@@ -744,44 +746,53 @@ router.post(
         );
         const legalPlan =
           toNullableText(getNormalizedValue(row, ['legal_plan', 'legalplan'])) ?? '';
+        const address = toNullableText(getNormalizedValue(row, ['address']));
 
         if (!community) {
           throw new Error('Each row must include community value');
         }
 
-        if (!blockLot && !legalPlan) {
+        if (!blockLot) {
           throw new Error(
-            'Each row must include Block/Lot or Legal Plan value for matching'
+            'Each row must include Block/Lot for matching'
           );
         }
 
-        const existingPropertyResult = blockLot
-          ? await client.query(
-              `
-                SELECT property_id
-                FROM properties
-                WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
-                  AND LOWER(TRIM(COALESCE(block_lot, ''))) = LOWER(TRIM($2))
-                ORDER BY
-                  (NULLIF(TRIM($3), '') IS NOT NULL AND LOWER(TRIM(legal_plan)) = LOWER(TRIM($3))) DESC,
-                  NULLIF(TRIM(legal_plan), '') IS NULL ASC,
-                  added_date DESC NULLS LAST
-                LIMIT 1;
-              `,
-              [community, blockLot, legalPlan]
-            )
-          : await client.query(
-              `
-                SELECT property_id
-                FROM properties
-                WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
-                  AND LOWER(TRIM(legal_plan)) = LOWER(TRIM($2))
-                LIMIT 1;
-              `,
-              [community, legalPlan]
-            );
+        // Community + Block/Lot is the primary key supplied by the business. Legal
+        // Plan is used only to distinguish properties when that primary key repeats.
+        const existingPropertyResult = await client.query(
+          `
+            SELECT property_id, legal_plan
+            FROM properties
+            WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
+              AND LOWER(TRIM(COALESCE(block_lot, ''))) = LOWER(TRIM($2))
+            ORDER BY added_date DESC NULLS LAST;
+          `,
+          [community, blockLot]
+        );
 
-        let propertyId = existingPropertyResult.rows[0]?.property_id as
+        const legalPlanMatches = legalPlan
+          ? existingPropertyResult.rows.filter(
+              candidate =>
+                String(candidate.legal_plan ?? '').trim().toLowerCase() ===
+                legalPlan.trim().toLowerCase()
+            )
+          : [];
+
+        if (legalPlanMatches.length > 1) {
+          throw new Error(
+            `Multiple properties match Community "${community}", Block/Lot "${blockLot}", and Legal Plan "${legalPlan}"`
+          );
+        }
+        if (!legalPlan && existingPropertyResult.rows.length > 1) {
+          throw new Error(
+            `Multiple properties match Community "${community}" and Block/Lot "${blockLot}"; Legal Plan is required`
+          );
+        }
+
+        let propertyId = (legalPlan
+          ? legalPlanMatches[0]?.property_id
+          : existingPropertyResult.rows[0]?.property_id) as
           | string
           | undefined;
 
@@ -805,7 +816,7 @@ router.post(
           block_lot: blockLot,
           legal_plan: legalPlan,
           community,
-          address: toNullableText(getNormalizedValue(row, ['address'])),
+          address,
           occupancy: toNullableText(getNormalizedValue(row, ['occupancy'])),
           condo_fees: toNullableNumber(
             getNormalizedValue(row, ['condo_fees', 'condofees'])
@@ -1013,6 +1024,58 @@ router.post(
             insertedProperties += 1;
         }
 
+        const transactionPayload = {
+          status: toNullableText(getNormalizedValue(row, ['status'])) ?? 'Active',
+          dom: toNullableNumber(getNormalizedValue(row, ['doms', 'dom'])),
+          mlsNumber: toNullableText(getNormalizedValue(row, ['mls_number', 'mlsnumber'])),
+          mlsSource: toNullableText(getNormalizedValue(row, ['mls_source', 'mlssource'])),
+          soldDate: toNullableTimestamp(getNormalizedValue(row, ['sold_date', 'solddate'])),
+          listPrice: toNullableNumber(getNormalizedValue(row, ['list_price', 'listprice'])),
+          soldPrice: toNullableNumber(getNormalizedValue(row, ['sold_price', 'soldprice']))
+        };
+
+        // A combined bulk row represents one property and one transaction. Refuse
+        // to silently attach a second uploaded row to the same property. This also
+        // makes an unexpected duplicate request payload visible and rolls back the
+        // whole upload instead of leaving several transactions behind.
+        if (transactionPropertyIds.has(propertyId)) {
+          throw new Error(
+            `More than one uploaded row resolved to property ${propertyId} (${community}, ${blockLot}). Only one transaction per property is allowed in a bulk upload.`
+          );
+        }
+        transactionPropertyIds.add(propertyId);
+
+        const duplicateTransactionResult = await client.query(
+          `
+            SELECT 1
+            FROM transactions
+            WHERE property_id = $1
+              AND status IS NOT DISTINCT FROM $2
+              AND dom IS NOT DISTINCT FROM $3
+              AND mls_number IS NOT DISTINCT FROM $4
+              AND mls_source IS NOT DISTINCT FROM $5
+              AND sold_date IS NOT DISTINCT FROM $6
+              AND list_price IS NOT DISTINCT FROM $7
+              AND sold_price IS NOT DISTINCT FROM $8
+            LIMIT 1;
+          `,
+          [
+            propertyId,
+            transactionPayload.status,
+            transactionPayload.dom,
+            transactionPayload.mlsNumber,
+            transactionPayload.mlsSource,
+            transactionPayload.soldDate,
+            transactionPayload.listPrice,
+            transactionPayload.soldPrice
+          ]
+        );
+
+        if (duplicateTransactionResult.rowCount) {
+          skippedTransactions += 1;
+          continue;
+        }
+
         await client.query(
           `
             INSERT INTO transactions (
@@ -1029,13 +1092,13 @@ router.post(
           `,
           [
             propertyId,
-            toNullableText(getNormalizedValue(row, ['status'])) ?? 'Active',
-            toNullableNumber(getNormalizedValue(row, ['doms', 'dom'])),
-            toNullableText(getNormalizedValue(row, ['mls_number', 'mlsnumber'])),
-            toNullableText(getNormalizedValue(row, ['mls_source', 'mlssource'])),
-            toNullableTimestamp(getNormalizedValue(row, ['sold_date', 'solddate'])),
-            toNullableNumber(getNormalizedValue(row, ['list_price', 'listprice'])),
-            toNullableNumber(getNormalizedValue(row, ['sold_price', 'soldprice']))
+            transactionPayload.status,
+            transactionPayload.dom,
+            transactionPayload.mlsNumber,
+            transactionPayload.mlsSource,
+            transactionPayload.soldDate,
+            transactionPayload.listPrice,
+            transactionPayload.soldPrice
           ]
         );
 
@@ -1048,7 +1111,8 @@ router.post(
         totalRows: rows.length,
         insertedProperties,
         updatedProperties,
-        insertedTransactions
+        insertedTransactions,
+        skippedTransactions
       });
     } catch (err) {
       await client.query('ROLLBACK');

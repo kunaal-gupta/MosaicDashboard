@@ -1259,10 +1259,8 @@ const DataManagerView = ({
                 errors.community = 'Community is required for matching';
             }
             const blockLot = String(row.blockLot ?? '').trim();
-            const legalPlan = String(row.legalPlan ?? '').trim();
-            if (!blockLot && !legalPlan) {
-                errors.blockLot = 'Provide Block/Lot or Legal Plan for matching';
-                errors.legalPlan = 'Provide Legal Plan or Block/Lot for matching';
+            if (!blockLot) {
+                errors.blockLot = 'Block/Lot is required for matching';
             }
             if (String(row.id ?? '').trim()) {
                 errors.id = 'Property ID must not be provided in bulk upload';
@@ -4207,11 +4205,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         if (tableId === 'properties-analytics') {
             const validRows = rows.filter(row => row.community && row.blockLot);
             const uploadedAt = new Date().toISOString();
-            const chunkSize = 500;
-            for (let i = 0; i < validRows.length; i += chunkSize) {
-                const chunk = validRows.slice(i, i + chunkSize);
-                const result = await bulkUploadPropertyTransactions(chunk, uploadedAt);
-                added += result.insertedTransactions ?? chunk.length;
+            if (validRows.length) {
+                const result = await bulkUploadPropertyTransactions(validRows, uploadedAt);
+                added += result.insertedTransactions ?? validRows.length;
+                skipped += result.skippedTransactions ?? 0;
             }
             skipped += rows.length - validRows.length;
             if (validRows.length) {
