@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import { InventoryItem, Community } from '../types';
 import { useInventoryData } from "../components/api/useData";
-import {BedDouble, Bath, Heart, Ruler, MapPin, Pentagon, Square, X, Maximize2} from 'lucide-react';
+import {BedDouble, Bath, Heart, Ruler, MapPin, Pentagon, Square, X, Maximize2, Home, DollarSign, Search} from 'lucide-react';
 import {
   GoogleMap,
   useLoadScript,
@@ -11,6 +11,7 @@ import {
   InfoWindow,
   Polygon,
 } from "@react-google-maps/api";
+import { FilterMultiSelect } from './FilterMultiSelect';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 interface SearchFilterViewProps {
@@ -362,18 +363,19 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [mobilePane, setMobilePane] = useState<'list' | 'map'>('list');
 
   // --- Filter States ---
-  const [statusFilter, setStatusFilter] = useState<string>('Active');
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000000]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([500, 5000]);
-  const [minBeds, setMinBeds] = useState(0);
-  const [minBaths, setMinBaths] = useState(0);
-  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
-  const [modelFilter, setModelFilter] = useState('');
-  const [possessionFilter, setPossessionFilter] = useState('Any');
+  const [builderFilter, setBuilderFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [typeFilter, setTypeFilter] = useState<string[]>([]);
+  const [modelFilter, setModelFilter] = useState<string[]>([]);
+  const [styleFilter, setStyleFilter] = useState<string[]>([]);
+  const [garageFilter, setGarageFilter] = useState<string[]>([]);
+  const [possessionFilter, setPossessionFilter] = useState<string[]>([]);
+  const [bedFilter, setBedFilter] = useState<number[]>([]);
+  const [bathFilter, setBathFilter] = useState<number[]>([]);
+  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 5000]);
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [sideEntryFilter, setSideEntryFilter] = useState<string>('Any');
-  const [landscapedFilter, setLandscapedFilter] = useState<string>('Any');
-  const [garageFilter, setGarageFilter] = useState<string>('Any');
   const { inventoryData } = useInventoryData();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -385,19 +387,11 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   // --- Reset Function ---
   const resetFilters = () => {
     setSearchTerm('');
-    setStatusFilter('All');
-    setPriceRange([0, 1200000]);
-    setSqftRange([500, 5000]);
-    setMinBeds(0);
-    setMinBaths(0);
-    setSelectedTypes([]);
-    setModelFilter('');
-    setPossessionFilter('Any');
-    setSideEntryFilter('Any');
-    setLandscapedFilter('Any');
-    setGarageFilter('Any');
-    setSearchArea(null);
-    setDrawnPolygon(null);
+    setBuilderFilter([]); setStatusFilter([]); setTypeFilter([]); setModelFilter([]);
+    setStyleFilter([]); setGarageFilter([]); setPossessionFilter([]);
+    setBedFilter([]); setBathFilter([]); setSqftRange([0, 5000]);
+    setMinPrice(''); setMaxPrice('');
+    setSearchArea(null); setDrawnPolygon(null);
   };
 
 
@@ -420,6 +414,17 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
       return items;
     }, [inventoryData]);
+
+    const filterOptions = useMemo(() => ({
+      builders: [...new Set(allInventory.map(item => item.propertyBuilder).filter((v): v is string => Boolean(v)))].sort(),
+      statuses: [...new Set(allInventory.map(item => item.status).filter(Boolean))].sort(),
+      types: [...new Set(allInventory.map(item => item.buildingType).filter(Boolean))].sort(),
+      models: [...new Set(allInventory.map(item => item.model).filter((v): v is string => Boolean(v)))].sort(),
+      styles: [...new Set(allInventory.map(item => item.propertyStyle).filter((v): v is string => Boolean(v)))].sort(),
+      garages: [...new Set(allInventory.map(item => item.garageType || 'Not specified'))].sort(),
+      beds: [...new Set(allInventory.map(item => item.beds).filter((v): v is number => v !== null))].sort((a,b) => a-b),
+      baths: [...new Set(allInventory.map(item => item.baths).filter((v): v is number => v !== null))].sort((a,b) => a-b),
+    }), [allInventory]);
 
     useEffect(() => {
       if (!isLoaded || allInventory.length === 0) return;
@@ -515,93 +520,26 @@ const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
 const hoverCloseTimerRef = useRef<number | null>(null);
 const boundsSyncFrameRef = useRef<number | null>(null);
 
-    const filteredInventory = useMemo(() => {
-        return geocodedInventory.filter(item => {        // --- Search ---
-        if (searchTerm) {
-          const lower = searchTerm.toLowerCase();
-          if (!item.address.toLowerCase().includes(lower)) {
-            return false;
-          }
-        }
-
-        // --- Price ---
-        if (item.listPrice !== null) {
-          if (
-            item.listPrice < priceRange[0] ||
-            item.listPrice > priceRange[1]
-          ) return false;
-        }
-
-        // --- Status ---
-        if (statusFilter !== 'All' && item.status !== statusFilter) return false;
-
-        // --- Type ---
-        if (selectedTypes.length > 0) {
-          const type = item.buildingType?.toLowerCase() ?? '';
-          if (!selectedTypes.some(t => type.includes(t.toLowerCase()))) return false;
-        }
-
-        // --- Size ---
-        if (item.size !== null) {
-          if (item.size < sqftRange[0] || item.size > sqftRange[1]) return false;
-        }
-
-        // --- Beds / Baths ---
-        if (item.beds !== null && item.beds < minBeds) return false;
-        if (item.baths !== null && item.baths < minBaths) return false;
-
-        // --- Side Entry ---
-        if (sideEntryFilter !== 'Any') {
-          if (sideEntryFilter === 'Yes' && item.separateEntrance !== true) return false;
-          if (sideEntryFilter === 'No' && item.separateEntrance !== false) return false;
-        }
-
-        // --- Landscaped ---
-        if (landscapedFilter !== 'Any') {
-          const landscaped = item.landscaped?.toLowerCase() ?? '';
-          const isLandscaped = ['true', 'yes', 'y', '1'].includes(landscaped);
-          if (landscapedFilter === 'True' && !isLandscaped) return false;
-          if (landscapedFilter === 'False' && isLandscaped) return false;
-        }
-
-        // --- Garage ---
-        if (garageFilter !== 'Any') {
-          const garage = item.garageType?.toLowerCase() ?? '';
-          if (!garage.includes(garageFilter.toLowerCase())) return false;
-        }
-
-        // --- Possession ---
-        if (possessionFilter !== 'Any' && item.possession) {
-          const months = getMonthsToPossession(item.possession);
-          if (months === null) return false;
-          if (possessionFilter === 'Immediate' && months > 1) return false;
-          if (possessionFilter === 'ShortTerm' && months >= 6) return false;
-          if (possessionFilter === 'MediumTerm' && (months < 6 || months > 12)) return false;
-          if (possessionFilter === 'LongTerm' && months <= 12) return false;
-        }
-
-        // --- Polygon ---
-        if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) {
-          return false;
-        }
-
-        return true;
-      });
-    }, [
-      geocodedInventory,
-      priceRange,
-      statusFilter,
-      selectedTypes,
-      sqftRange,
-      minBeds,
-      minBaths,
-      sideEntryFilter,
-      landscapedFilter,
-      garageFilter,
-      possessionFilter,
-      searchArea,
-      searchTerm
-    ]);
+    const filteredInventory = useMemo(() => geocodedInventory.filter(item => {
+      if (searchTerm && ![item.address, item.community, item.propertyBuilder, item.model, item.status, item.possession].some(value => String(value ?? '').toLowerCase().includes(searchTerm.toLowerCase()))) return false;
+      if (builderFilter.length && (!item.propertyBuilder || !builderFilter.includes(item.propertyBuilder))) return false;
+      if (statusFilter.length && !statusFilter.includes(item.status)) return false;
+      if (typeFilter.length && !typeFilter.includes(item.buildingType)) return false;
+      if (modelFilter.length && (!item.model || !modelFilter.includes(item.model))) return false;
+      if (styleFilter.length && (!item.propertyStyle || !styleFilter.includes(item.propertyStyle))) return false;
+      if (garageFilter.length && !garageFilter.includes(item.garageType || 'Not specified')) return false;
+      if (possessionFilter.length) {
+        const months = item.possession ? getMonthsToPossession(item.possession) : null;
+        if (months === null || !possessionFilter.some(value => value === '<6 months' ? months < 6 : value === '6-12 months' ? months >= 6 && months <= 12 : months > 12)) return false;
+      }
+      if (bedFilter.length && (item.beds === null || !bedFilter.includes(item.beds))) return false;
+      if (bathFilter.length && (item.baths === null || !bathFilter.includes(item.baths))) return false;
+      if (item.size < sqftRange[0] || item.size > sqftRange[1]) return false;
+      if (minPrice && item.listPrice < Number(minPrice)) return false;
+      if (maxPrice && item.listPrice > Number(maxPrice)) return false;
+      if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
+      return true;
+    }), [geocodedInventory, searchTerm, builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, searchArea]);
 
     const visibleInventory = useMemo(() => filteredInventory.filter(item => isWithinMapBounds(item, mapBounds)), [filteredInventory, mapBounds]);
 
@@ -728,49 +666,6 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
   );
 };
 
-  // --- Render Helpers ---
-  const toggleType = (type: string) => {
-    if (selectedTypes.includes(type)) { setSelectedTypes(selectedTypes.filter(t => t !== type)); }
-    else { setSelectedTypes([...selectedTypes, type]); }
-  };
-  const renderPropertyTypeCard = (type: string, Icon: React.ElementType) => {
-    const isSelected = selectedTypes.includes(type);
-    return (
-      <button onClick={() => toggleType(type)} className={`w-full flex items-center justify-between p-2 rounded-lg border transition-all duration-200 ${isSelected ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20 shadow-sm' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-300 bg-white dark:bg-slate-800'}`}>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <div className={`w-10 h-8 flex items-center justify-center rounded ${isSelected ? 'bg-white/80 dark:bg-slate-800' : 'bg-slate-100 dark:bg-slate-700/50'}`}>
-                <Icon className={`w-6 h-6 ${isSelected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`} accentClass={isSelected ? 'text-emerald-400' : 'text-amber-400'} />
-            </div>
-            <span className={`font-medium text-xs ${isSelected ? 'text-emerald-900 dark:text-emerald-100' : 'text-slate-700 dark:text-slate-200'}`}>{type}</span>
-        </div>
-      </button>
-    );
-  };
-  const renderCounter = (label: string, value: number, onChange: (val: number) => void, Icon: React.ElementType) => (
-    <div className="flex-1">
-        <label className={SECTION_LABEL_CLASS}>{label}</label>
-        <div className="flex items-center gap-2">
-            <div className="w-10 h-10 flex-shrink-0 flex items-center justify-center bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm"><Icon className="w-6 h-6" accentClass="text-amber-400" /></div>
-            <div className="flex-grow flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden p-1">
-                <button onClick={() => onChange(Math.max(0, value - 1))} className="w-8 h-8 flex items-center justify-center bg-white dark:bg-slate-700 rounded text-slate-500 hover:text-emerald-600">-</button>
-                <div className="flex-1 flex items-center justify-center font-bold text-sm text-slate-800 dark:text-white">{value === 0 ? 'Any' : `${value}+`}</div>
-                <button onClick={() => onChange(value + 1)} className="w-8 h-8 flex items-center justify-center bg-white dark:bg-slate-700 rounded text-slate-500 hover:text-emerald-600">+</button>
-            </div>
-        </div>
-    </div>
-  );
-  const renderIconToggle = (label: string, value: string, onChange: (val: string) => void, Icon: React.ElementType) => (
-      <div>
-          <label className={SECTION_LABEL_CLASS}>{label}</label>
-          <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-1 gap-1">
-              {['Any', 'Yes', 'No'].map((opt) => (
-                  <button key={opt} onClick={() => onChange(opt)} className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-md text-xs font-medium transition-all ${value === opt ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm ring-1 ring-emerald-500/20' : 'text-slate-500 dark:text-slate-400'}`}>
-                      {opt === 'Yes' && <Icon className="w-3 h-3" accentClass="text-emerald-400" />}{opt}
-                  </button>
-              ))}
-          </div>
-      </div>
-  );
 
   return (
     <div className="flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:h-[calc(100vh-64px)] lg:flex-row lg:overflow-hidden animate-fade-in relative">
@@ -1154,103 +1049,37 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
 
                     {/* Header */}
                     <div className="flex items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-800 sm:p-6">
-                        <h2 className="text-2xl font-bold font-serif text-slate-900 dark:text-white">Filter Inventory</h2>
-                        <button onClick={resetFilters} className="text-xs font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 uppercase tracking-widest bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1.5 rounded-full transition-colors">
-                            Reset Filters
-                        </button>
+                        <div><h2 className="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">Filter inventory</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Find homes that match your criteria</p></div>
+                        <div className="flex items-center gap-2">
+                          <button onClick={resetFilters} className="rounded-lg px-3 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-500/10">Reset</button>
+                          <button type="button" onClick={() => setIsFilterModalOpen(false)} aria-label="Close filters" className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500 shadow-sm transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"><X className="h-5 w-5" /></button>
+                        </div>
                     </div>
 
                     {/* Scrollable Body */}
                     <div className="min-h-0 flex-1 overflow-y-auto p-4 custom-scrollbar sm:p-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-
-                            {/* Left Column */}
-                            <div className="space-y-8">
-                                {/* Search */}
-                                <div>
-                                    <label className={SECTION_LABEL_CLASS}>Keywords</label>
-                                    <div className="relative">
-                                        <input type="text" placeholder="Search Address, Model..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-shadow" />
-                                        <svg className="w-5 h-5 text-slate-400 absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                                    </div>
-                                </div>
-
-                                {/* Types */}
-                                <div>
-                                    <label className={SECTION_LABEL_CLASS}>Property Type</label>
-                                    <div className="grid grid-cols-2 gap-3">
-                                        {renderPropertyTypeCard('Single Family', IllustrationSingleFamily)}
-                                        {renderPropertyTypeCard('Duplex', IllustrationDuplex)}
-                                        {renderPropertyTypeCard('Townhouse', IllustrationTownhouse)}
-                                        {renderPropertyTypeCard('Bungalow', IllustrationBungalow)}
-                                        {renderPropertyTypeCard('Condo', IllustrationCondo)}
-                                    </div>
-                                </div>
-
-                                {/* Features */}
-                                <div>
-                                    <label className={SECTION_LABEL_CLASS}>Features</label>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        {renderIconToggle("Side Entry", sideEntryFilter, setSideEntryFilter, IconDoor)}
-                                        <div>
-                                            <label className={SECTION_LABEL_CLASS}>Landscaped</label>
-                                            <select
-                                                value={landscapedFilter}
-                                                onChange={(event) => setLandscapedFilter(event.target.value)}
-                                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700 shadow-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                                            >
-                                                <option value="Any">Any</option>
-                                                <option value="True">True</option>
-                                                <option value="False">False</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                </div>
+                        <div className="space-y-6">
+                          <section className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/40 sm:p-5">
+                            <div className="mb-4 flex items-start gap-3"><span className="rounded-xl bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"><Home className="h-4 w-4" /></span><div><p className="text-sm font-bold text-slate-900 dark:text-white">Property details</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Narrow inventory by its core listing information.</p></div></div>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                              <div className="sm:col-span-2 lg:col-span-3"><label className={SECTION_LABEL_CLASS}>Search</label><div className="relative"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input type="search" placeholder="Address, community, builder, model, status or possession" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm shadow-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800" /></div></div>
+                              <FilterMultiSelect label="Builder" placeholder="All builders" options={filterOptions.builders} values={builderFilter} onChange={setBuilderFilter} />
+                              <FilterMultiSelect label="Status" placeholder="All statuses" options={filterOptions.statuses} values={statusFilter} onChange={setStatusFilter} />
+                              <FilterMultiSelect label="Home Type" placeholder="All home types" options={filterOptions.types} values={typeFilter} onChange={setTypeFilter} />
+                              <FilterMultiSelect label="Model Type" placeholder="All models" options={filterOptions.models} values={modelFilter} onChange={setModelFilter} />
+                              <FilterMultiSelect label="Style Type" placeholder="All styles" options={filterOptions.styles} values={styleFilter} onChange={setStyleFilter} />
+                              <FilterMultiSelect label="Garage Type" placeholder="All garage types" options={filterOptions.garages} values={garageFilter} onChange={setGarageFilter} />
+                              <FilterMultiSelect label="Possession" placeholder="All timelines" options={['<6 months', '6-12 months', '12+ months']} values={possessionFilter} onChange={setPossessionFilter} />
+                              <div><label className={SECTION_LABEL_CLASS}>Beds</label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setBedFilter([])} className={`rounded-lg border px-3 py-2 text-xs font-bold transition ${bedFilter.length === 0 ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>Any</button>{filterOptions.beds.map(option => <button type="button" key={option} onClick={() => setBedFilter(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option])} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${bedFilter.includes(option) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}><BedDouble className="h-3.5 w-3.5"/>{option}</button>)}</div></div><div><label className={SECTION_LABEL_CLASS}>Baths</label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setBathFilter([])} className={`rounded-lg border px-3 py-2 text-xs font-bold transition ${bathFilter.length === 0 ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>Any</button>{filterOptions.baths.map(option => <button type="button" key={option} onClick={() => setBathFilter(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option])} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${bathFilter.includes(option) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}><Bath className="h-3.5 w-3.5"/>{option}</button>)}</div></div>
                             </div>
-
-                            {/* Right Column */}
-                            <div className="space-y-8">
-                                {/* Price & Size */}
-                                <div className="space-y-6">
-                                    <div><label className={SECTION_LABEL_CLASS}>Price Range</label>
-                                        <DualRangeWithInputs
-                                          min={0}
-                                          max={1200000}
-                                          step={100}
-                                          value={priceRange}
-                                          onChange={setPriceRange}
-                                          formatLabel={(v) => `$${(v / 1000).toFixed(0)}k`}
-                                        />
-                                    </div>
-                                    <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeWithInputs
-                                          min={0}
-                                          max={5000}
-                                          step={50}
-                                          value={sqftRange}
-                                          onChange={setSqftRange}
-                                          unit=" SqFt"
-                                        />
-                                        </div>
-                                </div>
-
-                                {/* Rooms */}
-                                <div className="space-y-4">
-                                    {renderCounter("Bedrooms", minBeds, setMinBeds, IconBedLarge)}
-                                    {renderCounter("Bathrooms", minBaths, setMinBaths, IconBathLarge)}
-                                </div>
-
-                                {/* Details */}
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className={SECTION_LABEL_CLASS}>Status</label>
-                                        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-emerald-500"><option value="All">All Statuses</option><option value="Active">Active</option><option value="Pending">Pending</option></select>
-                                    </div>
-                                    <div>
-                                        <label className={SECTION_LABEL_CLASS}>Possession</label>
-                                        <select value={possessionFilter} onChange={(e) => setPossessionFilter(e.target.value)} className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-emerald-500"><option value="Any">Any Time</option><option value="Immediate">Immediate</option><option value="ShortTerm">&lt; 6 Months</option><option value="MediumTerm">6-12 Months</option><option value="LongTerm">12+ Months</option></select>
-                                    </div>
-                                </div>
+                          </section>
+                          <section className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/20 sm:p-5">
+                            <div className="mb-4 flex items-start gap-3"><span className="rounded-xl bg-sky-100 p-2 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"><DollarSign className="h-4 w-4" /></span><div><p className="text-sm font-bold text-slate-900 dark:text-white">Size & price</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Set the range that fits your search.</p></div></div>
+                            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+                              <div><label className={SECTION_LABEL_CLASS}>Square Footage</label><DualRangeWithInputs min={0} max={5000} step={100} value={sqftRange} onChange={setSqftRange} unit=" sqft" /></div>
+                              <div><label className={SECTION_LABEL_CLASS}>Price Range</label><div className="grid grid-cols-2 gap-3"><input type="number" inputMode="numeric" placeholder="Minimum $" value={minPrice} onChange={e => setMinPrice(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800"/><input type="number" inputMode="numeric" placeholder="Maximum $" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800"/></div></div>
                             </div>
+                          </section>
                         </div>
                     </div>
 
