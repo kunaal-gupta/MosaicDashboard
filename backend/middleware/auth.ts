@@ -1,8 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyToken } from '../util/jwt.js';
 import { pool } from '../db.js';
-import { JsonWebTokenError, TokenExpiredError } from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
 
+const { JsonWebTokenError, TokenExpiredError } = jwt;
 export const requireAuth = async (
   req: Request,
   res: Response,
