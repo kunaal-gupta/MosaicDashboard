@@ -66,7 +66,7 @@ export const FilterMultiSelect: React.FC<FilterMultiSelectProps> = ({
       </button>
 
       {open && (
-        <div className="absolute z-[1100] mt-2 w-full min-w-[220px] overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-slate-850">
+        <div className="absolute z-[1100] mt-2 w-full min-w-[220px] overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-slate-800">
           <div role="listbox" aria-multiselectable="true" className="max-h-56 overflow-y-auto overscroll-contain">
             {options.map(option => {
               const selected = values.includes(option);
