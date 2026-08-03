@@ -3529,7 +3529,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         }
     };
 
-    const propertyAnalyticsRows = properties;
+    const propertyAnalyticsRows = properties.filter(
+        property => property.isOurInventory !== true
+    );
     const inventoryStatuses = new Set(['Active', 'Pending']);
     const propertyInventoryRows = properties.filter(
         property =>
@@ -3912,7 +3914,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             denLevel: row.denLevel ?? '',
             zeroLotLine: normalizeBoolean(row.zeroLotLine),
             floorPlanUrl: row.floorPlanUrl ?? '',
-            isOurInventory: tableId === 'properties-inventory' ? true : normalizedInventory,
+            isOurInventory:
+                tableId === 'properties-inventory'
+                    ? true
+                    : tableId === 'properties-analytics'
+                        ? false
+                        : normalizedInventory,
             addedDate: row.addedDate ?? null
         };
     };

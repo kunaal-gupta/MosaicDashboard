@@ -203,21 +203,12 @@ const hasTransactionSnapshotChange = (
 
   return (
     normalizeComparableStatus(previous.status) !== normalizeComparableStatus(next.status) ||
+    normalizeComparableNumber(previous.dom) !== normalizeComparableNumber(next.dom) ||
     normalizeComparableNumber(previous.list_price) !== normalizeComparableNumber(next.list_price) ||
     normalizeComparableNumber(previous.sold_price) !== normalizeComparableNumber(next.sold_price) ||
     normalizeComparableDate(previous.sold_date) !== normalizeComparableDate(next.sold_date)
   );
 };
-
-const hasDomChange = (
-  previous: NormalizedPreviewRow['existingTransaction'],
-  next: NormalizedPreviewRow['transaction']
-) => (
-  Boolean(previous?.transaction_id) &&
-  next.dom !== undefined &&
-  next.dom !== null &&
-  normalizeComparableNumber(previous?.dom) !== normalizeComparableNumber(next.dom)
-);
 
 const getBuildbaseSourceStatuses = (listing: BuildbaseListing): string[] =>
   [listing?.saleStatus, listing?.lotSaleStatus, listing?.jobStatus]
@@ -449,14 +440,13 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         // BuildBase can return the same home in more than one quick-possession
         // group. Applying every copy creates two transaction snapshots whenever
         // those copies contain different prices. The upsert below identifies a
-        // property by community/block-lot/legal-plan, so collapse the payload by
+        // inventory property by community/block-lot, so collapse the payload by
         // that same identity before comparing it with the database. Keep the
         // last API occurrence: it is also the value that the old sequential
         // apply left as the current (latest) transaction.
         const propertyKey = [
           row.property.community,
-          row.property.block_lot,
-          row.property.legal_plan
+          row.property.block_lot
         ]
           .map((value) => String(value ?? '').trim().toLowerCase())
           .join('__');
@@ -467,15 +457,14 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
 
   const rows = [...rowsByProperty.values()];
 
-  const keys = rows.map((row) => [row.property.community, row.property.block_lot, row.property.legal_plan]);
+  const keys = rows.map((row) => [row.property.community, row.property.block_lot]);
   if (!keys.length) return rows;
 
   const { rows: existingRows } = await pool.query(
     `
       SELECT DISTINCT ON (
         LOWER(TRIM(p.community)),
-        LOWER(TRIM(p.block_lot)),
-        LOWER(TRIM(COALESCE(p.legal_plan, '')))
+        LOWER(TRIM(p.block_lot))
       )
         p.property_id, p.community, p.block_lot, p.legal_plan, t.transaction_id, t.status AS last_status, t.dom, t.list_price, t.sold_price, t.sold_date
       FROM properties p
@@ -488,30 +477,28 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
       ) t ON true
       WHERE EXISTS (
         SELECT 1
-        FROM UNNEST($1::text[], $2::text[], $3::text[])
-          AS incoming(community, block_lot, legal_plan)
+        FROM UNNEST($1::text[], $2::text[])
+          AS incoming(community, block_lot)
         WHERE LOWER(TRIM(p.community)) = LOWER(TRIM(incoming.community))
           AND LOWER(TRIM(p.block_lot)) = LOWER(TRIM(incoming.block_lot))
-          AND LOWER(TRIM(COALESCE(p.legal_plan, ''))) =
-              LOWER(TRIM(COALESCE(incoming.legal_plan, '')))
       )
+        AND p.is_our_inventory IS TRUE
       ORDER BY
         LOWER(TRIM(p.community)),
         LOWER(TRIM(p.block_lot)),
-        LOWER(TRIM(COALESCE(p.legal_plan, ''))),
         p.added_date DESC NULLS LAST
     `,
     [keys.map((k) => k[0]), keys.map((k) => k[1]), keys.map((k) => k[2] ?? '')]
   );
 
-  const identityKey = (community: unknown, blockLot: unknown, legalPlan: unknown) =>
-    [community, blockLot, legalPlan]
+  const identityKey = (community: unknown, blockLot: unknown) =>
+    [community, blockLot]
       .map((value) => String(value ?? '').trim().toLowerCase())
       .join('__');
   const existingMap = new Map<string, any>();
   for (const existingRow of existingRows) {
     existingMap.set(
-      identityKey(existingRow.community, existingRow.block_lot, existingRow.legal_plan),
+      identityKey(existingRow.community, existingRow.block_lot),
       existingRow
     );
   }
@@ -520,8 +507,7 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
     const existing = existingMap.get(
       identityKey(
         row.property.community,
-        row.property.block_lot,
-        row.property.legal_plan
+        row.property.block_lot
       )
     );
     if (!existing) continue;
@@ -574,8 +560,7 @@ export const previewBuildbaseInventory = async (actor?: Actor) => {
 const fetchPreviousSnapshot = async (
   client: any,
   community: string,
-  blockLot: string,
-  legalPlan: string
+  blockLot: string
 ) => {
   const result = await client.query(
     `
@@ -593,11 +578,11 @@ const fetchPreviousSnapshot = async (
       FROM properties p
       WHERE LOWER(TRIM(p.community)) = LOWER(TRIM($1))
         AND LOWER(TRIM(p.block_lot)) = LOWER(TRIM($2))
-        AND LOWER(TRIM(COALESCE(p.legal_plan, ''))) = LOWER(TRIM(COALESCE($3, '')))
+        AND p.is_our_inventory IS TRUE
       ORDER BY p.added_date DESC NULLS LAST
       LIMIT 1
     `,
-    [community, blockLot, legalPlan]
+    [community, blockLot]
   );
 
   return result.rows[0] ?? null;
@@ -653,8 +638,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   const previous = await fetchPreviousSnapshot(
     client,
     propertyPayload.community,
-    propertyPayload.block_lot,
-    propertyPayload.legal_plan
+    propertyPayload.block_lot
   );
   const newPropertyPayload = previous
     ? propertyPayload
@@ -781,15 +765,14 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   }
 
   const latestTransaction = previousTransaction;
-  if (hasDomChange(latestTransaction, effectiveTransactionPayload)) {
+  if (latestTransaction?.transaction_id) {
     await client.query(
       `
         UPDATE transactions
-        SET dom = $2,
-            updated_on = now()
+        SET updated_on = now()
         WHERE transaction_id = $1
       `,
-      [latestTransaction.transaction_id, normalizeComparableNumber(effectiveTransactionPayload.dom)]
+      [latestTransaction.transaction_id]
     );
 
     return {

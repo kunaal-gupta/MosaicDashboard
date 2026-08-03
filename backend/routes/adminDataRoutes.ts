@@ -662,6 +662,8 @@ router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
       const community = toNullableText(req.body?.community);
       const blockLot = toNullableText(req.body?.block_lot ?? req.body?.blockLot);
       const legalPlan = toNullableText(req.body?.legal_plan ?? req.body?.legalPlan) ?? '';
+      const isOurInventory =
+        toNullableBoolean(req.body?.is_our_inventory ?? req.body?.isOurInventory) === true;
       if (!community || !blockLot) {
         return res.status(400).json({ error: 'Community and Block/Lot are required' });
       }
@@ -669,12 +671,19 @@ router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
         `SELECT 1 FROM properties
          WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
            AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
-           AND LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($3))
+           AND (($4::boolean IS TRUE AND is_our_inventory IS TRUE)
+             OR ($4::boolean IS FALSE AND is_our_inventory IS NOT TRUE))
+           AND ($4::boolean IS TRUE
+             OR LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($3)))
          LIMIT 1`,
-        [community, blockLot, legalPlan]
+        [community, blockLot, legalPlan, isOurInventory]
       );
       if (duplicate.rowCount) {
-        return res.status(409).json({ error: 'A property with this Community, Block/Lot, and Legal Plan already exists' });
+        return res.status(409).json({
+          error: isOurInventory
+            ? 'An inventory property with this Community and Block/Lot already exists'
+            : 'An analytics property with this Community, Block/Lot, and Legal Plan already exists'
+        });
       }
     }
     const { query, values } = buildInsertQuery(table, req.body);
@@ -700,7 +709,7 @@ const id = Array.isArray(req.params.id)
   : req.params.id;
     if (table === 'properties') {
       const current = await pool.query(
-        `SELECT community, block_lot, legal_plan FROM properties WHERE property_id = $1`,
+        `SELECT community, block_lot, legal_plan, is_our_inventory FROM properties WHERE property_id = $1`,
         [id]
       );
       const community = toNullableText(req.body?.community ?? current.rows[0]?.community);
@@ -710,6 +719,12 @@ const id = Array.isArray(req.params.id)
       const legalPlan = toNullableText(
         req.body?.legal_plan ?? req.body?.legalPlan ?? current.rows[0]?.legal_plan
       ) ?? '';
+      const isOurInventory =
+        toNullableBoolean(
+          req.body?.is_our_inventory ??
+          req.body?.isOurInventory ??
+          current.rows[0]?.is_our_inventory
+        ) === true;
       if (!community || !blockLot) {
         return res.status(400).json({ error: 'Community and Block/Lot are required' });
       }
@@ -718,12 +733,19 @@ const id = Array.isArray(req.params.id)
          WHERE property_id <> $1
            AND LOWER(TRIM(community)) = LOWER(TRIM($2))
            AND LOWER(TRIM(block_lot)) = LOWER(TRIM($3))
-           AND LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($4))
+           AND (($5::boolean IS TRUE AND is_our_inventory IS TRUE)
+             OR ($5::boolean IS FALSE AND is_our_inventory IS NOT TRUE))
+           AND ($5::boolean IS TRUE
+             OR LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($4)))
          LIMIT 1`,
-        [id, community, blockLot, legalPlan]
+        [id, community, blockLot, legalPlan, isOurInventory]
       );
       if (duplicate.rowCount) {
-        return res.status(409).json({ error: 'A property with this Community, Block/Lot, and Legal Plan already exists' });
+        return res.status(409).json({
+          error: isOurInventory
+            ? 'An inventory property with this Community and Block/Lot already exists'
+            : 'An analytics property with this Community, Block/Lot, and Legal Plan already exists'
+        });
       }
     }
     const { query, values } = buildUpdateQuery(table, id, req.body);
@@ -808,6 +830,7 @@ router.post(
             WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
               AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
               AND LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($3))
+              AND is_our_inventory IS NOT TRUE
             ORDER BY added_date DESC NULLS LAST
             LIMIT 1;
           `,
@@ -881,9 +904,7 @@ router.post(
           added_date:
             toNullableTimestamp(getNormalizedValue(row, ['added_date', 'addeddate'])) ??
             new Date().toISOString(),
-          is_our_inventory: toNullableBoolean(
-            getNormalizedValue(row, ['is_our_inventory', 'isourinventory'])
-          )
+          is_our_inventory: false
         };
 
         if (propertyId) {

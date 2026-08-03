@@ -52,10 +52,15 @@ export const PropertyService = {
     const duplicate = await PropertyRepo.getByIdentity(
       payload.community,
       payload.blockLot,
-      payload.legalPlan
+      payload.legalPlan,
+      payload.isOurInventory === true
     );
     if (duplicate) {
-      throw new Error('A property with this Community, Block/Lot, and Legal Plan already exists');
+      throw new Error(
+        payload.isOurInventory === true
+          ? 'An inventory property with this Community and Block/Lot already exists'
+          : 'An analytics property with this Community, Block/Lot, and Legal Plan already exists'
+      );
     }
     let propertyId = payload.propertyId ? String(payload.propertyId).trim() : null;
     if (propertyId) {
@@ -88,9 +93,19 @@ export const PropertyService = {
       throw new Error('Community and Block/Lot are required');
     }
     const legalPlan = payload.legalPlan ?? existing.legal_plan;
-    const duplicate = await PropertyRepo.getByIdentity(community, blockLot, legalPlan);
+    const isOurInventory = payload.isOurInventory ?? existing.is_our_inventory ?? false;
+    const duplicate = await PropertyRepo.getByIdentity(
+      community,
+      blockLot,
+      legalPlan,
+      isOurInventory === true
+    );
     if (duplicate && duplicate.property_id !== id) {
-      throw new Error('A property with this Community, Block/Lot, and Legal Plan already exists');
+      throw new Error(
+        isOurInventory === true
+          ? 'An inventory property with this Community and Block/Lot already exists'
+          : 'An analytics property with this Community, Block/Lot, and Legal Plan already exists'
+      );
     }
     await PropertyRepo.update({
       property_id: id,
@@ -128,7 +143,7 @@ export const PropertyService = {
       zero_lot_line: payload.zeroLotLine ?? existing.zero_lot_line,
       floor_plan_url: payload.floorPlanUrl ?? existing.floor_plan_url,
       added_date: payload.addedDate ?? existing.added_date,
-      is_our_inventory: payload.isOurInventory ?? existing.is_our_inventory
+      is_our_inventory: isOurInventory
     });
     return PropertyRepo.getWithLastTransaction(id);
   },
