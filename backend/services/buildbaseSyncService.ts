@@ -488,7 +488,7 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         LOWER(TRIM(p.block_lot)),
         p.added_date DESC NULLS LAST
     `,
-    [keys.map((k) => k[0]), keys.map((k) => k[1])]
+    [keys.map((k) => k[0]), keys.map((k) => k[1]), keys.map((k) => k[2] ?? '')]
   );
 
   const identityKey = (community: unknown, blockLot: unknown) =>
