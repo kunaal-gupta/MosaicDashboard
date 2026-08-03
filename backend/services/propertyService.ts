@@ -49,12 +49,13 @@ export const PropertyService = {
     if (!payload.address) {
       throw new Error('Address is required');
     }
-    const duplicate = await PropertyRepo.getByCommunityAndBlockLot(
+    const duplicate = await PropertyRepo.getByIdentity(
       payload.community,
-      payload.blockLot
+      payload.blockLot,
+      payload.legalPlan
     );
     if (duplicate) {
-      throw new Error('A property with this Community and Block/Lot already exists');
+      throw new Error('A property with this Community, Block/Lot, and Legal Plan already exists');
     }
     let propertyId = payload.propertyId ? String(payload.propertyId).trim() : null;
     if (propertyId) {
@@ -86,9 +87,10 @@ export const PropertyService = {
     if (!String(community ?? '').trim() || !String(blockLot ?? '').trim()) {
       throw new Error('Community and Block/Lot are required');
     }
-    const duplicate = await PropertyRepo.getByCommunityAndBlockLot(community, blockLot);
+    const legalPlan = payload.legalPlan ?? existing.legal_plan;
+    const duplicate = await PropertyRepo.getByIdentity(community, blockLot, legalPlan);
     if (duplicate && duplicate.property_id !== id) {
-      throw new Error('A property with this Community and Block/Lot already exists');
+      throw new Error('A property with this Community, Block/Lot, and Legal Plan already exists');
     }
     await PropertyRepo.update({
       property_id: id,
@@ -101,7 +103,7 @@ export const PropertyService = {
       property_style: payload.propertyStyle ?? existing.property_style,
       model: payload.model ?? existing.model,
       block_lot: blockLot,
-      legal_plan: payload.legalPlan ?? existing.legal_plan,
+      legal_plan: legalPlan,
       occupancy: payload.occupancy ?? existing.occupancy,
       condo_fees: payload.condoFees ?? existing.condo_fees,
       c_dom: payload.cDom ?? existing.c_dom,
