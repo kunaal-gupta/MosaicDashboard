@@ -164,7 +164,7 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
     { key: 'buildingType', label: 'Building Type' },
     { key: 'propertyStyle', label: 'Property Style' },
     { key: 'model', label: 'Model' },
-    { key: 'blockLot', label: 'Block/Lot' },
+    { key: 'blockLot', label: 'Block/Lot', required: true },
     { key: 'legalPlan', label: 'Legal Plan' },
     { key: 'occupancy', label: 'Occupancy' },
     { key: 'condoFees', label: 'Condo Fees', type: 'number' },
@@ -1259,10 +1259,8 @@ const DataManagerView = ({
                 errors.community = 'Community is required for matching';
             }
             const blockLot = String(row.blockLot ?? '').trim();
-            const legalPlan = String(row.legalPlan ?? '').trim();
-            if (!blockLot && !legalPlan) {
-                errors.blockLot = 'Provide Block/Lot or Legal Plan for matching';
-                errors.legalPlan = 'Provide Legal Plan or Block/Lot for matching';
+            if (!blockLot) {
+                errors.blockLot = 'Block/Lot is required for matching';
             }
             if (String(row.id ?? '').trim()) {
                 errors.id = 'Property ID must not be provided in bulk upload';
@@ -3531,7 +3529,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         }
     };
 
-    const propertyAnalyticsRows = properties;
+    const propertyAnalyticsRows = properties.filter(
+        property => property.isOurInventory !== true
+    );
     const inventoryStatuses = new Set(['Active', 'Pending']);
     const propertyInventoryRows = properties.filter(
         property =>
@@ -3914,7 +3914,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             denLevel: row.denLevel ?? '',
             zeroLotLine: normalizeBoolean(row.zeroLotLine),
             floorPlanUrl: row.floorPlanUrl ?? '',
-            isOurInventory: tableId === 'properties-inventory' ? true : normalizedInventory,
+            isOurInventory:
+                tableId === 'properties-inventory'
+                    ? true
+                    : tableId === 'properties-analytics'
+                        ? false
+                        : normalizedInventory,
             addedDate: row.addedDate ?? null
         };
     };

@@ -1,6 +1,13 @@
 import { pool } from '../db.js';
 
-export const fetchActiveInventory = async () => {
+export const fetchActiveInventory = async (
+  section?: 'inventory' | 'analytics'
+) => {
+  const sectionFilter = section === 'inventory'
+    ? 'AND p.is_our_inventory IS TRUE'
+    : section === 'analytics'
+      ? 'AND p.is_our_inventory IS NOT TRUE'
+      : '';
   const { rows } = await pool.query(`
     SELECT
       p.property_id                 AS "id",
@@ -91,8 +98,9 @@ export const fetchActiveInventory = async () => {
       ON LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
 
     WHERE
-      t.sold_date IS NULL
-      OR t.sold_date >= CURRENT_DATE - INTERVAL '90 days'
+      (t.sold_date IS NULL
+      OR t.sold_date >= CURRENT_DATE - INTERVAL '90 days')
+      ${sectionFilter}
   `);
 
   return rows;

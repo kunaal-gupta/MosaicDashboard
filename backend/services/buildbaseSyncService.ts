@@ -203,21 +203,12 @@ const hasTransactionSnapshotChange = (
 
   return (
     normalizeComparableStatus(previous.status) !== normalizeComparableStatus(next.status) ||
+    normalizeComparableNumber(previous.dom) !== normalizeComparableNumber(next.dom) ||
     normalizeComparableNumber(previous.list_price) !== normalizeComparableNumber(next.list_price) ||
     normalizeComparableNumber(previous.sold_price) !== normalizeComparableNumber(next.sold_price) ||
     normalizeComparableDate(previous.sold_date) !== normalizeComparableDate(next.sold_date)
   );
 };
-
-const hasDomChange = (
-  previous: NormalizedPreviewRow['existingTransaction'],
-  next: NormalizedPreviewRow['transaction']
-) => (
-  Boolean(previous?.transaction_id) &&
-  next.dom !== undefined &&
-  next.dom !== null &&
-  normalizeComparableNumber(previous?.dom) !== normalizeComparableNumber(next.dom)
-);
 
 const getBuildbaseSourceStatuses = (listing: BuildbaseListing): string[] =>
   [listing?.saleStatus, listing?.lotSaleStatus, listing?.jobStatus]
@@ -449,14 +440,13 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         // BuildBase can return the same home in more than one quick-possession
         // group. Applying every copy creates two transaction snapshots whenever
         // those copies contain different prices. The upsert below identifies a
-        // property by community/block-lot/legal-plan, so collapse the payload by
+        // inventory property by community/block-lot, so collapse the payload by
         // that same identity before comparing it with the database. Keep the
         // last API occurrence: it is also the value that the old sequential
         // apply left as the current (latest) transaction.
         const propertyKey = [
           row.property.community,
-          row.property.block_lot,
-          row.property.legal_plan
+          row.property.block_lot
         ]
           .map((value) => String(value ?? '').trim().toLowerCase())
           .join('__');
@@ -467,12 +457,15 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
 
   const rows = [...rowsByProperty.values()];
 
-  const keys = rows.map((row) => [row.property.community, row.property.block_lot, row.property.legal_plan]);
+  const keys = rows.map((row) => [row.property.community, row.property.block_lot]);
   if (!keys.length) return rows;
 
   const { rows: existingRows } = await pool.query(
     `
-      SELECT DISTINCT ON (p.community, p.block_lot)
+      SELECT DISTINCT ON (
+        LOWER(TRIM(p.community)),
+        LOWER(TRIM(p.block_lot))
+      )
         p.property_id, p.community, p.block_lot, p.legal_plan, t.transaction_id, t.status AS last_status, t.dom, t.list_price, t.sold_price, t.sold_date
       FROM properties p
       LEFT JOIN LATERAL (
@@ -482,29 +475,41 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         ORDER BY updated_on DESC
         LIMIT 1
       ) t ON true
-      WHERE (p.community, p.block_lot) IN (
-        SELECT * FROM UNNEST($1::text[], $2::text[])
+      WHERE EXISTS (
+        SELECT 1
+        FROM UNNEST($1::text[], $2::text[])
+          AS incoming(community, block_lot)
+        WHERE LOWER(TRIM(p.community)) = LOWER(TRIM(incoming.community))
+          AND LOWER(TRIM(p.block_lot)) = LOWER(TRIM(incoming.block_lot))
       )
-      ORDER BY p.community, p.block_lot, NULLIF(TRIM(p.legal_plan), '') IS NULL ASC, p.added_date DESC NULLS LAST
+        AND p.is_our_inventory IS TRUE
+      ORDER BY
+        LOWER(TRIM(p.community)),
+        LOWER(TRIM(p.block_lot)),
+        p.added_date DESC NULLS LAST
     `,
     [keys.map((k) => k[0]), keys.map((k) => k[1])]
   );
 
-  const existingMap = new Map<string, any[]>();
+  const identityKey = (community: unknown, blockLot: unknown) =>
+    [community, blockLot]
+      .map((value) => String(value ?? '').trim().toLowerCase())
+      .join('__');
+  const existingMap = new Map<string, any>();
   for (const existingRow of existingRows) {
-    const key = `${existingRow.community}__${existingRow.block_lot}`;
-    existingMap.set(key, [...(existingMap.get(key) ?? []), existingRow]);
+    existingMap.set(
+      identityKey(existingRow.community, existingRow.block_lot),
+      existingRow
+    );
   }
 
   for (const row of rows) {
-    const existingCandidates = existingMap.get(`${row.property.community}__${row.property.block_lot}`) ?? [];
-    const incomingLegalPlan = String(row.property.legal_plan ?? '').trim().toLowerCase();
-    const existing =
-      (incomingLegalPlan
-        ? existingCandidates.find((candidate: any) =>
-            String(candidate.legal_plan ?? '').trim().toLowerCase() === incomingLegalPlan
-          )
-        : null) ?? existingCandidates[0];
+    const existing = existingMap.get(
+      identityKey(
+        row.property.community,
+        row.property.block_lot
+      )
+    );
     if (!existing) continue;
     row.existingPropertyId = existing.property_id;
     row.existingLastStatus = existing.last_status ?? null;
@@ -555,8 +560,7 @@ export const previewBuildbaseInventory = async (actor?: Actor) => {
 const fetchPreviousSnapshot = async (
   client: any,
   community: string,
-  blockLot: string,
-  legalPlan: string
+  blockLot: string
 ) => {
   const result = await client.query(
     `
@@ -572,18 +576,13 @@ const fetchPreviousSnapshot = async (
           ) t
         ) AS latest_transaction
       FROM properties p
-      WHERE p.community = $1
-        AND (
-          (NULLIF(TRIM($2), '') IS NOT NULL AND p.block_lot = $2)
-          OR (NULLIF(TRIM($2), '') IS NULL AND p.legal_plan = $3)
-        )
-      ORDER BY
-        (NULLIF(TRIM($3), '') IS NOT NULL AND LOWER(TRIM(p.legal_plan)) = LOWER(TRIM($3))) DESC,
-        NULLIF(TRIM(p.legal_plan), '') IS NULL ASC,
-        p.added_date DESC NULLS LAST
+      WHERE LOWER(TRIM(p.community)) = LOWER(TRIM($1))
+        AND LOWER(TRIM(p.block_lot)) = LOWER(TRIM($2))
+        AND p.is_our_inventory IS TRUE
+      ORDER BY p.added_date DESC NULLS LAST
       LIMIT 1
     `,
-    [community, blockLot, legalPlan]
+    [community, blockLot]
   );
 
   return result.rows[0] ?? null;
@@ -639,8 +638,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   const previous = await fetchPreviousSnapshot(
     client,
     propertyPayload.community,
-    propertyPayload.block_lot,
-    propertyPayload.legal_plan
+    propertyPayload.block_lot
   );
   const newPropertyPayload = previous
     ? propertyPayload
@@ -767,15 +765,14 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   }
 
   const latestTransaction = previousTransaction;
-  if (hasDomChange(latestTransaction, effectiveTransactionPayload)) {
+  if (latestTransaction?.transaction_id) {
     await client.query(
       `
         UPDATE transactions
-        SET dom = $2,
-            updated_on = now()
+        SET updated_on = now()
         WHERE transaction_id = $1
       `,
-      [latestTransaction.transaction_id, normalizeComparableNumber(effectiveTransactionPayload.dom)]
+      [latestTransaction.transaction_id]
     );
 
     return {
