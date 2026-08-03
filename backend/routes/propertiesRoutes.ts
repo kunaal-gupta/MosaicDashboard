@@ -40,6 +40,12 @@ router.put('/:id', async (req, res) => {
     if (message.includes('not found')) {
       return res.status(404).json({ message });
     }
+    if (message.includes('required')) {
+      return res.status(400).json({ message });
+    }
+    if (message.includes('already exists')) {
+      return res.status(409).json({ message });
+    }
     res.status(500).json({ message });
   }
 });

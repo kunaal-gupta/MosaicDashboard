@@ -43,8 +43,18 @@ export const PropertyService = {
   },
 
   async create(payload: any) {
-    if (!payload.community || !payload.address) {
-      throw new Error('Community and address are required');
+    if (!String(payload.community ?? '').trim() || !String(payload.blockLot ?? '').trim()) {
+      throw new Error('Community and Block/Lot are required');
+    }
+    if (!payload.address) {
+      throw new Error('Address is required');
+    }
+    const duplicate = await PropertyRepo.getByCommunityAndBlockLot(
+      payload.community,
+      payload.blockLot
+    );
+    if (duplicate) {
+      throw new Error('A property with this Community and Block/Lot already exists');
     }
     let propertyId = payload.propertyId ? String(payload.propertyId).trim() : null;
     if (propertyId) {
@@ -71,9 +81,18 @@ export const PropertyService = {
     if (!existing) {
       throw new Error('Property not found');
     }
+    const community = payload.community ?? existing.community;
+    const blockLot = payload.blockLot ?? existing.block_lot;
+    if (!String(community ?? '').trim() || !String(blockLot ?? '').trim()) {
+      throw new Error('Community and Block/Lot are required');
+    }
+    const duplicate = await PropertyRepo.getByCommunityAndBlockLot(community, blockLot);
+    if (duplicate && duplicate.property_id !== id) {
+      throw new Error('A property with this Community and Block/Lot already exists');
+    }
     await PropertyRepo.update({
       property_id: id,
-      community: payload.community ?? existing.community,
+      community,
       address: payload.address ?? existing.address,
       property_builder: payload.propertyBuilder ?? existing.property_builder,
       year_built: payload.yearBuilt ?? existing.year_built,
@@ -81,7 +100,7 @@ export const PropertyService = {
       building_type: payload.buildingType ?? existing.building_type,
       property_style: payload.propertyStyle ?? existing.property_style,
       model: payload.model ?? existing.model,
-      block_lot: payload.blockLot ?? existing.block_lot,
+      block_lot: blockLot,
       legal_plan: payload.legalPlan ?? existing.legal_plan,
       occupancy: payload.occupancy ?? existing.occupancy,
       condo_fees: payload.condoFees ?? existing.condo_fees,

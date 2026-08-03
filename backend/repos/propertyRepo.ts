@@ -164,6 +164,20 @@ export const PropertyRepo = {
     return rows[0] ?? null;
   },
 
+  async getByCommunityAndBlockLot(community: string, blockLot: string) {
+    const { rows } = await pool.query(
+      `
+        SELECT property_id
+        FROM properties
+        WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
+          AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
+        LIMIT 1;
+      `,
+      [community, blockLot]
+    );
+    return rows[0] ?? null;
+  },
+
   async getWithLastTransaction(id: string) {
     const { rows } = await pool.query(
       `
