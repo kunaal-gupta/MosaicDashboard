@@ -852,6 +852,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               <div className="text-[10px] text-slate-400 font-bold">{item.propertyStyle}</div>
             </td>
             <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
+            {/*<td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.interiors ?? "—"}</td>*/}
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
               <div className="flex flex-col items-start gap-1">
                 <span>${item.listPrice?.toLocaleString()}</span>
@@ -924,9 +925,9 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                     <InventoryDetailField icon={Home} label="Den Level" value={item.denLevel ?? "—"} />
                     <InventoryDetailField icon={Trees} label="Landscaped" value={formatBooleanLike(item.landscaped)} />
                     <InventoryDetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(" • ") : "—"} />
-                    <InventoryDetailField icon={Layers3} label="Flooring" value={item.jrHighSchool ?? "—"} />
-                    <InventoryDetailField icon={Sofa} label="Interior" value={item.srHighSchool ?? "—"} />
-                    <InventoryDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? "—"} />
+                    <InventoryDetailField icon={Layers3} label="Flooring" value={item.flooring ?? "—"} />
+                    <InventoryDetailField icon={Sofa} label="Interior" value={item.interiors ?? "—"} />
+                    <InventoryDetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? "—"} />
                     <InventoryDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? "—"} />
 
                   </div>
@@ -1486,8 +1487,8 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             ['Den Level', item.denLevel || '—'],
             ['Zero Lot Line', formatBooleanLike(item.zeroLotLine)],
             ['Garage', normalizeGarageType(item.garageType)],
-            ['Possession', item.possession || 'TBD'],
-            ['Schools', [item.jrHighSchool, item.srHighSchool].filter(Boolean).join(' / ') || '—'],
+            ['Interior', item.interiors || '—'],
+            ['Flooring', item.flooring || 'TBD'],
           ].map(([label, value]) => (
             <div key={label} className="space-y-1">
               <p className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">
