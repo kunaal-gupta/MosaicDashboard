@@ -478,6 +478,12 @@ const handleSearchByCommunity = () => {
       pendingCount: hotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
     }), [hotlistInventoryProperties, priceDropsCommunity]);
 
+    const hotlistCommunity = useMemo<Community>(() => ({
+      ...priceDropsCommunity,
+      id: 'hotlist',
+      name: 'Hotlist',
+    }), [priceDropsCommunity]);
+
   useEffect(() => {
     if (!currentUser?.accessScope?.permissions) return;
     const permissions = currentUser.accessScope.permissions;

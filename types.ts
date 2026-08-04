@@ -69,6 +69,7 @@ export interface InventoryItem {
 
   /* misc */
   flooring?: string | null;
+  interiors?: string | null;
   appliancesIncluded?: boolean | null;
   floorPlanUrl?: string | null;
   addedDate?: string; // ISO timestamp
@@ -133,6 +134,7 @@ export interface SalesItem {
 
     /* misc */
     flooring?: string | null;
+    interiors?: string | null;
     appliancesIncluded?: boolean | null;
     floorPlanUrl?: string | null;
     addedDate?: string; // ISO timestamp

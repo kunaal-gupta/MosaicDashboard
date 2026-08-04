@@ -119,6 +119,7 @@ const initDb = async () => {
           c_dom                 INT,
           dom                   INT,
           flooring              TEXT,
+          interiors             TEXT,
           appliances_included   bool,
           jr_high_school        TEXT,
           sr_high_school        TEXT,
@@ -158,6 +159,11 @@ const initDb = async () => {
     await client.query(`
       ALTER TABLE public.properties
       ADD COLUMN IF NOT EXISTS dom INT;
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ADD COLUMN IF NOT EXISTS interiors TEXT;
     `);
 
     // await client.query(`
