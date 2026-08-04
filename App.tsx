@@ -29,7 +29,7 @@ const Dashboard: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
-  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'HOTLIST'>('HOME');
+  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST'>('HOME');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
@@ -47,7 +47,7 @@ const Dashboard: React.FC = () => {
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -60,6 +60,7 @@ const Dashboard: React.FC = () => {
 
     if (path === '/admin' || path.startsWith('/admin/')) return { page: 'ADMIN', adminSection: path.split('/')[2] || undefined };
     if (path === '/my-properties') return { page: 'FAVORITES' };
+    if (path === '/price-drops') return { page: 'PRICE_DROPS', dashboardType: 'INVENTORY' };
     if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY' };
     if (path === '/search') {
       return {
@@ -425,14 +426,14 @@ const handleSearchByCommunity = () => {
         });
     }, [inventoryData, scopedCommunities.inventory]);
 
-    const hotlistCommunity = useMemo<Community>(() => {
+    const priceDropsCommunity = useMemo<Community>(() => {
       const validPrices = hotlistInventoryProperties
         .map((property) => Number(property.listPrice || 0))
         .filter((price) => price > 0);
 
       return {
         id: 'hotlist-price-drops',
-        name: 'Price Drops',
+        name: 'Hotlist',
         inventoryCount: hotlistInventoryProperties.filter((property) => property.status === 'Active').length,
         pendingCount: hotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
         soldCount: 0,
@@ -442,6 +443,12 @@ const handleSearchByCommunity = () => {
         type: 'Single Family'
       };
     }, [hotlistInventoryProperties]);
+
+    const hotlistCommunity = useMemo<Community>(() => ({
+      ...priceDropsCommunity,
+      id: 'hotlist',
+      name: 'Hotlist',
+    }), [priceDropsCommunity]);
 
   useEffect(() => {
     if (!currentUser?.accessScope?.permissions) return;
@@ -768,8 +775,8 @@ const handleSearchByCommunity = () => {
       return;
     }
 
-    if (route.page === 'HOTLIST') {
-      setNavigationMode('HOTLIST');
+    if (route.page === 'PRICE_DROPS' || route.page === 'HOTLIST') {
+      setNavigationMode(route.page);
       setDashboardType('INVENTORY');
       setSelectedCommunity(null);
       setSelectedClusterName(null);
@@ -937,19 +944,19 @@ const handleSearchByCommunity = () => {
             onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
-            myPropertiesCount={myInventoryProperties.length + myAnalyticsProperties.length}
             hotlistCount={hotlistInventoryProperties.length}
             onNavigate={m => {
               if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
               if (m === 'FAVORITES') navigateTo('/my-properties');
+              if (m === 'PRICE_DROPS') navigateTo('/price-drops');
               if (m === 'HOTLIST') navigateTo('/hotlist');
             }}
         />
         <main className="flex-grow w-full relative">
-          {route.page === 'HOTLIST' ? (
+          {route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
             <InventoryDetail
-              community={hotlistCommunity}
+              community={route.page === 'HOTLIST' ? hotlistCommunity : priceDropsCommunity}
               onBack={() => navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory')}
               inventoryData={hotlistInventoryProperties}
               currentUser={currentUser}
