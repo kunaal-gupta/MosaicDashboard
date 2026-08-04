@@ -5,7 +5,7 @@ const router = express.Router();
 
 router.get('/', async (_req, res) => {
   try {
-    const inventory = await getInventoryGroupedByCommunity();
+    const inventory = await getInventoryGroupedByCommunity('inventory');
     const publicInventory = Object.fromEntries(
       Object.entries(inventory)
         .map(([community, items]) => [

@@ -658,6 +658,34 @@ router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
     if (!ALLOWED_TABLES.includes(table)) {
       return res.status(400).json({ error: 'Invalid table' });
     }
+    if (table === 'properties') {
+      const community = toNullableText(req.body?.community);
+      const blockLot = toNullableText(req.body?.block_lot ?? req.body?.blockLot);
+      const legalPlan = toNullableText(req.body?.legal_plan ?? req.body?.legalPlan) ?? '';
+      const isOurInventory =
+        toNullableBoolean(req.body?.is_our_inventory ?? req.body?.isOurInventory) === true;
+      if (!community || !blockLot) {
+        return res.status(400).json({ error: 'Community and Block/Lot are required' });
+      }
+      const duplicate = await pool.query(
+        `SELECT 1 FROM properties
+         WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
+           AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
+           AND (($4::boolean IS TRUE AND is_our_inventory IS TRUE)
+             OR ($4::boolean IS FALSE AND is_our_inventory IS NOT TRUE))
+           AND ($4::boolean IS TRUE
+             OR LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($3)))
+         LIMIT 1`,
+        [community, blockLot, legalPlan, isOurInventory]
+      );
+      if (duplicate.rowCount) {
+        return res.status(409).json({
+          error: isOurInventory
+            ? 'An inventory property with this Community and Block/Lot already exists'
+            : 'An analytics property with this Community, Block/Lot, and Legal Plan already exists'
+        });
+      }
+    }
     const { query, values } = buildInsertQuery(table, req.body);
     const result = await pool.query(query, values);
     res.json(result.rows[0]);
@@ -679,6 +707,47 @@ router.put('/:table/:id', requireAuth, requireSuperAdmin, async (req, res) => {
 const id = Array.isArray(req.params.id)
   ? req.params.id[0]
   : req.params.id;
+    if (table === 'properties') {
+      const current = await pool.query(
+        `SELECT community, block_lot, legal_plan, is_our_inventory FROM properties WHERE property_id = $1`,
+        [id]
+      );
+      const community = toNullableText(req.body?.community ?? current.rows[0]?.community);
+      const blockLot = toNullableText(
+        req.body?.block_lot ?? req.body?.blockLot ?? current.rows[0]?.block_lot
+      );
+      const legalPlan = toNullableText(
+        req.body?.legal_plan ?? req.body?.legalPlan ?? current.rows[0]?.legal_plan
+      ) ?? '';
+      const isOurInventory =
+        toNullableBoolean(
+          req.body?.is_our_inventory ??
+          req.body?.isOurInventory ??
+          current.rows[0]?.is_our_inventory
+        ) === true;
+      if (!community || !blockLot) {
+        return res.status(400).json({ error: 'Community and Block/Lot are required' });
+      }
+      const duplicate = await pool.query(
+        `SELECT 1 FROM properties
+         WHERE property_id <> $1
+           AND LOWER(TRIM(community)) = LOWER(TRIM($2))
+           AND LOWER(TRIM(block_lot)) = LOWER(TRIM($3))
+           AND (($5::boolean IS TRUE AND is_our_inventory IS TRUE)
+             OR ($5::boolean IS FALSE AND is_our_inventory IS NOT TRUE))
+           AND ($5::boolean IS TRUE
+             OR LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($4)))
+         LIMIT 1`,
+        [id, community, blockLot, legalPlan, isOurInventory]
+      );
+      if (duplicate.rowCount) {
+        return res.status(409).json({
+          error: isOurInventory
+            ? 'An inventory property with this Community and Block/Lot already exists'
+            : 'An analytics property with this Community, Block/Lot, and Legal Plan already exists'
+        });
+      }
+    }
     const { query, values } = buildUpdateQuery(table, id, req.body);
     const result = await pool.query(query, values);
     res.json(result.rows[0]);
@@ -723,6 +792,7 @@ router.post(
       let insertedProperties = 0;
       let updatedProperties = 0;
       let insertedTransactions = 0;
+      let refreshedTransactions = 0;
       const uploadSelectedAt =
         toNullableTimestamp(req.body?.uploadedAt) ?? new Date().toISOString();
 
@@ -749,37 +819,23 @@ router.post(
           throw new Error('Each row must include community value');
         }
 
-        if (!blockLot && !legalPlan) {
-          throw new Error(
-            'Each row must include Block/Lot or Legal Plan value for matching'
-          );
+        if (!blockLot) {
+          throw new Error('Each row must include Block/Lot value for matching');
         }
 
-        const existingPropertyResult = blockLot
-          ? await client.query(
-              `
-                SELECT property_id
-                FROM properties
-                WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
-                  AND LOWER(TRIM(COALESCE(block_lot, ''))) = LOWER(TRIM($2))
-                ORDER BY
-                  (NULLIF(TRIM($3), '') IS NOT NULL AND LOWER(TRIM(legal_plan)) = LOWER(TRIM($3))) DESC,
-                  NULLIF(TRIM(legal_plan), '') IS NULL ASC,
-                  added_date DESC NULLS LAST
-                LIMIT 1;
-              `,
-              [community, blockLot, legalPlan]
-            )
-          : await client.query(
-              `
-                SELECT property_id
-                FROM properties
-                WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
-                  AND LOWER(TRIM(legal_plan)) = LOWER(TRIM($2))
-                LIMIT 1;
-              `,
-              [community, legalPlan]
-            );
+        const existingPropertyResult = await client.query(
+          `
+            SELECT property_id
+            FROM properties
+            WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
+              AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
+              AND LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($3))
+              AND is_our_inventory IS NOT TRUE
+            ORDER BY added_date DESC NULLS LAST
+            LIMIT 1;
+          `,
+          [community, blockLot, legalPlan]
+        );
 
         let propertyId = existingPropertyResult.rows[0]?.property_id as
           | string
@@ -848,9 +904,7 @@ router.post(
           added_date:
             toNullableTimestamp(getNormalizedValue(row, ['added_date', 'addeddate'])) ??
             new Date().toISOString(),
-          is_our_inventory: toNullableBoolean(
-            getNormalizedValue(row, ['is_our_inventory', 'isourinventory'])
-          )
+          is_our_inventory: false
         };
 
         if (propertyId) {
@@ -1013,33 +1067,52 @@ router.post(
             insertedProperties += 1;
         }
 
-        await client.query(
+        const transactionValues = [
+          propertyId,
+          toNullableText(getNormalizedValue(row, ['status'])) ?? 'Active',
+          toNullableNumber(getNormalizedValue(row, ['doms', 'dom'])),
+          toNullableText(getNormalizedValue(row, ['mls_number', 'mlsnumber'])),
+          toNullableText(getNormalizedValue(row, ['mls_source', 'mlssource'])),
+          toNullableTimestamp(getNormalizedValue(row, ['sold_date', 'solddate'])),
+          toNullableNumber(getNormalizedValue(row, ['list_price', 'listprice'])),
+          toNullableNumber(getNormalizedValue(row, ['sold_price', 'soldprice']))
+        ];
+        const matchingTransaction = await client.query(
           `
-            INSERT INTO transactions (
-              property_id,
-              status,
-              dom,
-              mls_number,
-              mls_source,
-              sold_date,
-              list_price,
-              sold_price,
-              updated_on
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW());
+            SELECT transaction_id
+            FROM transactions
+            WHERE property_id = $1
+              AND status IS NOT DISTINCT FROM $2
+              AND dom IS NOT DISTINCT FROM $3
+              AND mls_number IS NOT DISTINCT FROM $4
+              AND mls_source IS NOT DISTINCT FROM $5
+              AND sold_date IS NOT DISTINCT FROM $6
+              AND list_price IS NOT DISTINCT FROM $7
+              AND sold_price IS NOT DISTINCT FROM $8
+            ORDER BY updated_on DESC, transaction_id DESC
+            LIMIT 1
           `,
-          [
-            propertyId,
-            toNullableText(getNormalizedValue(row, ['status'])) ?? 'Active',
-            toNullableNumber(getNormalizedValue(row, ['doms', 'dom'])),
-            toNullableText(getNormalizedValue(row, ['mls_number', 'mlsnumber'])),
-            toNullableText(getNormalizedValue(row, ['mls_source', 'mlssource'])),
-            toNullableTimestamp(getNormalizedValue(row, ['sold_date', 'solddate'])),
-            toNullableNumber(getNormalizedValue(row, ['list_price', 'listprice'])),
-            toNullableNumber(getNormalizedValue(row, ['sold_price', 'soldprice']))
-          ]
+          transactionValues
         );
 
-        insertedTransactions += 1;
+        if (matchingTransaction.rows[0]) {
+          await client.query(
+            `UPDATE transactions SET updated_on = NOW() WHERE transaction_id = $1`,
+            [matchingTransaction.rows[0].transaction_id]
+          );
+          refreshedTransactions += 1;
+        } else {
+          await client.query(
+            `
+              INSERT INTO transactions (
+                property_id, status, dom, mls_number, mls_source,
+                sold_date, list_price, sold_price, updated_on
+              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW());
+            `,
+            transactionValues
+          );
+          insertedTransactions += 1;
+        }
       }
 
       await client.query('COMMIT');
@@ -1048,7 +1121,8 @@ router.post(
         totalRows: rows.length,
         insertedProperties,
         updatedProperties,
-        insertedTransactions
+        insertedTransactions,
+        refreshedTransactions
       });
     } catch (err) {
       await client.query('ROLLBACK');
