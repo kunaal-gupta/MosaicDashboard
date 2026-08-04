@@ -852,7 +852,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
               <div className="text-[10px] text-slate-400 font-bold">{item.propertyStyle}</div>
             </td>
             <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
-            <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.interiors ?? "—"}</td>
+            {/*<td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.interiors ?? "—"}</td>*/}
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
               <div className="flex flex-col items-start gap-1">
                 <span>${item.listPrice?.toLocaleString()}</span>
@@ -3051,7 +3051,6 @@ const buildInventoryPdf = () => {
                             {renderSortableHeader('Model', 'propertyStyle')}
                             {renderSortableHeader('Type', 'type')}
                             {renderSortableHeader('Garage', 'garageType')}
-                            <th className="p-4">Interior</th>
                             {renderSortableHeader('Price', 'price')}
                             {renderSortableHeader('Features', 'size')}
                         </tr>
