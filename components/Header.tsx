@@ -95,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
                     Map Search
                 </button>
                 <button onClick={() => onNavigate && onNavigate('PRICE_DROPS')} className={`${navButtonClass('PRICE_DROPS')} flex items-center gap-2`}>
-                    Price Drops <CountBadge count={hotlistCount} tone="orange" />
+                    Hotlist <CountBadge count={hotlistCount} tone="orange" />
                 </button>
                 <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`}>
                     Price Drops <CountBadge count={hotlistCount} tone="orange" />
@@ -186,7 +186,7 @@ export const Header: React.FC<HeaderProps> = ({
                         {currentDashboard === 'ANALYTICS' ? 'Market Search' : 'Search'}
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('PRICE_DROPS'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
-                        <span>Price Drops</span><CountBadge count={hotlistCount} tone="orange" />
+                        <span>Hotlist</span><CountBadge count={hotlistCount} tone="orange" />
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('HOTLIST'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
                         <span>Price Drops</span><CountBadge count={hotlistCount} tone="orange" />

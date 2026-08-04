@@ -433,7 +433,7 @@ const handleSearchByCommunity = () => {
 
       return {
         id: 'hotlist-price-drops',
-        name: 'Price Drops',
+        name: 'Hotlist',
         inventoryCount: hotlistInventoryProperties.filter((property) => property.status === 'Active').length,
         pendingCount: hotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
         soldCount: 0,
