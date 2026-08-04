@@ -100,6 +100,7 @@ export const useInventoryData = (analyticsToken?: string | null) => {
         srHighSchool: r.srHighSchool ?? null,
 
         flooring: r.flooring ?? null,
+        interiors: r.interiors ?? null,
         appliancesIncluded:
           r.appliancesIncluded === null || r.appliancesIncluded === undefined
             ? null
