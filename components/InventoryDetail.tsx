@@ -211,7 +211,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, Layers3, Sofa, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 import autoTable from "jspdf-autotable";
 
@@ -924,8 +924,11 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                     <InventoryDetailField icon={Home} label="Den Level" value={item.denLevel ?? "—"} />
                     <InventoryDetailField icon={Trees} label="Landscaped" value={formatBooleanLike(item.landscaped)} />
                     <InventoryDetailField icon={Hammer} label="Basement" value={item.basement || item.basementDevelopment ? [item.basement, item.basementDevelopment].filter(Boolean).join(" • ") : "—"} />
-                    <InventoryDetailField icon={GraduationCap} label="Jr High School" value={item.jrHighSchool ?? "—"} />
+                    <InventoryDetailField icon={Layers3} label="Flooring" value={item.jrHighSchool ?? "—"} />
+                    <InventoryDetailField icon={Sofa} label="Interior" value={item.srHighSchool ?? "—"} />
                     <InventoryDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? "—"} />
+                    <InventoryDetailField icon={GraduationCap} label="Sr High School" value={item.srHighSchool ?? "—"} />
+
                   </div>
                 </div>
 
