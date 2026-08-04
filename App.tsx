@@ -470,19 +470,13 @@ const handleSearchByCommunity = () => {
       };
     }, [priceDropsInventoryProperties]);
 
-    const hotlistCommunity = useMemo<Community>(() => ({
+    const savedHotlistCommunity = useMemo<Community>(() => ({
       ...priceDropsCommunity,
       id: 'hotlist',
       name: 'Hotlist',
       inventoryCount: hotlistInventoryProperties.filter((property) => property.status === 'Active').length,
       pendingCount: hotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
     }), [hotlistInventoryProperties, priceDropsCommunity]);
-
-    const hotlistCommunity = useMemo<Community>(() => ({
-      ...priceDropsCommunity,
-      id: 'hotlist',
-      name: 'Hotlist',
-    }), [priceDropsCommunity]);
 
   useEffect(() => {
     if (!currentUser?.accessScope?.permissions) return;
@@ -990,7 +984,7 @@ const handleSearchByCommunity = () => {
         <main className="flex-grow w-full relative">
           {route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
             <InventoryDetail
-              community={route.page === 'HOTLIST' ? hotlistCommunity : priceDropsCommunity}
+              community={route.page === 'HOTLIST' ? savedHotlistCommunity : priceDropsCommunity}
               onBack={() => navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory')}
               inventoryData={route.page === 'HOTLIST' ? hotlistInventoryProperties : priceDropsInventoryProperties}
               currentUser={currentUser}
