@@ -13,8 +13,7 @@ interface HeaderProps {
   showNav?: boolean;
   currentDashboard?: 'INVENTORY' | 'ANALYTICS' ;
   onSwitchDashboard?: (type: 'INVENTORY' | 'ANALYTICS') => void;
-  activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'HOTLIST' | 'ADMIN' | 'INVITE';
-  myPropertiesCount?: number;
+  activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE';
   hotlistCount?: number;
 }
 
@@ -29,7 +28,6 @@ export const Header: React.FC<HeaderProps> = ({
   currentDashboard,
   onSwitchDashboard,
   activePath,
-  myPropertiesCount = 0,
   hotlistCount = 0
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -53,11 +51,6 @@ export const Header: React.FC<HeaderProps> = ({
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M16 11V7a4 4 0 00-8 0v4M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" />
     </svg>
   );
-  const gatedBadge = isGuest ? (
-    <span className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300/60 bg-amber-300/20 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200">
-      <LockIcon className="h-5 w-5" /> Locked
-    </span>
-  ) : null;
   const CountBadge = ({ count, tone = 'emerald' }: { count: number; tone?: 'emerald' | 'orange' }) => {
     const toneClass = tone === 'orange'
       ? 'border-orange-300/40 bg-orange-400/15 text-orange-200 shadow-orange-500/10'
@@ -101,8 +94,8 @@ export const Header: React.FC<HeaderProps> = ({
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                     Map Search
                 </button>
-                <button onClick={() => onNavigate && onNavigate('FAVORITES')} className={`${navButtonClass('FAVORITES')} flex items-center gap-2`} title={isGuest ? 'Sign in to save and view properties' : undefined}>
-                    My Properties {isGuest ? <LockIcon className="h-5 w-5 text-amber-300" /> : <CountBadge count={myPropertiesCount} />}
+                <button onClick={() => onNavigate && onNavigate('PRICE_DROPS')} className={`${navButtonClass('PRICE_DROPS')} flex items-center gap-2`}>
+                    Price Drops <CountBadge count={hotlistCount} tone="orange" />
                 </button>
                 <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`}>
                     Price Drops <CountBadge count={hotlistCount} tone="orange" />
@@ -192,8 +185,8 @@ export const Header: React.FC<HeaderProps> = ({
                     <button onClick={() => { onNavigate && onNavigate('SEARCH'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">
                         {currentDashboard === 'ANALYTICS' ? 'Market Search' : 'Search'}
                     </button>
-                    <button onClick={() => { onNavigate && onNavigate('FAVORITES'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-rose-400 hover:bg-slate-800">
-                        <span>My Properties</span>{isGuest ? gatedBadge : <CountBadge count={myPropertiesCount} />}
+                    <button onClick={() => { onNavigate && onNavigate('PRICE_DROPS'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
+                        <span>Price Drops</span><CountBadge count={hotlistCount} tone="orange" />
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('HOTLIST'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
                         <span>Price Drops</span><CountBadge count={hotlistCount} tone="orange" />
