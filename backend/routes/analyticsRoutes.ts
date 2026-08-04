@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.get('/', requireAuth, async (_req, res) => {
   try {
-    const analytics = await getInventoryGroupedByCommunity();
+    const analytics = await getInventoryGroupedByCommunity('analytics');
     res.json(analytics);
   } catch (err) {
     console.error(err);
