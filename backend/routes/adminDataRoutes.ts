@@ -869,6 +869,7 @@ router.post(
           c_dom: toNullableNumber(getNormalizedValue(row, ['c_dom', 'cdom'])),
           dom: toNullableNumber(getNormalizedValue(row, ['dom'])),
           flooring: toNullableText(getNormalizedValue(row, ['flooring'])),
+          interiors: toNullableText(getNormalizedValue(row, ['interiors', 'interior'])),
           appliances_included: toNullableText(
             getNormalizedValue(row, ['appliances_included', 'appliancesincluded'])
           ),
@@ -926,24 +927,25 @@ router.post(
                 c_dom = $14,
                 dom = $15,
                 flooring = $16,
-                appliances_included = $17,
-                jr_high_school = $18,
-                sr_high_school = $19,
-                garage_type = $20,
-                beds = $21,
-                baths = $22,
-                size = $23,
-                floors = $24,
-                basement = $25,
-                basement_dev = $26,
-                separate_entrance = $27,
-                possession = $28,
-                landscaped = $29,
-                den_level = $30,
-                zero_lot_line = $31,
-                floor_plan_url = $32,
-                added_date = $33,
-                is_our_inventory = $34
+                interiors = $17,
+                appliances_included = $18,
+                jr_high_school = $19,
+                sr_high_school = $20,
+                garage_type = $21,
+                beds = $22,
+                baths = $23,
+                size = $24,
+                floors = $25,
+                basement = $26,
+                basement_dev = $27,
+                separate_entrance = $28,
+                possession = $29,
+                landscaped = $30,
+                den_level = $31,
+                zero_lot_line = $32,
+                floor_plan_url = $33,
+                added_date = $34,
+                is_our_inventory = $35
               WHERE property_id = $1;
             `,
             [
@@ -963,6 +965,7 @@ router.post(
               propertyPayload.c_dom,
               propertyPayload.dom,
               propertyPayload.flooring,
+              propertyPayload.interiors,
               propertyPayload.appliances_included,
               propertyPayload.jr_high_school,
               propertyPayload.sr_high_school,
@@ -1003,6 +1006,7 @@ router.post(
                 c_dom,
                 dom,
                 flooring,
+                interiors,
                 appliances_included,
                 jr_high_school,
                 sr_high_school,
@@ -1023,7 +1027,7 @@ router.post(
                 is_our_inventory
               ) VALUES (
                 $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,
-                $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33
+                $17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34
               )
               RETURNING property_id;
             `,
@@ -1043,6 +1047,7 @@ router.post(
               propertyPayload.c_dom,
               propertyPayload.dom,
               propertyPayload.flooring,
+              propertyPayload.interiors,
               propertyPayload.appliances_included,
               propertyPayload.jr_high_school,
               propertyPayload.sr_high_school,

@@ -76,6 +76,7 @@ type NormalizedPreviewRow = {
     baths: number | null;
     size: number | null;
     flooring: string | null;
+    interiors: string | null;
     condo_fees: number | null;
     possession: string | null;
     property_style: string | null;
@@ -234,6 +235,7 @@ const previewPropertyFields = [
   ['property_class', 'Property Class'],
   ['building_type', 'Building Type'],
   ['garage_type', 'Garage Type'],
+  ['interiors', 'Interiors'],
   ['beds', 'Beds'],
   ['baths', 'Baths'],
   ['size', 'Size'],
@@ -449,6 +451,7 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
             baths: normalizeBaths(listing),
             size: toNumber(listing?.area),
             flooring: null,
+            interiors: String(listing?.depColourBoard ?? listing?.depColoredBoard ?? '').trim() || null,
             condo_fees: null,
             possession: possessionLabel,
             property_style: null,
@@ -726,12 +729,13 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             property_class = COALESCE($4, property_class),
             building_type = COALESCE($5, building_type),
             garage_type = COALESCE($6, garage_type),
-            beds = COALESCE($7, beds),
-            baths = COALESCE($8, baths),
-            size = COALESCE($9, size),
-            possession = COALESCE($10, possession),
-            model = COALESCE($11, model),
-            zero_lot_line = $12,
+            interiors = COALESCE($7, interiors),
+            beds = COALESCE($8, beds),
+            baths = COALESCE($9, baths),
+            size = COALESCE($10, size),
+            possession = COALESCE($11, possession),
+            model = COALESCE($12, model),
+            zero_lot_line = $13,
             is_our_inventory = TRUE
           WHERE property_id = $1
           RETURNING property_id;
@@ -743,6 +747,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
           propertyPayload.property_class,
           propertyPayload.building_type,
           propertyPayload.garage_type,
+          propertyPayload.interiors,
           propertyPayload.beds,
           propertyPayload.baths,
           propertyPayload.size,
@@ -766,6 +771,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             baths,
             size,
             flooring,
+            interiors,
             condo_fees,
             possession,
             property_style,
@@ -778,7 +784,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             floor_plan_url,
             is_our_inventory
           )
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
           RETURNING property_id;
         `,
         [
@@ -794,6 +800,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
           newPropertyPayload.baths,
           newPropertyPayload.size,
           newPropertyPayload.flooring,
+          newPropertyPayload.interiors,
           newPropertyPayload.condo_fees,
           newPropertyPayload.possession,
           newPropertyPayload.property_style,

@@ -98,7 +98,7 @@ export const Header: React.FC<HeaderProps> = ({
                     Hotlist <CountBadge count={hotlistCount} tone="orange" />
                 </button>
                 <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`}>
-                    Hotlist <CountBadge count={hotlistCount} tone="orange" />
+                    Price Drops <CountBadge count={hotlistCount} tone="orange" />
                 </button>
                 </nav>
             )}
@@ -189,7 +189,7 @@ export const Header: React.FC<HeaderProps> = ({
                         <span>Hotlist</span><CountBadge count={hotlistCount} tone="orange" />
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('HOTLIST'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
-                        <span>Hotlist</span><CountBadge count={hotlistCount} tone="orange" />
+                        <span>Price Drops</span><CountBadge count={hotlistCount} tone="orange" />
                     </button>
                 </>
             )}

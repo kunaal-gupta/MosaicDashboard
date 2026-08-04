@@ -48,6 +48,7 @@ export const fetchActiveInventory = async (
         p.sr_high_school
       )                             AS "srHighSchool",
       p.flooring                    AS "flooring",
+      p.interiors                   AS "interiors",
       p.appliances_included         AS "appliancesIncluded",
       COALESCE(
         p.floor_plan_url,

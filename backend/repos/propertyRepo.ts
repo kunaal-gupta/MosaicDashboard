@@ -17,6 +17,7 @@ export type DBProperty = {
   c_dom: number | null;
   dom: number | null;
   flooring: string | null;
+  interiors: string | null;
   appliances_included: boolean | null;
   jr_high_school: string | null;
   sr_high_school: string | null;
@@ -57,6 +58,7 @@ export const PropertyRepo = {
         p.c_dom AS "cDom",
         p.dom AS "dom",
         p.flooring AS "flooring",
+        p.interiors AS "interiors",
         p.appliances_included AS "appliancesIncluded",
         COALESCE(schools.jr_high_school, p.jr_high_school) AS "jrHighSchool",
         COALESCE(schools.sr_high_school, p.sr_high_school) AS "srHighSchool",
@@ -138,6 +140,7 @@ export const PropertyRepo = {
           c_dom,
           dom,
           flooring,
+          interiors,
           appliances_included,
           jr_high_school,
           sr_high_school,
@@ -211,6 +214,7 @@ export const PropertyRepo = {
         p.c_dom AS "cDom",
         p.dom AS "dom",
         p.flooring AS "flooring",
+        p.interiors AS "interiors",
         p.appliances_included AS "appliancesIncluded",
         COALESCE(schools.jr_high_school, p.jr_high_school) AS "jrHighSchool",
         COALESCE(schools.sr_high_school, p.sr_high_school) AS "srHighSchool",
@@ -293,6 +297,7 @@ export const PropertyRepo = {
         c_dom,
         dom,
         flooring,
+        interiors,
         appliances_included,
         jr_high_school,
         sr_high_school,
@@ -311,7 +316,7 @@ export const PropertyRepo = {
         floor_plan_url,
         added_date,
         is_our_inventory
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34)
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35)
       RETURNING *;
       `,
       [
@@ -331,6 +336,7 @@ export const PropertyRepo = {
         payload.c_dom,
         payload.dom,
         payload.flooring,
+        payload.interiors,
         payload.appliances_included,
         payload.jr_high_school,
         payload.sr_high_school,
@@ -374,24 +380,25 @@ export const PropertyRepo = {
         c_dom = $14,
         dom = $15,
         flooring = $16,
-        appliances_included = $17,
-        jr_high_school = $18,
-        sr_high_school = $19,
-        garage_type = $20,
-        beds = $21,
-        baths = $22,
-        size = $23,
-        floors = $24,
-        basement = $25,
-        basement_dev = $26,
-        separate_entrance = $27,
-        possession = $28,
-        landscaped = $29,
-        den_level = $30,
-        zero_lot_line = $31,
-        floor_plan_url = $32,
-        added_date = $33,
-        is_our_inventory = $34
+        interiors = $17,
+        appliances_included = $18,
+        jr_high_school = $19,
+        sr_high_school = $20,
+        garage_type = $21,
+        beds = $22,
+        baths = $23,
+        size = $24,
+        floors = $25,
+        basement = $26,
+        basement_dev = $27,
+        separate_entrance = $28,
+        possession = $29,
+        landscaped = $30,
+        den_level = $31,
+        zero_lot_line = $32,
+        floor_plan_url = $33,
+        added_date = $34,
+        is_our_inventory = $35
       WHERE property_id = $1
       RETURNING *;
       `,
@@ -412,6 +419,7 @@ export const PropertyRepo = {
         payload.c_dom,
         payload.dom,
         payload.flooring,
+        payload.interiors,
         payload.appliances_included,
         payload.jr_high_school,
         payload.sr_high_school,

@@ -102,6 +102,7 @@ CREATE TABLE public.properties (
     condo_fees numeric(10,2),
     c_dom integer,
     flooring text,
+    interiors text,
     appliances_included boolean,
     jr_high_school text,
     sr_high_school text,
