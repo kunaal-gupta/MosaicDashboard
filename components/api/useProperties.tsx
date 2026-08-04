@@ -17,6 +17,7 @@ export type PropertyPayload = {
   cDom?: number | null;
   dom?: number | null;
   flooring?: string;
+  interiors?: string;
   appliancesIncluded?: boolean | null;
   jrHighSchool?: string;
   srHighSchool?: string;

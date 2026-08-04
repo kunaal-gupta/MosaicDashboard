@@ -17,6 +17,7 @@ const mapPropertyPayload = (payload: any) => ({
   c_dom: payload.cDom ?? null,
   dom: payload.dom ?? null,
   flooring: payload.flooring ?? null,
+  interiors: payload.interiors ?? null,
   appliances_included: payload.appliancesIncluded ?? null,
   jr_high_school: payload.jrHighSchool ?? null,
   sr_high_school: payload.srHighSchool ?? null,
@@ -124,6 +125,7 @@ export const PropertyService = {
       c_dom: payload.cDom ?? existing.c_dom,
       dom: payload.dom ?? existing.dom,
       flooring: payload.flooring ?? existing.flooring,
+      interiors: payload.interiors ?? existing.interiors,
       appliances_included:
         payload.appliancesIncluded ?? existing.appliances_included,
       jr_high_school: payload.jrHighSchool ?? existing.jr_high_school,
