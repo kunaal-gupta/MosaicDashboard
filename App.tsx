@@ -29,7 +29,7 @@ const Dashboard: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
-  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'HOTLIST'>('HOME');
+  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST'>('HOME');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
@@ -44,10 +44,30 @@ const Dashboard: React.FC = () => {
   const [searchDetailSalesData, setSearchDetailSalesData] = useState<SalesItem[] | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
+  const [hotlistPropertyIds, setHotlistPropertyIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('mozaic_hotlist_property_ids') || '[]');
+    } catch {
+      return [];
+    }
+  });
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
+  const hotlistPropertyIdSet = useMemo(() => new Set(hotlistPropertyIds), [hotlistPropertyIds]);
+
+  useEffect(() => {
+    localStorage.setItem('mozaic_hotlist_property_ids', JSON.stringify(hotlistPropertyIds));
+  }, [hotlistPropertyIds]);
+
+  const toggleHotlistProperty = useCallback((propertyId: string) => {
+    setHotlistPropertyIds((current) =>
+      current.includes(propertyId)
+        ? current.filter((id) => id !== propertyId)
+        : [...current, propertyId]
+    );
+  }, []);
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -60,6 +80,7 @@ const Dashboard: React.FC = () => {
 
     if (path === '/admin' || path.startsWith('/admin/')) return { page: 'ADMIN', adminSection: path.split('/')[2] || undefined };
     if (path === '/my-properties') return { page: 'FAVORITES' };
+    if (path === '/price-drops') return { page: 'PRICE_DROPS', dashboardType: 'INVENTORY' };
     if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY' };
     if (path === '/search') {
       return {
@@ -402,7 +423,7 @@ const handleSearchByCommunity = () => {
             .map((community) => ({ ...community, count: community.soldCount, total: community.totalCount }))
     ), [dashboardType, scopedCommunities]);
 
-    const hotlistInventoryProperties = useMemo<InventoryItem[]>(() => {
+    const priceDropsInventoryProperties = useMemo<InventoryItem[]>(() => {
       const allowedCommunities = new Set(scopedCommunities.inventory.map((community) => community.name));
 
       return Object.values(inventoryData)
@@ -425,23 +446,37 @@ const handleSearchByCommunity = () => {
         });
     }, [inventoryData, scopedCommunities.inventory]);
 
-    const hotlistCommunity = useMemo<Community>(() => {
-      const validPrices = hotlistInventoryProperties
+    const allInventoryProperties = useMemo<InventoryItem[]>(() => Object.values(inventoryData).flat(), [inventoryData]);
+
+    const hotlistInventoryProperties = useMemo<InventoryItem[]>(() => (
+      allInventoryProperties.filter((property) => hotlistPropertyIdSet.has(property.id))
+    ), [allInventoryProperties, hotlistPropertyIdSet]);
+
+    const priceDropsCommunity = useMemo<Community>(() => {
+      const validPrices = priceDropsInventoryProperties
         .map((property) => Number(property.listPrice || 0))
         .filter((price) => price > 0);
 
       return {
         id: 'hotlist-price-drops',
-        name: 'Price Drops',
-        inventoryCount: hotlistInventoryProperties.filter((property) => property.status === 'Active').length,
-        pendingCount: hotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
+        name: 'Hotlist',
+        inventoryCount: priceDropsInventoryProperties.filter((property) => property.status === 'Active').length,
+        pendingCount: priceDropsInventoryProperties.filter((property) => property.status === 'Pending').length,
         soldCount: 0,
         lat: 0,
         lng: 0,
         minPrice: validPrices.length ? Math.min(...validPrices).toString() : undefined,
         type: 'Single Family'
       };
-    }, [hotlistInventoryProperties]);
+    }, [priceDropsInventoryProperties]);
+
+    const hotlistCommunity = useMemo<Community>(() => ({
+      ...priceDropsCommunity,
+      id: 'hotlist',
+      name: 'Hotlist',
+      inventoryCount: hotlistInventoryProperties.filter((property) => property.status === 'Active').length,
+      pendingCount: hotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
+    }), [hotlistInventoryProperties, priceDropsCommunity]);
 
   useEffect(() => {
     if (!currentUser?.accessScope?.permissions) return;
@@ -768,8 +803,8 @@ const handleSearchByCommunity = () => {
       return;
     }
 
-    if (route.page === 'HOTLIST') {
-      setNavigationMode('HOTLIST');
+    if (route.page === 'PRICE_DROPS' || route.page === 'HOTLIST') {
+      setNavigationMode(route.page);
       setDashboardType('INVENTORY');
       setSelectedCommunity(null);
       setSelectedClusterName(null);
@@ -937,23 +972,25 @@ const handleSearchByCommunity = () => {
             onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
-            myPropertiesCount={myInventoryProperties.length + myAnalyticsProperties.length}
             hotlistCount={hotlistInventoryProperties.length}
             onNavigate={m => {
               if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
               if (m === 'FAVORITES') navigateTo('/my-properties');
+              if (m === 'PRICE_DROPS') navigateTo('/price-drops');
               if (m === 'HOTLIST') navigateTo('/hotlist');
             }}
         />
         <main className="flex-grow w-full relative">
-          {route.page === 'HOTLIST' ? (
+          {route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
             <InventoryDetail
-              community={hotlistCommunity}
+              community={route.page === 'HOTLIST' ? hotlistCommunity : priceDropsCommunity}
               onBack={() => navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory')}
-              inventoryData={hotlistInventoryProperties}
+              inventoryData={route.page === 'HOTLIST' ? hotlistInventoryProperties : priceDropsInventoryProperties}
               currentUser={currentUser}
               favoriteKeySet={favoriteKeySet}
+              hotlistKeySet={hotlistPropertyIdSet}
+              onToggleHotlist={toggleHotlistProperty}
               onToggleFavorite={handleToggleFavorite}
               onPropertyLink={() => undefined}
             />
@@ -996,6 +1033,8 @@ const handleSearchByCommunity = () => {
                     currentUser={currentUser}
                     initialExpandedPropertyId={selectedPropertyId}
                     favoriteKeySet={favoriteKeySet}
+                    hotlistKeySet={hotlistPropertyIdSet}
+                    onToggleHotlist={toggleHotlistProperty}
                     onToggleFavorite={handleToggleFavorite}
                     initialResultsLayout={route.view}
                     onResultsLayoutChange={(layout) => navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, selectedPropertyId, layout), { replace: true })}
