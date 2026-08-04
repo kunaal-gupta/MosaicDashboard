@@ -1488,8 +1488,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             ['Zero Lot Line', formatBooleanLike(item.zeroLotLine)],
             ['Garage', normalizeGarageType(item.garageType)],
             ['Interior', item.interiors || '—'],
-            ['Possession', item.possession || 'TBD'],
-            ['Schools', [item.jrHighSchool, item.srHighSchool].filter(Boolean).join(' / ') || '—'],
+            ['Flooring', item.flooring || 'TBD'],
           ].map(([label, value]) => (
             <div key={label} className="space-y-1">
               <p className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">
