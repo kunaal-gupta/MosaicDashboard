@@ -55,6 +55,14 @@ type NormalizedPreviewRow = {
     sold_date: string | null;
   } | null;
   wouldUpdate: boolean;
+  previewAction: 'New' | 'Update' | 'Unchanged';
+  differences: Array<{
+    section: 'property' | 'transaction';
+    field: string;
+    label: string;
+    existingValue: unknown;
+    newValue: unknown;
+  }>;
   property: {
     property_builder: string;
     property_class: string | null;
@@ -173,9 +181,9 @@ const normalizeModel = (value: any): { model: string | null; zeroLotLine: boolea
   };
 };
 
-const normalizeStatus = (value: any): 'Active' | 'Pending' | 'Sold' | 'Expired' => {
+const normalizeStatus = (value: any): 'Active' | 'Pending' | 'Sold' | 'Expired' | null => {
   const key = normalizeBuildbaseStatusKey(value);
-  return statusMap[key] ?? 'Active';
+  return statusMap[key] ?? null;
 };
 
 const normalizeComparableStatus = (value: unknown): string | null => {
@@ -210,15 +218,42 @@ const hasTransactionSnapshotChange = (
   );
 };
 
+const comparableValue = (value: unknown) => {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  if (typeof value === 'number' || typeof value === 'boolean') return value;
+  const normalized = String(value).trim().toLowerCase();
+  if (/^-?\d+(\.\d+)?$/.test(normalized)) return Number(normalized);
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  return normalized;
+};
+
+const previewPropertyFields = [
+  ['address', 'Address'],
+  ['property_builder', 'Builder'],
+  ['property_class', 'Property Class'],
+  ['building_type', 'Building Type'],
+  ['garage_type', 'Garage Type'],
+  ['beds', 'Beds'],
+  ['baths', 'Baths'],
+  ['size', 'Size'],
+  ['possession', 'Possession'],
+  ['model', 'Model'],
+  ['zero_lot_line', 'Zero Lot Line']
+] as const;
+
+const previewTransactionFields = [
+  ['status', 'Status'],
+  ['dom', 'DOM'],
+  ['list_price', 'List Price'],
+  ['sold_price', 'Sold Price'],
+  ['sold_date', 'Sold Date']
+] as const;
+
 const getBuildbaseSourceStatuses = (listing: BuildbaseListing): string[] =>
   [listing?.saleStatus, listing?.lotSaleStatus, listing?.jobStatus]
     .map(normalizeBuildbaseStatusKey)
     .filter(Boolean);
-
-const shouldExcludeBuildbaseListing = (listing: BuildbaseListing): boolean => {
-  const sourceStatuses = getBuildbaseSourceStatuses(listing);
-  return sourceStatuses.some((status) => status === 'closed' || status === 'not released');
-};
 
 const normalizeBuildingType = (value: any): string | null => {
   if (typeof value !== 'string') return null;
@@ -376,23 +411,20 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
       const listings = Array.isArray(group?.listings) ? group.listings : [];
 
       for (const listing of listings) {
-        if (shouldExcludeBuildbaseListing(listing)) {
-          continue;
-        }
-
         const blockLot = getBlockLot(listing);
         const address = String(listing?.address ?? '').trim();
         if (!blockLot || !address) continue;
 
         const modelInfo = normalizeModel(listing?.model);
-        const [sourceStatusForMapping] = getBuildbaseSourceStatuses(listing);
+        const sourceStatuses = getBuildbaseSourceStatuses(listing);
+        const sourceStatusForMapping =
+          sourceStatuses.find((sourceStatus) => statusMap[sourceStatus]) ?? sourceStatuses[0];
         const status = normalizeStatus(sourceStatusForMapping);
+        if (status !== 'Active' && status !== 'Pending') continue;
         const listPrice = toNumber(listing?.listPrice ?? listing?.price);
-        const soldPrice = toNumber(listing?.soldPrice ?? listing?.salePrice ?? listing?.actualSalePrice);
+        const soldPrice = null;
         const dom = toNumber(listing?.dom ?? listing?.daysOnMarket);
-        const soldDateRaw = listing?.actualDateClosed ?? listing?.lastConditionRemovalDate;
-        const soldDate = status === 'Sold' && soldDateRaw ? new Date(soldDateRaw) : null;
-        const normalizedSoldDate = soldDate && !Number.isNaN(soldDate.getTime()) ? soldDate.toISOString() : null;
+        const normalizedSoldDate = null;
 
         const row: NormalizedPreviewRow = {
           rowId: String(listing?.unitId ?? listing?.externalID ?? `${communityName}-${blockLot}`),
@@ -402,6 +434,8 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
           existingLastStatus: null,
           existingTransaction: null,
           wouldUpdate: false,
+          previewAction: 'New',
+          differences: [],
           property: {
             property_builder: 'Rohit Homes',
             property_class: normalizePropertyClass(listing),
@@ -466,7 +500,9 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         LOWER(TRIM(p.community)),
         LOWER(TRIM(p.block_lot))
       )
-        p.property_id, p.community, p.block_lot, p.legal_plan, t.transaction_id, t.status AS last_status, t.dom, t.list_price, t.sold_price, t.sold_date
+        p.*, t.transaction_id, t.status AS last_status, t.dom AS last_dom,
+        t.list_price AS last_list_price, t.sold_price AS last_sold_price,
+        t.sold_date AS last_sold_date
       FROM properties p
       LEFT JOIN LATERAL (
         SELECT transaction_id, status, dom, list_price, sold_price, sold_date
@@ -516,12 +552,33 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
     row.existingTransaction = {
       transaction_id: existing.transaction_id ?? null,
       status: existing.last_status ?? null,
-      dom: existing.dom ?? null,
-      list_price: existing.list_price ?? null,
-      sold_price: existing.sold_price ?? null,
-      sold_date: existing.sold_date ? new Date(existing.sold_date).toISOString() : null
+      dom: existing.last_dom ?? null,
+      list_price: existing.last_list_price ?? null,
+      sold_price: existing.last_sold_price ?? null,
+      sold_date: existing.last_sold_date ? new Date(existing.last_sold_date).toISOString() : null
     };
-    row.wouldUpdate = true;
+    const propertyDifferences = previewPropertyFields.flatMap(([field, label]) => {
+      const newValue = row.property[field];
+      if (newValue === null || newValue === undefined || newValue === '') return [];
+      return comparableValue(existing[field]) === comparableValue(newValue)
+        ? []
+        : [{ section: 'property' as const, field, label, existingValue: existing[field] ?? null, newValue }];
+    });
+    const transactionDifferences = previewTransactionFields.flatMap(([field, label]) => {
+      const existingValue = row.existingTransaction?.[field] ?? null;
+      const newValue = row.transaction[field];
+      if (newValue === null || newValue === undefined || newValue === '') return [];
+      const isDate = field === 'sold_date';
+      const matches = isDate
+        ? normalizeComparableDate(existingValue) === normalizeComparableDate(newValue)
+        : comparableValue(existingValue) === comparableValue(newValue);
+      return matches
+        ? []
+        : [{ section: 'transaction' as const, field, label, existingValue, newValue }];
+    });
+    row.differences = [...propertyDifferences, ...transactionDifferences];
+    row.wouldUpdate = row.differences.length > 0;
+    row.previewAction = row.wouldUpdate ? 'Update' : 'Unchanged';
   }
 
   return rows;
@@ -534,8 +591,9 @@ export const previewBuildbaseInventory = async (actor?: Actor) => {
 
     const metrics = {
       totalFetched: rows.length,
-      newProperties: rows.filter((row) => !row.wouldUpdate).length,
-      updates: rows.filter((row) => row.wouldUpdate).length,
+      newProperties: rows.filter((row) => row.previewAction === 'New').length,
+      updates: rows.filter((row) => row.previewAction === 'Update').length,
+      unchanged: rows.filter((row) => row.previewAction === 'Unchanged').length,
       byStatus: rows.reduce<Record<string, number>>((acc, row) => {
         acc[row.transaction.status] = (acc[row.transaction.status] ?? 0) + 1;
         return acc;
@@ -576,13 +634,13 @@ const fetchPreviousSnapshot = async (
           ) t
         ) AS latest_transaction
       FROM properties p
-      WHERE LOWER(TRIM(p.community)) = LOWER(TRIM($1))
-        AND LOWER(TRIM(p.block_lot)) = LOWER(TRIM($2))
+      WHERE LOWER(TRIM(p.community)) = LOWER(TRIM($1::jsonb ->> 'community'))
+        AND LOWER(TRIM(p.block_lot)) = LOWER(TRIM($1::jsonb ->> 'blockLot'))
         AND p.is_our_inventory IS TRUE
       ORDER BY p.added_date DESC NULLS LAST
       LIMIT 1
     `,
-    [community, blockLot]
+    [JSON.stringify({ community, blockLot })]
   );
 
   return result.rows[0] ?? null;
@@ -648,6 +706,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     ? {
         ...transactionPayload,
         dom: transactionPayload.dom ?? previousTransaction.dom ?? null,
+        list_price: transactionPayload.list_price ?? previousTransaction.list_price ?? null,
         sold_price: transactionPayload.sold_price ?? previousTransaction.sold_price ?? null,
         sold_date: transactionPayload.sold_date ?? previousTransaction.sold_date ?? null
       }
@@ -657,13 +716,34 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     ? await client.query(
         `
           UPDATE properties SET
-            possession = COALESCE($2, possession)
+            address = COALESCE(NULLIF($2, ''), address),
+            property_builder = COALESCE($3, property_builder),
+            property_class = COALESCE($4, property_class),
+            building_type = COALESCE($5, building_type),
+            garage_type = COALESCE($6, garage_type),
+            beds = COALESCE($7, beds),
+            baths = COALESCE($8, baths),
+            size = COALESCE($9, size),
+            possession = COALESCE($10, possession),
+            model = COALESCE($11, model),
+            zero_lot_line = $12,
+            is_our_inventory = TRUE
           WHERE property_id = $1
           RETURNING property_id;
         `,
         [
           previous.property_id,
-          propertyPayload.possession
+          propertyPayload.address,
+          propertyPayload.property_builder,
+          propertyPayload.property_class,
+          propertyPayload.building_type,
+          propertyPayload.garage_type,
+          propertyPayload.beds,
+          propertyPayload.baths,
+          propertyPayload.size,
+          propertyPayload.possession,
+          propertyPayload.model,
+          propertyPayload.zero_lot_line
         ]
       )
     : await client.query(
@@ -809,7 +889,12 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
     await client.query('BEGIN');
 
     for (const row of rows) {
-      if (!row?.property?.community || !row?.property?.block_lot || !row?.property?.address) {
+      if (
+        !row?.property?.community ||
+        !row?.property?.block_lot ||
+        !row?.property?.address ||
+        !['Active', 'Pending'].includes(row?.transaction?.status)
+      ) {
         summary.skippedRows += 1;
         continue;
       }

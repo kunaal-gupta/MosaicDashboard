@@ -2425,6 +2425,13 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
         setRowField(rowId, section, field, value === 'true');
     };
 
+    const previewFieldClass = (row: any, section: 'property' | 'transaction', field: string) =>
+        row?.differences?.some((difference: any) =>
+            difference.section === section && difference.field === field
+        )
+            ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-200 dark:border-amber-400 dark:bg-amber-950/40 dark:ring-amber-900'
+            : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800';
+
     const toggleRow = (rowId: string) => {
         setSelectedRowIds((prev) => prev.includes(rowId) ? prev.filter((id) => id !== rowId) : [...prev, rowId]);
     };
@@ -2638,11 +2645,12 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
 
             {preview && (
                 <>
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
                         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">Last Preview</p><p className="text-sm font-bold text-slate-900 dark:text-white">{new Date(preview.fetchedAt).toLocaleString()}</p></div>
                         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">Total Fetched</p><p className="text-2xl font-bold text-slate-900 dark:text-white">{metrics?.totalFetched ?? 0}</p></div>
                         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">New Properties</p><p className="text-2xl font-bold text-emerald-600">{metrics?.newProperties ?? 0}</p></div>
                         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">Will Update</p><p className="text-2xl font-bold text-amber-600">{metrics?.updates ?? 0}</p></div>
+                        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">Unchanged</p><p className="text-2xl font-bold text-slate-500">{metrics?.unchanged ?? 0}</p></div>
                         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4"><p className="text-xs text-slate-600 dark:text-slate-400">Selected for Save</p><p className="text-2xl font-bold text-indigo-600">{selectedRows.length}</p></div>
                     </div>
 
@@ -2651,7 +2659,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                             <input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search by community, address, model, class..." className="flex-1 min-w-[260px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100" />
                             <select value={statusFilter} onChange={(e)=>setStatusFilter(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100">
                                 <option>All</option>
-                                <option>Active</option><option>Pending</option><option>Sold</option><option>Expired</option>
+                                <option>Active</option><option>Pending</option>
                             </select>
                             <label className="text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked={showOnlyUpdates} onChange={(e)=>setShowOnlyUpdates(e.target.checked)} />Show only matching existing records</label>
                             <label className="text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked={includeZeroListPrice} onChange={(e)=>setIncludeZeroListPrice(e.target.checked)} />Include properties with 0 list price</label>
@@ -2665,7 +2673,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                             <table className="min-w-[2200px] w-full text-xs text-slate-900 dark:text-slate-100">
                                 <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
                                     <tr>
-                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">Possession</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
+                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Changed Fields</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">Possession</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -2674,21 +2682,22 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                                         return (
                                         <tr key={row.rowId} className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
                                             <td className="p-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked={isSelected} onChange={() => toggleRow(row.rowId)} /></td>
-                                            <td className="p-2 font-semibold">{row.wouldUpdate ? 'Update' : 'New'}</td>
+                                            <td className="p-2 font-semibold">{row.previewAction ?? (row.wouldUpdate ? 'Update' : 'New')}</td>
+                                            <td className="p-2 min-w-[220px]"><div className="flex flex-wrap gap-1">{(row.differences ?? []).map((difference: any) => <span key={`${difference.section}-${difference.field}`} title={`${difference.existingValue ?? '—'} → ${difference.newValue ?? '—'}`} className="rounded-md bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">{difference.label}</span>)}</div></td>
                                             <td className="p-2"><input value={row.property.community ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'community', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
-                                            <td className="p-2"><input value={row.property.address ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'address', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input value={row.property.address ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'address', e.target.value)} className={`w-full px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'address')}`}/></td>
                                             <td className="p-2"><input value={row.property.block_lot ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'block_lot', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
-                                            <td className="p-2"><input value={row.property.model ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'model', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
-                                            <td className="p-2"><input value={row.property.property_class ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'property_class', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
-                                            <td className="p-2"><input value={row.property.building_type ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'building_type', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
-                                            <td className="p-2"><input value={row.property.garage_type ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'garage_type', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
-                                            <td className="p-2"><input type="number" value={row.property.beds ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'beds', e.target.value === '' ? null : Number(e.target.value))} className="w-24 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><input value={row.property.model ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'model', e.target.value)} className={`w-full px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'model')}`}/></td>
+                                            <td className="p-2"><input value={row.property.property_class ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'property_class', e.target.value)} className={`w-full px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'property_class')}`}/></td>
+                                            <td className="p-2"><input value={row.property.building_type ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'building_type', e.target.value)} className={`w-full px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'building_type')}`}/></td>
+                                            <td className="p-2"><input value={row.property.garage_type ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'garage_type', e.target.value)} className={`w-full px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'garage_type')}`}/></td>
+                                            <td className="p-2"><input type="number" value={row.property.beds ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'beds', e.target.value === '' ? null : Number(e.target.value))} className={`w-24 px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'beds')}`}/></td>
                                             <td className="p-2"><input type="number" step="0.5" value={row.property.baths ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'baths', e.target.value === '' ? null : Number(e.target.value))} className="w-24 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
                                             <td className="p-2"><input type="number" value={row.property.size ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'size', e.target.value === '' ? null : Number(e.target.value))} className="w-24 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
                                             <td className="p-2"><input value={row.property.possession ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'possession', e.target.value)} className="w-full px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
                                             <td className="p-2"><select value={String(row.property.zero_lot_line ?? false)} onChange={(e)=>setRowBool(row.rowId, 'property', 'zero_lot_line', e.target.value)} className="w-28 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"><option value="true">true</option><option value="false">false</option></select></td>
-                                            <td className="p-2"><select value={row.transaction.status} onChange={(e)=>setRowField(row.rowId, 'transaction', 'status', e.target.value)} className="w-28 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"><option>Active</option><option>Pending</option><option>Sold</option><option>Expired</option></select></td>
-                                            <td className="p-2"><input type="number" value={row.transaction.list_price ?? ''} onChange={(e)=>setRowField(row.rowId, 'transaction', 'list_price', e.target.value === '' ? null : Number(e.target.value))} className="w-32 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
+                                            <td className="p-2"><select value={row.transaction.status} onChange={(e)=>setRowField(row.rowId, 'transaction', 'status', e.target.value)} className={`w-28 px-2 py-1 border rounded ${previewFieldClass(row, 'transaction', 'status')}`}><option>Active</option><option>Pending</option></select></td>
+                                            <td className="p-2"><input type="number" value={row.transaction.list_price ?? ''} onChange={(e)=>setRowField(row.rowId, 'transaction', 'list_price', e.target.value === '' ? null : Number(e.target.value))} className={`w-32 px-2 py-1 border rounded ${previewFieldClass(row, 'transaction', 'list_price')}`}/></td>
                                             <td className="p-2">{row.existingLastStatus ?? '-'}</td>
                                         </tr>
                                     )})}
