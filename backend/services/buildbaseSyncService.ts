@@ -513,10 +513,11 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
       ) t ON true
       WHERE EXISTS (
         SELECT 1
-        FROM UNNEST($1::text[], $2::text[])
-          AS incoming(community, block_lot)
-        WHERE LOWER(TRIM(p.community)) = LOWER(TRIM(incoming.community))
-          AND LOWER(TRIM(p.block_lot)) = LOWER(TRIM(incoming.block_lot))
+        FROM jsonb_array_elements($1::jsonb) AS incoming(value)
+        WHERE LOWER(TRIM(p.community)) =
+              LOWER(TRIM(incoming.value ->> 'community'))
+          AND LOWER(TRIM(p.block_lot)) =
+              LOWER(TRIM(incoming.value ->> 'blockLot'))
       )
         AND p.is_our_inventory IS TRUE
       ORDER BY
@@ -524,7 +525,11 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         LOWER(TRIM(p.block_lot)),
         p.added_date DESC NULLS LAST
     `,
-    [keys.map((k) => k[0]), keys.map((k) => k[1]), keys.map((k) => k[2] ?? '')]
+    [
+      JSON.stringify(
+        keys.map(([community, blockLot]) => ({ community, blockLot }))
+      )
+    ]
   );
 
   const identityKey = (community: unknown, blockLot: unknown) =>
