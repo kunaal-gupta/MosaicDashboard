@@ -20,6 +20,8 @@ interface InventoryDetailProps {
   currentUser?: User | null;
   favoriteKeySet?: Set<string>;
   onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void;
+  hotlistKeySet?: Set<string>;
+  onToggleHotlist?: (propertyId: string) => void;
   onPropertyLink?: (propertyId: string) => void;
   initialResultsLayout?: 'list' | 'tiles' | 'map';
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
@@ -749,8 +751,8 @@ const InventoryActionsMenu: React.FC<{
 };
 
 const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: string; defaultOpen?: boolean; favoriteKeySet?:
-        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; onPropertyLink?: (propertyId: string) => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }>
-    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote, onPropertyLink }) => {
+        Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hotlistKeySet?: Set<string>; onToggleHotlist?: (propertyId: string) => void; onPropertyLink?: (propertyId: string) => void; currentUser?: User | null; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }>
+    = ({ item, index, context, defaultOpen = false, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, currentUser, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote, onPropertyLink }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [viewFloorPlan, setViewFloorPlan] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(false);
@@ -809,6 +811,19 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
           >
             <td className="w-20 px-2 py-3">
               <div className="flex items-center gap-2">
+                <label
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 opacity-70 ring-1 ring-slate-200 transition-all hover:scale-110 hover:opacity-100 hover:ring-orange-300 dark:bg-slate-900/80 dark:ring-slate-700"
+                  title={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <input
+                    type="checkbox"
+                    checked={hotlistKeySet?.has(item.id) ?? false}
+                    onChange={() => onToggleHotlist?.(item.id)}
+                    className="h-4 w-4 rounded border-slate-300 accent-orange-500"
+                    aria-label={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
+                  />
+                </label>
                 <button
                   type="button"
                   className={`flex h-7 w-7 items-center justify-center rounded-full text-slate-500 transition-all duration-200 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 ${isOpen ? "rotate-180" : ""}`}
@@ -1350,7 +1365,7 @@ const formatBooleanLike = (value?: string | boolean | null) => {
   return String(value);
 };
 
-const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink, favoriteKeySet, onToggleFavorite, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
+const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hotlistKeySet?: Set<string>; onToggleHotlist?: (propertyId: string) => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(false);
@@ -1389,7 +1404,22 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
         <>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
+              <div className="flex items-center gap-2">
+                <label
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white/90 opacity-75 ring-1 ring-slate-200 transition-all hover:scale-110 hover:opacity-100 hover:ring-orange-300 dark:bg-slate-900/80 dark:ring-slate-700"
+                  title={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <input
+                    type="checkbox"
+                    checked={hotlistKeySet?.has(item.id) ?? false}
+                    onChange={() => onToggleHotlist?.(item.id)}
+                    className="h-4 w-4 rounded border-slate-300 accent-orange-500"
+                    aria-label={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
+                  />
+                </label>
+                <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
+              </div>
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
                 {(item.model || item.yearBuilt) && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{floorPlanUrl && item.model ? <><a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a>{item.yearBuilt && <> • Year Built: {item.yearBuilt}</>}</> : [item.model, item.yearBuilt && `Year Built: ${item.yearBuilt}`].filter(Boolean).join(" • ")}</p>}
                 {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
@@ -1581,7 +1611,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink, initialResultsLayout, onResultsLayoutChange }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange }) => {
 
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
   const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
@@ -3032,7 +3062,7 @@ const buildInventoryPdf = () => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5">
                 {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
-                  <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} hasNotes={notePropertyIdSet.has(item.id)} notes={notesByPropertyId[item.id] ?? []} onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />
+                  <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} hotlistKeySet={hotlistKeySet} onToggleHotlist={onToggleHotlist} hasNotes={notePropertyIdSet.has(item.id)} notes={notesByPropertyId[item.id] ?? []} onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
               </div>
             </div>
@@ -3064,6 +3094,8 @@ const buildInventoryPdf = () => {
                                     defaultOpen={initialExpandedPropertyId === item.id}
                                     favoriteKeySet={favoriteKeySet}
                                     onToggleFavorite={onToggleFavorite}
+                                    hotlistKeySet={hotlistKeySet}
+                                    onToggleHotlist={onToggleHotlist}
                                     currentUser={currentUser}
                                     hasNotes={notePropertyIdSet.has(item.id)}
                                     notes={notesByPropertyId[item.id] ?? []}
