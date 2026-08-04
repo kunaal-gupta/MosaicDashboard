@@ -164,6 +164,33 @@ export const PropertyRepo = {
     return rows[0] ?? null;
   },
 
+  async getByIdentity(
+    community: string,
+    blockLot: string,
+    legalPlan: string | null | undefined,
+    isOurInventory: boolean
+  ) {
+    const { rows } = await pool.query(
+      `
+        SELECT property_id
+        FROM properties
+        WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
+          AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
+          AND (
+            ($4::boolean IS TRUE AND is_our_inventory IS TRUE)
+            OR ($4::boolean IS FALSE AND is_our_inventory IS NOT TRUE)
+          )
+          AND (
+            $4::boolean IS TRUE
+            OR LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM(COALESCE($3, '')))
+          )
+        LIMIT 1;
+      `,
+      [community, blockLot, legalPlan ?? '', isOurInventory]
+    );
+    return rows[0] ?? null;
+  },
+
   async getWithLastTransaction(id: string) {
     const { rows } = await pool.query(
       `
