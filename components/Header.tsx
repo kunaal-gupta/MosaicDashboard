@@ -44,7 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
   );
 
   const canAccessAdmin = Boolean(user && user.role !== 'Builder/Client');
-  const adminButtonLabel = user?.role === 'Agent' ? 'Invite Clients' : 'Admin';
+  const adminButtonLabel = user?.role === 'Agent' ? '':'Admin';
   const navButtonClass = (path: typeof activePath) =>
     `px-4 py-2 rounded-full transition-all ${activePath === path ? 'bg-white/15 text-white shadow-inner' : 'hover:bg-white/10 hover:text-white'}`;
   const isGuest = !user;
