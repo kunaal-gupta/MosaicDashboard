@@ -155,7 +155,7 @@ const PARTNER_TABLE_FIELDS: DataField[] = [
 ];
 
 const PROPERTY_TABLE_FIELDS: DataField[] = [
-    { key: 'id', label: 'Property ID', readOnlyOnEdit: true, placeholder: 'P0000001' },
+    { key: 'id', label: 'Property ID', readOnly: true },
     { key: 'community', label: 'Community', required: true },
     { key: 'address', label: 'Address', required: true },
     { key: 'propertyBuilder', label: 'Builder' },
@@ -996,10 +996,11 @@ const DataRowModal = ({
                         <div key={field.key} className={field.type === 'textarea' ? 'md:col-span-2' : ''}>
                             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors[field.key] ? 'text-red-500' : 'text-slate-500'}`}>
                                 {field.label}
+                                {field.required && <span className="ml-1 text-red-500" aria-label="required">*</span>}
                             </label>
                             {isReadOnly ? (
                                 <div className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-500">
-                                    {formData[field.key] || 'Auto-generated'}
+                                    {formData[field.key] || 'System generated'}
                                 </div>
                             ) : field.type === 'file' ? (
                                 <div className="space-y-2">
@@ -1129,7 +1130,7 @@ const DataManagerView = ({
     const activeTable = useMemo(() => tables.find(table => table.id === activeTableId) ?? tables[0], [activeTableId, tables]);
 
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const propertyIdPattern = /^P\d{7}$/;
+    const propertyIdPattern = /^(P\d{7}|[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
     const normalizeIdentifier = (value: unknown) => String(value ?? '').trim().toLowerCase();
     const propertyExists = (propertyId: unknown) => {
         const normalizedPropertyId = normalizeIdentifier(propertyId);
@@ -1280,7 +1281,7 @@ const DataManagerView = ({
         } else if (table.id.startsWith('properties') && row.id) {
             const normalizedId = String(row.id).trim().toUpperCase();
             if (!propertyIdPattern.test(normalizedId)) {
-                errors.id = 'Property ID must match P0000001 format';
+                errors.id = 'Property ID must be a valid system-generated ID';
             }
         }
 
@@ -2123,7 +2124,9 @@ const DataManagerView = ({
                             ? 'Add Transaction'
                             : 'Update Transaction'
                     }
-                    fields={transactionsTable.fields}
+                    fields={transactionsTable.fields.map(field =>
+                        field.key === 'propertyId' ? { ...field, readOnly: true } : field
+                    )}
                     initialValues={transactionModal.row}
                     onClose={() => setTransactionModal(null)}
                     onSave={async (values) => {
