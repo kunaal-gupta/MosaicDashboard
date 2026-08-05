@@ -154,44 +154,7 @@ const PARTNER_TABLE_FIELDS: DataField[] = [
     { key: 'phone', label: 'Phone' },
 ];
 
-const PROPERTY_TABLE_FIELDS: DataField[] = [
-    { key: 'id', label: 'Property ID', readOnlyOnEdit: true, placeholder: 'P0000001' },
-    { key: 'community', label: 'Community', required: true },
-    { key: 'address', label: 'Address', required: true },
-    { key: 'propertyBuilder', label: 'Builder' },
-    { key: 'yearBuilt', label: 'Year Built', type: 'number' },
-    { key: 'propertyClass', label: 'Property Class' },
-    { key: 'buildingType', label: 'Building Type' },
-    { key: 'propertyStyle', label: 'Property Style' },
-    { key: 'model', label: 'Model' },
-    { key: 'blockLot', label: 'Block/Lot', required: true },
-    { key: 'legalPlan', label: 'Legal Plan' },
-    { key: 'occupancy', label: 'Occupancy' },
-    { key: 'condoFees', label: 'Condo Fees', type: 'number' },
-    { key: 'cDom', label: 'C-DOM', type: 'number' },
-    { key: 'dom', label: 'DOM', type: 'number' },
-    { key: 'flooring', label: 'Flooring' },
-    { key: 'interiors', label: 'Interiors' },
-    { key: 'appliancesIncluded', label: 'Appliances Included', type: 'select', options: ['true', 'false'] },
-    { key: 'jrHighSchool', label: 'Jr High School' },
-    { key: 'srHighSchool', label: 'Sr High School' },
-    { key: 'garageType', label: 'Garage Type' },
-    { key: 'beds', label: 'Beds', type: 'number' },
-    { key: 'baths', label: 'Baths', type: 'number' },
-    { key: 'size', label: 'Size (sq ft)', type: 'number' },
-    { key: 'floors', label: 'Floors', type: 'number' },
-    { key: 'basement', label: 'Basement' },
-    { key: 'basementDevelopment', label: 'Basement Development' },
-    { key: 'separateEntrance', label: 'Separate Entrance', type: 'select', options: ['true', 'false'] },
-    { key: 'possession', label: 'Possession' },
-    { key: 'landscaped', label: 'Landscaped', type: 'select', options: ['true', 'false'] },
-    { key: 'denLevel', label: 'Den Level' },
-    { key: 'zeroLotLine', label: 'Zero Lot Line', type: 'select', options: ['true', 'false'] },
-    { key: 'floorPlanUrl', label: 'Floor Plan URL' },
-    { key: 'addedDate', label: 'Added Date', type: 'date', readOnly: true },
-    { key: 'isOurInventory', label: 'Is Our Inventory', type: 'select', options: ['true', 'false'] }
-];
-
+const COMMUNITY_OPTIONS = COMMUNITIES.map(community => community.name).sort((a, b) => a.localeCompare(b));
 
 const MODEL_TYPE_OPTIONS = [
     'Fen',
@@ -259,6 +222,45 @@ const BOOLEAN_OPTIONS = ['True', 'False'];
 
 const nullableSelectValue = (value: any) =>
     value === 'null' || value === '' || value === undefined ? null : value;
+
+const PROPERTY_TABLE_FIELDS: DataField[] = [
+    { key: 'id', label: 'Property ID', readOnly: true },
+    { key: 'community', label: 'Community', type: 'select', options: COMMUNITY_OPTIONS, required: true },
+    { key: 'address', label: 'Address', required: true },
+    { key: 'propertyBuilder', label: 'Builder' },
+    { key: 'yearBuilt', label: 'Year Built', type: 'number' },
+    { key: 'propertyClass', label: 'Property Class', type: 'select', options: PROPERTY_CLASS_OPTIONS },
+    { key: 'buildingType', label: 'Building Type', type: 'select', options: BUILDING_TYPE_OPTIONS },
+    { key: 'propertyStyle', label: 'Property Type', type: 'select', options: PROPERTY_STYLE_OPTIONS },
+    { key: 'model', label: 'Model', type: 'select', options: MODEL_TYPE_OPTIONS },
+    { key: 'blockLot', label: 'Block/Lot', required: true },
+    { key: 'legalPlan', label: 'Legal Plan' },
+    { key: 'occupancy', label: 'Occupancy' },
+    { key: 'condoFees', label: 'Condo Fees', type: 'number' },
+    { key: 'cDom', label: 'C-DOM', type: 'number' },
+    { key: 'dom', label: 'DOM', type: 'number' },
+    { key: 'flooring', label: 'Flooring' },
+    { key: 'interiors', label: 'Interiors' },
+    { key: 'appliancesIncluded', label: 'Appliances Included', type: 'select', options: ['true', 'false'] },
+    { key: 'jrHighSchool', label: 'Jr High School' },
+    { key: 'srHighSchool', label: 'Sr High School' },
+    { key: 'garageType', label: 'Garage Type' },
+    { key: 'beds', label: 'Beds', type: 'number' },
+    { key: 'baths', label: 'Baths', type: 'number' },
+    { key: 'size', label: 'Size (sq ft)', type: 'number' },
+    { key: 'floors', label: 'Floors', type: 'number' },
+    { key: 'basement', label: 'Basement' },
+    { key: 'basementDevelopment', label: 'Basement Development' },
+    { key: 'separateEntrance', label: 'Separate Entrance', type: 'select', options: ['true', 'false'] },
+    { key: 'possession', label: 'Possession' },
+    { key: 'landscaped', label: 'Landscaped', type: 'select', options: ['true', 'false'] },
+    { key: 'denLevel', label: 'Den Level' },
+    { key: 'zeroLotLine', label: 'Zero Lot Line', type: 'select', options: ['true', 'false'] },
+    { key: 'floorPlanUrl', label: 'Floor Plan URL' },
+    { key: 'addedDate', label: 'Added Date', type: 'date', readOnly: true },
+    { key: 'isOurInventory', label: 'Is Our Inventory', type: 'select', options: ['true', 'false'] }
+];
+
 
 const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'ID', readOnly: true },
@@ -992,14 +994,19 @@ const DataRowModal = ({
                 <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
                     {fields.map(field => {
                         const isReadOnly = field.readOnly || (field.readOnlyOnEdit && initialValues?.id);
+                        const currentSelectValue = String(formData[field.key] ?? '').trim();
+                        const selectOptions = field.type === 'select'
+                            ? [...new Set([...(field.options ?? []), ...(currentSelectValue ? [currentSelectValue] : [])])]
+                            : [];
                         return (
                         <div key={field.key} className={field.type === 'textarea' ? 'md:col-span-2' : ''}>
                             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors[field.key] ? 'text-red-500' : 'text-slate-500'}`}>
                                 {field.label}
+                                {field.required && <span className="ml-1 text-red-500" aria-label="required">*</span>}
                             </label>
                             {isReadOnly ? (
                                 <div className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-500">
-                                    {formData[field.key] || 'Auto-generated'}
+                                    {formData[field.key] || 'System generated'}
                                 </div>
                             ) : field.type === 'file' ? (
                                 <div className="space-y-2">
@@ -1045,7 +1052,7 @@ const DataRowModal = ({
                                     className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                                 >
                                     <option value="">Select...</option>
-                                    {field.options?.map(option => (
+                                    {selectOptions.map(option => (
                                         <option key={option} value={option}>{option}</option>
                                     ))}
                                 </select>
@@ -1129,7 +1136,7 @@ const DataManagerView = ({
     const activeTable = useMemo(() => tables.find(table => table.id === activeTableId) ?? tables[0], [activeTableId, tables]);
 
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const propertyIdPattern = /^P\d{7}$/;
+    const propertyIdPattern = /^(P\d{7}|[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
     const normalizeIdentifier = (value: unknown) => String(value ?? '').trim().toLowerCase();
     const propertyExists = (propertyId: unknown) => {
         const normalizedPropertyId = normalizeIdentifier(propertyId);
@@ -1280,7 +1287,7 @@ const DataManagerView = ({
         } else if (table.id.startsWith('properties') && row.id) {
             const normalizedId = String(row.id).trim().toUpperCase();
             if (!propertyIdPattern.test(normalizedId)) {
-                errors.id = 'Property ID must match P0000001 format';
+                errors.id = 'Property ID must be a valid system-generated ID';
             }
         }
 
@@ -2123,7 +2130,9 @@ const DataManagerView = ({
                             ? 'Add Transaction'
                             : 'Update Transaction'
                     }
-                    fields={transactionsTable.fields}
+                    fields={transactionsTable.fields.map(field =>
+                        field.key === 'propertyId' ? { ...field, readOnly: true } : field
+                    )}
                     initialValues={transactionModal.row}
                     onClose={() => setTransactionModal(null)}
                     onSave={async (values) => {
