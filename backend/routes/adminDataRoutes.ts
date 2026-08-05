@@ -795,6 +795,7 @@ router.post(
       let refreshedTransactions = 0;
       const uploadSelectedAt =
         toNullableTimestamp(req.body?.uploadedAt) ?? new Date().toISOString();
+      const isOurInventoryUpload = toNullableBoolean(req.body?.isOurInventory) === true;
 
       for (const row of rows) {
         if (
@@ -830,11 +831,11 @@ router.post(
             WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
               AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
               AND LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($3))
-              AND is_our_inventory IS NOT TRUE
+              AND is_our_inventory IS NOT DISTINCT FROM $4
             ORDER BY added_date DESC NULLS LAST
             LIMIT 1;
           `,
-          [community, blockLot, legalPlan]
+          [community, blockLot, legalPlan, isOurInventoryUpload]
         );
 
         let propertyId = existingPropertyResult.rows[0]?.property_id as
@@ -905,7 +906,7 @@ router.post(
           added_date:
             toNullableTimestamp(getNormalizedValue(row, ['added_date', 'addeddate'])) ??
             new Date().toISOString(),
-          is_our_inventory: false
+          is_our_inventory: isOurInventoryUpload
         };
 
         if (propertyId) {
