@@ -1129,7 +1129,7 @@ const DataManagerView = ({
     const activeTable = useMemo(() => tables.find(table => table.id === activeTableId) ?? tables[0], [activeTableId, tables]);
 
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const propertyIdPattern = /^P\d{7}$/;
+    const propertyIdPattern = /^(P\d{7}|[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
     const normalizeIdentifier = (value: unknown) => String(value ?? '').trim().toLowerCase();
     const propertyExists = (propertyId: unknown) => {
         const normalizedPropertyId = normalizeIdentifier(propertyId);
@@ -1280,7 +1280,7 @@ const DataManagerView = ({
         } else if (table.id.startsWith('properties') && row.id) {
             const normalizedId = String(row.id).trim().toUpperCase();
             if (!propertyIdPattern.test(normalizedId)) {
-                errors.id = 'Property ID must match P0000001 format';
+                errors.id = 'Property ID must be a valid system-generated ID';
             }
         }
 
@@ -2123,7 +2123,9 @@ const DataManagerView = ({
                             ? 'Add Transaction'
                             : 'Update Transaction'
                     }
-                    fields={transactionsTable.fields}
+                    fields={transactionsTable.fields.map(field =>
+                        field.key === 'propertyId' ? { ...field, readOnly: true } : field
+                    )}
                     initialValues={transactionModal.row}
                     onClose={() => setTransactionModal(null)}
                     onSave={async (values) => {
