@@ -286,7 +286,7 @@ const TRANSACTION_TABLE_FIELDS: DataField[] = [
     { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], required: true, defaultValue: 'Active' },
     { key: 'dom', label: 'DOM', type: 'number' },
     { key: 'mlsNumber', label: 'MLS Number' },
-    { key: 'mlsSource', label: 'MLS Source' },
+    { key: 'mlsSource', label: 'MLS Source', type: 'select', options: ['Paragon RAE', 'Rohit BUILDBASE API', 'Happy Planet Data'] },
     { key: 'listPrice', label: 'List Price', type: 'number' },
     { key: 'soldPrice', label: 'Sold Price', type: 'number' },
     { key: 'soldDate', label: 'Sold Date', type: 'date' },

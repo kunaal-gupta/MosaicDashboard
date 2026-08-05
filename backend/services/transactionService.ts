@@ -13,6 +13,10 @@ const mapPayload = (payload: any) => ({
   sold_date: payload.soldDate ?? null
 });
 
+const hasOwn = (payload: any, key: string) => Object.prototype.hasOwnProperty.call(payload, key);
+const payloadValue = (payload: any, key: string, fallback: any) =>
+  hasOwn(payload, key) ? payload[key] : fallback;
+
 export const TransactionService = {
   async list() {
     return TransactionRepo.getAll();
@@ -48,7 +52,7 @@ export const TransactionService = {
     if (!existing) {
       throw new Error('Transaction not found');
     }
-    const propertyId = payload.propertyId ?? existing.property_id;
+    const propertyId = payloadValue(payload, 'propertyId', existing.property_id);
     const propertyExists = await PropertyRepo.exists(propertyId);
     if (!propertyExists) {
       throw new Error('Property not found');
@@ -57,13 +61,13 @@ export const TransactionService = {
     const updated = await TransactionRepo.update(id, {
       ...mapPayload({
         propertyId,
-        status: payload.status ?? existing.status,
-        dom: payload.dom ?? existing.dom,
-        mlsNumber: payload.mlsNumber ?? existing.mls_number,
-        mlsSource: payload.mlsSource ?? existing.mls_source,
-        listPrice: payload.listPrice ?? existing.list_price,
-        soldPrice: payload.soldPrice ?? existing.sold_price,
-        soldDate: payload.soldDate ?? existing.sold_date
+        status: payloadValue(payload, 'status', existing.status),
+        dom: payloadValue(payload, 'dom', existing.dom),
+        mlsNumber: payloadValue(payload, 'mlsNumber', existing.mls_number),
+        mlsSource: payloadValue(payload, 'mlsSource', existing.mls_source),
+        listPrice: payloadValue(payload, 'listPrice', existing.list_price),
+        soldPrice: payloadValue(payload, 'soldPrice', existing.sold_price),
+        soldDate: payloadValue(payload, 'soldDate', existing.sold_date)
       })
     });
 
