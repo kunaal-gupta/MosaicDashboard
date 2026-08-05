@@ -59,3 +59,9 @@ export const fetchInventoryInquiries = (filters?: { search?: string; deliverySta
   const suffix = query.toString() ? `?${query.toString()}` : '';
   return fetch(`/api/inquiries/admin${suffix}`, { headers: authHeaders() }).then(parseResponse);
 };
+
+export const deleteInventoryInquiry = (inquiryId: string): Promise<{ message: string }> =>
+  fetch(`/api/inquiries/admin/${encodeURIComponent(inquiryId)}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  }).then(parseResponse);
