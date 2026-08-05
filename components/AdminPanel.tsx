@@ -155,7 +155,7 @@ const PARTNER_TABLE_FIELDS: DataField[] = [
 ];
 
 const PROPERTY_TABLE_FIELDS: DataField[] = [
-    { key: 'id', label: 'Property ID', readOnlyOnEdit: true, placeholder: 'P0000001' },
+    { key: 'id', label: 'Property ID', readOnly: true },
     { key: 'community', label: 'Community', required: true },
     { key: 'address', label: 'Address', required: true },
     { key: 'propertyBuilder', label: 'Builder' },
@@ -996,10 +996,11 @@ const DataRowModal = ({
                         <div key={field.key} className={field.type === 'textarea' ? 'md:col-span-2' : ''}>
                             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors[field.key] ? 'text-red-500' : 'text-slate-500'}`}>
                                 {field.label}
+                                {field.required && <span className="ml-1 text-red-500" aria-label="required">*</span>}
                             </label>
                             {isReadOnly ? (
                                 <div className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-500">
-                                    {formData[field.key] || 'Auto-generated'}
+                                    {formData[field.key] || 'System generated'}
                                 </div>
                             ) : field.type === 'file' ? (
                                 <div className="space-y-2">
