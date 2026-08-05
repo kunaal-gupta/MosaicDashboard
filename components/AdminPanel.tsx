@@ -10,7 +10,8 @@ import { AccessRequestRecord, ModelDefaultsSyncRow, applyBuildbaseInventorySync,
 import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
-import { fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
+import { deleteInventoryInquiry, fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
+import {Trash2} from "lucide-react";
 
 interface AdminPanelProps {
   user: User;
@@ -2409,6 +2410,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                 row?.property?.building_type,
                 row?.property?.property_class,
                 row?.property?.garage_type,
+                row?.property?.interiors,
                 row?.transaction?.status
             ].join(' ').toLowerCase();
             return haystack.includes(query);
@@ -2673,7 +2675,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
 
                     <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-sm">
                         <div className="flex flex-wrap gap-2 items-center">
-                            <input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search by community, address, model, class..." className="flex-1 min-w-[260px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100" />
+                            <input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search by community, address, model, class, interiors..." className="flex-1 min-w-[260px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100" />
                             <select value={statusFilter} onChange={(e)=>setStatusFilter(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100">
                                 <option>All</option>
                                 <option>Active</option><option>Pending</option>
@@ -2687,10 +2689,10 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                                                     </div>
 
                         <div className="overflow-auto max-h-[60vh] border border-slate-200 dark:border-slate-700 rounded-xl">
-                            <table className="min-w-[2200px] w-full text-xs text-slate-900 dark:text-slate-100">
+                            <table className="min-w-[2350px] w-full text-xs text-slate-900 dark:text-slate-100">
                                 <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
                                     <tr>
-                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Changed Fields</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">Possession</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
+                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Changed Fields</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Interiors</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">Possession</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -2708,6 +2710,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                                             <td className="p-2"><input value={row.property.property_class ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'property_class', e.target.value)} className={`w-full px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'property_class')}`}/></td>
                                             <td className="p-2"><input value={row.property.building_type ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'building_type', e.target.value)} className={`w-full px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'building_type')}`}/></td>
                                             <td className="p-2"><input value={row.property.garage_type ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'garage_type', e.target.value)} className={`w-full px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'garage_type')}`}/></td>
+                                            <td className="p-2"><input value={row.property.interiors ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'interiors', e.target.value)} className={`w-40 px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'interiors')}`}/></td>
                                             <td className="p-2"><input type="number" value={row.property.beds ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'beds', e.target.value === '' ? null : Number(e.target.value))} className={`w-24 px-2 py-1 border rounded ${previewFieldClass(row, 'property', 'beds')}`}/></td>
                                             <td className="p-2"><input type="number" step="0.5" value={row.property.baths ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'baths', e.target.value === '' ? null : Number(e.target.value))} className="w-24 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
                                             <td className="p-2"><input type="number" value={row.property.size ?? ''} onChange={(e)=>setRowField(row.rowId, 'property', 'size', e.target.value === '' ? null : Number(e.target.value))} className="w-24 px-2 py-1 border rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"/></td>
@@ -3076,6 +3079,7 @@ const InquiriesView = ({ showToast }: { showToast: (message: string, type: 'succ
     const [search, setSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('All');
     const [selected, setSelected] = useState<InventoryInquiry | null>(null);
+    const [deletingInquiryId, setDeletingInquiryId] = useState<string | null>(null);
 
     const loadInquiries = async () => {
         try {
@@ -3105,6 +3109,23 @@ const InquiriesView = ({ showToast }: { showToast: (message: string, type: 'succ
         Sent: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-900/25 dark:text-emerald-300',
         Pending: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-900/25 dark:text-amber-300',
         Failed: 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-900/25 dark:text-red-300',
+    };
+
+    const handleDeleteInquiry = async (inquiry: InventoryInquiry) => {
+        const confirmed = window.confirm(`Delete the inquiry from ${inquiry.fullName}? This cannot be undone.`);
+        if (!confirmed) return;
+
+        try {
+            setDeletingInquiryId(inquiry.inquiryId);
+            await deleteInventoryInquiry(inquiry.inquiryId);
+            setInquiries(current => current.filter(item => item.inquiryId !== inquiry.inquiryId));
+            setSelected(current => current?.inquiryId === inquiry.inquiryId ? null : current);
+            showToast('Inquiry deleted successfully.', 'success');
+        } catch (error: any) {
+            showToast(error?.message || 'Unable to delete inquiry', 'error');
+        } finally {
+            setDeletingInquiryId(null);
+        }
     };
     const formatDate = (value: string) => new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
     const formatPrice = (value?: string | number | null) => value ? new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 }).format(Number(value)) : '—';
@@ -3138,7 +3159,11 @@ const InquiriesView = ({ showToast }: { showToast: (message: string, type: 'succ
                                     <td className="px-5 py-4"><p className="max-w-xs truncate font-semibold text-slate-900 dark:text-slate-100">{inquiry.propertyAddress}</p><p className="text-xs text-slate-500">{[inquiry.propertyCommunity, inquiry.propertyModel].filter(Boolean).join(' • ') || '—'} · {formatPrice(inquiry.propertyListPrice)}</p></td>
                                     <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-300"><p>{inquiry.preferredContact}</p><p className="text-xs text-slate-500">{inquiry.timeline}</p></td>
                                     <td className="px-5 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${statusClasses[inquiry.emailDeliveryStatus]}`}>{inquiry.emailDeliveryStatus}</span></td>
-                                    <td className="px-5 py-4 text-right"><button onClick={() => setSelected(inquiry)} className="rounded-lg px-3 py-2 text-sm font-bold text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/20">View inquiry</button></td>
+                                    <td className="px-5 py-4 text-right">
+                                        <div className="flex justify-end gap-2">
+                                            <button onClick={() => setSelected(inquiry)} className="rounded-lg px-3 py-2 text-sm font-bold text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/20">View inquiry</button>
+                                            <button onClick={() => handleDeleteInquiry(inquiry)} disabled={deletingInquiryId === inquiry.inquiryId} className="rounded-lg p-2 text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-900/20" title="Delete" aria-label="Delete">{deletingInquiryId === inquiry.inquiryId ? 'Deleting…' : <Trash2 className="h-4 w-4" />}</button>                                        </div>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
@@ -3146,7 +3171,7 @@ const InquiriesView = ({ showToast }: { showToast: (message: string, type: 'succ
                 </div>
             </div>
 
-            {selected && <div className="fixed inset-0 z-[2100] flex justify-end bg-slate-950/60 backdrop-blur-sm" onClick={() => setSelected(null)}><aside className="h-full w-full max-w-xl overflow-y-auto bg-white shadow-2xl dark:bg-slate-900" onClick={event => event.stopPropagation()}><div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white/95 px-6 py-5 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"><div><p className="text-xs font-bold uppercase tracking-wider text-emerald-600">Inquiry details</p><h3 className="mt-1 text-xl font-bold text-slate-950 dark:text-white">{selected.fullName}</h3></div><button onClick={() => setSelected(null)} aria-label="Close inquiry details" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18 18 6M6 6l12 12" /></svg></button></div><div className="space-y-6 p-6"><div className="rounded-2xl bg-slate-50 p-5 dark:bg-slate-800"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Property</p><p className="mt-2 text-lg font-bold text-slate-950 dark:text-white">{selected.propertyAddress}</p><p className="mt-1 text-sm text-slate-500">{[selected.propertyCommunity, selected.propertyModel, selected.propertyBuildingType].filter(Boolean).join(' • ')}</p><p className="mt-3 text-xl font-bold text-emerald-600">{formatPrice(selected.propertyListPrice)}</p></div><div className="grid grid-cols-2 gap-4 text-sm"><div><p className="text-xs font-bold uppercase text-slate-500">Email</p><a href={`mailto:${selected.email}`} className="mt-1 block break-all text-emerald-600 hover:underline">{selected.email}</a></div><div><p className="text-xs font-bold uppercase text-slate-500">Phone</p><a href={`tel:${selected.phone}`} className="mt-1 block text-slate-900 dark:text-white">{selected.phone}</a></div><div><p className="text-xs font-bold uppercase text-slate-500">Preferred contact</p><p className="mt-1 text-slate-900 dark:text-white">{selected.preferredContact}</p></div><div><p className="text-xs font-bold uppercase text-slate-500">Timeline</p><p className="mt-1 text-slate-900 dark:text-white">{selected.timeline}</p></div><div><p className="text-xs font-bold uppercase text-slate-500">Home type</p><p className="mt-1 text-slate-900 dark:text-white">{selected.homeType}</p></div><div><p className="text-xs font-bold uppercase text-slate-500">Submitted</p><p className="mt-1 text-slate-900 dark:text-white">{formatDate(selected.submittedAt)}</p></div></div><div><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Message</p><p className="mt-2 whitespace-pre-wrap rounded-2xl border border-slate-200 p-5 text-sm leading-7 text-slate-700 dark:border-slate-700 dark:text-slate-200">{selected.message}</p></div>{selected.emailDeliveryStatus === 'Failed' && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300"><p className="font-bold">Email delivery failed</p><p className="mt-1 break-words text-xs">{selected.emailDeliveryError || 'No error details were recorded.'}</p></div>}</div></aside></div>}
+            {selected && <div className="fixed inset-0 z-[2100] flex justify-end bg-slate-950/60 backdrop-blur-sm" onClick={() => setSelected(null)}><aside className="h-full w-full max-w-xl overflow-y-auto bg-white shadow-2xl dark:bg-slate-900" onClick={event => event.stopPropagation()}><div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white/95 px-6 py-5 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"><div><p className="text-xs font-bold uppercase tracking-wider text-emerald-600">Inquiry details</p><h3 className="mt-1 text-xl font-bold text-slate-950 dark:text-white">{selected.fullName}</h3></div><div className="flex items-center gap-2"><button onClick={() => handleDeleteInquiry(selected)} disabled={deletingInquiryId === selected.inquiryId} className="rounded-xl px-3 py-2 text-sm font-bold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-900/20">{deletingInquiryId === selected.inquiryId ? 'Deleting…' : 'Delete'}</button><button onClick={() => setSelected(null)} aria-label="Close inquiry details" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18 18 6M6 6l12 12" /></svg></button></div></div><div className="space-y-6 p-6"><div className="rounded-2xl bg-slate-50 p-5 dark:bg-slate-800"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Property</p><p className="mt-2 text-lg font-bold text-slate-950 dark:text-white">{selected.propertyAddress}</p><p className="mt-1 text-sm text-slate-500">{[selected.propertyCommunity, selected.propertyModel, selected.propertyBuildingType].filter(Boolean).join(' • ')}</p><p className="mt-3 text-xl font-bold text-emerald-600">{formatPrice(selected.propertyListPrice)}</p></div><div className="grid grid-cols-2 gap-4 text-sm"><div><p className="text-xs font-bold uppercase text-slate-500">Email</p><a href={`mailto:${selected.email}`} className="mt-1 block break-all text-emerald-600 hover:underline">{selected.email}</a></div><div><p className="text-xs font-bold uppercase text-slate-500">Phone</p><a href={`tel:${selected.phone}`} className="mt-1 block text-slate-900 dark:text-white">{selected.phone}</a></div><div><p className="text-xs font-bold uppercase text-slate-500">Preferred contact</p><p className="mt-1 text-slate-900 dark:text-white">{selected.preferredContact}</p></div><div><p className="text-xs font-bold uppercase text-slate-500">Timeline</p><p className="mt-1 text-slate-900 dark:text-white">{selected.timeline}</p></div><div><p className="text-xs font-bold uppercase text-slate-500">Home type</p><p className="mt-1 text-slate-900 dark:text-white">{selected.homeType}</p></div><div><p className="text-xs font-bold uppercase text-slate-500">Submitted</p><p className="mt-1 text-slate-900 dark:text-white">{formatDate(selected.submittedAt)}</p></div></div><div><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Message</p><p className="mt-2 whitespace-pre-wrap rounded-2xl border border-slate-200 p-5 text-sm leading-7 text-slate-700 dark:border-slate-700 dark:text-slate-200">{selected.message}</p></div>{selected.emailDeliveryStatus === 'Failed' && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-300"><p className="font-bold">Email delivery failed</p><p className="mt-1 break-words text-xs">{selected.emailDeliveryError || 'No error details were recorded.'}</p></div>}</div></aside></div>}
         </div>
     );
 };

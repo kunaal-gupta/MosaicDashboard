@@ -19,6 +19,7 @@ import { FavoritesView, MyPropertyRecord } from './components/FavoritesView';
 import { AGENT_DATA, COMMUNITIES, getCommunityClusterName } from './constants';
 import { useInventoryData } from "./components/api/useData";
 import { usePropertyNotes } from './components/api/usePropertyNotes';
+import { useHotlist } from './components/api/useHotlist';
 
 const Dashboard: React.FC = () => {
 
@@ -44,29 +45,10 @@ const Dashboard: React.FC = () => {
   const [searchDetailSalesData, setSearchDetailSalesData] = useState<SalesItem[] | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
-  const [hotlistPropertyIds, setHotlistPropertyIds] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('mozaic_hotlist_property_ids') || '[]');
-    } catch {
-      return [];
-    }
-  });
+  const { hotlistKeySet: hotlistPropertyIdSet, toggleHotlist: toggleHotlistProperty } = useHotlist();
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  const hotlistPropertyIdSet = useMemo(() => new Set(hotlistPropertyIds), [hotlistPropertyIds]);
-
-  useEffect(() => {
-    localStorage.setItem('mozaic_hotlist_property_ids', JSON.stringify(hotlistPropertyIds));
-  }, [hotlistPropertyIds]);
-
-  const toggleHotlistProperty = useCallback((propertyId: string) => {
-    setHotlistPropertyIds((current) =>
-      current.includes(propertyId)
-        ? current.filter((id) => id !== propertyId)
-        : [...current, propertyId]
-    );
-  }, []);
   type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
 
   const parseRoute = useCallback((): AppRoute => {
@@ -459,7 +441,7 @@ const handleSearchByCommunity = () => {
 
       return {
         id: 'hotlist-price-drops',
-        name: 'Hotlist',
+        name: 'Price Drops',
         inventoryCount: priceDropsInventoryProperties.filter((property) => property.status === 'Active').length,
         pendingCount: priceDropsInventoryProperties.filter((property) => property.status === 'Pending').length,
         soldCount: 0,
@@ -973,6 +955,7 @@ const handleSearchByCommunity = () => {
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
             hotlistCount={hotlistInventoryProperties.length}
+            priceDropsCount={priceDropsInventoryProperties.length}
             onNavigate={m => {
               if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));

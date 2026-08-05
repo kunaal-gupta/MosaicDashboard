@@ -15,6 +15,7 @@ interface HeaderProps {
   onSwitchDashboard?: (type: 'INVENTORY' | 'ANALYTICS') => void;
   activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE';
   hotlistCount?: number;
+  priceDropsCount?: number;
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
@@ -28,7 +29,8 @@ export const Header: React.FC<HeaderProps> = ({
   currentDashboard,
   onSwitchDashboard,
   activePath,
-  hotlistCount = 0
+  hotlistCount = 0,
+  priceDropsCount = 0
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { config } = useConfig();
@@ -94,11 +96,11 @@ export const Header: React.FC<HeaderProps> = ({
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                     Map Search
                 </button>
-                <button onClick={() => onNavigate && onNavigate('PRICE_DROPS')} className={`${navButtonClass('PRICE_DROPS')} flex items-center gap-2`}>
-                    Hotlist <CountBadge count={hotlistCount} tone="orange" />
-                </button>
                 <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`}>
-                    Price Drops <CountBadge count={hotlistCount} tone="orange" />
+                    My Hotlist <CountBadge count={hotlistCount} tone="green" />
+                </button>
+                <button onClick={() => onNavigate && onNavigate('PRICE_DROPS')} className={`${navButtonClass('PRICE_DROPS')} flex items-center gap-2`}>
+                    Price Drops <CountBadge count={priceDropsCount} tone="orange" />
                 </button>
                 </nav>
             )}
@@ -185,11 +187,11 @@ export const Header: React.FC<HeaderProps> = ({
                     <button onClick={() => { onNavigate && onNavigate('SEARCH'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">
                         {currentDashboard === 'ANALYTICS' ? 'Market Search' : 'Search'}
                     </button>
-                    <button onClick={() => { onNavigate && onNavigate('PRICE_DROPS'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
+                    <button onClick={() => { onNavigate && onNavigate('HOTLIST'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
                         <span>Hotlist</span><CountBadge count={hotlistCount} tone="orange" />
                     </button>
-                    <button onClick={() => { onNavigate && onNavigate('HOTLIST'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
-                        <span>Price Drops</span><CountBadge count={hotlistCount} tone="orange" />
+                    <button onClick={() => { onNavigate && onNavigate('PRICE_DROPS'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
+                        <span>Price Drops</span><CountBadge count={priceDropsCount} tone="orange" />
                     </button>
                 </>
             )}
