@@ -2665,7 +2665,13 @@ const buildInventoryPdf = () => {
                 </button>
                                 <div>
                     <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Inventory Overview </h1>
-                    <p className="text-xs text-slate-500"> Browse available homes, pricing, floor plans, and possession dates.</p>
+                    <p className="text-xs text-slate-500">
+                      {community.id === 'hotlist'
+                        ? 'Your personalized collection of saved properties. Compare pricing, floor plans, availability, and possession dates in one place.'
+                        : community.id === 'hotlist-price-drops'
+                          ? 'Discover inventory homes with recent price reductions and compare updated pricing, floor plans, and possession dates.'
+                          : 'Browse available homes, pricing, floor plans, and possession dates.'}
+                    </p>
                 </div>
             </div>
 
