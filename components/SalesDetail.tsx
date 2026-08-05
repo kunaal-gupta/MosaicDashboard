@@ -116,7 +116,7 @@ const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | '
 
 // --- Advanced Chart Components ---
 
-const StatusPieChart = ({ data }: { data: { label: string; value: number; color: string }[] }) => {
+const StatusPieChart = ({ data, onLegendClick, activeLabel }: { data: { label: string; value: number; color: string }[]; onLegendClick?: (label: string) => void; activeLabel?: string | null }) => {
   const total = data.reduce((acc, item) => acc + item.value, 0);
   const radius = 40;
   const circumference = 2 * Math.PI * radius;
@@ -165,13 +165,21 @@ const StatusPieChart = ({ data }: { data: { label: string; value: number; color:
       {/* Legend */}
       <div className="space-y-3 flex-1 min-w-0">
         {data.map((item, index) => (
-          <div key={index} className="flex items-center text-xs animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
+          <button
+            key={index}
+            type="button"
+            onClick={() => onLegendClick?.(item.label)}
+            className={`flex w-full items-center rounded-lg px-2 py-1 text-left text-xs animate-slide-up transition-all ${onLegendClick ? 'cursor-pointer hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-pink-500/60 dark:hover:bg-slate-700/70' : ''} ${activeLabel === item.label ? 'bg-pink-50 ring-1 ring-pink-200 dark:bg-pink-500/10 dark:ring-pink-500/30' : ''}`}
+            style={{ animationDelay: `${index * 100}ms` }}
+            aria-pressed={activeLabel === item.label}
+            title={onLegendClick ? `Filter by ${item.label}` : undefined}
+          >
             <span className="w-3 h-3 rounded-full mr-2 shadow-sm flex-shrink-0" style={{ backgroundColor: item.color }}></span>
             <span className="text-slate-600 dark:text-slate-300 font-medium truncate mr-2">{item.label}</span>
             <span className="ml-auto font-semibold text-slate-900 dark:text-white">
               {Math.round((item.value / total) * 100)}%
             </span>
-          </div>
+          </button>
         ))}
       </div>
     </div>
@@ -983,6 +991,10 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   }, [initialResultsLayout]);
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const [sortConfig, setSortConfig] = useState<SalesSortConfig>({ key: 'soldPrice', direction: 'desc' });
+
+  const toggleArrayFilter = <T,>(setter: React.Dispatch<React.SetStateAction<T[]>>, value: T) => {
+    setter((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+  };
 
   const handleSort = (key: SalesSortKey) => {
     let direction: 'asc' | 'desc' = 'asc';
@@ -1936,10 +1948,10 @@ const handleDownloadPDF = async () => {
                 </div>
             </div>
             <CollapsibleChartCard title="Property Types" className="hover:-translate-y-1 animate-scale-in delay-100">
-                <StatusPieChart data={stats.typeData} />
+                <StatusPieChart data={stats.typeData} activeLabel={propertyTypeFilter.length === 1 ? propertyTypeFilter[0] : null} onLegendClick={(label) => toggleArrayFilter(setPropertyTypeFilter, label)} />
             </CollapsibleChartCard>
              <CollapsibleChartCard title="Garage Types" className="hover:-translate-y-1 animate-scale-in delay-200">
-                <StatusPieChart data={stats.garageTypeData} />
+                <StatusPieChart data={stats.garageTypeData} activeLabel={garageTypeFilter.length === 1 ? garageTypeFilter[0] : null} onLegendClick={(label) => toggleArrayFilter(setGarageTypeFilter, label)} />
             </CollapsibleChartCard>
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in delay-300">
                                 <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Market Velocity</h3>
