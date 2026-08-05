@@ -308,7 +308,7 @@ const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | '
 );
 
 // --- Animated SVG Pie Chart ---
-const StatusPieChart = ({ data }: { data: { label: string; value: number; color: string }[] }) => {
+const StatusPieChart = ({ data, onLegendClick, activeLabel }: { data: { label: string; value: number; color: string }[]; onLegendClick?: (label: string) => void; activeLabel?: string | null }) => {
   const total = data.reduce((acc, item) => acc + item.value, 0);
   const radius = 40;
   const circumference = 2 * Math.PI * radius;
@@ -357,13 +357,21 @@ const StatusPieChart = ({ data }: { data: { label: string; value: number; color:
       {/* Legend */}
       <div className="space-y-3 flex-1 min-w-0">
         {data.map((item, index) => (
-          <div key={index} className="flex items-center text-xs animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
+          <button
+            key={index}
+            type="button"
+            onClick={() => onLegendClick?.(item.label)}
+            className={`flex w-full items-center rounded-lg px-2 py-1 text-left text-xs animate-slide-up transition-all ${onLegendClick ? 'cursor-pointer hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/60 dark:hover:bg-slate-700/70' : ''} ${activeLabel === item.label ? 'bg-emerald-50 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:ring-emerald-500/30' : ''}`}
+            style={{ animationDelay: `${index * 100}ms` }}
+            aria-pressed={activeLabel === item.label}
+            title={onLegendClick ? `Filter by ${item.label}` : undefined}
+          >
             <span className="w-3 h-3 rounded-full mr-2 shadow-sm flex-shrink-0" style={{ backgroundColor: item.color }}></span>
             <span className="text-slate-600 dark:text-slate-300 font-medium truncate mr-2">{item.label}</span>
             <span className="ml-auto font-semibold text-slate-900 dark:text-white">
               {Math.round((item.value / total) * 100)}%
             </span>
-          </div>
+          </button>
         ))}
       </div>
     </div>
@@ -1930,6 +1938,10 @@ if (maxPrice !== '') {
 
 
   // --- Sort Handler ---
+  const toggleArrayFilter = <T,>(setter: React.Dispatch<React.SetStateAction<T[]>>, value: T) => {
+    setter((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+  };
+
   const handleSort = (key: SortKey) => {
     let direction: 'asc' | 'desc' = 'asc';
     if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
@@ -3015,12 +3027,12 @@ const buildInventoryPdf = () => {
 
              {/* Card 3: Type Distribution */}
             <CollapsibleChartCard title="Property Types" className="hover:-translate-y-1 animate-scale-in delay-100">
-                <StatusPieChart data={stats.typeData} />
+                <StatusPieChart data={stats.typeData} activeLabel={typeFilter.length === 1 ? typeFilter[0] : null} onLegendClick={(label) => toggleArrayFilter(setTypeFilter, label)} />
             </CollapsibleChartCard>
 
             {/* Card 4: Garage Distribution */}
             <CollapsibleChartCard title="Garage Types" className="hover:-translate-y-1 animate-scale-in delay-300">
-                <StatusPieChart data={stats.garageTypeData} />
+                <StatusPieChart data={stats.garageTypeData} activeLabel={garageFilter.length === 1 ? garageFilter[0] : null} onLegendClick={(label) => toggleArrayFilter(setGarageFilter, label)} />
             </CollapsibleChartCard>
         </div>
 
