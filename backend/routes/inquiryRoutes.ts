@@ -108,6 +108,26 @@ router.get('/admin', requireAuth, requireSuperAdmin, async (req, res) => {
   return res.json({ inquiries: result.rows, total: result.rowCount ?? result.rows.length });
 });
 
+
+router.delete('/admin/:inquiryId', requireAuth, requireSuperAdmin, async (req, res) => {
+  const inquiryId = normalizeString(req.params.inquiryId);
+  if (!inquiryId) {
+    return res.status(400).json({ error: 'Inquiry ID is required.' });
+  }
+
+  const result = await pool.query(`
+    DELETE FROM public.inventory_inquiries
+    WHERE inquiry_id = $1
+    RETURNING inquiry_id AS "inquiryId"
+  `, [inquiryId]);
+
+  if (!result.rowCount) {
+    return res.status(404).json({ error: 'Inquiry not found.' });
+  }
+
+  return res.json({ message: 'Inquiry deleted successfully.' });
+});
+
 router.post('/inventory', async (req, res) => {
   try {
     const inquiry = {
