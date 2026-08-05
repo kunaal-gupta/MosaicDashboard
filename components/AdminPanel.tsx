@@ -11,6 +11,7 @@ import { fetchReportDownloads } from './api/reportDownloads';
 import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
 import { deleteInventoryInquiry, fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
+import {Trash2} from "lucide-react";
 
 interface AdminPanelProps {
   user: User;
@@ -3158,7 +3159,11 @@ const InquiriesView = ({ showToast }: { showToast: (message: string, type: 'succ
                                     <td className="px-5 py-4"><p className="max-w-xs truncate font-semibold text-slate-900 dark:text-slate-100">{inquiry.propertyAddress}</p><p className="text-xs text-slate-500">{[inquiry.propertyCommunity, inquiry.propertyModel].filter(Boolean).join(' • ') || '—'} · {formatPrice(inquiry.propertyListPrice)}</p></td>
                                     <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-300"><p>{inquiry.preferredContact}</p><p className="text-xs text-slate-500">{inquiry.timeline}</p></td>
                                     <td className="px-5 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${statusClasses[inquiry.emailDeliveryStatus]}`}>{inquiry.emailDeliveryStatus}</span></td>
-                                    <td className="px-5 py-4 text-right"><div className="flex justify-end gap-2"><button onClick={() => setSelected(inquiry)} className="rounded-lg px-3 py-2 text-sm font-bold text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/20">View inquiry</button><button onClick={() => handleDeleteInquiry(inquiry)} disabled={deletingInquiryId === inquiry.inquiryId} className="rounded-lg px-3 py-2 text-sm font-bold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-900/20">{deletingInquiryId === inquiry.inquiryId ? 'Deleting…' : 'Delete'}</button></div></td>
+                                    <td className="px-5 py-4 text-right">
+                                        <div className="flex justify-end gap-2">
+                                            <button onClick={() => setSelected(inquiry)} className="rounded-lg px-3 py-2 text-sm font-bold text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/20">View inquiry</button>
+                                            <button onClick={() => handleDeleteInquiry(inquiry)} disabled={deletingInquiryId === inquiry.inquiryId} className="rounded-lg p-2 text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-900/20" title="Delete" aria-label="Delete">{deletingInquiryId === inquiry.inquiryId ? 'Deleting…' : <Trash2 className="h-4 w-4" />}</button>                                        </div>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
