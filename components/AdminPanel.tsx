@@ -286,7 +286,7 @@ const TRANSACTION_TABLE_FIELDS: DataField[] = [
     { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], required: true, defaultValue: 'Active' },
     { key: 'dom', label: 'DOM', type: 'number' },
     { key: 'mlsNumber', label: 'MLS Number' },
-    { key: 'mlsSource', label: 'MLS Source' },
+    { key: 'mlsSource', label: 'MLS Source', type: 'select', options: ['Paragon RAE', 'Rohit BUILDBASE API', 'Happy Planet Data'] },
     { key: 'listPrice', label: 'List Price', type: 'number' },
     { key: 'soldPrice', label: 'Sold Price', type: 'number' },
     { key: 'soldDate', label: 'Sold Date', type: 'date' },
@@ -1130,6 +1130,14 @@ const DataManagerView = ({
 
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
     const propertyIdPattern = /^P\d{7}$/;
+    const normalizeIdentifier = (value: unknown) => String(value ?? '').trim().toLowerCase();
+    const propertyExists = (propertyId: unknown) => {
+        const normalizedPropertyId = normalizeIdentifier(propertyId);
+        return Boolean(normalizedPropertyId) && tables.some(table =>
+            table.id.startsWith('properties') &&
+            table.rows.some(property => normalizeIdentifier(property.id) === normalizedPropertyId)
+        );
+    };
     const transactionsTable = useMemo(() => tables.find(table => table.id === 'transactions'), [tables]);
 
     const filteredRows = useMemo(() => {
@@ -1284,8 +1292,7 @@ const DataManagerView = ({
             if (!row.propertyId) {
                 errors.propertyId = 'Property ID is required';
             }
-            const propertyTable = tables.find(item => item.id === 'properties-analytics');
-            if (row.propertyId && propertyTable && !propertyTable.rows.some(property => property.id === row.propertyId)) {
+            if (row.propertyId && !propertyExists(row.propertyId)) {
                 errors.propertyId = 'Property ID does not exist';
             }
         }
@@ -3320,6 +3327,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         deleteTransaction
     } = useTransactions();
 
+    const normalizeIdentifier = (value: unknown) => String(value ?? '').trim().toLowerCase();
+    const propertyExists = (propertyId: unknown) => {
+        const normalizedPropertyId = normalizeIdentifier(propertyId);
+        return Boolean(normalizedPropertyId) && properties.some(property => normalizeIdentifier(property.id) === normalizedPropertyId);
+    };
+
     // Access Control
     const isSuperAdmin = currentUser.role === 'SuperAdmin';
     const isClient = currentUser.role === 'Builder/Client';
@@ -3999,7 +4012,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             if (!row.propertyId) {
                 throw new Error('Property ID is required for transactions.');
             }
-            if (!properties.find(property => property.id === row.propertyId)) {
+            if (!propertyExists(row.propertyId)) {
                 throw new Error('Property ID does not exist.');
             }
             await createTransaction({
@@ -4071,7 +4084,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             if (!row.propertyId) {
                 throw new Error('Property ID is required for transactions.');
             }
-            if (!properties.find(property => property.id === row.propertyId)) {
+            if (!propertyExists(row.propertyId)) {
                 throw new Error('Property ID does not exist.');
             }
             await updateTransaction(row.id, {
@@ -4250,7 +4263,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         }
 
         if (tableId === 'transactions') {
-            const validRows = rows.filter(row => row.propertyId && properties.find(property => property.id === row.propertyId));
+            const validRows = rows.filter(row => row.propertyId && propertyExists(row.propertyId));
             const results = await processInBatches(
                 validRows,
                 20,
