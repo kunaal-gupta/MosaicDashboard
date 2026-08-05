@@ -44,21 +44,33 @@ const Dashboard: React.FC = () => {
   const [searchDetailSalesData, setSearchDetailSalesData] = useState<SalesItem[] | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
-  const [hotlistPropertyIds, setHotlistPropertyIds] = useState<string[]>(() => {
+  const hotlistStorageKey = currentUser ? `mozaic_hotlist_property_ids_${currentUser.id}` : 'mozaic_hotlist_property_ids_guest';
+  const loadedHotlistStorageKeyRef = useRef<string | null>(null);
+  const readHotlistPropertyIds = useCallback((storageKey: string): string[] => {
     try {
-      return JSON.parse(localStorage.getItem('mozaic_hotlist_property_ids') || '[]');
+      const parsed = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
     } catch {
       return [];
     }
-  });
+  }, []);
+  const [hotlistPropertyIds, setHotlistPropertyIds] = useState<string[]>(() =>
+    readHotlistPropertyIds('mozaic_hotlist_property_ids_guest')
+  );
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
   const hotlistPropertyIdSet = useMemo(() => new Set(hotlistPropertyIds), [hotlistPropertyIds]);
 
   useEffect(() => {
-    localStorage.setItem('mozaic_hotlist_property_ids', JSON.stringify(hotlistPropertyIds));
-  }, [hotlistPropertyIds]);
+    setHotlistPropertyIds(readHotlistPropertyIds(hotlistStorageKey));
+    loadedHotlistStorageKeyRef.current = hotlistStorageKey;
+  }, [hotlistStorageKey, readHotlistPropertyIds]);
+
+  useEffect(() => {
+    if (loadedHotlistStorageKeyRef.current !== hotlistStorageKey) return;
+    localStorage.setItem(hotlistStorageKey, JSON.stringify(hotlistPropertyIds));
+  }, [hotlistPropertyIds, hotlistStorageKey]);
 
   const toggleHotlistProperty = useCallback((propertyId: string) => {
     setHotlistPropertyIds((current) =>
@@ -459,7 +471,7 @@ const handleSearchByCommunity = () => {
 
       return {
         id: 'hotlist-price-drops',
-        name: 'Hotlist',
+        name: 'Price Drops',
         inventoryCount: priceDropsInventoryProperties.filter((property) => property.status === 'Active').length,
         pendingCount: priceDropsInventoryProperties.filter((property) => property.status === 'Pending').length,
         soldCount: 0,
@@ -973,6 +985,7 @@ const handleSearchByCommunity = () => {
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
             hotlistCount={hotlistInventoryProperties.length}
+            priceDropsCount={priceDropsInventoryProperties.length}
             onNavigate={m => {
               if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
