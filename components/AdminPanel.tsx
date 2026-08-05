@@ -246,7 +246,7 @@ const PROPERTY_STYLE_OPTIONS = [
     'Bi-Level',
     '3 Storey',
     '3 Level Split',
-    '2 and Half Storey',
+    '2.5 Storey',
     '5 Level Split',
     '2 Storey',
     'Bungalow',
