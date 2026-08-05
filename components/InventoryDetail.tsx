@@ -723,12 +723,12 @@ const InventoryActionsMenu: React.FC<{
       style={{ top: menuPosition.top, left: menuPosition.left }}
       onClick={(event) => event.stopPropagation()}
     >
-      <button type="button" className={itemClass} onClick={(event) => { event.stopPropagation(); setOpen(false); onOpenNotes(menuPosition.top); }}>
-        <StickyNote className="h-4 w-4 text-amber-500" /> Add Note
-      </button>
-      <button type="button" className={itemClass} disabled={isFavorite} onClick={(event) => { event.stopPropagation(); if (!isFavorite) onToggleFavorite?.(); setOpen(false); }}>
-        <Heart className={`h-4 w-4 text-rose-500 ${isFavorite ? 'fill-rose-500' : ''}`} /> {isFavorite ? 'Saved to Favorites' : 'Save to Favorites'}
-      </button>
+      {/*<button type="button" className={itemClass} onClick={(event) => { event.stopPropagation(); setOpen(false); onOpenNotes(menuPosition.top); }}>*/}
+      {/*  <StickyNote className="h-4 w-4 text-amber-500" /> Add Note*/}
+      {/*</button>*/}
+      {/*<button type="button" className={itemClass} disabled={isFavorite} onClick={(event) => { event.stopPropagation(); if (!isFavorite) onToggleFavorite?.(); setOpen(false); }}>*/}
+      {/*  <Heart className={`h-4 w-4 text-rose-500 ${isFavorite ? 'fill-rose-500' : ''}`} /> {isFavorite ? 'Saved to Favorites' : 'Save to Favorites'}*/}
+      {/*</button>*/}
       {googleMapsUrl && (
         <a className={itemClass} href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.stopPropagation(); setOpen(false); }}>
           <MapPin className="h-4 w-4 text-sky-500" /> Open in Google Maps
@@ -777,9 +777,10 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
   }, [defaultOpen]);
 
     const googleMapsUrl =
-      `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
         `${item.address}, ${context}`
       )}`;
+
     const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
     const inquiryEmail = currentUser?.email || '';
     const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
