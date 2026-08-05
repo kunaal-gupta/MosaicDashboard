@@ -1271,7 +1271,7 @@ const DataManagerView = ({
             }
         });
 
-        if (table.id === 'properties-analytics') {
+        if (table.id === 'properties-analytics' || table.id === 'properties-inventory') {
             if (!String(row.community ?? '').trim()) {
                 errors.community = 'Community is required for matching';
             }
@@ -3611,7 +3611,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             description: 'Inventory-only properties flagged as our inventory.',
             fields: PROPERTY_TABLE_FIELDS,
             rows: propertyInventoryRows,
-            allowBulkUpload: false
+            allowBulkUpload: true
         },
         {
             id: 'model-defaults',
@@ -4267,13 +4267,14 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             skipped += results.skippedCount + rows.filter(row => !row.companyName || !row.email).length;
         }
 
-        if (tableId === 'properties-analytics') {
+        if (tableId === 'properties-analytics' || tableId === 'properties-inventory') {
             const validRows = rows.filter(row => row.community && row.blockLot);
             const uploadedAt = new Date().toISOString();
+            const isInventoryUpload = tableId === 'properties-inventory';
             const chunkSize = 500;
             for (let i = 0; i < validRows.length; i += chunkSize) {
                 const chunk = validRows.slice(i, i + chunkSize);
-                const result = await bulkUploadPropertyTransactions(chunk, uploadedAt);
+                const result = await bulkUploadPropertyTransactions(chunk, uploadedAt, isInventoryUpload);
                 added += result.insertedTransactions ?? chunk.length;
             }
             skipped += rows.length - validRows.length;
