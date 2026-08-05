@@ -97,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
                     Map Search
                 </button>
                 <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`}>
-                    Hotlist <CountBadge count={hotlistCount} tone="orange" />
+                    My Hotlist <CountBadge count={hotlistCount} tone="green" />
                 </button>
                 <button onClick={() => onNavigate && onNavigate('PRICE_DROPS')} className={`${navButtonClass('PRICE_DROPS')} flex items-center gap-2`}>
                     Price Drops <CountBadge count={priceDropsCount} tone="orange" />
