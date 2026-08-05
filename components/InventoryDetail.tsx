@@ -308,20 +308,20 @@ const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | '
 );
 
 // --- Animated SVG Pie Chart ---
-const StatusPieChart = ({ data, onLegendClick, activeLabel }: { data: { label: string; value: number; color: string }[]; onLegendClick?: (label: string) => void; activeLabel?: string | null }) => {
+const StatusPieChart = ({ data, onLegendClick, activeLabels = [] }: { data: { label: string; value: number; color: string }[]; onLegendClick?: (label: string) => void; activeLabels?: string[] }) => {
   const total = data.reduce((acc, item) => acc + item.value, 0);
   const radius = 40;
   const circumference = 2 * Math.PI * radius;
 
   let currentOffset = 0;
 
-  if (total === 0) return <div className="text-gray-400 text-xs text-center p-4">No Data</div>;
+  const visibleSlices = data.filter((item) => item.value > 0);
 
   return (
     <div className="flex items-center gap-6">
       <div className="relative w-32 h-32 group flex-shrink-0">
         <svg viewBox="0 0 100 100" className="transform -rotate-90 w-full h-full drop-shadow-lg">
-          {data.map((item, index) => {
+          {visibleSlices.map((item, index) => {
             const strokeDasharray = `${(item.value / total) * circumference} ${circumference}`;
             const strokeDashoffset = -currentOffset;
             currentOffset += (item.value / total) * circumference;
@@ -361,15 +361,15 @@ const StatusPieChart = ({ data, onLegendClick, activeLabel }: { data: { label: s
             key={index}
             type="button"
             onClick={() => onLegendClick?.(item.label)}
-            className={`flex w-full items-center rounded-lg px-2 py-1 text-left text-xs animate-slide-up transition-all ${onLegendClick ? 'cursor-pointer hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/60 dark:hover:bg-slate-700/70' : ''} ${activeLabel === item.label ? 'bg-emerald-50 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:ring-emerald-500/30' : ''}`}
+            className={`flex w-full items-center rounded-lg px-2 py-1 text-left text-xs animate-slide-up transition-all ${onLegendClick ? 'cursor-pointer hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/60 dark:hover:bg-slate-700/70' : ''} ${activeLabels.includes(item.label) ? 'bg-emerald-50 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:ring-emerald-500/30' : ''}`}
             style={{ animationDelay: `${index * 100}ms` }}
-            aria-pressed={activeLabel === item.label}
+            aria-pressed={activeLabels.includes(item.label)}
             title={onLegendClick ? `Filter by ${item.label}` : undefined}
           >
             <span className="w-3 h-3 rounded-full mr-2 shadow-sm flex-shrink-0" style={{ backgroundColor: item.color }}></span>
             <span className="text-slate-600 dark:text-slate-300 font-medium truncate mr-2">{item.label}</span>
             <span className="ml-auto font-semibold text-slate-900 dark:text-white">
-              {Math.round((item.value / total) * 100)}%
+              {total > 0 ? Math.round((item.value / total) * 100) : 0}%
             </span>
           </button>
         ))}
@@ -1962,7 +1962,7 @@ if (maxPrice !== '') {
         { label: 'Active', value: active, color: '#10b981' },
         { label: 'Pending', value: pending, color: '#f59e0b' },
 
-    ].filter(d => d.value > 0);
+    ];
 
     // Type Data for Chart
         const COLOR_PALETTE = [
@@ -1978,9 +1978,10 @@ if (maxPrice !== '') {
 
     const typeCounts: Record<string, number> = {};
     filteredInventory.forEach(s => { typeCounts[s.buildingType] = (typeCounts[s.buildingType] || 0) + 1; });
-    const typeData = Object.entries(typeCounts).map(([label, value], i) => ({
+    const typeLabels = typeFilter.length ? homeTypeOptions : Object.keys(typeCounts);
+    const typeData = typeLabels.map((label, i) => ({
       label,
-      value,
+      value: typeCounts[label] || 0,
       color: COLOR_PALETTE[i % COLOR_PALETTE.length],
     }));
 
@@ -1995,9 +1996,10 @@ if (maxPrice !== '') {
     });
 
 
-    const garageTypeData = Object.entries(garageTypeCounts).map(([label, value], i) => ({
+    const garageLabels = garageFilter.length ? garageTypeOptions : Object.keys(garageTypeCounts);
+    const garageTypeData = garageLabels.map((label, i) => ({
       label,
-      value,
+      value: garageTypeCounts[label] || 0,
       color: ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b'][i % 6]
     }));
 
@@ -2018,7 +2020,7 @@ if (maxPrice !== '') {
     const avgPrice = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
 
     return { total, active, pending, avgPrice, statusData, typeData, garageTypeData, scatterData, prices };
-  }, [filteredInventory]);
+  }, [filteredInventory, garageFilter.length, garageTypeOptions, homeTypeOptions, typeFilter.length]);
 
 const buildInventoryPdf = () => {
   const doc = new jsPDF({
@@ -3006,14 +3008,14 @@ const buildInventoryPdf = () => {
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
                 <div>
                     <h3 className="relative text-slate-700 dark:text-slate-200 text-xs font-bold uppercase tracking-wider mb-4">Market Snapshot</h3>
-                    <div className="flex items-baseline gap-2 mb-1">
+                    <button type="button" onClick={() => toggleArrayFilter(setStatusFilter, 'Active')} className={`mb-1 flex w-full items-baseline gap-2 rounded-lg px-2 py-1 text-left transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/60 dark:hover:bg-emerald-500/10 ${statusFilter.includes('Active') ? 'bg-emerald-50 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:ring-emerald-500/30' : ''}`} aria-pressed={statusFilter.includes('Active')}>
                         <span className="text-sm text-emerald-600 font-medium">Active: </span>
                         <span className="text-1xl font-semibold font-serif text-slate-900 dark:text-white">{stats.active}</span>
-                    </div>
-                    <div className="flex items-baseline gap-2 mb-1">
+                    </button>
+                    <button type="button" onClick={() => toggleArrayFilter(setStatusFilter, 'Pending')} className={`mb-1 flex w-full items-baseline gap-2 rounded-lg px-2 py-1 text-left transition hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-500/60 dark:hover:bg-amber-500/10 ${statusFilter.includes('Pending') ? 'bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:ring-amber-500/30' : ''}`} aria-pressed={statusFilter.includes('Pending')}>
                         <span className="text-sm text-emerald-600 font-medium">Pending: </span>
                         <span className="text-1xl font-semibold font-serif text-slate-900 dark:text-white">{stats.pending}</span>
-                    </div>
+                    </button>
                     <br/>
                     <p className="text-xs text-slate-400 mb-4">out of {stats.total} total listings</p>
                 </div>
@@ -3027,12 +3029,12 @@ const buildInventoryPdf = () => {
 
              {/* Card 3: Type Distribution */}
             <CollapsibleChartCard title="Property Types" className="hover:-translate-y-1 animate-scale-in delay-100">
-                <StatusPieChart data={stats.typeData} activeLabel={typeFilter.length === 1 ? typeFilter[0] : null} onLegendClick={(label) => toggleArrayFilter(setTypeFilter, label)} />
+                <StatusPieChart data={stats.typeData} activeLabels={typeFilter} onLegendClick={(label) => toggleArrayFilter(setTypeFilter, label)} />
             </CollapsibleChartCard>
 
             {/* Card 4: Garage Distribution */}
             <CollapsibleChartCard title="Garage Types" className="hover:-translate-y-1 animate-scale-in delay-300">
-                <StatusPieChart data={stats.garageTypeData} activeLabel={garageFilter.length === 1 ? garageFilter[0] : null} onLegendClick={(label) => toggleArrayFilter(setGarageFilter, label)} />
+                <StatusPieChart data={stats.garageTypeData} activeLabels={garageFilter} onLegendClick={(label) => toggleArrayFilter(setGarageFilter, label)} />
             </CollapsibleChartCard>
         </div>
 
