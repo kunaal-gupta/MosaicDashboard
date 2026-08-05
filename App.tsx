@@ -19,6 +19,7 @@ import { FavoritesView, MyPropertyRecord } from './components/FavoritesView';
 import { AGENT_DATA, COMMUNITIES, getCommunityClusterName } from './constants';
 import { useInventoryData } from "./components/api/useData";
 import { usePropertyNotes } from './components/api/usePropertyNotes';
+import { useHotlist } from './components/api/useHotlist';
 
 const Dashboard: React.FC = () => {
 
@@ -44,41 +45,10 @@ const Dashboard: React.FC = () => {
   const [searchDetailSalesData, setSearchDetailSalesData] = useState<SalesItem[] | null>(null);
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
-  const hotlistStorageKey = currentUser ? `mozaic_hotlist_property_ids_${currentUser.id}` : 'mozaic_hotlist_property_ids_guest';
-  const loadedHotlistStorageKeyRef = useRef<string | null>(null);
-  const readHotlistPropertyIds = useCallback((storageKey: string): string[] => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(storageKey) || '[]');
-      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
-    } catch {
-      return [];
-    }
-  }, []);
-  const [hotlistPropertyIds, setHotlistPropertyIds] = useState<string[]>(() =>
-    readHotlistPropertyIds('mozaic_hotlist_property_ids_guest')
-  );
+  const { hotlistKeySet: hotlistPropertyIdSet, toggleHotlist: toggleHotlistProperty } = useHotlist();
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  const hotlistPropertyIdSet = useMemo(() => new Set(hotlistPropertyIds), [hotlistPropertyIds]);
-
-  useEffect(() => {
-    setHotlistPropertyIds(readHotlistPropertyIds(hotlistStorageKey));
-    loadedHotlistStorageKeyRef.current = hotlistStorageKey;
-  }, [hotlistStorageKey, readHotlistPropertyIds]);
-
-  useEffect(() => {
-    if (loadedHotlistStorageKeyRef.current !== hotlistStorageKey) return;
-    localStorage.setItem(hotlistStorageKey, JSON.stringify(hotlistPropertyIds));
-  }, [hotlistPropertyIds, hotlistStorageKey]);
-
-  const toggleHotlistProperty = useCallback((propertyId: string) => {
-    setHotlistPropertyIds((current) =>
-      current.includes(propertyId)
-        ? current.filter((id) => id !== propertyId)
-        : [...current, propertyId]
-    );
-  }, []);
   type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
 
   const parseRoute = useCallback((): AppRoute => {

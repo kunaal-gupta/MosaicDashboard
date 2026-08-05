@@ -502,6 +502,21 @@ const initDb = async () => {
       ON public.user_favorites(user_id);
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.user_hotlist_properties
+      (
+          hotlist_id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id          TEXT NOT NULL REFERENCES public.users(userid) ON DELETE CASCADE,
+          property_id      UUID NOT NULL REFERENCES public.properties(property_id) ON DELETE CASCADE,
+          created_at       TIMESTAMP NOT NULL DEFAULT now(),
+          UNIQUE (user_id, property_id)
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_user_hotlist_properties_user_id
+      ON public.user_hotlist_properties(user_id);
+    `);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.property_notes
