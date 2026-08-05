@@ -522,45 +522,45 @@ const SalesRow: React.FC<{ item: SalesItem; index: number; favoriteKeySet?: Set<
                     </div>
 
                     {/* Right Section - Notes and Heart */}
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setNoteAnchorTop(event.currentTarget.getBoundingClientRect().top);
-                          setIsNoteOpen(true);
-                        }}
-                        className={`relative p-1.5 rounded-full transition-all duration-200 ${hasNotes ? 'bg-fuchsia-100 text-fuchsia-600 shadow-sm ring-1 ring-fuchsia-200 hover:bg-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:ring-fuchsia-500/30' : 'text-slate-400 hover:bg-fuchsia-100 hover:text-fuchsia-500 dark:hover:bg-fuchsia-900/30'}`}
-                        title={hasNotes ? `${notes.length} saved note${notes.length === 1 ? '' : 's'}` : 'Add note'}
-                      >
-                        <StickyNote
-                          strokeWidth={hasNotes ? 2.4 : 1.6}
-                          className={`w-5 h-5 transition-all duration-200 ${hasNotes ? 'fill-fuchsia-200/70 scale-110 dark:fill-fuchsia-400/20' : ''}`}
-                        />
-                        {hasNotes && (
-                          <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white dark:ring-slate-900">
-                            {Math.min(notes.length, 9)}
-                          </span>
-                        )}
-                      </button>
+                    {/*<div className="flex items-center gap-2">*/}
+                    {/*  <button*/}
+                    {/*    onClick={(event) => {*/}
+                    {/*      event.stopPropagation();*/}
+                    {/*      setNoteAnchorTop(event.currentTarget.getBoundingClientRect().top);*/}
+                    {/*      setIsNoteOpen(true);*/}
+                    {/*    }}*/}
+                    {/*    className={`relative p-1.5 rounded-full transition-all duration-200 ${hasNotes ? 'bg-fuchsia-100 text-fuchsia-600 shadow-sm ring-1 ring-fuchsia-200 hover:bg-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-300 dark:ring-fuchsia-500/30' : 'text-slate-400 hover:bg-fuchsia-100 hover:text-fuchsia-500 dark:hover:bg-fuchsia-900/30'}`}*/}
+                    {/*    title={hasNotes ? `${notes.length} saved note${notes.length === 1 ? '' : 's'}` : 'Add note'}*/}
+                    {/*  >*/}
+                    {/*    <StickyNote*/}
+                    {/*      strokeWidth={hasNotes ? 2.4 : 1.6}*/}
+                    {/*      className={`w-5 h-5 transition-all duration-200 ${hasNotes ? 'fill-fuchsia-200/70 scale-110 dark:fill-fuchsia-400/20' : ''}`}*/}
+                    {/*    />*/}
+                    {/*    {hasNotes && (*/}
+                    {/*      <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white dark:ring-slate-900">*/}
+                    {/*        {Math.min(notes.length, 9)}*/}
+                    {/*      </span>*/}
+                    {/*    )}*/}
+                    {/*  </button>*/}
 
-                      <button
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onToggleFavorite?.(item.id, 'ANALYTICS');
-                        }}
-                        className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"
-                        title="Add to favorites"
-                      >
-                        <Heart
-                          strokeWidth={1.5}
-                          className={`w-5 h-5 transition-all duration-200 ${
-                            favoriteKeySet?.has(`ANALYTICS:${item.id}`)
-                              ? 'text-rose-500 fill-rose-500 scale-110'
-                              : 'text-slate-400 fill-transparent hover:text-rose-400'
-                          }`}
-                        />
-                      </button>
-                    </div>
+                    {/*  <button*/}
+                    {/*    onClick={(event) => {*/}
+                    {/*      event.stopPropagation();*/}
+                    {/*      onToggleFavorite?.(item.id, 'ANALYTICS');*/}
+                    {/*    }}*/}
+                    {/*    className="p-1.5 rounded-full hover:bg-rose-200 dark:hover:bg-rose-900/30 transition-colors"*/}
+                    {/*    title="Add to favorites"*/}
+                    {/*  >*/}
+                    {/*    <Heart*/}
+                    {/*      strokeWidth={1.5}*/}
+                    {/*      className={`w-5 h-5 transition-all duration-200 ${*/}
+                    {/*        favoriteKeySet?.has(`ANALYTICS:${item.id}`)*/}
+                    {/*          ? 'text-rose-500 fill-rose-500 scale-110'*/}
+                    {/*          : 'text-slate-400 fill-transparent hover:text-rose-400'*/}
+                    {/*      }`}*/}
+                    {/*    />*/}
+                    {/*  </button>*/}
+                    {/*</div>*/}
 
                   </div>
                 </td>
