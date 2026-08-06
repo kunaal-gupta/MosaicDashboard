@@ -16,6 +16,7 @@ interface HeaderProps {
   activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE';
   hotlistCount?: number;
   priceDropsCount?: number;
+  onPropertySearch?: (query: string) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
@@ -30,10 +31,31 @@ export const Header: React.FC<HeaderProps> = ({
   onSwitchDashboard,
   activePath,
   hotlistCount = 0,
-  priceDropsCount = 0
+  priceDropsCount = 0,
+  onPropertySearch
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [propertyQuery, setPropertyQuery] = useState('');
   const { config } = useConfig();
+
+  // const submitPropertySearch = (event: React.FormEvent) => {
+  //   event.preventDefault();
+  //   const query = propertyQuery.trim();
+  //   if (!query) return;
+  //   onPropertySearch?.(query);
+  //   setIsMenuOpen(false);
+  // };
+
+  // const PropertySearch = ({ mobile = false }: { mobile?: boolean }) => (
+  //   <form onSubmit={submitPropertySearch} className={mobile ? 'w-full px-3 pb-3' : 'w-full max-w-[280px]'} role="search">
+  //     <label htmlFor={mobile ? 'mobile-property-search' : 'header-property-search'} className="sr-only">Search for a property</label>
+  //     <div className="group relative">
+  //       <svg className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
+  //       <input id={mobile ? 'mobile-property-search' : 'header-property-search'} type="search" value={propertyQuery} onChange={(event) => setPropertyQuery(event.target.value)} placeholder="Search address, model or community" className="h-11 w-full rounded-full border border-slate-700 bg-slate-900/90 pl-10 pr-12 text-sm text-white shadow-inner outline-none transition placeholder:text-slate-500 hover:border-slate-600 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20" />
+  //       <button type="submit" aria-label="Search properties" className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-500 text-slate-950 transition hover:bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-white/60">→</button>
+  //     </div>
+  //   </form>
+  // );
 
   const PlaceholderLogo = () => (
     <svg width="48" height="40" viewBox="0 0 48 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="drop-shadow-md">
@@ -88,7 +110,8 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
           
-          <div className="hidden md:flex items-center space-x-8">
+          <div className="hidden md:flex flex-1 items-center justify-end gap-5 pl-6">
+            {/*<PropertySearch />*/}
             {showNav && (
                 <nav className="flex gap-1 text-sm font-medium text-slate-300">
                 <button onClick={() => onNavigate && onNavigate('HOME')} className={navButtonClass('LANDING')}>Home</button>
@@ -176,6 +199,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </div>
+
+      {/*<div className="md:hidden"><PropertySearch mobile /></div>*/}
 
       {/* Mobile Menu */}
       {isMenuOpen && (
