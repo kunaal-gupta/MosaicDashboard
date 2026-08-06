@@ -1,6 +1,7 @@
 import React, {useState, useMemo, useEffect, useRef, useCallback} from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { Header } from './components/Header';
+import { PropertySearchBar } from './components/PropertySearchBar';
 import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
@@ -679,6 +680,7 @@ const handleSearchByCommunity = () => {
     };
 
 
+
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSearchDetailInventoryData(null);
     setSearchDetailSalesData(null);
@@ -691,6 +693,16 @@ const handleSearchByCommunity = () => {
 
 
 
+
+  const handleGlobalPropertySelect = (property: InventoryItem | SalesItem) => {
+    const communities = dashboardType === 'INVENTORY' ? communitiesWithInventory : communitiesWithAnalytics;
+    const community = communities.find((item) => item.name.toLowerCase() === property.community.toLowerCase());
+    if (community) handleSelectCommunity(community, property.id);
+  };
+
+  const globalSearchProperties = dashboardType === 'INVENTORY'
+    ? Object.values(inventoryData).flat()
+    : Object.values(analyticsData).flat();
 
   const handlePropertyLink = useCallback((propertyId: string) => {
     if (!selectedCommunity) return;
@@ -939,6 +951,7 @@ const handleSearchByCommunity = () => {
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
+      <PropertySearchBar properties={Object.values(inventoryData).flat()} onSelect={handleGlobalPropertySelect} onViewAll={() => navigateTo('/search?dashboard=inventory')} />
       <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
                    onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
                        navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
@@ -954,6 +967,7 @@ const handleSearchByCommunity = () => {
             onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
+
             hotlistCount={hotlistInventoryProperties.length}
             priceDropsCount={priceDropsInventoryProperties.length}
             onNavigate={m => {
@@ -964,6 +978,7 @@ const handleSearchByCommunity = () => {
               if (m === 'HOTLIST') navigateTo('/hotlist');
             }}
         />
+        <PropertySearchBar properties={globalSearchProperties} onSelect={handleGlobalPropertySelect} onViewAll={() => navigateTo(buildSearchPath(dashboardType))} />
         <main className="flex-grow w-full relative">
           {route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
             <InventoryDetail
