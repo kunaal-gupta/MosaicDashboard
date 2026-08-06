@@ -2654,7 +2654,7 @@ const buildInventoryPdf = () => {
     <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       {/* Top Navigation Bar */}
       <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-emerald-100/80 dark:border-slate-800 sticky top-16 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button
                     onClick={onBack}
@@ -2746,7 +2746,7 @@ const buildInventoryPdf = () => {
 
         {/* Collapsible Filter Panel */}
         <div className={`transition-all duration-300 ease-in-out bg-gradient-to-br from-white via-emerald-50/70 to-sky-50/80 dark:from-slate-900/50 dark:via-slate-900/50 dark:to-slate-900/50 border-t border-emerald-100/80 dark:border-slate-800 ${showFilters ? 'max-h-[760px] overflow-visible opacity-100' : 'max-h-0 overflow-hidden opacity-0'}`}>
-            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="w-full px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 {/* Builder */}
                 <MultiSelectDropdown
                   label="Builder"
@@ -2893,7 +2893,7 @@ const buildInventoryPdf = () => {
         </div>
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-0 pb-8 space-y-4">
+      <div className="w-full px-4 sm:px-6 lg:px-8 pt-0 pb-8 space-y-4">
 
         <div className="dark:border-slate-700 py-2 animate-slide-up">
           <div className="relative">
@@ -3008,7 +3008,7 @@ const buildInventoryPdf = () => {
           </div>
         )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,30fr)_minmax(0,70fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,25fr)_minmax(0,75fr)]">
           <aside className="lg:sticky lg:top-40">
         <CollapsibleChartCard title="Charts & market analytics" defaultOpen={false}>
         {/* Dashboard Summary Section */}

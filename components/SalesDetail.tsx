@@ -1618,7 +1618,7 @@ const handleDownloadPDF = async () => {
   return (
     <div className="bg-[radial-gradient(circle_at_top_left,rgba(236,72,153,0.13),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.13),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#fff1f7_42%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-pink-100/80 dark:border-slate-800 sticky top-16 z-30 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button onClick={onBack} className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-all hover:-translate-x-1"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg></button>
                 <div>
@@ -1836,9 +1836,9 @@ const handleDownloadPDF = async () => {
 
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
           {hasActiveFilters && (
-  <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 mt-3 flex flex-wrap items-center gap-2 text-xs">
+  <div className="w-full px-4 sm:px-6 lg:px-8 mt-3 flex flex-wrap items-center gap-2 text-xs">
 
     <span className="text-slate-500 font-semibold mr-2">
       Filters Applied:
@@ -1922,7 +1922,7 @@ const handleDownloadPDF = async () => {
   </div>
 )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,30fr)_minmax(0,70fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,25fr)_minmax(0,75fr)]">
           <aside className="lg:sticky lg:top-40">
         <CollapsibleChartCard title="Charts & sales analytics">
         {/* 4 Card Summary Layout like InventoryDetail */}
