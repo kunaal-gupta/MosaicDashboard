@@ -1922,9 +1922,11 @@ const handleDownloadPDF = async () => {
   </div>
 )}
 
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,30fr)_minmax(0,70fr)]">
+          <aside className="lg:sticky lg:top-40">
         <CollapsibleChartCard title="Charts & sales analytics">
         {/* 4 Card Summary Layout like InventoryDetail */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
+        <div className="grid grid-cols-1 gap-4">
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
                 <div>
                     <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Historical Record</h3>
@@ -1976,6 +1978,8 @@ const handleDownloadPDF = async () => {
 
         </CollapsibleChartCard>
 
+          </aside>
+          <section className="min-w-0" aria-label="Property results">
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-pink-100/60 dark:ring-0">
           {renderPaginationControls()}
           {resultsLayout === 'map' ? (
@@ -2034,6 +2038,8 @@ const handleDownloadPDF = async () => {
             </div>
           )}
           {renderPaginationControls()}
+        </div>
+          </section>
         </div>
       </div>
     </div>
