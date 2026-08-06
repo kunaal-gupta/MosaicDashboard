@@ -1922,7 +1922,7 @@ const handleDownloadPDF = async () => {
   </div>
 )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,25fr)_minmax(0,75fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,20fr)_minmax(0,80fr)]">
           <aside className="lg:sticky lg:top-40">
         <CollapsibleChartCard title="Charts & sales analytics">
         {/* 4 Card Summary Layout like InventoryDetail */}
