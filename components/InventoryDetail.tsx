@@ -2673,20 +2673,26 @@ const buildInventoryPdf = () => {
                           : 'Browse available homes, pricing, floor plans, and possession dates.'}
                     </p>
                 </div>
-                <div className="relative">
-                    <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
-                    <input
-                      id="inventory-detail-search"
-                      type="search"
-                      placeholder="Search address, community, builder, model, status, or possession..."
-                      value={searchTerm}
-                      onChange={(event) => setSearchTerm(event.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
-                    />
-                </div>
+
+            </div>
+             <div className="flex-1 flex justify-center px-6">
+              <div className="relative w-full max-w-xl">
+                <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
+                </svg>
+
+                <input
+                  id="inventory-detail-search"
+                  type="search"
+                  placeholder="Search address, community, builder, model, status, or possession..."
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
+                />
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-3 w-full md:w-auto animate-slide-up delay-100">
+            <div className="flex flex-wrap gap-3 w-full md:w-auto">
                 <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
                   <button
                     type="button"
@@ -2906,19 +2912,9 @@ const buildInventoryPdf = () => {
 
       <div className="w-full px-4 sm:px-6 lg:px-8 pt-0 pb-8 space-y-4">
 
-        <div className="dark:border-slate-700 py-2 animate-slide-up">
-          <div className="relative">
-            <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
-            {/*<input*/}
-            {/*  id="inventory-detail-search"*/}
-            {/*  type="search"*/}
-            {/*  placeholder="Search address, community, builder, model, status, or possession..."*/}
-            {/*  value={searchTerm}*/}
-            {/*  onChange={(event) => setSearchTerm(event.target.value)}*/}
-            {/*  className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"*/}
-            {/*/>*/}
-          </div>
-        </div>
+          <div className="mt-4"></div>
+        {/*<div className="dark:border-slate-700 py-2 animate-slide-up">*/}
+        {/*</div>*/}
 
         {hasActiveFilters && (
           <div className="flex flex-wrap items-center gap-2 text-xs">

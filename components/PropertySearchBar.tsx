@@ -41,14 +41,14 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
 
   return (
     <div className="relative z-40 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/95" ref={rootRef}>
-      <form onSubmit={submit} className="mx-auto max-w-4xl" role="search">
-        <label htmlFor="global-property-search" className="sr-only">Search properties</label>
-        <div className="group relative">
-          <svg className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
-          <input id="global-property-search" type="search" autoComplete="off" value={query} onFocus={() => setOpen(true)} onChange={(event) => { setQuery(event.target.value); setOpen(true); }} placeholder="Search by address, community, builder or model…" className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-28 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:border-slate-600 dark:focus:border-emerald-400 dark:focus:bg-slate-900" />
-          <span className="pointer-events-none absolute right-4 top-1/2 hidden -translate-y-1/2 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:block dark:border-slate-700 dark:bg-slate-800">Live search</span>
-        </div>
-      </form>
+      {/*<form onSubmit={submit} className="mx-auto max-w-4xl" role="search">*/}
+      {/*  <label htmlFor="global-property-search" className="sr-only">Search properties</label>*/}
+      {/*  <div className="group relative">*/}
+      {/*    <svg className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>*/}
+      {/*    <input id="global-property-search" type="search" autoComplete="off" value={query} onFocus={() => setOpen(true)} onChange={(event) => { setQuery(event.target.value); setOpen(true); }} placeholder="Search by address, community, builder or model…" className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-12 pr-28 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:border-slate-600 dark:focus:border-emerald-400 dark:focus:bg-slate-900" />*/}
+      {/*    <span className="pointer-events-none absolute right-4 top-1/2 hidden -translate-y-1/2 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:block dark:border-slate-700 dark:bg-slate-800">Live search</span>*/}
+      {/*  </div>*/}
+      {/*</form>*/}
 
       {open && query.trim().length >= 2 && (
         <div className="absolute left-4 right-4 top-[calc(100%-4px)] mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-950/5 dark:border-slate-700 dark:bg-slate-900 dark:ring-white/10">
