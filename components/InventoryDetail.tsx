@@ -2258,6 +2258,165 @@ const buildInventoryPdf = () => {
     }
   };
 
+  const drawInventoryTile = (item: InventoryItem, x: number, y: number, width: number, height: number) => {
+    const padding = 7;
+    const right = x + width - padding;
+    const builderName = safeText(item.propertyBuilder);
+    const builderKey = String(item.propertyBuilder ?? '').toLowerCase();
+    const builderLogo = builderKey.includes('rohit')
+      ? RohitLogo
+      : builderKey.includes('happy planet')
+        ? HappyPlanetLogo
+        : null;
+
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.65);
+    doc.roundedRect(x, y, width, height, 7, 7, 'FD');
+
+    const [statusR, statusG, statusB] = statusColor(item.status);
+    doc.setFillColor(239, 246, 255);
+    doc.setDrawColor(191, 219, 254);
+    doc.roundedRect(x + padding, y + 7, 7, 7, 1.5, 1.5, 'FD');
+    doc.setDrawColor(59, 130, 246);
+    doc.setLineWidth(0.7);
+    doc.line(x + padding + 1.7, y + 10.4, x + padding + 3, y + 12);
+    doc.line(x + padding + 3, y + 12, x + padding + 5.5, y + 8.7);
+
+    const status = normalizeStatus(item.status).toUpperCase();
+    const statusWidth = Math.max(21, doc.getTextWidth(status) + 8);
+    doc.setFillColor(
+      Math.round(statusR + (255 - statusR) * 0.88),
+      Math.round(statusG + (255 - statusG) * 0.88),
+      Math.round(statusB + (255 - statusB) * 0.88),
+    );
+    doc.roundedRect(x + padding + 11, y + 7, statusWidth, 7, 3.5, 3.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(statusR, statusG, statusB);
+    doc.text(status, x + padding + 11 + statusWidth / 2, y + 11.7, { align: 'center' });
+
+    doc.setFontSize(6.5);
+    doc.setTextColor(148, 163, 184);
+    doc.text('LIST PRICE', right, y + 8.8, { align: 'right' });
+    doc.setFontSize(12);
+    doc.setTextColor(2, 6, 23);
+    doc.text(money(item.listPrice), right, y + 16.8, { align: 'right' });
+
+    doc.setFontSize(10.5);
+    doc.text(safeText(item.address), x + padding, y + 25.5, { maxWidth: width * 0.64 });
+    if (item.propertyClass) {
+      const propertyClass = String(item.propertyClass).toUpperCase();
+      const badgeX = x + padding + Math.min(doc.getTextWidth(safeText(item.address)) + 4, width * 0.6);
+      doc.setFillColor(236, 254, 255);
+      doc.setDrawColor(103, 232, 249);
+      doc.roundedRect(badgeX, y + 20.5, 10, 7, 3.5, 3.5, 'FD');
+      doc.setFontSize(5.8);
+      doc.setTextColor(8, 145, 178);
+      doc.text(propertyClass, badgeX + 5, y + 25.1, { align: 'center', maxWidth: 8 });
+    }
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`${safeText(item.community)} • ${safeText(item.model)}`, x + padding, y + 34);
+    doc.text([item.buildingType, item.propertyStyle].filter(Boolean).join(' • ') || '—', x + padding, y + 40);
+
+    if (builderLogo) {
+      try {
+        const imageProperties = doc.getImageProperties(builderLogo);
+        const logoWidth = 19;
+        const logoHeight = Math.min(8, (imageProperties.height * logoWidth) / imageProperties.width);
+        doc.addImage(builderLogo, builderKey.includes('rohit') ? 'PNG' : 'JPEG', right - logoWidth, y + 25, logoWidth, logoHeight);
+      } catch {
+        doc.setFontSize(6);
+        doc.text(builderName, right, y + 31, { align: 'right' });
+      }
+    } else {
+      doc.setFontSize(6);
+      doc.text(builderName, right, y + 31, { align: 'right', maxWidth: width * 0.25 });
+    }
+
+    const metricY = y + 48;
+    const metricGap = 3;
+    const metricWidth = (width - padding * 2 - metricGap * 2) / 3;
+    const metrics = [
+      { label: 'BEDS', value: safeText(item.beds), color: [8, 145, 178] as [number, number, number] },
+      { label: 'BATHS', value: safeText(item.baths), color: [2, 132, 199] as [number, number, number] },
+      { label: 'SQFT', value: item.size ? numberText(item.size) : '—', color: [79, 70, 229] as [number, number, number] },
+    ];
+    metrics.forEach((metric, index) => {
+      const metricX = x + padding + index * (metricWidth + metricGap);
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(224, 242, 254);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(metricX, metricY, metricWidth, 21, 7, 7, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.3);
+      doc.setTextColor(...metric.color);
+      doc.text(metric.label, metricX + metricWidth / 2, metricY + 8, { align: 'center' });
+      doc.setFontSize(9.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text(metric.value, metricX + metricWidth / 2, metricY + 15.5, { align: 'center' });
+    });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Garage: ${normalizeGarageType(item.garageType) || '—'}`, x + padding, y + 79);
+    const possession = safeText(item.possession);
+    doc.setTextColor(51, 65, 85);
+    doc.text(possession, right, y + 79, { align: 'right', maxWidth: width * 0.48 });
+
+    doc.setFillColor(2, 6, 23);
+    doc.roundedRect(x + padding, y + 89, 38, 11, 5.5, 5.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    doc.setTextColor(255, 255, 255);
+    doc.text('INQUIRE NOW', x + padding + 19, y + 96, { align: 'center' });
+
+    doc.setFillColor(240, 253, 250);
+    doc.setDrawColor(207, 250, 254);
+    doc.roundedRect(right - 70, y + height - 15, 70, 10, 5, 5, 'FD');
+    doc.setTextColor(8, 145, 178);
+    doc.setFontSize(6.5);
+    doc.text('TAP CARD FOR MORE DETAILS', right - 35, y + height - 8.5, { align: 'center' });
+  };
+
+  if (resultsLayout === 'tiles') {
+    const cardGap = 5;
+    const cardWidth = (pageWidth - margin * 2 - cardGap) / 2;
+    const cardHeight = 122;
+
+    filteredInventory.forEach((item, index) => {
+      if (index % 2 === 0) {
+        if (index > 0) doc.addPage();
+        addPageHeader('Inventory Tile Report');
+        addPageBackground();
+      }
+
+      drawInventoryTile(
+        item,
+        margin + (index % 2) * (cardWidth + cardGap),
+        headerHeight + 9,
+        cardWidth,
+        cardHeight,
+      );
+    });
+
+    if (filteredInventory.length === 0) {
+      addPageHeader('Inventory Tile Report');
+      addPageBackground();
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.setTextColor(100, 116, 139);
+      doc.text('No properties match the selected filters.', pageWidth / 2, pageHeight / 2, { align: 'center' });
+    }
+
+    drawFooter();
+    return doc;
+  }
+
   // ---------------------------------------------------------------------------
   // First page
   // ---------------------------------------------------------------------------
