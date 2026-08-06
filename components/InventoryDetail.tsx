@@ -1136,8 +1136,7 @@ const InventoryInquiryModal: React.FC<{
       }
     };
 
-  const fieldClass = "mt-1.5 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-blue-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100";
-  const labelClass = "text-[11px] font-black uppercase tracking-[0.16em] text-slate-500";
+  const fieldClass = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-blue-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100";  const labelClass = "text-[11px] font-black uppercase tracking-[0.16em] text-slate-500";
   const isSending = status === 'sending';
 
   if (typeof document === 'undefined') return null;
@@ -1153,7 +1152,7 @@ const InventoryInquiryModal: React.FC<{
       <form
         onSubmit={submitInquiry}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-2xl"
+        className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-start justify-between border-b border-slate-100 px-5 py-5">
@@ -1206,16 +1205,16 @@ const InventoryInquiryModal: React.FC<{
             </button>
           </div>
         ) : (
-          <div className="max-h-[calc(92vh-92px)] overflow-y-auto px-6 py-2">
+          <div className="max-h-[calc(92vh-92px)] overflow-y-auto px-5 py-2">
             {/* Selected property */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
                     Selected property
                   </p>
 
-                  <h3 className="mt-1 text-base font-bold text-slate-900">
+                  <h3 className="mt-1 textsm font-bold text-slate-900">
                     {item.address}
                   </h3>
                 </div>
@@ -1349,7 +1348,7 @@ const InventoryInquiryModal: React.FC<{
             <button
               type="submit"
               disabled={isSending}
-              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Send className="h-4 w-4" />
               {isSending ? 'Sending inquiry…' : 'Send inquiry'}
@@ -1431,7 +1430,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                 <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
               </div>
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-                {(item.model || item.yearBuilt) && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{floorPlanUrl && item.model ? <><a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a>{item.yearBuilt && <> • Year Built: {item.yearBuilt}</>}</> : [item.model, item.yearBuilt && `Year Built: ${item.yearBuilt}`].filter(Boolean).join(" • ")}</p>}
+                {(item.community || item.model) && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.community}{item.model && <> • {floorPlanUrl ? <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a> : item.model}</>}</p>}
                 {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
 
             </div>
@@ -1453,7 +1452,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                         <PriceDeltaBadge item={item} />
 
                         {builderLogo && (
-                              <div className="flex h-14 w-14 items-center justify-center p-1 transition-transform duration-300 hover:scale-150 dark:rounded-md dark:bg-white dark:shadow-sm dark:ring-1 dark:ring-slate-600">                            <img
+                              <div className="flex h-12 w-12 items-center justify-center p-1 transition-transform duration-300 hover:scale-150 dark:rounded-md dark:bg-white dark:shadow-sm dark:ring-1 dark:ring-slate-600">                            <img
                               src={builderLogo}
                               alt={item.propertyBuilder}
                               className="max-h-12 w-auto object-contain"
@@ -3017,7 +3016,7 @@ const buildInventoryPdf = () => {
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,20fr)_minmax(0,80fr)]">
           <aside className="lg:sticky lg:top-40 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2 [scrollbar-width:thin] [scrollbar-color:rgb(148_163_184)_transparent]">
-        <CollapsibleChartCard title="Charts & market analytics" defaultOpen={false}>
+        <CollapsibleChartCard title="Charts & market analytics" defaultOpen={true}>
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 gap-4">
             {/* Card 1: Key Metrics */}
