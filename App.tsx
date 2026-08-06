@@ -1,6 +1,7 @@
 import React, {useState, useMemo, useEffect, useRef, useCallback} from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { Header } from './components/Header';
+import { PropertySearchBar } from './components/PropertySearchBar';
 import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
@@ -679,6 +680,7 @@ const handleSearchByCommunity = () => {
     };
 
 
+
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSearchDetailInventoryData(null);
     setSearchDetailSalesData(null);
@@ -691,6 +693,16 @@ const handleSearchByCommunity = () => {
 
 
 
+
+  const handleGlobalPropertySelect = (property: InventoryItem | SalesItem) => {
+    const communities = dashboardType === 'INVENTORY' ? communitiesWithInventory : communitiesWithAnalytics;
+    const community = communities.find((item) => item.name.toLowerCase() === property.community.toLowerCase());
+    if (community) handleSelectCommunity(community, property.id);
+  };
+
+  const globalSearchProperties = dashboardType === 'INVENTORY'
+    ? Object.values(inventoryData).flat()
+    : Object.values(analyticsData).flat();
 
   const handlePropertyLink = useCallback((propertyId: string) => {
     if (!selectedCommunity) return;
@@ -954,6 +966,7 @@ const handleSearchByCommunity = () => {
             onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
+
             hotlistCount={hotlistInventoryProperties.length}
             priceDropsCount={priceDropsInventoryProperties.length}
             onNavigate={m => {
@@ -1043,6 +1056,13 @@ const handleSearchByCommunity = () => {
 
 
   <div className="relative max-w-[1400px] mx-auto px-6 py-20 lg:py-28 flex flex-col items-center text-center z-10">
+
+  <PropertySearchBar
+    embedded
+    properties={globalSearchProperties}
+    onSelect={handleGlobalPropertySelect}
+    onViewAll={() => navigateTo(buildSearchPath(dashboardType))}
+  />
 
   <h1 className="text-5xl md:text-7xl font-bold font-serif tracking-tight leading-[1.1] mb-6">
     {dashboardType === 'INVENTORY' ? (
