@@ -2663,7 +2663,7 @@ const buildInventoryPdf = () => {
                 >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                 </button>
-                                <div>
+                <div>
                     <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Inventory Overview </h1>
                     <p className="text-xs text-slate-500">
                       {community.id === 'hotlist'
@@ -2672,6 +2672,17 @@ const buildInventoryPdf = () => {
                           ? 'Discover inventory homes with recent price reductions and compare updated pricing, floor plans, and possession dates.'
                           : 'Browse available homes, pricing, floor plans, and possession dates.'}
                     </p>
+                </div>
+                <div className="relative">
+                    <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
+                    <input
+                      id="inventory-detail-search"
+                      type="search"
+                      placeholder="Search address, community, builder, model, status, or possession..."
+                      value={searchTerm}
+                      onChange={(event) => setSearchTerm(event.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
+                    />
                 </div>
             </div>
 
@@ -2898,14 +2909,14 @@ const buildInventoryPdf = () => {
         <div className="dark:border-slate-700 py-2 animate-slide-up">
           <div className="relative">
             <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
-            <input
-              id="inventory-detail-search"
-              type="search"
-              placeholder="Search address, community, builder, model, status, or possession..."
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
-            />
+            {/*<input*/}
+            {/*  id="inventory-detail-search"*/}
+            {/*  type="search"*/}
+            {/*  placeholder="Search address, community, builder, model, status, or possession..."*/}
+            {/*  value={searchTerm}*/}
+            {/*  onChange={(event) => setSearchTerm(event.target.value)}*/}
+            {/*  className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"*/}
+            {/*/>*/}
           </div>
         </div>
 
