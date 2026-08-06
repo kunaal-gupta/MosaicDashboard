@@ -3081,7 +3081,7 @@ const buildInventoryPdf = () => {
               <div className="bg-slate-200 dark:bg-slate-900">
               <div className="flex flex-wrap items-center gap-2 border-b border-white/70 p-4 dark:border-slate-800">
                 <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
-                {renderTileSortButton('Area', 'size')}
+                {renderTileSortButton('Size', 'size')}
                 {renderTileSortButton('Price', 'price')}
                 {renderTileSortButton('Beds', 'beds')}
                 {renderTileSortButton('Bath', 'baths')}

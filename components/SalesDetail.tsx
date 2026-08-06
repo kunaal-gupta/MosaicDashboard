@@ -1988,7 +1988,7 @@ const handleDownloadPDF = async () => {
               <div className="bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
               <div className="flex flex-wrap items-center gap-2 border-b border-pink-100/80 p-4 dark:border-slate-800">
                 <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
-                {renderTileSortButton('Area', 'size')}
+                {renderTileSortButton('Size', 'size')}
                 {renderTileSortButton('Price', 'soldPrice')}
                 {renderTileSortButton('Beds', 'beds')}
                 {renderTileSortButton('Bath', 'baths')}
