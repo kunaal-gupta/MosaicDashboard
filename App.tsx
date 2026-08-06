@@ -679,6 +679,24 @@ const handleSearchByCommunity = () => {
     };
 
 
+  const handleHeaderPropertySearch = (query: string) => {
+    const normalized = query.trim().toLowerCase();
+    const source = dashboardType === 'INVENTORY' ? inventoryData : analyticsData;
+    const match = Object.values(source).flat().find((property) =>
+      [property.address, property.community, property.model, property.propertyStyle, property.propertyBuilder]
+        .some((value) => String(value ?? '').toLowerCase().includes(normalized))
+    );
+
+    if (!match) {
+      navigateTo(buildSearchPath(dashboardType));
+      return;
+    }
+
+    const communities = dashboardType === 'INVENTORY' ? communitiesWithInventory : communitiesWithAnalytics;
+    const community = communities.find((item) => item.name.toLowerCase() === match.community.toLowerCase());
+    if (community) handleSelectCommunity(community, match.id);
+  };
+
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSearchDetailInventoryData(null);
     setSearchDetailSalesData(null);
@@ -938,7 +956,7 @@ const handleSearchByCommunity = () => {
     return null;
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
-  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
+  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} onPropertySearch={handleHeaderPropertySearch} />
       <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
                    onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
                        navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
@@ -954,6 +972,7 @@ const handleSearchByCommunity = () => {
             onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
             showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
+            onPropertySearch={handleHeaderPropertySearch}
             hotlistCount={hotlistInventoryProperties.length}
             priceDropsCount={priceDropsInventoryProperties.length}
             onNavigate={m => {
