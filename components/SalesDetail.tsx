@@ -126,8 +126,8 @@ const StatusPieChart = ({ data, onLegendClick, activeLabels = [] }: { data: { la
   const visibleSlices = data.filter((item) => item.value > 0);
 
   return (
-    <div className="flex items-center gap-6">
-      <div className="relative w-32 h-32 group flex-shrink-0">
+    <div className="flex flex-col items-center gap-4">
+      <div className="relative h-24 w-24 flex-shrink-0 group">
         <svg viewBox="0 0 100 100" className="transform -rotate-90 w-full h-full drop-shadow-lg">
           {visibleSlices.map((item, index) => {
             const strokeDasharray = `${(item.value / total) * circumference} ${circumference}`;
@@ -163,7 +163,7 @@ const StatusPieChart = ({ data, onLegendClick, activeLabels = [] }: { data: { la
       </div>
 
       {/* Legend */}
-      <div className="space-y-3 flex-1 min-w-0">
+      <div className="w-full min-w-0 space-y-2">
         {data.map((item, index) => (
           <button
             key={index}
@@ -175,8 +175,8 @@ const StatusPieChart = ({ data, onLegendClick, activeLabels = [] }: { data: { la
             title={onLegendClick ? `Filter by ${item.label}` : undefined}
           >
             <span className="w-3 h-3 rounded-full mr-2 shadow-sm flex-shrink-0" style={{ backgroundColor: item.color }}></span>
-            <span className="text-slate-600 dark:text-slate-300 font-medium truncate mr-2">{item.label}</span>
-            <span className="ml-auto font-semibold text-slate-900 dark:text-white">
+            <span className="mr-2 whitespace-nowrap text-[11px] font-medium text-slate-600 dark:text-slate-300">{item.label}</span>
+            <span className="ml-auto flex-shrink-0 text-[11px] font-semibold text-slate-900 dark:text-white">
               {total > 0 ? Math.round((item.value / total) * 100) : 0}%
             </span>
           </button>
@@ -1618,7 +1618,7 @@ const handleDownloadPDF = async () => {
   return (
     <div className="bg-[radial-gradient(circle_at_top_left,rgba(236,72,153,0.13),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.13),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#fff1f7_42%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-pink-100/80 dark:border-slate-800 sticky top-16 z-30 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button onClick={onBack} className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-all hover:-translate-x-1"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg></button>
                 <div>
@@ -1690,17 +1690,6 @@ const handleDownloadPDF = async () => {
           <div className="border-t border-white/10 bg-slate-900">
             <div className="max-w-[1440px] mx-auto px-8 py-6 space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
-                <div className="md:col-span-3">
-                  <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">Search</label>
-                  <input
-                    type="text"
-                    placeholder="Address, Style..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full h-11 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white px-4 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-                  />
-                </div>
-
                 <div className="md:col-span-3 min-w-0">
                   <MultiSelectDropdown
                     label="Status"
@@ -1836,9 +1825,23 @@ const handleDownloadPDF = async () => {
 
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        <div className="py-2 animate-slide-up">
+          <div className="relative mx-auto w-full max-w-4xl">
+            <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" /></svg>
+            <input
+              id="analytics-detail-search"
+              type="search"
+              placeholder="Search address, community, builder, model, status, or sold date..."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-pink-400 focus:ring-2 focus:ring-pink-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-pink-500"
+            />
+          </div>
+        </div>
+
           {hasActiveFilters && (
-  <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 mt-3 flex flex-wrap items-center gap-2 text-xs">
+  <div className="w-full px-4 sm:px-6 lg:px-8 mt-3 flex flex-wrap items-center gap-2 text-xs">
 
     <span className="text-slate-500 font-semibold mr-2">
       Filters Applied:
@@ -1922,9 +1925,11 @@ const handleDownloadPDF = async () => {
   </div>
 )}
 
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,25fr)_minmax(0,75fr)]">
+          <aside className="lg:sticky lg:top-40 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2 [scrollbar-width:thin] [scrollbar-color:rgb(148_163_184)_transparent]">
         <CollapsibleChartCard title="Charts & sales analytics">
         {/* 4 Card Summary Layout like InventoryDetail */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1.5fr_0.8fr] gap-6">
+        <div className="grid grid-cols-1 gap-4">
             <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all hover:shadow-lg hover:-translate-y-1 animate-scale-in">
                 <div>
                     <h3 className="relative text-slate-700 dark:text-slate-200 text-sm font-bold uppercase tracking-wider tracking-wider mb-4">Historical Record</h3>
@@ -1976,6 +1981,8 @@ const handleDownloadPDF = async () => {
 
         </CollapsibleChartCard>
 
+          </aside>
+          <section className="min-w-0" aria-label="Property results">
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-pink-100/60 dark:ring-0">
           {renderPaginationControls()}
           {resultsLayout === 'map' ? (
@@ -2034,6 +2041,8 @@ const handleDownloadPDF = async () => {
             </div>
           )}
           {renderPaginationControls()}
+        </div>
+          </section>
         </div>
       </div>
     </div>
