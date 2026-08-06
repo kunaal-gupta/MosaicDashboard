@@ -3008,7 +3008,7 @@ const buildInventoryPdf = () => {
           </div>
         )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,25fr)_minmax(0,75fr)]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,20fr)_minmax(0,80fr)]">
           <aside className="lg:sticky lg:top-40 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2 [scrollbar-width:thin] [scrollbar-color:rgb(148_163_184)_transparent]">
         <CollapsibleChartCard title="Charts & market analytics" defaultOpen={false}>
         {/* Dashboard Summary Section */}
