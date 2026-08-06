@@ -40,7 +40,8 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
   };
 
   return (
-    <div className="relative z-40 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/95" ref={rootRef}>
+      <div></div>)
+    // <div className="relative z-40 border-b border-slate-200/80 bg-white/95 px-4 py-3 shadow-sm backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/95" ref={rootRef}>
       {/*<form onSubmit={submit} className="mx-auto max-w-4xl" role="search">*/}
       {/*  <label htmlFor="global-property-search" className="sr-only">Search properties</label>*/}
       {/*  <div className="group relative">*/}
@@ -50,23 +51,23 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
       {/*  </div>*/}
       {/*</form>*/}
 
-      {open && query.trim().length >= 2 && (
-        <div className="absolute left-4 right-4 top-[calc(100%-4px)] mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-950/5 dark:border-slate-700 dark:bg-slate-900 dark:ring-white/10">
-          {matches.length ? (
-            <ul className="max-h-[min(420px,60vh)] overflow-y-auto py-2" role="listbox">
-              {matches.map((property) => (
-                <li key={property.id}>
-                  <button type="button" onClick={() => { onSelect(property); setQuery(''); setOpen(false); }} className="flex w-full items-center gap-4 px-4 py-3 text-left transition hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none dark:hover:bg-emerald-500/10 dark:focus:bg-emerald-500/10">
-                    <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">⌂</span>
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{property.address}</span><span className="block truncate text-xs text-slate-500 dark:text-slate-400">{property.community}{property.model ? ` · ${property.model}` : ''}{property.propertyBuilder ? ` · ${property.propertyBuilder}` : ''}</span></span>
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">View →</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : <div className="px-5 py-6 text-center text-sm text-slate-500 dark:text-slate-400">No live matches. Press Enter to open advanced search.</div>}
-        </div>
-      )}
-    </div>
-  );
+      // {open && query.trim().length >= 2 && (
+      //   <div className="absolute left-4 right-4 top-[calc(100%-4px)] mx-auto max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl ring-1 ring-slate-950/5 dark:border-slate-700 dark:bg-slate-900 dark:ring-white/10">
+      //     {matches.length ? (
+      //       <ul className="max-h-[min(420px,60vh)] overflow-y-auto py-2" role="listbox">
+      //         {matches.map((property) => (
+      //           <li key={property.id}>
+      //             <button type="button" onClick={() => { onSelect(property); setQuery(''); setOpen(false); }} className="flex w-full items-center gap-4 px-4 py-3 text-left transition hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none dark:hover:bg-emerald-500/10 dark:focus:bg-emerald-500/10">
+      //               <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">⌂</span>
+      //               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{property.address}</span><span className="block truncate text-xs text-slate-500 dark:text-slate-400">{property.community}{property.model ? ` · ${property.model}` : ''}{property.propertyBuilder ? ` · ${property.propertyBuilder}` : ''}</span></span>
+      //               <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">View →</span>
+      //             </button>
+      //           </li>
+      //         ))}
+      //       </ul>
+      //     ) : <div className="px-5 py-6 text-center text-sm text-slate-500 dark:text-slate-400">No live matches. Press Enter to open advanced search.</div>}
+      //   </div>
+      // )}
+    // </div>
+//   );
 };
