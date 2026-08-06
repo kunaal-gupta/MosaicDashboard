@@ -318,8 +318,8 @@ const StatusPieChart = ({ data, onLegendClick, activeLabels = [] }: { data: { la
   const visibleSlices = data.filter((item) => item.value > 0);
 
   return (
-    <div className="flex items-center gap-6">
-      <div className="relative w-32 h-32 group flex-shrink-0">
+    <div className="flex flex-col items-center gap-4">
+      <div className="relative h-24 w-24 flex-shrink-0 group">
         <svg viewBox="0 0 100 100" className="transform -rotate-90 w-full h-full drop-shadow-lg">
           {visibleSlices.map((item, index) => {
             const strokeDasharray = `${(item.value / total) * circumference} ${circumference}`;
@@ -355,7 +355,7 @@ const StatusPieChart = ({ data, onLegendClick, activeLabels = [] }: { data: { la
       </div>
 
       {/* Legend */}
-      <div className="space-y-3 flex-1 min-w-0">
+      <div className="w-full min-w-0 space-y-2">
         {data.map((item, index) => (
           <button
             key={index}
@@ -367,8 +367,8 @@ const StatusPieChart = ({ data, onLegendClick, activeLabels = [] }: { data: { la
             title={onLegendClick ? `Filter by ${item.label}` : undefined}
           >
             <span className="w-3 h-3 rounded-full mr-2 shadow-sm flex-shrink-0" style={{ backgroundColor: item.color }}></span>
-            <span className="text-slate-600 dark:text-slate-300 font-medium truncate mr-2">{item.label}</span>
-            <span className="ml-auto font-semibold text-slate-900 dark:text-white">
+            <span className="mr-2 whitespace-nowrap text-[11px] font-medium text-slate-600 dark:text-slate-300">{item.label}</span>
+            <span className="ml-auto flex-shrink-0 text-[11px] font-semibold text-slate-900 dark:text-white">
               {total > 0 ? Math.round((item.value / total) * 100) : 0}%
             </span>
           </button>
@@ -3008,8 +3008,8 @@ const buildInventoryPdf = () => {
           </div>
         )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,20fr)_minmax(0,80fr)]">
-          <aside className="lg:sticky lg:top-40">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,25fr)_minmax(0,75fr)]">
+          <aside className="lg:sticky lg:top-40 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2 [scrollbar-width:thin] [scrollbar-color:rgb(148_163_184)_transparent]">
         <CollapsibleChartCard title="Charts & market analytics" defaultOpen={false}>
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 gap-4">
