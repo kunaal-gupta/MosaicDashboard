@@ -1136,7 +1136,7 @@ const InventoryInquiryModal: React.FC<{
       }
     };
 
-  const fieldClass = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-blue-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100";  const labelClass = "text-[11px] font-black uppercase tracking-[0.16em] text-slate-500";
+  const fieldClass = "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[13px] font-medium text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-blue-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100";  const labelClass = "text-[11px] font-black uppercase tracking-[0.16em] text-slate-500";
   const isSending = status === 'sending';
 
   if (typeof document === 'undefined') return null;
@@ -1214,14 +1214,15 @@ const InventoryInquiryModal: React.FC<{
                     Selected property
                   </p>
 
-                  <h3 className="mt-1 textsm font-bold text-slate-900">
-                    {item.address}
-                  </h3>
+                  <h4 className="mt-1 textsm font-bold text-slate-900">
+                    {item.address} • {item.community}
+                  </h4>
                 </div>
 
-                <p className="text-lg font-bold text-slate-950">
+                <p className="text-m font-bold text-slate-950">
                   ${Number(item.listPrice || 0).toLocaleString()}
                 </p>
+
               </div>
 
             </div>
