@@ -47,17 +47,35 @@ const HighlightedText: React.FC<{ text: string; query: string }> = ({ text, quer
 
 export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties, onSelect, onViewAll }) => {
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputId = useId();
   const listId = useId();
 
   const matches = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    if (normalized.length < 2) return [];
+    const normalized = debouncedQuery.trim().toLowerCase();
+    if (normalized.length < 1) return [];
 
     return properties.filter((property) => propertyMatchesQuery(property, normalized));
-  }, [properties, query]);
+  }, [properties, debouncedQuery]);
+
+  useEffect(() => {
+    const normalized = query.trim();
+    if (!normalized) {
+      setDebouncedQuery('');
+      setIsSearching(false);
+      return;
+    }
+
+    setIsSearching(true);
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(normalized);
+      setIsSearching(false);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -78,10 +96,11 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
     const normalized = query.trim();
     if (!normalized) return;
     setOpen(false);
-    onViewAll(matches, normalized);
+    const currentMatches = properties.filter((property) => propertyMatchesQuery(property, normalized.toLowerCase()));
+    onViewAll(currentMatches, normalized);
   };
 
-  const showResults = open && query.trim().length >= 2;
+  const showResults = open && query.trim().length >= 1;
 
   return (
     <div ref={rootRef} className={`relative mt-10 w-full max-w-3xl text-left ${showResults ? 'z-[70]' : 'z-10'}`}>
@@ -105,10 +124,11 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
           onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}
           onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
           placeholder="Search address, price, status, builder, model, or any detail..."
-          className="h-16 w-full rounded-2xl border border-white/20 bg-white/95 pl-14 pr-28 text-base font-semibold text-slate-950 shadow-[0_18px_50px_-18px_rgba(15,23,42,0.55)] outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:bg-white focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/20 dark:border-slate-700 dark:bg-slate-900/95 dark:text-white dark:hover:bg-slate-900"
+          className="h-16 w-full rounded-2xl border border-white/20 bg-white/95 pl-14 pr-36 text-base font-semibold text-slate-950 shadow-[0_18px_50px_-18px_rgba(15,23,42,0.55)] outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:bg-white focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/20 dark:border-slate-700 dark:bg-slate-900/95 dark:text-white dark:hover:bg-slate-900"
         />
+        {isSearching ? <span className="absolute right-20 top-1/2 h-5 w-5 -translate-y-1/2 animate-spin rounded-full border-2 border-slate-300 border-t-emerald-500" role="status" aria-label="Searching properties" /> : null}
         {query ? (
-          <button type="button" onClick={() => { setQuery(''); setOpen(false); }} aria-label="Clear property search" className="absolute right-20 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white">
+          <button type="button" onClick={() => { setQuery(''); setOpen(false); }} aria-label="Clear property search" className={`absolute top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white ${isSearching ? 'right-28' : 'right-20'}`}>
             <X className="h-4 w-4" />
           </button>
         ) : null}
@@ -119,7 +139,9 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
 
       {showResults && (
         <div id={listId} className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-[80] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-slate-950/5 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-          {matches.length ? (
+          {isSearching ? (
+            <div className="flex items-center justify-center gap-3 px-5 py-8 text-sm font-semibold text-slate-500 dark:text-slate-300"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-emerald-500" />Searching all property details…</div>
+          ) : matches.length ? (
             <>
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-slate-800">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{matches.length.toLocaleString()} matched {matches.length === 1 ? 'property' : 'properties'}</span>

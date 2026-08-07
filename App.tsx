@@ -44,6 +44,7 @@ const Dashboard: React.FC = () => {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [searchDetailInventoryData, setSearchDetailInventoryData] = useState<InventoryItem[] | null>(null);
   const [searchDetailSalesData, setSearchDetailSalesData] = useState<SalesItem[] | null>(null);
+  const [matchedResultsQuery, setMatchedResultsQuery] = useState('');
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const { favorites, favoriteKeySet, toggleFavorite } = useFavorites();
   const { hotlistKeySet: hotlistPropertyIdSet, toggleHotlist: toggleHotlistProperty } = useHotlist();
@@ -708,7 +709,7 @@ const handleSearchByCommunity = () => {
     if (!selectedCommunity) return;
     setSelectedPropertyId(propertyId);
 
-    const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('cluster-');
+    const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
     if (isVirtualDetailList) return;
 
     navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId, route.view || 'list'));
@@ -750,17 +751,20 @@ const handleSearchByCommunity = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenMatchedResults = (properties: Array<InventoryItem | SalesItem>) => {
+  const handleOpenMatchedResults = (properties: Array<InventoryItem | SalesItem>, query: string) => {
+    setMatchedResultsQuery(query);
     if (dashboardType === 'INVENTORY') {
       handleOpenFilteredInventoryList(properties as InventoryItem[]);
       setSelectedCommunity((community) => community ? {
         ...community,
+        id: 'matched-inventory-results',
         name: `Matched Results (${properties.length.toLocaleString()})`
       } : community);
     } else {
       handleOpenFilteredSalesList(properties as SalesItem[]);
       setSelectedCommunity((community) => community ? {
         ...community,
+        id: 'matched-sales-results',
         name: `Matched Results (${properties.length.toLocaleString()})`
       } : community);
     }
@@ -1050,6 +1054,7 @@ const handleSearchByCommunity = () => {
                     onToggleFavorite={handleToggleFavorite}
                     initialResultsLayout={route.view}
                     onResultsLayoutChange={(layout) => navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, selectedPropertyId, layout), { replace: true })}
+                    highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
                     onPropertyLink={handlePropertyLink} /> :
                 <SalesDetail community={selectedCommunity}
                      onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
@@ -1059,6 +1064,7 @@ const handleSearchByCommunity = () => {
                      onToggleFavorite={handleToggleFavorite}
                      initialResultsLayout={route.view}
                      onResultsLayoutChange={(layout) => navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, selectedPropertyId, layout), { replace: true })}
+                     highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
                      onPropertyLink={handlePropertyLink} />
           ) : (
             <>
