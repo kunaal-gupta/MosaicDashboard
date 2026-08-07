@@ -59,7 +59,7 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
   const showResults = open && query.trim().length >= 2;
 
   return (
-    <div ref={rootRef} className="relative mt-10 w-full max-w-3xl text-left">
+    <div ref={rootRef} className={`relative mt-10 w-full max-w-3xl text-left ${showResults ? 'z-[70]' : 'z-10'}`}>
       <div className="mb-3 flex items-center justify-between px-1">
         <label htmlFor={inputId} className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
           Find a property
@@ -93,7 +93,7 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
       </form>
 
       {showResults && (
-        <div id={listId} className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-slate-950/5 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+        <div id={listId} className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-[80] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-slate-950/5 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
           {matches.length ? (
             <>
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-slate-800">

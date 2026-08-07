@@ -1063,7 +1063,7 @@ const handleSearchByCommunity = () => {
           ) : (
             <>
               {/* Specialized Hero Content */}
-              <div className={`relative overflow-hidden rounded-b-[3rem] shadow-2xl mb-8 transition-colors duration-300 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-gradient-to-br from-slate-300 via-stone-200 to-zinc-300 text-slate-900 border-b border-slate-400'}`}>
+              <div className={`relative z-30 overflow-visible rounded-b-[3rem] shadow-2xl mb-8 transition-colors duration-300 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-gradient-to-br from-slate-300 via-stone-200 to-zinc-300 text-slate-900 border-b border-slate-400'}`}>
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div className={`absolute top-[-20%] left-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-primary' : 'bg-[#ccff00]'} opacity-10 rounded-full blur-[100px] animate-pulse-slow`}></div>
                   <div className={`absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-accent' : 'bg-emerald-500'} opacity-10 rounded-full blur-[100px] animate-pulse-slow delay-100`}></div>
@@ -1071,7 +1071,7 @@ const handleSearchByCommunity = () => {
                 </div>
 
 
-  <div className="relative max-w-[1400px] mx-auto px-6 py-20 lg:py-28 flex flex-col items-center text-center z-10">
+  <div className="relative max-w-[1400px] mx-auto px-6 pt-8 pb-20 sm:pt-10 lg:pt-12 lg:pb-28 flex flex-col items-center text-center z-10">
 
   <h1 className="text-5xl md:text-7xl font-bold font-serif tracking-tight leading-[1.1] mb-6">
     {dashboardType === 'INVENTORY' ? (
