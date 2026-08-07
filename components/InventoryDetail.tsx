@@ -25,6 +25,7 @@ interface InventoryDetailProps {
   onPropertyLink?: (propertyId: string) => void;
   initialResultsLayout?: 'list' | 'tiles' | 'map';
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
+  highlightQuery?: string;
 }
 
 // --- Custom Dual Range Slider Component ---
@@ -1621,7 +1622,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery }) => {
 
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
   const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
@@ -2826,6 +2827,7 @@ const buildInventoryPdf = () => {
                 </button>
                 <div>
                     <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Inventory Overview </h1>
+                    {highlightQuery ? <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">Showing matches for <mark className="rounded-md bg-yellow-300 px-2 py-0.5 font-black text-slate-950 ring-1 ring-yellow-400">{highlightQuery}</mark></p> : null}
                     <p className="text-xs text-slate-500">
                       {community.id === 'hotlist'
                         ? 'Your personalized collection of saved properties. Compare pricing, floor plans, availability, and possession dates in one place.'
