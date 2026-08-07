@@ -750,6 +750,22 @@ const handleSearchByCommunity = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenMatchedResults = (properties: Array<InventoryItem | SalesItem>) => {
+    if (dashboardType === 'INVENTORY') {
+      handleOpenFilteredInventoryList(properties as InventoryItem[]);
+      setSelectedCommunity((community) => community ? {
+        ...community,
+        name: `Matched Results (${properties.length.toLocaleString()})`
+      } : community);
+    } else {
+      handleOpenFilteredSalesList(properties as SalesItem[]);
+      setSelectedCommunity((community) => community ? {
+        ...community,
+        name: `Matched Results (${properties.length.toLocaleString()})`
+      } : community);
+    }
+  };
+
 
   useEffect(() => {
     // Do not treat an authenticated deep link as a guest route while the saved
@@ -951,7 +967,6 @@ const handleSearchByCommunity = () => {
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
-      <PropertySearchBar properties={Object.values(inventoryData).flat()} onSelect={handleGlobalPropertySelect} onViewAll={() => navigateTo('/search?dashboard=inventory')} />
       <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
                    onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
                        navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
@@ -978,7 +993,6 @@ const handleSearchByCommunity = () => {
               if (m === 'HOTLIST') navigateTo('/hotlist');
             }}
         />
-        <PropertySearchBar properties={globalSearchProperties} onSelect={handleGlobalPropertySelect} onViewAll={() => navigateTo(buildSearchPath(dashboardType))} />
         <main className="flex-grow w-full relative">
           {route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
             <InventoryDetail
@@ -1049,7 +1063,7 @@ const handleSearchByCommunity = () => {
           ) : (
             <>
               {/* Specialized Hero Content */}
-              <div className={`relative overflow-hidden rounded-b-[3rem] shadow-2xl mb-8 transition-colors duration-300 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-gradient-to-br from-slate-300 via-stone-200 to-zinc-300 text-slate-900 border-b border-slate-400'}`}>
+              <div className={`relative z-30 overflow-visible rounded-b-[3rem] shadow-2xl mb-8 transition-colors duration-300 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-gradient-to-br from-slate-300 via-stone-200 to-zinc-300 text-slate-900 border-b border-slate-400'}`}>
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div className={`absolute top-[-20%] left-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-primary' : 'bg-[#ccff00]'} opacity-10 rounded-full blur-[100px] animate-pulse-slow`}></div>
                   <div className={`absolute bottom-[-20%] right-[-10%] w-[600px] h-[600px] ${dashboardType === 'INVENTORY' ? 'bg-brand-accent' : 'bg-emerald-500'} opacity-10 rounded-full blur-[100px] animate-pulse-slow delay-100`}></div>
@@ -1057,7 +1071,7 @@ const handleSearchByCommunity = () => {
                 </div>
 
 
-  <div className="relative max-w-[1400px] mx-auto px-6 py-20 lg:py-28 flex flex-col items-center text-center z-10">
+  <div className="relative max-w-[1400px] mx-auto px-6 pt-8 pb-20 sm:pt-10 lg:pt-12 lg:pb-28 flex flex-col items-center text-center z-10">
 
   <h1 className="text-5xl md:text-7xl font-bold font-serif tracking-tight leading-[1.1] mb-6">
     {dashboardType === 'INVENTORY' ? (
@@ -1123,6 +1137,12 @@ const handleSearchByCommunity = () => {
                 </button>
             </div>
 
+<PropertySearchBar
+  properties={globalSearchProperties}
+  onSelect={handleGlobalPropertySelect}
+  onViewAll={handleOpenMatchedResults}
+/>
+
 <div className={`grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 pt-12 w-full max-w-4xl ${isDarkMode ? 'border-t border-white/10' : 'border-t border-slate-400/60'}`}>
   {mainStats.map((s, i) => (
     <div key={i}>
@@ -1154,8 +1174,6 @@ const handleSearchByCommunity = () => {
     </div>
   ))}
 </div>
-
-
 
 </div>
 
