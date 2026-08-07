@@ -34,8 +34,7 @@ const Dashboard: React.FC = () => {
   const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST'>('HOME');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
-  const themeStorageKey = currentUser ? `mozaic_theme_${currentUser.id}` : 'mozaic_theme_guest';
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
   
@@ -258,24 +257,14 @@ const Dashboard: React.FC = () => {
 
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem(themeStorageKey);
-
-    if (savedTheme === 'dark') {
-      setIsDarkMode(true);
-      return;
-    }
-
-    if (savedTheme === 'light') {
+    if (!currentUser) {
       setIsDarkMode(false);
       return;
     }
 
-    setIsDarkMode(true);
-  }, [themeStorageKey]);
-
-  useEffect(() => {
-    localStorage.setItem(themeStorageKey, isDarkMode ? 'dark' : 'light');
-  }, [themeStorageKey, isDarkMode]);
+    const savedTheme = localStorage.getItem(`mozaic_theme_${currentUser.id}`);
+    setIsDarkMode(savedTheme === 'dark');
+  }, [currentUser?.id]);
 
   const handleLogout = () => {
       const token = localStorage.getItem('mozaic_token');
@@ -292,7 +281,17 @@ const Dashboard: React.FC = () => {
       navigateTo('/', { replace: true });
     };
 
-  const toggleTheme = () => setIsDarkMode(!isDarkMode);
+  const toggleTheme = () => {
+    setIsDarkMode(previousMode => {
+      const nextMode = !previousMode;
+
+      if (currentUser) {
+        localStorage.setItem(`mozaic_theme_${currentUser.id}`, nextMode ? 'dark' : 'light');
+      }
+
+      return nextMode;
+    });
+  };
 
 const handleSearchByCommunity = () => {
   setNavigationMode('SEARCH');
