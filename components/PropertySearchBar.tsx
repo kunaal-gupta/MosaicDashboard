@@ -20,6 +20,31 @@ const propertyMatchesQuery = (property: SearchableProperty, query: string) => {
   return searchableValues.some((value) => value.toLowerCase().includes(query));
 };
 
+const formatFieldLabel = (field: string) => field
+  .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+  .replace(/[_-]+/g, ' ')
+  .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const getMatchedDetail = (property: SearchableProperty, query: string) => {
+  for (const [field, rawValue] of Object.entries(property)) {
+    if (rawValue == null) continue;
+    const values = typeof rawValue === 'object' ? Object.values(rawValue).map(String) : [String(rawValue)];
+    const value = values.find((candidate) => candidate.toLowerCase().includes(query.toLowerCase()));
+    if (value) return { label: formatFieldLabel(field), value };
+  }
+  return null;
+};
+
+const HighlightedText: React.FC<{ text: string; query: string }> = ({ text, query }) => {
+  const normalized = query.trim();
+  if (!normalized) return <>{text}</>;
+
+  const parts = text.split(new RegExp(`(${normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'));
+  return <>{parts.map((part, index) => part.toLowerCase() === normalized.toLowerCase() ? (
+    <mark key={`${part}-${index}`} className="rounded bg-amber-200 px-0.5 font-extrabold text-slate-950 ring-1 ring-amber-300 dark:bg-[#ccff00] dark:ring-[#ccff00]">{part}</mark>
+  ) : <React.Fragment key={`${part}-${index}`}>{part}</React.Fragment>)}</>;
+};
+
 export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties, onSelect, onViewAll }) => {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -101,18 +126,24 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
               <button type="button" onClick={() => { setOpen(false); onViewAll(matches, query.trim()); }} className="text-xs font-bold text-emerald-600 transition hover:text-emerald-700 dark:text-emerald-400">View all matches →</button>
             </div>
             <ul className="max-h-[360px] overflow-y-auto overscroll-contain p-2 [scrollbar-gutter:stable]" role="listbox">
-              {matches.map((property, index) => (
+              {matches.map((property, index) => {
+                const matchedDetail = getMatchedDetail(property, query.trim());
+                return (
                 <li key={property.id}>
                   <button type="button" role="option" onClick={() => selectProperty(property)} className="group flex w-full items-center gap-4 rounded-xl px-3 py-3 text-left transition hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none dark:hover:bg-emerald-500/10 dark:focus:bg-emerald-500/10">
                     <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-emerald-100 group-hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-emerald-500/15 dark:group-hover:text-emerald-300"><Building2 className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold">{property.address || `Property ${index + 1}`}</span>
-                      <span className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500 dark:text-slate-400"><MapPin className="h-3 w-3 flex-none" />{property.community}{property.model ? ` · ${property.model}` : ''}{property.propertyBuilder ? ` · ${property.propertyBuilder}` : ''}</span>
+                      <span className="block truncate text-sm font-bold"><HighlightedText text={property.address || `Property ${index + 1}`} query={query} /></span>
+                      <span className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500 dark:text-slate-400"><MapPin className="h-3 w-3 flex-none" /><HighlightedText text={`${property.community}${property.model ? ` · ${property.model}` : ''}${property.propertyBuilder ? ` · ${property.propertyBuilder}` : ''}`} query={query} /></span>
+                      {matchedDetail && ![property.address, property.community, property.model, property.propertyBuilder].some((value) => String(value ?? '').toLowerCase().includes(query.trim().toLowerCase())) ? (
+                        <span className="mt-1 block truncate text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">Matched {matchedDetail.label}: <HighlightedText text={matchedDetail.value} query={query} /></span>
+                      ) : null}
                     </span>
                     <ArrowRight className="h-4 w-4 flex-none text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-500" />
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
             </>
           ) : (
