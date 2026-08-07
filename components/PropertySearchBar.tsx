@@ -7,8 +7,18 @@ type SearchableProperty = InventoryItem | SalesItem;
 interface PropertySearchBarProps {
   properties: SearchableProperty[];
   onSelect: (property: SearchableProperty) => void;
-  onViewAll: (query: string) => void;
+  onViewAll: (matches: SearchableProperty[], query: string) => void;
 }
+
+const propertyMatchesQuery = (property: SearchableProperty, query: string) => {
+  const searchableValues = Object.values(property).flatMap((value) => {
+    if (value == null) return [];
+    if (typeof value === 'object') return Object.values(value).map(String);
+    return [String(value)];
+  });
+
+  return searchableValues.some((value) => value.toLowerCase().includes(query));
+};
 
 export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties, onSelect, onViewAll }) => {
   const [query, setQuery] = useState('');
@@ -21,10 +31,7 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
     const normalized = query.trim().toLowerCase();
     if (normalized.length < 2) return [];
 
-    return properties.filter((property) =>
-      [property.address, property.community, property.model, property.propertyStyle, property.propertyBuilder]
-        .some((value) => String(value ?? '').toLowerCase().includes(normalized))
-    ).slice(0, 6);
+    return properties.filter((property) => propertyMatchesQuery(property, normalized));
   }, [properties, query]);
 
   useEffect(() => {
@@ -45,11 +52,8 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
     event.preventDefault();
     const normalized = query.trim();
     if (!normalized) return;
-    if (matches.length === 1) selectProperty(matches[0]);
-    else {
-      setOpen(false);
-      onViewAll(normalized);
-    }
+    setOpen(false);
+    onViewAll(matches, normalized);
   };
 
   const showResults = open && query.trim().length >= 2;
@@ -60,7 +64,7 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
         <label htmlFor={inputId} className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
           Find a property
         </label>
-        <span className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">Address, community, builder or model</span>
+        <span className="hidden text-xs text-slate-500 dark:text-slate-400 sm:block">Search every property detail</span>
       </div>
       <form onSubmit={submit} role="search" className="relative">
         <Search className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -75,7 +79,7 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
           onFocus={() => setOpen(true)}
           onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}
           onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
-          placeholder="Search properties..."
+          placeholder="Search address, price, status, builder, model, or any detail..."
           className="h-16 w-full rounded-2xl border border-white/20 bg-white/95 pl-14 pr-28 text-base font-semibold text-slate-950 shadow-[0_18px_50px_-18px_rgba(15,23,42,0.55)] outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:bg-white focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/20 dark:border-slate-700 dark:bg-slate-900/95 dark:text-white dark:hover:bg-slate-900"
         />
         {query ? (
@@ -91,13 +95,18 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
       {showResults && (
         <div id={listId} className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-slate-950/5 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
           {matches.length ? (
-            <ul className="max-h-[360px] overflow-y-auto p-2" role="listbox">
-              {matches.map((property) => (
+            <>
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-slate-800">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{matches.length.toLocaleString()} matched {matches.length === 1 ? 'property' : 'properties'}</span>
+              <button type="button" onClick={() => { setOpen(false); onViewAll(matches, query.trim()); }} className="text-xs font-bold text-emerald-600 transition hover:text-emerald-700 dark:text-emerald-400">View all matches →</button>
+            </div>
+            <ul className="max-h-[360px] overflow-y-auto overscroll-contain p-2 [scrollbar-gutter:stable]" role="listbox">
+              {matches.map((property, index) => (
                 <li key={property.id}>
                   <button type="button" role="option" onClick={() => selectProperty(property)} className="group flex w-full items-center gap-4 rounded-xl px-3 py-3 text-left transition hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none dark:hover:bg-emerald-500/10 dark:focus:bg-emerald-500/10">
                     <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-emerald-100 group-hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-emerald-500/15 dark:group-hover:text-emerald-300"><Building2 className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold">{property.address}</span>
+                      <span className="block truncate text-sm font-bold">{property.address || `Property ${index + 1}`}</span>
                       <span className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500 dark:text-slate-400"><MapPin className="h-3 w-3 flex-none" />{property.community}{property.model ? ` · ${property.model}` : ''}{property.propertyBuilder ? ` · ${property.propertyBuilder}` : ''}</span>
                     </span>
                     <ArrowRight className="h-4 w-4 flex-none text-slate-300 transition group-hover:translate-x-1 group-hover:text-emerald-500" />
@@ -105,10 +114,11 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
                 </li>
               ))}
             </ul>
+            </>
           ) : (
             <div className="px-5 py-6 text-center">
               <p className="text-sm font-semibold">No quick matches found</p>
-              <button type="button" onClick={() => { setOpen(false); onViewAll(query.trim()); }} className="mt-2 text-xs font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">Open advanced property search →</button>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Try another address, price, status, builder, model, or property detail.</p>
             </div>
           )}
         </div>

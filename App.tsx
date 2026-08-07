@@ -750,6 +750,22 @@ const handleSearchByCommunity = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenMatchedResults = (properties: Array<InventoryItem | SalesItem>) => {
+    if (dashboardType === 'INVENTORY') {
+      handleOpenFilteredInventoryList(properties as InventoryItem[]);
+      setSelectedCommunity((community) => community ? {
+        ...community,
+        name: `Matched Results (${properties.length.toLocaleString()})`
+      } : community);
+    } else {
+      handleOpenFilteredSalesList(properties as SalesItem[]);
+      setSelectedCommunity((community) => community ? {
+        ...community,
+        name: `Matched Results (${properties.length.toLocaleString()})`
+      } : community);
+    }
+  };
+
 
   useEffect(() => {
     // Do not treat an authenticated deep link as a guest route while the saved
@@ -1121,6 +1137,12 @@ const handleSearchByCommunity = () => {
                 </button>
             </div>
 
+<PropertySearchBar
+  properties={globalSearchProperties}
+  onSelect={handleGlobalPropertySelect}
+  onViewAll={handleOpenMatchedResults}
+/>
+
 <div className={`grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 pt-12 w-full max-w-4xl ${isDarkMode ? 'border-t border-white/10' : 'border-t border-slate-400/60'}`}>
   {mainStats.map((s, i) => (
     <div key={i}>
@@ -1152,14 +1174,6 @@ const handleSearchByCommunity = () => {
     </div>
   ))}
 </div>
-
-<PropertySearchBar
-  properties={globalSearchProperties}
-  onSelect={handleGlobalPropertySelect}
-  onViewAll={() => navigateTo(buildSearchPath(dashboardType))}
-/>
-
-
 
 </div>
 
