@@ -715,6 +715,13 @@ const handleSearchByCommunity = () => {
     navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId, route.view || 'list'));
   }, [buildDashboardPath, dashboardType, navigateTo, route.view, selectedCommunity]);
 
+  const handleDetailResultsLayoutChange = (layout: 'list' | 'tiles' | 'map') => {
+    if (!selectedCommunity) return;
+    const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
+    if (isVirtualDetailList) return;
+    navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, selectedPropertyId, layout), { replace: true });
+  };
+
 
   const handleOpenFilteredInventoryList = (properties: InventoryItem[]) => {
     setSelectedClusterName(null);
@@ -1077,7 +1084,7 @@ const handleSearchByCommunity = () => {
                     onToggleHotlist={toggleHotlistProperty}
                     onToggleFavorite={handleToggleFavorite}
                     initialResultsLayout={route.view}
-                    onResultsLayoutChange={(layout) => navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, selectedPropertyId, layout), { replace: true })}
+                    onResultsLayoutChange={handleDetailResultsLayoutChange}
                     highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
                     onPropertyLink={handlePropertyLink} /> :
                 <SalesDetail community={selectedCommunity}
@@ -1087,7 +1094,7 @@ const handleSearchByCommunity = () => {
                      favoriteKeySet={favoriteKeySet}
                      onToggleFavorite={handleToggleFavorite}
                      initialResultsLayout={route.view}
-                     onResultsLayoutChange={(layout) => navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, selectedPropertyId, layout), { replace: true })}
+                     onResultsLayoutChange={handleDetailResultsLayoutChange}
                      highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
                      onPropertyLink={handlePropertyLink} />
           ) : (
