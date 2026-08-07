@@ -763,6 +763,18 @@ const handleSearchByCommunity = () => {
     } : community);
   };
 
+  const handleOpenSoldProperties = () => {
+    const soldProperties = Object.values(analyticsData)
+      .flat()
+      .filter((property) => property.status === 'Sold');
+    handleOpenFilteredSalesList(soldProperties);
+    setSelectedCommunity((community) => community ? {
+      ...community,
+      id: 'filtered-sold-properties',
+      name: `Sold Properties (${soldProperties.length.toLocaleString()})`
+    } : community);
+  };
+
   const handleOpenMatchedResults = (properties: Array<InventoryItem | SalesItem>, query: string) => {
     setMatchedResultsQuery(query);
     if (dashboardType === 'INVENTORY') {
@@ -912,7 +924,7 @@ const handleSearchByCommunity = () => {
              listPrices.reduce((a, b) => a + b, 0)) * 100
           : 0;
 
-        const soldCount = allSales.length;
+        const soldCount = allSales.filter((property) => property.status === 'Sold').length;
 
 
       if (dashboardType === 'INVENTORY') {
@@ -1164,6 +1176,8 @@ const handleSearchByCommunity = () => {
 <div className={`grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-12 mt-8 pt-12 w-full max-w-4xl ${isDarkMode ? 'border-t border-white/10' : 'border-t border-slate-400/60'}`}>
   {mainStats.map((s, i) => {
     const isAvailableInventory = dashboardType === 'INVENTORY' && s.label === 'Homes Available';
+    const isSoldProperties = dashboardType === 'ANALYTICS' && s.label === 'Sold Properties';
+    const isActionable = isAvailableInventory || isSoldProperties;
     const content = <>
       <p className={`text-3xl font-bold font-serif ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
         {s.static ? (
@@ -1190,11 +1204,11 @@ const handleSearchByCommunity = () => {
       <p className={`text-[10px] uppercase tracking-widest font-bold mt-1 ${isDarkMode ? 'text-slate-500' : 'text-slate-500/80'}`}>
         {s.label}
       </p>
-      {isAvailableInventory ? <span className={`mt-2 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${isDarkMode ? 'text-emerald-300' : 'text-emerald-700'}`}>View active homes <span aria-hidden="true">→</span></span> : null}
+      {isActionable ? <span className={`mt-2 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${isSoldProperties ? (isDarkMode ? 'text-[#ccff00]' : 'text-teal-700') : (isDarkMode ? 'text-emerald-300' : 'text-emerald-700')}`}>{isSoldProperties ? 'View sold properties' : 'View active homes'} <span aria-hidden="true">→</span></span> : null}
     </>;
 
-    return isAvailableInventory ? (
-      <button key={i} type="button" onClick={handleOpenAvailableInventory} aria-label={`View all ${s.val.toLocaleString()} available active homes`} className="group -m-3 rounded-2xl p-3 text-center transition-all duration-200 hover:-translate-y-1 hover:bg-white/10 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-emerald-400/30 active:translate-y-0">
+    return isActionable ? (
+      <button key={i} type="button" onClick={isSoldProperties ? handleOpenSoldProperties : handleOpenAvailableInventory} aria-label={isSoldProperties ? `View all ${s.val.toLocaleString()} sold properties` : `View all ${s.val.toLocaleString()} available active homes`} className={`group -m-3 rounded-2xl p-3 text-center transition-all duration-200 hover:-translate-y-1 hover:bg-white/10 hover:shadow-xl focus:outline-none focus:ring-4 active:translate-y-0 ${isSoldProperties ? 'focus:ring-[#ccff00]/30' : 'focus:ring-emerald-400/30'}`}>
         {content}
       </button>
     ) : <div key={i}>{content}</div>;
