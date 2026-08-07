@@ -1039,12 +1039,24 @@ const filteredSales = useMemo(() => {
 
 
     // 🔎 Search
-    if (searchTerm) {
-      const q = searchTerm.toLowerCase();
-      if (
-        !s.address.toLowerCase().includes(q) &&
-        !s.community.toLowerCase().includes(q)
-      ) return false;
+    if (searchTerm.trim()) {
+      const q = searchTerm.trim().toLowerCase();
+
+      const matchesSearch = [
+        s.address,
+        s.community,
+        s.builder,
+        s.model,
+        s.status,
+        s.possession,
+        s.buildingType,
+        s.propertyStyle,
+        s.garageType,
+      ].some(value =>
+        String(value ?? '').toLowerCase().includes(q)
+      );
+
+      if (!matchesSearch) return false;
     }
 
     // ✅ Status (multi)
@@ -1625,6 +1637,22 @@ const handleDownloadPDF = async () => {
                     <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Market Analytics </h1>
                     <p className="text-xs text-slate-500">Sales Trends • Pricing • Inventory Performance </p>
                 </div>
+            </div>
+            <div className="flex-1 flex justify-center px-6">
+              <div className="relative w-full max-w-xl">
+                <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
+                </svg>
+
+                <input
+                  id="inventory-detail-search"
+                  type="search"
+                  placeholder="Search address, community, builder, model, status, or possession..."
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
+                />
+              </div>
             </div>
             <div className="flex flex-wrap gap-3 w-full md:w-auto">
                 <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">

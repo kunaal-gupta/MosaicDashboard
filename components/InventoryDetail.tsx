@@ -2745,6 +2745,8 @@ const buildInventoryPdf = () => {
 
     setIsGeneratingPdf(true);
     try {
+
+
       const doc = buildInventoryPdf();
       const { fileName, payload } = getInventoryReportMeta();
       doc.save(fileName);
