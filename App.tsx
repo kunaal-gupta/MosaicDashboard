@@ -951,7 +951,6 @@ const handleSearchByCommunity = () => {
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
-      <PropertySearchBar properties={Object.values(inventoryData).flat()} onSelect={handleGlobalPropertySelect} onViewAll={() => navigateTo('/search?dashboard=inventory')} />
       <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
                    onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
                        navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
@@ -978,7 +977,6 @@ const handleSearchByCommunity = () => {
               if (m === 'HOTLIST') navigateTo('/hotlist');
             }}
         />
-        <PropertySearchBar properties={globalSearchProperties} onSelect={handleGlobalPropertySelect} onViewAll={() => navigateTo(buildSearchPath(dashboardType))} />
         <main className="flex-grow w-full relative">
           {route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
             <InventoryDetail
@@ -1154,6 +1152,12 @@ const handleSearchByCommunity = () => {
     </div>
   ))}
 </div>
+
+<PropertySearchBar
+  properties={globalSearchProperties}
+  onSelect={handleGlobalPropertySelect}
+  onViewAll={() => navigateTo(buildSearchPath(dashboardType))}
+/>
 
 
 
