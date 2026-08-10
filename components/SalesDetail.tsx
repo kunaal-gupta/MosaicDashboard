@@ -1686,7 +1686,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
                     </span>
                   )}
                 </button>
-                    {resultsLayout !== 'tiles' && <button
+                    {resultsLayout !== 'map' && <button
                       onClick={() => setShowDownloadOptions(true)}
                       disabled={isGeneratingPdf}
                       className={`
