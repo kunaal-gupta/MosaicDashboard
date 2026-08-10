@@ -110,6 +110,39 @@ const formatBooleanLike = (value?: string | boolean | null) => {
   return String(value);
 };
 
+const loadImageForPdf = (source?: string | File | null): Promise<string | null> => {
+  if (!source) return Promise.resolve(null);
+
+  if (source instanceof File) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(source);
+    });
+  }
+
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d');
+      if (!context) return resolve(null);
+      context.drawImage(image, 0, 0);
+      try {
+        resolve(canvas.toDataURL('image/jpeg', 0.9));
+      } catch {
+        resolve(null);
+      }
+    };
+    image.onerror = () => resolve(null);
+    image.src = source;
+  });
+};
+
 const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) => (
     <svg className={`w-3 h-3 ml-1 transition-all transform ${active ? 'text-pink-600 dark:text-pink-400' : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100'} ${active && direction === 'desc' ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -1336,6 +1369,7 @@ const renderPaginationControls = () => {
     });
     const userName = currentUser?.name || 'Unknown User';
     const userTitle = currentUser?.jobTitle || currentUser?.title || currentUser?.professionalRole || currentUser?.role || 'Agent';
+    const agentPhoto = await loadImageForPdf(currentUser?.profilePhoto);
 
     doc.setFillColor(30, 41, 59);
     doc.rect(0, 0, pageWidth, 28, 'F');
@@ -1352,11 +1386,18 @@ const renderPaginationControls = () => {
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
-    doc.text(userName, pageWidth - margin, 11, { align: 'right' });
+    const agentTextRight = agentPhoto ? pageWidth - margin - 17 : pageWidth - margin;
+    doc.text(userName, agentTextRight, 11, { align: 'right' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
-    doc.text(userTitle, pageWidth - margin, 16, { align: 'right' });
-    doc.text(`Downloaded: ${generatedTimestamp}`, pageWidth - margin, 21, { align: 'right' });
+    doc.text(userTitle, agentTextRight, 16, { align: 'right' });
+    doc.text(`Downloaded: ${generatedTimestamp}`, agentTextRight, 21, { align: 'right' });
+
+    if (agentPhoto) {
+      doc.setFillColor(255, 255, 255);
+      doc.circle(pageWidth - margin - 7, 14, 7.4, 'F');
+      doc.addImage(agentPhoto, 'JPEG', pageWidth - margin - 14, 7, 14, 14);
+    }
 
     const clusterName = getCommunityClusterName(community.id);
 
@@ -1401,23 +1442,26 @@ const renderPaginationControls = () => {
       doc.text(value, x, yValue, { align: 'center' });
     };
 
-    drawStat('SOLD', stats.sold.toString(), centers[0]);
-    drawStat('ACTIVE', stats.active.toString(), centers[1], [16, 185, 129]);
-    drawStat('PENDING', `${stats.pending} days`, centers[2]);
-    drawStat('AVG SOLD PRICE', `$${stats.avgSold.toLocaleString()}`, centers[3]);
-    drawStat('AVG DOM', `${stats.avgDom} days`, centers[4]);
+    const reportSold = reportSales.filter((sale) => sale.status === 'Sold').length;
+    const reportActive = reportSales.filter((sale) => sale.status === 'Active').length;
+    const reportPending = reportSales.filter((sale) => sale.status === 'Pending').length;
+    const reportPrices = reportSales.map((sale) => Number(sale.soldPrice)).filter((price) => Number.isFinite(price) && price > 0);
+    const reportDoms = reportSales.map((sale) => Number(sale.dom)).filter(Number.isFinite);
+    const reportAvgSold = reportPrices.length ? Math.round(reportPrices.reduce((sum, price) => sum + price, 0) / reportPrices.length) : 0;
+    const reportAvgDom = reportDoms.length ? Math.round(reportDoms.reduce((sum, dom) => sum + dom, 0) / reportDoms.length) : 0;
 
-    const chartRowTop = 84;
-    const panelHeight = 66;
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(margin, chartRowTop - 6, pageWidth - margin * 2, panelHeight, 2, 2, 'FD');
+    drawStat('SOLD', reportSold.toString(), centers[0]);
+    drawStat('ACTIVE', reportActive.toString(), centers[1], [16, 185, 129]);
+    drawStat('PENDING', reportPending.toString(), centers[2]);
+    drawStat('AVG SOLD PRICE', `$${reportAvgSold.toLocaleString()}`, centers[3]);
+    drawStat('AVG DOM', `${reportAvgDom} days`, centers[4]);
 
 
     autoTable(doc, {
-      startY: chartRowTop + panelHeight + 2,
+      startY: 80,
       margin: { left: margin, right: margin, bottom: 18 },
-      theme: 'plain',
+      tableWidth: pageWidth - margin * 2,
+      theme: 'grid',
 
       head: [[
         'STATUS',
@@ -1466,10 +1510,10 @@ const renderPaginationControls = () => {
         s.baths,
         s.size,
 
-        s.zeroLotLine,
+        formatBooleanLike(s.zeroLotLine),
         s.denLevel ?? '—',
-        s.separateEntrance,
-        s.landscaped,
+        formatBooleanLike(s.separateEntrance),
+        formatBooleanLike(s.landscaped),
         s.yearBuilt,
 
         {
@@ -1484,7 +1528,8 @@ const renderPaginationControls = () => {
         cellPadding: { top: 3.5, right: 2.2, bottom: 3.5, left: 2.2 },
         valign: 'middle',
         overflow: 'hidden',
-        lineWidth: 0,
+        lineColor: [203, 213, 225],
+        lineWidth: 0.2,
         minCellHeight: 17,
       },
 
@@ -1496,7 +1541,8 @@ const renderPaginationControls = () => {
         halign: 'left',
         valign: 'middle',
         cellPadding: { top: 4, right: 2, bottom: 4, left: 2 },
-        lineWidth: 0,
+        lineColor: [100, 116, 139],
+        lineWidth: 0.2,
       },
 
       alternateRowStyles: {
@@ -1509,12 +1555,12 @@ const renderPaginationControls = () => {
 
       columnStyles: {
         0:  { cellWidth: 17 },                     // STATUS
-        1:  { cellWidth: 38 },                     // ADDRESS
+        1:  { cellWidth: 42 },                     // ADDRESS
         2:  { cellWidth: 10, halign: 'center' },  // DOM
-        3:  { cellWidth: 35 },                     // TYPE
-        4:  { cellWidth: 25 },                     // GARAGE
-        5:  { cellWidth: 21 },                     // SOLD DATE
-        6:  { cellWidth: 23 },                     // PRICE
+        3:  { cellWidth: 38 },                     // TYPE
+        4:  { cellWidth: 27 },                     // GARAGE
+        5:  { cellWidth: 23 },                     // SOLD DATE
+        6:  { cellWidth: 26 },                     // PRICE
         7:  { cellWidth: 10, halign: 'center' },  // BEDS
         8:  { cellWidth: 11, halign: 'center' },  // BATHS
         9:  { cellWidth: 16, halign: 'center' },  // SQFT
@@ -1523,7 +1569,7 @@ const renderPaginationControls = () => {
         12: { cellWidth: 16, halign: 'center' },  // SIDE ENTRY
         13: { cellWidth: 17, halign: 'center' },  // LANDSCAPED
         14: { cellWidth: 13, halign: 'center' },  // YEAR
-        15: { cellWidth: 27 },                     // BASEMENT
+        15: { cellWidth: 32 },                     // BASEMENT
       },
 
       didParseCell: function (data: any) {
