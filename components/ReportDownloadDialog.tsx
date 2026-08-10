@@ -125,385 +125,427 @@ export const ReportDownloadDialog: React.FC<
         };
 
   return (
-    <div
+  <div
+    className="
+      fixed inset-0 z-[100]
+      flex items-end justify-center
+      bg-slate-950/40
+      p-0
+      backdrop-blur-[2px]
+
+      sm:items-center
+      sm:px-4
+      sm:py-6
+    "
+    onMouseDown={onClose}
+  >
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="report-download-title"
+      onMouseDown={(event) => event.stopPropagation()}
       className="
-        fixed inset-0 z-[100]
-        flex items-center justify-center
-        bg-slate-950/40
-        px-4 py-6
-        backdrop-blur-[2px]
+        flex
+        max-h-[92dvh]
+        w-full
+        flex-col
+        overflow-hidden
+
+        rounded-t-2xl
+        border border-slate-200/80
+        bg-white
+        shadow-[0_24px_80px_rgba(15,23,42,0.28)]
+
+        sm:max-w-xl
+        sm:rounded-2xl
+
+        dark:border-slate-700/80
+        dark:bg-slate-900
       "
-      onMouseDown={onClose}
     >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="report-download-title"
-        onMouseDown={(event) =>
-          event.stopPropagation()
-        }
+      {/* Header */}
+      <div
         className="
-          w-full max-w-xl
-          overflow-hidden
-          rounded-2xl
-          border border-slate-200/80
-          bg-white
-          shadow-[0_24px_80px_rgba(15,23,42,0.28)]
-          dark:border-slate-700/80
+          flex shrink-0 items-start justify-between
+          border-b border-slate-100
+          px-4 py-4
+
+          sm:px-6
+          sm:py-5
+
+          dark:border-slate-800
+        "
+      >
+        <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
+          <div
+            className={`
+              flex h-10 w-10 shrink-0
+              items-center justify-center
+              rounded-xl
+              sm:h-11 sm:w-11
+              ${accentStyles.icon}
+            `}
+          >
+            <FileText className="h-5 w-5" />
+          </div>
+
+          <div className="min-w-0">
+            <h2
+              id="report-download-title"
+              className="text-base font-bold text-slate-950 dark:text-white"
+            >
+              Export report
+            </h2>
+
+            <p className="mt-1 text-xs leading-5 text-slate-500 sm:text-sm dark:text-slate-400">
+              Choose the data and PDF layout you want to export.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close export dialog"
+          className="
+            ml-2 flex h-9 w-9 shrink-0
+            items-center justify-center
+            rounded-lg
+            text-slate-400
+            transition
+            hover:bg-slate-100
+            hover:text-slate-700
+            dark:hover:bg-slate-800
+            dark:hover:text-slate-200
+          "
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Scrollable content */}
+      <div
+        className="
+          flex-1
+          space-y-5
+          overflow-y-auto
+          overscroll-contain
+          px-4 py-4
+
+          sm:space-y-6
+          sm:px-6
+          sm:py-5
+        "
+      >
+        {/* Data Scope */}
+        <div>
+          <div className="mb-3">
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+              Data to include
+            </p>
+
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Select which properties should appear in the report.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setScope('filtered')}
+              className={`
+                group relative
+                min-h-[104px]
+                rounded-xl
+                border
+                p-3.5
+                text-left
+                transition-all
+                duration-200
+
+                sm:min-h-0
+                sm:p-4
+
+                ${
+                  scope === 'filtered'
+                    ? accentStyles.selected
+                    : `
+                        border-slate-200
+                        bg-white
+                        hover:border-slate-300
+                        hover:bg-slate-50
+                        dark:border-slate-700
+                        dark:bg-slate-900
+                        dark:hover:border-slate-600
+                        dark:hover:bg-slate-800/50
+                      `
+                }
+              `}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    Filtered data
+                  </p>
+
+                  <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                    Current search and filter results
+                  </p>
+                </div>
+
+                <SelectionIndicator
+                  selected={scope === 'filtered'}
+                  selectedClass={accentStyles.check}
+                />
+              </div>
+
+              <div className="mt-3 flex items-baseline gap-1 sm:mt-4">
+                <span className="text-lg font-black text-slate-950 sm:text-xl dark:text-white">
+                  {filteredCount.toLocaleString()}
+                </span>
+
+                <span className="text-xs font-medium text-slate-500">
+                  properties
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setScope('all')}
+              className={`
+                group relative
+                min-h-[104px]
+                rounded-xl
+                border
+                p-3.5
+                text-left
+                transition-all
+                duration-200
+
+                sm:min-h-0
+                sm:p-4
+
+                ${
+                  scope === 'all'
+                    ? accentStyles.selected
+                    : `
+                        border-slate-200
+                        bg-white
+                        hover:border-slate-300
+                        hover:bg-slate-50
+                        dark:border-slate-700
+                        dark:bg-slate-900
+                        dark:hover:border-slate-600
+                        dark:hover:bg-slate-800/50
+                      `
+                }
+              `}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    All data
+                  </p>
+
+                  <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                    Export the complete property dataset
+                  </p>
+                </div>
+
+                <SelectionIndicator
+                  selected={scope === 'all'}
+                  selectedClass={accentStyles.check}
+                />
+              </div>
+
+              <div className="mt-3 flex items-baseline gap-1 sm:mt-4">
+                <span className="text-lg font-black text-slate-950 sm:text-xl dark:text-white">
+                  {allCount.toLocaleString()}
+                </span>
+
+                <span className="text-xs font-medium text-slate-500">
+                  properties
+                </span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* PDF Layout */}
+        <div>
+          <div className="mb-3">
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+              PDF layout
+            </p>
+
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Choose how properties will be presented.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setLayout('list')}
+              className={`
+                flex min-h-[44px]
+                items-center justify-center
+                gap-1.5
+                rounded-lg
+                px-2.5 py-2.5
+                text-xs
+                font-semibold
+                transition-all
+
+                sm:gap-2
+                sm:px-4
+                sm:text-sm
+
+                ${
+                  layout === 'list'
+                    ? `
+                        bg-white
+                        text-slate-950
+                        shadow-sm
+                        dark:bg-slate-700
+                        dark:text-white
+                      `
+                    : `
+                        text-slate-500
+                        hover:text-slate-800
+                        dark:text-slate-400
+                        dark:hover:text-slate-200
+                      `
+                }
+              `}
+            >
+              <List className="h-4 w-4 shrink-0" />
+              List view
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLayout('tiles')}
+              className={`
+                flex min-h-[44px]
+                items-center justify-center
+                gap-1.5
+                rounded-lg
+                px-2.5 py-2.5
+                text-xs
+                font-semibold
+                transition-all
+
+                sm:gap-2
+                sm:px-4
+                sm:text-sm
+
+                ${
+                  layout === 'tiles'
+                    ? `
+                        bg-white
+                        text-slate-950
+                        shadow-sm
+                        dark:bg-slate-700
+                        dark:text-white
+                      `
+                    : `
+                        text-slate-500
+                        hover:text-slate-800
+                        dark:text-slate-400
+                        dark:hover:text-slate-200
+                      `
+                }
+              `}
+            >
+              <LayoutGrid className="h-4 w-4 shrink-0" />
+              Tiles view
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div
+        className="
+          flex shrink-0
+          flex-col-reverse
+          gap-2
+          border-t border-slate-100
+          bg-slate-50/95
+          px-4 py-3
+
+          sm:flex-row
+          sm:items-center
+          sm:justify-end
+          sm:gap-3
+          sm:px-6
+          sm:py-4
+
+          dark:border-slate-800
           dark:bg-slate-900
         "
       >
-        {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5 dark:border-slate-800">
-          <div className="flex items-start gap-3.5">
-            <div
-              className={`
-                flex h-11 w-11
-                shrink-0
-                items-center justify-center
-                rounded-xl
-                ${accentStyles.icon}
-              `}
-            >
-              <FileText className="h-5 w-5" />
-            </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="
+            min-h-[44px]
+            w-full
+            rounded-lg
+            px-4 py-2.5
+            text-sm
+            font-semibold
+            text-slate-600
+            transition
+            hover:bg-slate-200/70
+            hover:text-slate-900
 
-            <div>
-              <h2
-                id="report-download-title"
-                className="text-base font-bold text-slate-950 dark:text-white"
-              >
-                Export report
-              </h2>
+            sm:w-auto
 
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Choose the data and PDF layout you
-                want to export.
-              </p>
-            </div>
-          </div>
+            dark:text-slate-300
+            dark:hover:bg-slate-800
+          "
+        >
+          Cancel
+        </button>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close export dialog"
-            className="
-              flex h-9 w-9
-              items-center justify-center
-              rounded-lg
-              text-slate-400
-              transition
-              hover:bg-slate-100
-              hover:text-slate-700
-              dark:hover:bg-slate-800
-              dark:hover:text-slate-200
-            "
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleDownload}
+          disabled={isGenerating}
+          className={`
+            flex min-h-[44px]
+            w-full
+            items-center justify-center
+            gap-2
+            rounded-lg
+            px-5 py-2.5
+            text-sm font-bold
+            text-white
+            shadow-sm
+            transition-all
+            hover:shadow-md
+            focus:outline-none
+            focus:ring-2
+            focus:ring-offset-2
+            disabled:pointer-events-none
+            disabled:opacity-70
 
-        {/* Content */}
-        <div className="space-y-6 px-6 py-5">
-          {/* Data Scope */}
-          <div>
-            <div className="mb-3">
-              <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                Data to include
-              </p>
+            sm:w-auto
+            sm:hover:-translate-y-0.5
 
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Select which properties should
-                appear in the report.
-              </p>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {/* Filtered */}
-              <button
-                type="button"
-                onClick={() =>
-                  setScope('filtered')
-                }
-                className={`
-                  group relative
-                  rounded-xl
-                  border
-                  p-4
-                  text-left
-                  transition-all
-                  duration-200
-                  ${
-                    scope === 'filtered'
-                      ? accentStyles.selected
-                      : `
-                          border-slate-200
-                          bg-white
-                          hover:border-slate-300
-                          hover:bg-slate-50
-                          dark:border-slate-700
-                          dark:bg-slate-900
-                          dark:hover:border-slate-600
-                          dark:hover:bg-slate-800/50
-                        `
-                  }
-                `}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                      Filtered data
-                    </p>
-
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      Current search and filter
-                      results
-                    </p>
-                  </div>
-
-                  <SelectionIndicator
-                    selected={
-                      scope === 'filtered'
-                    }
-                    selectedClass={
-                      accentStyles.check
-                    }
-                  />
-                </div>
-
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="text-xl font-black text-slate-950 dark:text-white">
-                    {filteredCount.toLocaleString()}
-                  </span>
-
-                  <span className="text-xs font-medium text-slate-500">
-                    properties
-                  </span>
-                </div>
-              </button>
-
-              {/* All */}
-              <button
-                type="button"
-                onClick={() =>
-                  setScope('all')
-                }
-                className={`
-                  group relative
-                  rounded-xl
-                  border
-                  p-4
-                  text-left
-                  transition-all
-                  duration-200
-                  ${
-                    scope === 'all'
-                      ? accentStyles.selected
-                      : `
-                          border-slate-200
-                          bg-white
-                          hover:border-slate-300
-                          hover:bg-slate-50
-                          dark:border-slate-700
-                          dark:bg-slate-900
-                          dark:hover:border-slate-600
-                          dark:hover:bg-slate-800/50
-                        `
-                  }
-                `}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                      All data
-                    </p>
-
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      Export the complete property
-                      dataset
-                    </p>
-                  </div>
-
-                  <SelectionIndicator
-                    selected={scope === 'all'}
-                    selectedClass={
-                      accentStyles.check
-                    }
-                  />
-                </div>
-
-                <div className="mt-4 flex items-baseline gap-1">
-                  <span className="text-xl font-black text-slate-950 dark:text-white">
-                    {allCount.toLocaleString()}
-                  </span>
-
-                  <span className="text-xs font-medium text-slate-500">
-                    properties
-                  </span>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* PDF Layout */}
-          <div>
-            <div className="mb-3">
-              <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                PDF layout
-              </p>
-
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Choose how properties will be
-                presented.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-              <button
-                type="button"
-                onClick={() =>
-                  setLayout('list')
-                }
-                className={`
-                  flex items-center
-                  justify-center
-                  gap-2
-                  rounded-lg
-                  px-4 py-2.5
-                  text-sm
-                  font-semibold
-                  transition-all
-                  ${
-                    layout === 'list'
-                      ? `
-                          bg-white
-                          text-slate-950
-                          shadow-sm
-                          dark:bg-slate-700
-                          dark:text-white
-                        `
-                      : `
-                          text-slate-500
-                          hover:text-slate-800
-                          dark:text-slate-400
-                          dark:hover:text-slate-200
-                        `
-                  }
-                `}
-              >
-                <List className="h-4 w-4" />
-                List view
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setLayout('tiles')
-                }
-                className={`
-                  flex items-center
-                  justify-center
-                  gap-2
-                  rounded-lg
-                  px-4 py-2.5
-                  text-sm
-                  font-semibold
-                  transition-all
-                  ${
-                    layout === 'tiles'
-                      ? `
-                          bg-white
-                          text-slate-950
-                          shadow-sm
-                          dark:bg-slate-700
-                          dark:text-white
-                        `
-                      : `
-                          text-slate-500
-                          hover:text-slate-800
-                          dark:text-slate-400
-                          dark:hover:text-slate-200
-                        `
-                  }
-                `}
-              >
-                <LayoutGrid className="h-4 w-4" />
-                Tiles view
-              </button>
-            </div>
-          </div>
-
-          {/* Summary */}
-          {/*<div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/50">*/}
-          {/*  <div>*/}
-          {/*    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">*/}
-          {/*      Ready to export*/}
-          {/*    </p>*/}
-
-          {/*    <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">*/}
-          {/*      {scope === 'filtered'*/}
-          {/*        ? filteredCount.toLocaleString()*/}
-          {/*        : allCount.toLocaleString()}{' '}*/}
-          {/*      properties*/}
-          {/*    </p>*/}
-          {/*  </div>*/}
-
-          {/*  <div className="rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold capitalize text-slate-600 shadow-sm dark:bg-slate-700 dark:text-slate-200">*/}
-          {/*    {layout} PDF*/}
-          {/*  </div>*/}
-          {/*</div>*/}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
-          <button
-            type="button"
-            onClick={onClose}
-            className="
-              rounded-lg
-              px-4 py-2.5
-              text-sm
-              font-semibold
-              text-slate-600
-              transition
-              hover:bg-slate-200/70
-              hover:text-slate-900
-              dark:text-slate-300
-              dark:hover:bg-slate-800
-            "
-          >
-            Cancel
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={isGenerating}
-            className={`
-              flex items-center gap-2
-              rounded-lg
-              px-5 py-2.5
-              text-sm font-bold
-              text-white
-              shadow-sm
-              transition-all
-              hover:-translate-y-0.5
-              hover:shadow-md
-              focus:outline-none
-              focus:ring-2
-              focus:ring-offset-2
-              disabled:pointer-events-none
-              disabled:opacity-70
-              ${accentStyles.button}
-            `}
-          >
-            <Download className="h-4 w-4" />
-            Download PDF
-          </button>
-        </div>
-      </section>
-    </div>
-  );
+            ${accentStyles.button}
+          `}
+        >
+          <Download className="h-4 w-4" />
+          Download PDF
+        </button>
+      </div>
+    </section>
+  </div>
+);
 };
 
 /* -------------------------------------------------------
