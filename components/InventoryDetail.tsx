@@ -12,6 +12,7 @@ import HappyPlanetLogo from '../assets/HappyPlanetLogo.jpg';
 
 import { getCommunityClusterName } from '../constants';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
+import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
@@ -1644,6 +1645,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
   const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
   const changeResultsLayout = (layout: 'list' | 'tiles' | 'map') => {
@@ -2024,7 +2026,7 @@ if (maxPrice !== '') {
     return { total, active, pending, avgPrice, statusData, typeData, garageTypeData, scatterData, prices };
   }, [filteredInventory, garageFilter.length, garageTypeOptions, homeTypeOptions, typeFilter.length]);
 
-const buildInventoryPdf = () => {
+const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -2357,7 +2359,7 @@ const buildInventoryPdf = () => {
     doc.text(`Possession: ${possession}`, right, y + 43, { align: 'right', maxWidth: width * 0.42 });
   };
 
-  if (resultsLayout === 'tiles') {
+  if (reportLayout === 'tiles') {
     const columns = 3;
     const rows = 3;
     const tilesPerPage = columns * rows;
@@ -2368,7 +2370,7 @@ const buildInventoryPdf = () => {
     const cardWidth = (pageWidth - margin * 2 - horizontalGap * (columns - 1)) / columns;
     const cardHeight = (contentBottom - contentTop - verticalGap * (rows - 1)) / rows;
 
-    filteredInventory.forEach((item, index) => {
+    reportItems.forEach((item, index) => {
       const pageIndex = index % tilesPerPage;
       if (pageIndex === 0) {
         if (index > 0) doc.addPage();
@@ -2387,7 +2389,7 @@ const buildInventoryPdf = () => {
       );
     });
 
-    if (filteredInventory.length === 0) {
+    if (reportItems.length === 0) {
       addPageHeader('Inventory Tile Report');
       addPageBackground();
       doc.setFont('helvetica', 'normal');
@@ -2418,7 +2420,7 @@ const buildInventoryPdf = () => {
   doc.setTextColor(71, 85, 105);
 
   doc.text(
-    `Cluster: ${clusterName}  •  ${filteredInventory.length} filtered homes  •  Prepared for ${userName}`,
+    `Cluster: ${clusterName}  •  ${reportItems.length} filtered homes  •  Prepared for ${userName}`,
     margin,
     47,
   );
@@ -2482,7 +2484,7 @@ const buildInventoryPdf = () => {
   // Table data
   // ---------------------------------------------------------------------------
 
-  const tableRows = filteredInventory.map((item, index) => {
+  const tableRows = reportItems.map((item, index) => {
     const priceDifference =
       Number(item.previousListPrice || 0) -
       Number(item.listPrice || 0);
@@ -2706,40 +2708,41 @@ const buildInventoryPdf = () => {
   return doc;
 };
 
-  const getInventoryReportMeta = () => ({
+  const getInventoryReportMeta = (reportItems: InventoryItem[] = filteredInventory, scope: ReportDataScope = 'filtered', layout: ReportLayout = 'list') => ({
     fileName: `${community.name}_Inventory_Report.pdf`,
     payload: {
       reportType: 'inventory' as const,
       fileName: `${community.name}_Inventory_Report.pdf`,
       community: community.name,
-      propertyCount: filteredInventory.length,
-      propertyIds: filteredInventory.map(item => item.id),
+      propertyCount: reportItems.length,
+      propertyIds: reportItems.map(item => item.id),
       filters: { builderFilter, statusFilter, typeFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice },
-      metadata: { generatedAt: new Date().toISOString() }
+      metadata: { generatedAt: new Date().toISOString(), scope, layout }
     }
   });
 
   // --- PDF Download Handler ---
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
     if (!currentUser) {
       alert('Create an account to download inventory reports and keep a private record of your shortlist.');
       return;
     }
-
+    setShowDownloadOptions(false);
     setIsGeneratingPdf(true);
-    try {
-
-
-      const doc = buildInventoryPdf();
-      const { fileName, payload } = getInventoryReportMeta();
-      doc.save(fileName);
-      trackReportDownload(payload).catch(() => {});
-    } catch (error) {
-      console.error('PDF Generation failed:', error);
-      alert('Failed to generate PDF. Please try again.');
-    } finally {
-      setIsGeneratingPdf(false);
-    }
+    window.setTimeout(() => {
+      try {
+        const reportItems = scope === 'all' ? inventoryData : filteredInventory;
+        const doc = buildInventoryPdf(reportItems, layout);
+        const { fileName, payload } = getInventoryReportMeta(reportItems, scope, layout);
+        doc.save(fileName);
+        trackReportDownload(payload).catch(() => {});
+      } catch (error) {
+        console.error('PDF Generation failed:', error);
+        alert('Failed to generate PDF. Please try again.');
+      } finally {
+        setIsGeneratingPdf(false);
+      }
+    }, 80);
   };
 
   const handleSharePDFByEmail = async () => {
@@ -2796,6 +2799,8 @@ const buildInventoryPdf = () => {
 
   return (
     <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
+      <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredInventory.length} allCount={inventoryData.length} onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
+      {isGeneratingPdf && <ReportGenerationLoader />}
       {/* Top Navigation Bar */}
       <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-emerald-100/80 dark:border-slate-800 sticky top-16 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
@@ -2886,8 +2891,8 @@ const buildInventoryPdf = () => {
                 {/*        </>*/}
                 {/*    )}*/}
                 {/*</button>*/}
-                <button
-                    onClick={handleDownloadPDF}
+                {resultsLayout !== 'tiles' && <button
+                    onClick={() => setShowDownloadOptions(true)}
                     disabled={isGeneratingPdf}
                     className="flex-1 md:flex-none flex items-center justify-center bg-slate-900 dark:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-800 dark:hover:bg-emerald-700 transition-all shadow-lg shadow-slate-900/10 hover:shadow-slate-900/20 active:scale-95 disabled:opacity-50 disabled:cursor-wait"
                 >
@@ -2902,7 +2907,7 @@ const buildInventoryPdf = () => {
                             Download PDF
                         </>
                     )}
-                </button>
+                </button>}
             </div>
         </div>
 
