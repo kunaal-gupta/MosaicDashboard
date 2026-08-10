@@ -51,7 +51,7 @@ const Dashboard: React.FC = () => {
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -66,6 +66,8 @@ const Dashboard: React.FC = () => {
     if (path === '/my-properties') return { page: 'FAVORITES' };
     if (path === '/price-drops') return { page: 'PRICE_DROPS', dashboardType: 'INVENTORY' };
     if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY' };
+    if (path === '/view-active-homes') return { page: 'ACTIVE_HOMES', dashboardType: 'INVENTORY' };
+    if (path === '/view-sold-homes') return { page: 'SOLD_HOMES', dashboardType: 'ANALYTICS' };
     if (path === '/search') {
       return {
         page: 'SEARCH',
@@ -759,6 +761,7 @@ const handleSearchByCommunity = () => {
   };
 
   const handleOpenAvailableInventory = () => {
+    navigateTo('/view-active-homes');
     const activeInventory = Object.values(inventoryData)
       .flat()
       .filter((property) => property.status === 'Active');
@@ -771,6 +774,7 @@ const handleSearchByCommunity = () => {
   };
 
   const handleOpenSoldProperties = () => {
+    navigateTo('/view-sold-homes');
     const soldProperties = Object.values(analyticsData)
       .flat()
       .filter((property) => property.status === 'Sold');
@@ -859,6 +863,29 @@ const handleSearchByCommunity = () => {
       return;
     }
 
+    if (route.page === 'ACTIVE_HOMES') {
+      setNavigationMode('HOME');
+      setDashboardType('INVENTORY');
+      const properties = Object.values(inventoryData).flat().filter((property) => property.status === 'Active');
+      handleOpenFilteredInventoryList(properties);
+      setSelectedCommunity((community) => community ? { ...community, id: 'filtered-active-inventory', name: `Available Inventory (${properties.length.toLocaleString()})` } : community);
+      return;
+    }
+
+    if (route.page === 'SOLD_HOMES') {
+      if (!currentUser) {
+        setAuthPrompt({ title: '', message: '', returnPath: '/view-sold-homes' });
+        navigateTo('/inventory', { replace: true });
+        return;
+      }
+      setNavigationMode('HOME');
+      setDashboardType('ANALYTICS');
+      const properties = Object.values(analyticsData).flat().filter((property) => property.status === 'Sold');
+      handleOpenFilteredSalesList(properties);
+      setSelectedCommunity((community) => community ? { ...community, id: 'filtered-sold-properties', name: `Sold Properties (${properties.length.toLocaleString()})` } : community);
+      return;
+    }
+
     if (route.page === 'DASHBOARD') {
       if (route.dashboardType === 'ANALYTICS' && !currentUser) {
         setAuthPrompt({
@@ -898,7 +925,7 @@ const handleSearchByCommunity = () => {
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
     }
-  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, authChecked, currentUser, navigateTo]);
+  }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, authChecked, currentUser, navigateTo, inventoryData, analyticsData]);
 
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();

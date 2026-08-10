@@ -8,6 +8,7 @@ import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
+import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
       import {Clock3, CalendarDays, Building2, Home, DoorOpen, Trees, Calendar, Hammer, GraduationCap} from "lucide-react";
 
 interface SalesDetailProps {
@@ -968,6 +969,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
 
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
   const changeResultsLayout = (layout: 'list' | 'tiles' | 'map') => {
     setResultsLayout(layout);
@@ -1313,9 +1315,12 @@ const renderPaginationControls = () => {
     return { total, active, sold, expired, pending, avgSold, avgDom, statusData, typeData, garageTypeData, simpleTypeData, scatterData, prices };
   }, [filteredSales, garageTypeFilter.length, garageTypes, homeTypes, propertyTypeFilter.length]);
 
-const handleDownloadPDF = async () => {
+const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
+  setShowDownloadOptions(false);
+  const reportSales = scope === 'all' ? salesData : filteredSales;
+  setIsGeneratingPdf(true);
+  window.setTimeout(async () => {
   try {
-    setIsGeneratingPdf(true);
 
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -1487,7 +1492,7 @@ const handleDownloadPDF = async () => {
       head: [[
         'STATUS', 'ADDRESS', 'SOLD DATE', 'SOLD PRICE', 'LIST PRICE', 'DOM', 'BEDS', 'BATHS', 'SQFT', 'TYPE', 'GARAGE',
       ]],
-      body: filteredSales.map(s => ([
+      body: reportSales.map(s => ([
         { content: s.status, styles: { fontStyle: 'bold', textColor: [16,185,129] } },
         { content: s.address, styles: { fontStyle: 'bold' } },
         s.soldDateLabel ?? '—',
@@ -1559,8 +1564,8 @@ const handleDownloadPDF = async () => {
       reportType: 'sales',
       fileName,
       community: community.name,
-      propertyCount: filteredSales.length,
-      propertyIds: filteredSales.map(item => item.id),
+      propertyCount: reportSales.length,
+      propertyIds: reportSales.map(item => item.id),
       filters: {
         searchTerm,
         statusFilter,
@@ -1575,7 +1580,7 @@ const handleDownloadPDF = async () => {
         dateRange,
       },
       metadata: {
-        generatedAt: new Date().toISOString()
+        generatedAt: new Date().toISOString(), scope, layout
       }
     }).catch(() => {
       // Don't block user downloads when activity logging fails.
@@ -1583,6 +1588,7 @@ const handleDownloadPDF = async () => {
   } finally {
     setIsGeneratingPdf(false);
   }
+  }, 80);
 };
 
     const renderTileSortButton = (label: string, sortKey: SalesSortKey) => (
@@ -1630,6 +1636,8 @@ const handleDownloadPDF = async () => {
 
   return (
     <div className="bg-[radial-gradient(circle_at_top_left,rgba(236,72,153,0.13),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.13),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#fff1f7_42%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
+      <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredSales.length} allCount={salesData.length} accent="pink" onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
+      {isGeneratingPdf && <ReportGenerationLoader label="Building your analytics report…" />}
       <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-pink-100/80 dark:border-slate-800 sticky top-16 z-30 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
@@ -1678,8 +1686,8 @@ const handleDownloadPDF = async () => {
                     </span>
                   )}
                 </button>
-                    <button
-                      onClick={handleDownloadPDF}
+                    {resultsLayout !== 'map' && <button
+                      onClick={() => setShowDownloadOptions(true)}
                       disabled={isGeneratingPdf}
                       className={`
                         relative inline-flex items-center justify-center gap-2
@@ -1713,7 +1721,7 @@ const handleDownloadPDF = async () => {
                       )}
 
                       {isGeneratingPdf ? 'Generating PDF…' : 'Export Data'}
-                    </button>
+                    </button>}
             </div>
         </div>
         {showFilters && (
