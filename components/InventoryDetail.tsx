@@ -2361,7 +2361,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
 
   if (reportLayout === 'tiles') {
     const columns = 3;
-    const rows = 3;
+    const rows = 2;
     const tilesPerPage = columns * rows;
     const horizontalGap = 4;
     const verticalGap = 4;
