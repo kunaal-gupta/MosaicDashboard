@@ -110,39 +110,6 @@ const formatBooleanLike = (value?: string | boolean | null) => {
   return String(value);
 };
 
-const loadImageForPdf = (source?: string | File | null): Promise<string | null> => {
-  if (!source) return Promise.resolve(null);
-
-  if (source instanceof File) {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(source);
-    });
-  }
-
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.crossOrigin = 'anonymous';
-    image.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext('2d');
-      if (!context) return resolve(null);
-      context.drawImage(image, 0, 0);
-      try {
-        resolve(canvas.toDataURL('image/jpeg', 0.9));
-      } catch {
-        resolve(null);
-      }
-    };
-    image.onerror = () => resolve(null);
-    image.src = source;
-  });
-};
-
 const SortIcon = ({ active, direction }: { active: boolean; direction: 'asc' | 'desc' }) => (
     <svg className={`w-3 h-3 ml-1 transition-all transform ${active ? 'text-pink-600 dark:text-pink-400' : 'text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100'} ${active && direction === 'desc' ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
@@ -1348,7 +1315,7 @@ const renderPaginationControls = () => {
     return { total, active, sold, expired, pending, avgSold, avgDom, statusData, typeData, garageTypeData, simpleTypeData, scatterData, prices };
   }, [filteredSales, garageTypeFilter.length, garageTypes, homeTypes, propertyTypeFilter.length]);
 
-    const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
+const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
   setShowDownloadOptions(false);
   const reportSales = scope === 'all' ? salesData : filteredSales;
   setIsGeneratingPdf(true);
@@ -1369,7 +1336,6 @@ const renderPaginationControls = () => {
     });
     const userName = currentUser?.name || 'Unknown User';
     const userTitle = currentUser?.jobTitle || currentUser?.title || currentUser?.professionalRole || currentUser?.role || 'Agent';
-    const agentPhoto = await loadImageForPdf(currentUser?.profilePhoto);
 
     doc.setFillColor(30, 41, 59);
     doc.rect(0, 0, pageWidth, 28, 'F');
@@ -1386,18 +1352,11 @@ const renderPaginationControls = () => {
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
-    const agentTextRight = agentPhoto ? pageWidth - margin - 17 : pageWidth - margin;
-    doc.text(userName, agentTextRight, 11, { align: 'right' });
+    doc.text(userName, pageWidth - margin, 11, { align: 'right' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
-    doc.text(userTitle, agentTextRight, 16, { align: 'right' });
-    doc.text(`Downloaded: ${generatedTimestamp}`, agentTextRight, 21, { align: 'right' });
-
-    if (agentPhoto) {
-      doc.setFillColor(255, 255, 255);
-      doc.circle(pageWidth - margin - 7, 14, 7.4, 'F');
-      doc.addImage(agentPhoto, 'JPEG', pageWidth - margin - 14, 7, 14, 14);
-    }
+    doc.text(userTitle, pageWidth - margin, 16, { align: 'right' });
+    doc.text(`Downloaded: ${generatedTimestamp}`, pageWidth - margin, 21, { align: 'right' });
 
     const clusterName = getCommunityClusterName(community.id);
 
@@ -1442,350 +1401,134 @@ const renderPaginationControls = () => {
       doc.text(value, x, yValue, { align: 'center' });
     };
 
-    const reportSold = reportSales.filter((sale) => sale.status === 'Sold').length;
-    const reportActive = reportSales.filter((sale) => sale.status === 'Active').length;
-    const reportPending = reportSales.filter((sale) => sale.status === 'Pending').length;
-    const reportPrices = reportSales.map((sale) => Number(sale.soldPrice)).filter((price) => Number.isFinite(price) && price > 0);
-    const reportDoms = reportSales.map((sale) => Number(sale.dom)).filter(Number.isFinite);
-    const reportAvgSold = reportPrices.length ? Math.round(reportPrices.reduce((sum, price) => sum + price, 0) / reportPrices.length) : 0;
-    const reportAvgDom = reportDoms.length ? Math.round(reportDoms.reduce((sum, dom) => sum + dom, 0) / reportDoms.length) : 0;
+    drawStat('SOLD', stats.sold.toString(), centers[0]);
+    drawStat('ACTIVE', stats.active.toString(), centers[1], [16, 185, 129]);
+    drawStat('PENDING', `${stats.pending} days`, centers[2]);
+    drawStat('AVG SOLD PRICE', `$${stats.avgSold.toLocaleString()}`, centers[3]);
+    drawStat('AVG DOM', `${stats.avgDom} days`, centers[4]);
 
-    drawStat('SOLD', reportSold.toString(), centers[0]);
-    drawStat('ACTIVE', reportActive.toString(), centers[1], [16, 185, 129]);
-    drawStat('PENDING', reportPending.toString(), centers[2]);
-    drawStat('AVG SOLD PRICE', `$${reportAvgSold.toLocaleString()}`, centers[3]);
-    drawStat('AVG DOM', `${reportAvgDom} days`, centers[4]);
 
+    const drawDonutChart = (
+      centerX: number,
+      centerY: number,
+      radius: number,
+      data: { label: string; value: number; color: string }[],
+      title: string
+    ) => {
+      const total = data.reduce((sum, item) => sum + item.value, 0);
+      doc.setTextColor(30, 41, 59);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.text(title, centerX - radius, centerY - radius - 4);
+
+      if (!total) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.text('No data', centerX - 7, centerY + 2);
+        return;
+      }
+
+      let startAngle = -Math.PI / 2;
+      data.forEach((slice) => {
+        const angle = (slice.value / total) * Math.PI * 2;
+        const segments = Math.max(6, Math.ceil((angle * 180) / (Math.PI * 8)));
+        const points: [number, number][] = [[centerX, centerY]];
+        for (let i = 0; i <= segments; i += 1) {
+          const theta = startAngle + (angle * i) / segments;
+          points.push([
+            centerX + radius * Math.cos(theta),
+            centerY + radius * Math.sin(theta),
+          ]);
+        }
+        doc.setFillColor(slice.color);
+        doc.setDrawColor(255, 255, 255);
+        doc.setLineWidth(0.4);
+        doc.lines(
+          points.slice(1).map(([x, y], idx) => [x - points[idx][0], y - points[idx][1]]),
+          points[0][0],
+          points[0][1],
+          [1, 1],
+          'FD',
+          false
+        );
+        startAngle += angle;
+      });
+
+      doc.setFillColor(255, 255, 255);
+      doc.circle(centerX, centerY, radius * 0.55, 'F');
+      doc.setTextColor(30, 41, 59);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.text(String(total), centerX, centerY + 1, { align: 'center' });
+
+      const legendStartY = centerY + radius + 4;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6);
+      data.slice(0, 3).forEach((slice, idx) => {
+        const legendY = legendStartY + idx * 4;
+        doc.setFillColor(slice.color);
+        doc.rect(centerX - radius, legendY - 2, 2.8, 2.8, 'F');
+        doc.setTextColor(71, 85, 105);
+        doc.text(`${slice.label}: ${slice.value}`, centerX - radius + 4, legendY);
+      });
+    };
+
+    const chartRowTop = 0;
+    const panelHeight = 66;
 
     autoTable(doc, {
-      startY: 80,
+      startY: chartRowTop + panelHeight + 15,
       margin: { left: margin, right: margin, bottom: 18 },
-      tableWidth: pageWidth - margin * 2,
       theme: 'grid',
-
       head: [[
-        'STATUS',
-        'ADDRESS',
-        'DOM',
-        'TYPE',
-        'GARAGE',
-        'SOLD DATE',
-        'PRICE',
-        'BEDS',
-        'BATHS',
-        'SQFT',
-        'ZERO LOT',
-        'DEN',
-        'SIDE ENTRY',
-        'LANDSCAPED',
-        'YEAR',
-        'BASEMENT',
+        'STATUS', 'ADDRESS', 'SOLD DATE', 'SOLD PRICE', 'LIST PRICE', 'DOM', 'BEDS', 'BATHS', 'SQFT', 'TYPE', 'GARAGE',
       ]],
-
-      body: reportSales.map((s) => ([
-        s.status,
-
-        {
-          address: s.address,
-          community: s.community ?? '—',
-        },
-
-        s.dom,
-
-        {
-          buildingType: s.buildingType,
-          style: s.propertyStyle,
-        },
-
-        normalizeGarageType(s.garageType) ?? '—',
-
+      body: reportSales.map(s => ([
+        { content: s.status, styles: { fontStyle: 'bold', textColor: [16,185,129] } },
+        { content: s.address, styles: { fontStyle: 'bold' } },
         s.soldDateLabel ?? '—',
-
-        {
-          soldPrice: s.soldPrice,
-          listPrice: s.listPrice,
-        },
-
+        `$${Number(s.soldPrice).toLocaleString()}`,
+        `$${Number(s.listPrice).toLocaleString()}`,
+        s.dom,
         s.beds,
         s.baths,
         s.size,
-
-        formatBooleanLike(s.zeroLotLine),
-        s.denLevel ?? '—',
-        formatBooleanLike(s.separateEntrance),
-        formatBooleanLike(s.landscaped),
-        s.yearBuilt,
-
-        {
-          basement: s.basement ?? '—',
-          development: s.basementDevelopment ?? '—',
-        },
+        s.buildingType,
+        normalizeGarageType(s.garageType),
       ])),
-
       styles: {
-        fontSize: 7.2,
-        textColor: [51, 65, 85],
-        cellPadding: { top: 3.5, right: 2.2, bottom: 3.5, left: 2.2 },
+        fontSize: 8,
+        textColor: [50, 50, 50],
+        cellPadding: 3,
         valign: 'middle',
-        overflow: 'hidden',
-        lineColor: [203, 213, 225],
-        lineWidth: 0.2,
-        minCellHeight: 17,
+        lineColor: [226,232,240],
+        lineWidth: 0.25,
       },
-
       headStyles: {
-        fillColor: [15, 23, 42],
-        textColor: [255, 255, 255],
+        fillColor: [30,41,59],
+        textColor: 255,
         fontStyle: 'bold',
-        fontSize: 6.2,
-        halign: 'left',
-        valign: 'middle',
-        cellPadding: { top: 4, right: 2, bottom: 4, left: 2 },
-        lineColor: [100, 116, 139],
-        lineWidth: 0.2,
+        fontSize: 7,
+        cellPadding: 4,
+        lineWidth: 0.4,
       },
-
-      alternateRowStyles: {
-        fillColor: [248, 250, 252],
-      },
-
-      bodyStyles: {
-        fillColor: [255, 255, 255],
-      },
-
+      alternateRowStyles: { fillColor: [248,250,252] },
       columnStyles: {
-        0:  { cellWidth: 17 },                     // STATUS
-        1:  { cellWidth: 42 },                     // ADDRESS
-        2:  { cellWidth: 10, halign: 'center' },  // DOM
-        3:  { cellWidth: 38 },                     // TYPE
-        4:  { cellWidth: 27 },                     // GARAGE
-        5:  { cellWidth: 23 },                     // SOLD DATE
-        6:  { cellWidth: 26 },                     // PRICE
-        7:  { cellWidth: 10, halign: 'center' },  // BEDS
-        8:  { cellWidth: 11, halign: 'center' },  // BATHS
-        9:  { cellWidth: 16, halign: 'center' },  // SQFT
-        10: { cellWidth: 15, halign: 'center' },  // ZERO LOT
-        11: { cellWidth: 13, halign: 'center' },  // DEN
-        12: { cellWidth: 16, halign: 'center' },  // SIDE ENTRY
-        13: { cellWidth: 17, halign: 'center' },  // LANDSCAPED
-        14: { cellWidth: 13, halign: 'center' },  // YEAR
-        15: { cellWidth: 32 },                     // BASEMENT
+        0: { cellWidth: 18 },
+        1: { cellWidth: 46 },
+        3: { fontStyle: 'bold' },
       },
-
-      didParseCell: function (data: any) {
-        if (data.section !== 'body') return;
-
-        const col = data.column.index;
-
-        // Status
-        if (col === 0) {
-          const status = String(data.cell.raw ?? '');
-
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.halign = 'center';
-
-          if (status === 'Active')
-            data.cell.styles.textColor = [16, 185, 129];
-          else if (status === 'Pending')
-            data.cell.styles.textColor = [245, 158, 11];
-          else if (status === 'Sold')
-            data.cell.styles.textColor = [220, 38, 38];
-          else
-            data.cell.styles.textColor = [100, 116, 139];
+      didParseCell: function(data: any) {
+        if (data.section === 'body' && data.column.index === 0) {
+          const status = typeof data.cell.raw === 'object' ? data.cell.raw.content : data.cell.raw;
+          if (status === 'Active') data.cell.styles.textColor = [16, 185, 129];
+          else if (status === 'Pending') data.cell.styles.textColor = [245, 158, 11];
+          else if (status === 'Sold') data.cell.styles.textColor = [239, 68, 68];
+          else data.cell.styles.textColor = [100, 116, 139];
         }
-
-        // custom rendered cells
-        if ([1, 3, 6, 15].includes(col)) {
-          data.cell.text = [''];
-        }
-
-        // Numeric / short value columns
-        if ([2, 7, 8, 9, 10, 11, 12, 13, 14].includes(col)) {
-          data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.textColor = [51, 65, 85];
-        }
-
-        // Yes / No color treatment
-        if ([10, 12, 13].includes(col)) {
-          const value = String(data.cell.raw ?? '').toLowerCase();
-
-          if (value === 'yes') {
-            data.cell.styles.textColor = [5, 150, 105];
-          } else if (value === 'no') {
-            data.cell.styles.textColor = [100, 116, 139];
-          }
-        }
-      },
-
-      didDrawCell: function (data: any) {
-        if (data.section !== 'body') return;
-
-        const { cell, column } = data;
-
-        const x = cell.x + 2.2;
-        const centerY = cell.y + cell.height / 2;
-
-        // =====================================================
-        // ADDRESS
-        // 21203 25 Avenue
-        // Upland
-        // =====================================================
-        if (column.index === 1) {
-          const raw = cell.raw || {};
-
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(7.8);
-          doc.setTextColor(15, 23, 42);
-
-          doc.text(
-            String(raw.address ?? '—'),
-            x,
-            centerY - 1.4,
-            {
-              maxWidth: cell.width - 4,
-            }
-          );
-
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(6.2);
-          doc.setTextColor(100, 116, 139);
-
-          doc.text(
-            String(raw.community ?? '—'),
-            x,
-            centerY + 3.3,
-            {
-              maxWidth: cell.width - 4,
-            }
-          );
-        }
-
-        // =====================================================
-        // TYPE
-        // Detached Single Family
-        // 2 Storey
-        // =====================================================
-        if (column.index === 3) {
-          const raw = cell.raw || {};
-
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(7.6);
-          doc.setTextColor(15, 23, 42);
-
-          doc.text(
-            String(raw.buildingType ?? '—'),
-            x,
-            centerY - 1.4,
-            {
-              maxWidth: cell.width - 4,
-            }
-          );
-
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(6.2);
-          doc.setTextColor(148, 163, 184);
-
-          doc.text(
-            String(raw.style ?? '—'),
-            x,
-            centerY + 3.3,
-            {
-              maxWidth: cell.width - 4,
-            }
-          );
-        }
-
-        // =====================================================
-        // PRICE
-        // $765,614
-        // $779,900
-        // =====================================================
-        if (column.index === 6) {
-          const raw = cell.raw || {};
-
-          const soldPrice =
-            raw.soldPrice != null
-              ? `$${Number(raw.soldPrice).toLocaleString()}`
-              : '—';
-
-          const listPrice =
-            raw.listPrice != null
-              ? `$${Number(raw.listPrice).toLocaleString()}`
-              : '—';
-
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(8);
-          doc.setTextColor(15, 23, 42);
-
-          doc.text(
-            soldPrice,
-            x,
-            centerY - 1.4
-          );
-
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(6.2);
-          doc.setTextColor(148, 163, 184);
-
-          const listY = centerY + 3.3;
-
-          doc.text(
-            listPrice,
-            x,
-            listY
-          );
-
-          if (raw.listPrice != null) {
-            const width = doc.getTextWidth(listPrice);
-
-            doc.setDrawColor(148, 163, 184);
-            doc.setLineWidth(0.2);
-
-            doc.line(
-              x,
-              listY - 0.8,
-              x + width,
-              listY - 0.8
-            );
-          }
-        }
-
-        // =====================================================
-        // BASEMENT
-        // Full
-        // Fully Finished
-        // =====================================================
-        if (column.index === 15) {
-          const raw = cell.raw || {};
-
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(7.2);
-          doc.setTextColor(51, 65, 85);
-
-          doc.text(
-            String(raw.basement ?? '—'),
-            x,
-            centerY - 1.4,
-            {
-              maxWidth: cell.width - 4,
-            }
-          );
-
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(6.1);
-          doc.setTextColor(100, 116, 139);
-
-          doc.text(
-            String(raw.development ?? '—'),
-            x,
-            centerY + 3.3,
-            {
-              maxWidth: cell.width - 4,
-            }
-          );
-        }
-      },
+      }
     });
+
     const totalPages = doc.getNumberOfPages();
     for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
       doc.setPage(pageNumber);
