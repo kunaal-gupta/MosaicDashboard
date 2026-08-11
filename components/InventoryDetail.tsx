@@ -14,6 +14,7 @@ import { getCommunityClusterName } from '../constants';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
 import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
+import { AgentCard } from './AgentCard';
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
@@ -28,6 +29,8 @@ interface InventoryDetailProps {
   initialResultsLayout?: 'list' | 'tiles' | 'map';
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
   highlightQuery?: string;
+  onShareHotlist?: () => Promise<string>;
+  readOnlyShared?: boolean;
 }
 
 // --- Custom Dual Range Slider Component ---
@@ -1625,7 +1628,8 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, readOnlyShared = false }) => {
+  const [shareStatus, setShareStatus] = useState('');
 
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
   const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
@@ -2805,6 +2809,27 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
             </div>
 
             <div className="flex flex-wrap gap-3 w-full md:w-auto">
+                {community.id === 'hotlist' && onShareHotlist && !readOnlyShared ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const url = await onShareHotlist();
+                        await navigator.clipboard.writeText(url);
+                        setShareStatus('New private link copied');
+                      } catch {
+                        setShareStatus('Could not create link');
+                      }
+                      window.setTimeout(() => setShareStatus(''), 3000);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-4 py-2 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-emerald-500/25"
+                    title="Creates a new link and replaces your previous shared link"
+                  >
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12s-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6 6.632-3.316m0 0a3 3 0 105.368-2.684 3 3 0 00-5.368 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+                    Share hotlist
+                  </button>
+                ) : null}
+                {shareStatus ? <span role="status" className="self-center text-xs font-bold text-emerald-700 dark:text-emerald-300">{shareStatus}</span> : null}
                 <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
                   <button
                     type="button"
@@ -3129,6 +3154,11 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,20fr)_minmax(0,80fr)]">
           <aside className="lg:sticky lg:top-40 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2 [scrollbar-width:thin] [scrollbar-color:rgb(148_163_184)_transparent]">
+        {(community.id === 'hotlist' || community.id === 'hotlist-price-drops') && (
+          <CollapsibleChartCard title="Your real estate professional" defaultOpen={true} className="mb-5">
+            <AgentCard />
+          </CollapsibleChartCard>
+        )}
         <CollapsibleChartCard title="Charts & market analytics" defaultOpen={true}>
         {/* Dashboard Summary Section */}
         <div className="grid grid-cols-1 gap-4">

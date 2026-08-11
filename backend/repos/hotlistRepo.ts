@@ -1,6 +1,33 @@
 import { pool } from '../db.js';
 
 export const HotlistRepo = {
+  async replaceShareLink(userId: string) {
+    const { rows } = await pool.query(
+      `INSERT INTO public.user_hotlist_share_links (user_id, share_token)
+       VALUES ($1, gen_random_uuid())
+       ON CONFLICT (user_id) DO UPDATE
+       SET share_token = gen_random_uuid(), updated_at = now()
+       RETURNING share_token AS "shareToken"`,
+      [userId]
+    );
+    return rows[0];
+  },
+
+  async getSharedHotlist(shareToken: string) {
+    const { rows: owners } = await pool.query(
+      `SELECT u.userid AS "userId", u.full_name AS name, u.email, u.phone_number AS phone,
+              u.company, u.job_title AS title, u.location, u.license_number AS "licenseNumber",
+              u.profile_photo AS "imageUrl", u.company_banner AS "companyBanner"
+       FROM public.user_hotlist_share_links s
+       JOIN public.users u ON u.userid = s.user_id
+       WHERE s.share_token = $1`,
+      [shareToken]
+    );
+    if (!owners.length) return null;
+    const properties = await this.listByUser(owners[0].userId);
+    return { owner: owners[0], properties };
+  },
+
   async add(userId: string, propertyId: string) {
     await pool.query(
       `

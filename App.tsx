@@ -51,7 +51,7 @@ const Dashboard: React.FC = () => {
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -66,6 +66,7 @@ const Dashboard: React.FC = () => {
     if (path === '/my-properties') return { page: 'FAVORITES' };
     if (path === '/price-drops') return { page: 'PRICE_DROPS', dashboardType: 'INVENTORY' };
     if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY' };
+    if (path.startsWith('/shared-hotlist/')) return { page: 'SHARED_HOTLIST', dashboardType: 'INVENTORY', token: path.split('/')[2] || undefined };
     if (path === '/view-active-homes') return { page: 'ACTIVE_HOMES', dashboardType: 'INVENTORY' };
     if (path === '/view-sold-homes') return { page: 'SOLD_HOMES', dashboardType: 'ANALYTICS' };
     if (path === '/search') {
@@ -102,6 +103,7 @@ const Dashboard: React.FC = () => {
   }, [currentUser]);
 
   const [route, setRoute] = useState<AppRoute>(() => parseRoute());
+  const [sharedHotlist, setSharedHotlist] = useState<{ propertyIds: Set<string>; loading: boolean; error?: string }>({ propertyIds: new Set(), loading: false });
   const [authPrompt, setAuthPrompt] = useState<{ returnPath?: string } | null>(null);
 
   const navigateTo = useCallback((path: string, options?: { replace?: boolean }) => {
@@ -114,6 +116,27 @@ const Dashboard: React.FC = () => {
 
     setRoute(parseRoute());
   }, [parseRoute]);
+
+  useEffect(() => {
+    if (route.page !== 'SHARED_HOTLIST' || !route.token) return;
+    setSharedHotlist({ propertyIds: new Set(), loading: true });
+    fetch(`/api/hotlist/shared/${encodeURIComponent(route.token)}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error('This shared hotlist is unavailable or has been replaced.');
+        return response.json();
+      })
+      .then((data) => {
+        const owner = data.owner || {};
+        updateConfig({ agent: {
+          name: owner.name || 'Real Estate Professional', title: owner.title || 'Real Estate Professional',
+          company: owner.company || '', location: owner.location || '', phone: owner.phone || '', email: owner.email || '',
+          imageUrl: owner.imageUrl || AGENT_DATA.imageUrl, companyBanner: owner.companyBanner || AGENT_DATA.companyBanner || '',
+          licenseNumber: owner.licenseNumber || ''
+        }});
+        setSharedHotlist({ propertyIds: new Set((data.properties || []).map((item: { propertyId: string }) => item.propertyId)), loading: false });
+      })
+      .catch((error) => setSharedHotlist({ propertyIds: new Set(), loading: false, error: error.message }));
+  }, [route.page, route.token]);
 
 
   const buildDashboardPath = useCallback((type: 'INVENTORY' | 'ANALYTICS', community?: string, propertyId?: string, view?: 'list' | 'tiles' | 'map') => {
@@ -438,6 +461,10 @@ const handleSearchByCommunity = () => {
       allInventoryProperties.filter((property) => hotlistPropertyIdSet.has(property.id))
     ), [allInventoryProperties, hotlistPropertyIdSet]);
 
+    const sharedHotlistInventoryProperties = useMemo<InventoryItem[]>(() => (
+      allInventoryProperties.filter((property) => sharedHotlist.propertyIds.has(property.id))
+    ), [allInventoryProperties, sharedHotlist.propertyIds]);
+
     const priceDropsCommunity = useMemo<Community>(() => {
       const validPrices = priceDropsInventoryProperties
         .map((property) => Number(property.listPrice || 0))
@@ -463,6 +490,14 @@ const handleSearchByCommunity = () => {
       inventoryCount: hotlistInventoryProperties.filter((property) => property.status === 'Active').length,
       pendingCount: hotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
     }), [hotlistInventoryProperties, priceDropsCommunity]);
+
+    const sharedHotlistCommunity = useMemo<Community>(() => ({
+      ...savedHotlistCommunity,
+      id: 'hotlist',
+      name: `${config.agent.name}'s Hotlist`,
+      inventoryCount: sharedHotlistInventoryProperties.filter((property) => property.status === 'Active').length,
+      pendingCount: sharedHotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
+    }), [config.agent.name, savedHotlistCommunity, sharedHotlistInventoryProperties]);
 
   useEffect(() => {
     if (!currentUser?.accessScope?.permissions) return;
@@ -1042,7 +1077,7 @@ const handleSearchByCommunity = () => {
         <Header 
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
-            showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
+            showNav={route.page !== 'SHARED_HOTLIST'} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
 
             hotlistCount={hotlistInventoryProperties.length}
@@ -1056,7 +1091,18 @@ const handleSearchByCommunity = () => {
             }}
         />
         <main className="flex-grow w-full relative">
-          {route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
+          {route.page === 'SHARED_HOTLIST' ? (
+            sharedHotlist.loading ? (
+              <div className="mx-auto mt-24 max-w-lg rounded-3xl bg-white p-10 text-center shadow-xl dark:bg-slate-800 dark:text-white">Loading shared hotlist…</div>
+            ) : sharedHotlist.error ? (
+              <div className="mx-auto mt-24 max-w-lg rounded-3xl border border-rose-100 bg-white p-10 text-center shadow-xl dark:border-rose-900/40 dark:bg-slate-800">
+                <h1 className="text-xl font-black text-slate-900 dark:text-white">Link unavailable</h1>
+                <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">{sharedHotlist.error}</p>
+              </div>
+            ) : (
+              <InventoryDetail community={sharedHotlistCommunity} onBack={() => undefined} inventoryData={sharedHotlistInventoryProperties} readOnlyShared currentUser={null} />
+            )
+          ) : route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
             <InventoryDetail
               community={route.page === 'HOTLIST' ? savedHotlistCommunity : priceDropsCommunity}
               onBack={() => navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory')}
@@ -1067,6 +1113,13 @@ const handleSearchByCommunity = () => {
               onToggleHotlist={toggleHotlistProperty}
               onToggleFavorite={handleToggleFavorite}
               onPropertyLink={() => undefined}
+              onShareHotlist={route.page === 'HOTLIST' && ['Agent', 'SuperAdmin'].includes(currentUser?.role || '') ? async () => {
+                const token = localStorage.getItem('mozaic_token');
+                const response = await fetch('/api/hotlist/share', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+                if (!response.ok) throw new Error('Unable to create share link');
+                const data = await response.json();
+                return `${window.location.origin}/shared-hotlist/${data.shareToken}`;
+              } : undefined}
             />
           ) : navigationMode === 'FAVORITES' ? (
             <FavoritesView
