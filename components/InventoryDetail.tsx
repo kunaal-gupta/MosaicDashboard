@@ -2163,7 +2163,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
 
-    const agentTextRight = profilePhoto ? pageWidth - margin - 22 : pageWidth - margin;
+    const agentTextRight = pageWidth - margin - 22;
 
     doc.text(userName, agentTextRight, 8, {
       align: 'right',
@@ -2186,6 +2186,17 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
       doc.setDrawColor(255, 255, 255);
       doc.setLineWidth(0.6);
       doc.circle(pageWidth - margin - 9, 14, 9, 'S');
+    } else {
+      // Keep the agent identity slot visible even when an account has no photo
+      // or its image is temporarily unavailable.
+      doc.setFillColor(71, 85, 105);
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(0.6);
+      doc.circle(pageWidth - margin - 9, 14, 9, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text(userName.trim().charAt(0).toUpperCase() || 'A', pageWidth - margin - 9, 16.5, { align: 'center' });
     }
   };
 

@@ -1354,7 +1354,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
-    const agentTextRight = profilePhoto ? pageWidth - margin - 22 : pageWidth - margin;
+    const agentTextRight = pageWidth - margin - 22;
     doc.text(userName, agentTextRight, 11, { align: 'right' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
@@ -1365,6 +1365,15 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
       doc.setDrawColor(255, 255, 255);
       doc.setLineWidth(0.6);
       doc.circle(pageWidth - margin - 9, 14, 9, 'S');
+    } else {
+      doc.setFillColor(71, 85, 105);
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(0.6);
+      doc.circle(pageWidth - margin - 9, 14, 9, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text(userName.trim().charAt(0).toUpperCase() || 'A', pageWidth - margin - 9, 16.5, { align: 'center' });
     }
 
     const clusterName = getCommunityClusterName(community.id);
