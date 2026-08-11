@@ -1620,6 +1620,7 @@ const normalizeGarageType = (g?: string) => {
   if (v.includes('triple')) return 'Triple';
   if (v.includes('parking pad')) return 'Parking Pad';
   if (v.includes('surface')) return 'Surface';
+  if (v.includes('stall')) return 'Stall';
 
   return 'None';
 };

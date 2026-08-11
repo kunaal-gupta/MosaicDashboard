@@ -852,6 +852,7 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
   if (v.includes('triple')) return 'Triple';
   if (v.includes('parking pad')) return 'Parking Pad';
   if (v.includes('surface')) return 'Surface';
+  if (v.includes('stall')) return 'Stall';
 
   return 'None';
 };
