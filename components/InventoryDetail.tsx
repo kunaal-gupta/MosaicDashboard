@@ -13,6 +13,7 @@ import HappyPlanetLogo from '../assets/HappyPlanetLogo.jpg';
 import { getCommunityClusterName } from '../constants';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
 import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
+import { preparePdfProfilePhoto } from './pdfProfilePhoto';
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
@@ -2026,7 +2027,7 @@ if (maxPrice !== '') {
     return { total, active, pending, avgPrice, statusData, typeData, garageTypeData, scatterData, prices };
   }, [filteredInventory, garageFilter.length, garageTypeOptions, homeTypeOptions, typeFilter.length]);
 
-const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
+const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -2059,6 +2060,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     currentUser?.professionalRole ||
     currentUser?.role ||
     'Agent';
+  const profilePhoto = await preparePdfProfilePhoto(currentUser?.profilePhoto);
 
   const safeText = (value: unknown) => {
     if (value === null || value === undefined || value === '') return '—';
@@ -2161,7 +2163,9 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
 
-    doc.text(userName, pageWidth - margin, 8, {
+    const agentTextRight = pageWidth - margin - 22;
+
+    doc.text(userName, agentTextRight, 8, {
       align: 'right',
     });
 
@@ -2169,13 +2173,31 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     doc.setTextColor(203, 213, 225);
     doc.setFontSize(7.5);
 
-    doc.text(userTitle, pageWidth - margin, 14, {
+    doc.text(userTitle, agentTextRight, 14, {
       align: 'right',
     });
 
-    doc.text(generatedTimestamp, pageWidth - margin, 20, {
+    doc.text(generatedTimestamp, agentTextRight, 20, {
       align: 'right',
     });
+
+    if (profilePhoto) {
+      doc.addImage(profilePhoto, 'PNG', pageWidth - margin - 18, 5, 18, 18);
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(0.6);
+      doc.circle(pageWidth - margin - 9, 14, 9, 'S');
+    } else {
+      // Keep the agent identity slot visible even when an account has no photo
+      // or its image is temporarily unavailable.
+      doc.setFillColor(71, 85, 105);
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(0.6);
+      doc.circle(pageWidth - margin - 9, 14, 9, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text(userName.trim().charAt(0).toUpperCase() || 'A', pageWidth - margin - 9, 16.5, { align: 'center' });
+    }
   };
 
   const addPageBackground = () => {
@@ -2450,17 +2472,6 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
   // ---------------------------------------------------------------------------
 
   const tableRows = reportItems.map((item, index) => {
-    const priceDifference =
-      Number(item.previousListPrice || 0) -
-      Number(item.listPrice || 0);
-
-    const priceChange =
-      priceDifference > 0
-        ? `↓ ${money(priceDifference)}`
-        : priceDifference < 0
-          ? `↑ ${money(Math.abs(priceDifference))}`
-          : '—';
-
     const possessionText = safeText(item.possession);
 
     return [
@@ -2472,11 +2483,12 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
       safeText(item.model),
       safeText(item.buildingType),
       money(item.listPrice),
-      priceChange,
-      `${safeText(item.beds)} / ${safeText(item.baths)}`,
+      safeText(item.beds),
+      safeText(item.baths),
       numberText(item.size),
       normalizeGarageType(item.garageType) || '—',
       possessionText,
+      safeText(item.interiors),
     ];
   });
 
@@ -2499,16 +2511,21 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
       'Model',
       'Property Type',
       'List Price',
-      'Price Change',
-      'Bed / Bath',
+      'Beds',
+      'Baths',
       'Sq. Ft.',
       'Garage',
       'Possession',
+      'Interior',
     ]],
 
     body: tableRows,
 
     theme: 'grid',
+
+    // Use the full printable width, as the analytics report does, rather than
+    // leaving unused whitespace beside an inventory-specific table.
+    tableWidth: pageWidth - margin * 2,
 
     styles: {
       font: 'helvetica',
@@ -2546,32 +2563,33 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
         fontStyle: 'bold',
       },
       2: {
-        cellWidth: 33,
+        cellWidth: 39,
         fontStyle: 'bold',
       },
       3: {
-        cellWidth: 26,
+        cellWidth: 28,
       },
       4: {
-        cellWidth: 24,
+        cellWidth: 25,
       },
       5: {
-        cellWidth: 18,
+        cellWidth: 20,
+        textColor: [37, 99, 235],
       },
       6: {
-        cellWidth: 23,
+        cellWidth: 26,
       },
       7: {
-        cellWidth: 22,
+        cellWidth: 23,
         fontStyle: 'bold',
         halign: 'right',
       },
       8: {
-        cellWidth: 19,
-        halign: 'right',
+        cellWidth: 12,
+        halign: 'center',
       },
       9: {
-        cellWidth: 16,
+        cellWidth: 12,
         halign: 'center',
       },
       10: {
@@ -2582,7 +2600,10 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
         cellWidth: 21,
       },
       12: {
-        cellWidth: 34,
+        cellWidth: 33,
+      },
+      13: {
+        cellWidth: 46.6,
       },
     },
 
@@ -2598,20 +2619,19 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
         data.cell.styles.fontStyle = 'bold';
       }
 
-      // Price-change column
-      if (data.column.index === 8) {
-        const value = String(data.cell.raw || '');
+    },
 
-        if (value.startsWith('↓')) {
-          data.cell.styles.textColor = [5, 150, 105];
-          data.cell.styles.fontStyle = 'bold';
-        }
+    didDrawCell: (data) => {
+      if (data.section !== 'body' || data.column.index !== 5) return;
 
-        if (value.startsWith('↑')) {
-          data.cell.styles.textColor = [220, 38, 38];
-          data.cell.styles.fontStyle = 'bold';
-        }
-      }
+      const floorPlanUrl = reportItems[data.row.index]?.floorPlanUrl?.trim();
+      if (!floorPlanUrl) return;
+
+      // Make the entire model cell clickable while preserving autoTable's
+      // familiar analytics-table typography and wrapping.
+      doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, {
+        url: floorPlanUrl,
+      });
     },
 
     didDrawPage: (data) => {
@@ -2670,10 +2690,10 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     }
     setShowDownloadOptions(false);
     setIsGeneratingPdf(true);
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
       try {
         const reportItems = scope === 'all' ? inventoryData : filteredInventory;
-        const doc = buildInventoryPdf(reportItems, layout);
+        const doc = await buildInventoryPdf(reportItems, layout);
         const { fileName, payload } = getInventoryReportMeta(reportItems, scope, layout);
         doc.save(fileName);
         trackReportDownload(payload).catch(() => {});
@@ -2696,7 +2716,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     if (!recipientEmail) return;
     setIsSharingPdf(true);
     try {
-      const doc = buildInventoryPdf();
+      const doc = await buildInventoryPdf();
       const { fileName, payload } = getInventoryReportMeta();
       await shareReportPdf({ to: recipientEmail.trim(), fileName, pdfBase64: doc.output('datauristring').split(',')[1], subject: `${community.name} Inventory Report`, message: `Attached is the latest inventory report for ${community.name}.` });
       trackReportDownload({ ...payload, metadata: { ...payload.metadata, sharedByEmail: true, recipientEmail: recipientEmail.trim() } }).catch(() => {});
