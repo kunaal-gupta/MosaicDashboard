@@ -1378,11 +1378,11 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
 
     const clusterName = getCommunityClusterName(community.id);
 
-    // Cluster
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.setTextColor(15, 23, 42); // darker slate instead of plain black
-    doc.text(`Cluster: ${clusterName}`, 14, 40);
+    // // Cluster
+    // doc.setFont("helvetica", "bold");
+    // doc.setFontSize(11);
+    // doc.setTextColor(15, 23, 42); // darker slate instead of plain black
+    // doc.text(`Cluster: ${clusterName}`, 14, 40);
 
     // Community
     doc.setFont("helvetica", "normal");

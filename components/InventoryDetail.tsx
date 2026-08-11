@@ -2152,12 +2152,12 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setFontSize(8);
     doc.setTextColor(203, 213, 225);
 
-    doc.text(
-      `${community.name}  •  ${clusterName}`,
-      pageWidth / 2,
-      18,
-      { align: 'center' },
-    );
+    // doc.text(
+    //   `${community.name}  •  ${clusterName}`,
+    //   pageWidth / 2,
+    //   18,
+    //   { align: 'center' },
+    // );
 
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
