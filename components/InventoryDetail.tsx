@@ -13,6 +13,7 @@ import HappyPlanetLogo from '../assets/HappyPlanetLogo.jpg';
 import { getCommunityClusterName } from '../constants';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
 import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
+import { preparePdfProfilePhoto } from './pdfProfilePhoto';
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
@@ -2026,7 +2027,7 @@ if (maxPrice !== '') {
     return { total, active, pending, avgPrice, statusData, typeData, garageTypeData, scatterData, prices };
   }, [filteredInventory, garageFilter.length, garageTypeOptions, homeTypeOptions, typeFilter.length]);
 
-const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
+const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -2059,6 +2060,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     currentUser?.professionalRole ||
     currentUser?.role ||
     'Agent';
+  const profilePhoto = await preparePdfProfilePhoto(currentUser?.profilePhoto);
 
   const safeText = (value: unknown) => {
     if (value === null || value === undefined || value === '') return '—';
@@ -2161,7 +2163,9 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
 
-    doc.text(userName, pageWidth - margin, 8, {
+    const agentTextRight = profilePhoto ? pageWidth - margin - 22 : pageWidth - margin;
+
+    doc.text(userName, agentTextRight, 8, {
       align: 'right',
     });
 
@@ -2169,13 +2173,20 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     doc.setTextColor(203, 213, 225);
     doc.setFontSize(7.5);
 
-    doc.text(userTitle, pageWidth - margin, 14, {
+    doc.text(userTitle, agentTextRight, 14, {
       align: 'right',
     });
 
-    doc.text(generatedTimestamp, pageWidth - margin, 20, {
+    doc.text(generatedTimestamp, agentTextRight, 20, {
       align: 'right',
     });
+
+    if (profilePhoto) {
+      doc.addImage(profilePhoto, 'PNG', pageWidth - margin - 18, 5, 18, 18);
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(0.6);
+      doc.circle(pageWidth - margin - 9, 14, 9, 'S');
+    }
   };
 
   const addPageBackground = () => {
@@ -2668,10 +2679,10 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     }
     setShowDownloadOptions(false);
     setIsGeneratingPdf(true);
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
       try {
         const reportItems = scope === 'all' ? inventoryData : filteredInventory;
-        const doc = buildInventoryPdf(reportItems, layout);
+        const doc = await buildInventoryPdf(reportItems, layout);
         const { fileName, payload } = getInventoryReportMeta(reportItems, scope, layout);
         doc.save(fileName);
         trackReportDownload(payload).catch(() => {});
@@ -2694,7 +2705,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     if (!recipientEmail) return;
     setIsSharingPdf(true);
     try {
-      const doc = buildInventoryPdf();
+      const doc = await buildInventoryPdf();
       const { fileName, payload } = getInventoryReportMeta();
       await shareReportPdf({ to: recipientEmail.trim(), fileName, pdfBase64: doc.output('datauristring').split(',')[1], subject: `${community.name} Inventory Report`, message: `Attached is the latest inventory report for ${community.name}.` });
       trackReportDownload({ ...payload, metadata: { ...payload.metadata, sharedByEmail: true, recipientEmail: recipientEmail.trim() } }).catch(() => {});
