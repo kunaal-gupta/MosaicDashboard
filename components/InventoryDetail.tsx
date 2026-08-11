@@ -2153,12 +2153,12 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setFontSize(8);
     doc.setTextColor(203, 213, 225);
 
-    doc.text(
-      `${community.name}  •  ${clusterName}`,
-      pageWidth / 2,
-      18,
-      { align: 'center' },
-    );
+    // doc.text(
+    //   `${community.name}  •  ${clusterName}`,
+    //   pageWidth / 2,
+    //   18,
+    //   { align: 'center' },
+    // );
 
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
@@ -2512,8 +2512,8 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
       'Model',
       'Property Type',
       'List Price',
-      'Beds',
-      'Baths',
+      'Bed',
+      'Bath',
       'Sq. Ft.',
       'Garage',
       'Possession',
@@ -2543,7 +2543,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
       fillColor: [30, 41, 59],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: 7,
+      fontSize: 8,
       cellPadding: 4,
       lineWidth: 0.4,
       halign: 'left',
@@ -2555,7 +2555,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
 
     columnStyles: {
       0: {
-        cellWidth: 8,
+        cellWidth: 12,
         halign: 'center',
         textColor: [100, 116, 139],
       },
@@ -2583,19 +2583,19 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
       7: {
         cellWidth: 23,
         fontStyle: 'bold',
-        halign: 'right',
+        halign: 'center',
       },
       8: {
-        cellWidth: 12,
+        cellWidth: 13.5,
         halign: 'center',
       },
       9: {
-        cellWidth: 12,
+        cellWidth: 14,
         halign: 'center',
       },
       10: {
-        cellWidth: 16,
-        halign: 'right',
+        cellWidth: 17,
+        halign: 'center',
       },
       11: {
         cellWidth: 21,
