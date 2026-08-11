@@ -2402,83 +2402,48 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
     return doc;
   }
 
-  // ---------------------------------------------------------------------------
-  // First page
-  // ---------------------------------------------------------------------------
-
-  addPageHeader('Executive Inventory Report');
+  // Match the analytics list report hierarchy so the two exports are easy to
+  // compare while preserving inventory-specific data.
+  addPageHeader('INVENTORY REPORT');
   addPageBackground();
 
-  doc.setTextColor(15, 23, 42);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-
-  doc.text(community.name, margin, 40);
+  doc.setTextColor(15, 23, 42);
+  doc.setFontSize(11);
+  doc.text(`Cluster: ${clusterName}`, margin, 40);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(71, 85, 105);
-
-  doc.text(
-    `Cluster: ${clusterName}  •  ${reportItems.length} filtered homes  •  Prepared for ${userName}`,
-    margin,
-    47,
-  );
-
-  const metricGap = 4;
-  const metricWidth =
-    (pageWidth - margin * 2 - metricGap * 3) / 4;
-
-  drawMetric(
-    'Total Inventory',
-    String(stats.total),
-    margin,
-    54,
-    metricWidth,
-    [15, 23, 42],
-  );
-
-  drawMetric(
-    'Active',
-    String(stats.active),
-    margin + metricWidth + metricGap,
-    54,
-    metricWidth,
-    [5, 150, 105],
-  );
-
-  drawMetric(
-    'Pending',
-    String(stats.pending),
-    margin + (metricWidth + metricGap) * 2,
-    54,
-    metricWidth,
-    [217, 119, 6],
-  );
-
-  drawMetric(
-    'Average Price',
-    money(stats.avgPrice),
-    margin + (metricWidth + metricGap) * 3,
-    54,
-    metricWidth,
-    [37, 99, 235],
-  );
-
-  doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.setTextColor(15, 23, 42);
-  doc.text('Property Inventory', margin, 84);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Community: ${community.name}`, margin, 47);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(100, 116, 139);
+  doc.setFillColor(248, 250, 252);
+  doc.rect(margin, 54, pageWidth - margin * 2, 20, 'F');
+  doc.setDrawColor(226, 232, 240);
+  doc.rect(margin, 54, pageWidth - margin * 2, 20, 'S');
 
-  doc.text(
-    'Current property availability, pricing and key specifications.',
-    margin,
-    89,
+  const reportActive = reportItems.filter(item => normalizeStatus(item.status).toLowerCase() === 'active').length;
+  const reportPending = reportItems.filter(item => normalizeStatus(item.status).toLowerCase() === 'pending').length;
+  const reportPrices = reportItems.map(item => Number(item.listPrice)).filter(price => Number.isFinite(price) && price > 0);
+  const reportAveragePrice = reportPrices.length
+    ? Math.round(reportPrices.reduce((sum, price) => sum + price, 0) / reportPrices.length)
+    : 0;
+  const statCenters = Array.from({ length: 4 }, (_, index) =>
+    margin + ((pageWidth - margin * 2) / 4) * index + (pageWidth - margin * 2) / 8
   );
+  const drawStat = (label: string, value: string, x: number, valueColor: [number, number, number] = [33, 33, 33]) => {
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(33, 33, 33);
+    doc.text(label, x, 63, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...valueColor);
+    doc.text(value, x, 68, { align: 'center' });
+  };
+  drawStat('TOTAL INVENTORY', String(reportItems.length), statCenters[0]);
+  drawStat('ACTIVE', String(reportActive), statCenters[1], [16, 185, 129]);
+  drawStat('PENDING', String(reportPending), statCenters[2], [245, 158, 11]);
+  drawStat('AVG LIST PRICE', money(reportAveragePrice), statCenters[3]);
 
   // ---------------------------------------------------------------------------
   // Table data
@@ -2510,15 +2475,13 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
       priceChange,
       `${safeText(item.beds)} / ${safeText(item.baths)}`,
       numberText(item.size),
-      safeText(item.yearBuilt),
       normalizeGarageType(item.garageType) || '—',
-      safeText(item.dom),
       possessionText,
     ];
   });
 
   autoTable(doc, {
-    startY: 94,
+    startY: 81,
 
     margin: {
       left: margin,
@@ -2539,30 +2502,21 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
       'Price Change',
       'Bed / Bath',
       'Sq. Ft.',
-      'Year',
       'Garage',
-      'DOM',
       'Possession',
     ]],
 
     body: tableRows,
 
-    theme: 'plain',
+    theme: 'grid',
 
     styles: {
       font: 'helvetica',
-      fontSize: 6.5,
-      textColor: [30, 41, 59],
-      cellPadding: {
-        top: 3,
-        right: 2,
-        bottom: 3,
-        left: 2,
-      },
+      fontSize: 8,
+      textColor: [50, 50, 50],
+      cellPadding: 3,
       lineColor: [226, 232, 240],
-      lineWidth: {
-        bottom: 0.25,
-      },
+      lineWidth: 0.25,
       valign: 'middle',
       overflow: 'linebreak',
     },
@@ -2571,14 +2525,9 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
       fillColor: [30, 41, 59],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: 6.2,
-      cellPadding: {
-        top: 3.5,
-        right: 2,
-        bottom: 3.5,
-        left: 2,
-      },
-      lineWidth: 0,
+      fontSize: 7,
+      cellPadding: 4,
+      lineWidth: 0.4,
       halign: 'left',
     },
 
@@ -2630,17 +2579,9 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
         halign: 'right',
       },
       11: {
-        cellWidth: 12,
-        halign: 'center',
-      },
-      12: {
         cellWidth: 21,
       },
-      13: {
-        cellWidth: 10,
-        halign: 'center',
-      },
-      14: {
+      12: {
         cellWidth: 34,
       },
     },
