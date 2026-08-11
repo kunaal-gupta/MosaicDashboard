@@ -2450,17 +2450,6 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
   // ---------------------------------------------------------------------------
 
   const tableRows = reportItems.map((item, index) => {
-    const priceDifference =
-      Number(item.previousListPrice || 0) -
-      Number(item.listPrice || 0);
-
-    const priceChange =
-      priceDifference > 0
-        ? `↓ ${money(priceDifference)}`
-        : priceDifference < 0
-          ? `↑ ${money(Math.abs(priceDifference))}`
-          : '—';
-
     const possessionText = safeText(item.possession);
 
     return [
@@ -2472,11 +2461,12 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
       safeText(item.model),
       safeText(item.buildingType),
       money(item.listPrice),
-      priceChange,
-      `${safeText(item.beds)} / ${safeText(item.baths)}`,
+      safeText(item.beds),
+      safeText(item.baths),
       numberText(item.size),
       normalizeGarageType(item.garageType) || '—',
       possessionText,
+      safeText(item.interiors),
     ];
   });
 
@@ -2499,16 +2489,21 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
       'Model',
       'Property Type',
       'List Price',
-      'Price Change',
-      'Bed / Bath',
+      'Beds',
+      'Baths',
       'Sq. Ft.',
       'Garage',
       'Possession',
+      'Interior',
     ]],
 
     body: tableRows,
 
     theme: 'grid',
+
+    // Use the full printable width, as the analytics report does, rather than
+    // leaving unused whitespace beside an inventory-specific table.
+    tableWidth: pageWidth - margin * 2,
 
     styles: {
       font: 'helvetica',
@@ -2546,32 +2541,33 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
         fontStyle: 'bold',
       },
       2: {
-        cellWidth: 33,
+        cellWidth: 39,
         fontStyle: 'bold',
       },
       3: {
-        cellWidth: 26,
+        cellWidth: 28,
       },
       4: {
-        cellWidth: 24,
+        cellWidth: 25,
       },
       5: {
-        cellWidth: 18,
+        cellWidth: 20,
+        textColor: [37, 99, 235],
       },
       6: {
-        cellWidth: 23,
+        cellWidth: 26,
       },
       7: {
-        cellWidth: 22,
+        cellWidth: 23,
         fontStyle: 'bold',
         halign: 'right',
       },
       8: {
-        cellWidth: 19,
-        halign: 'right',
+        cellWidth: 12,
+        halign: 'center',
       },
       9: {
-        cellWidth: 16,
+        cellWidth: 12,
         halign: 'center',
       },
       10: {
@@ -2582,7 +2578,10 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
         cellWidth: 21,
       },
       12: {
-        cellWidth: 34,
+        cellWidth: 33,
+      },
+      13: {
+        cellWidth: 46.6,
       },
     },
 
@@ -2598,20 +2597,19 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
         data.cell.styles.fontStyle = 'bold';
       }
 
-      // Price-change column
-      if (data.column.index === 8) {
-        const value = String(data.cell.raw || '');
+    },
 
-        if (value.startsWith('↓')) {
-          data.cell.styles.textColor = [5, 150, 105];
-          data.cell.styles.fontStyle = 'bold';
-        }
+    didDrawCell: (data) => {
+      if (data.section !== 'body' || data.column.index !== 5) return;
 
-        if (value.startsWith('↑')) {
-          data.cell.styles.textColor = [220, 38, 38];
-          data.cell.styles.fontStyle = 'bold';
-        }
-      }
+      const floorPlanUrl = reportItems[data.row.index]?.floorPlanUrl?.trim();
+      if (!floorPlanUrl) return;
+
+      // Make the entire model cell clickable while preserving autoTable's
+      // familiar analytics-table typography and wrapping.
+      doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, {
+        url: floorPlanUrl,
+      });
     },
 
     didDrawPage: (data) => {
