@@ -2532,7 +2532,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
 
     columnStyles: {
       0: {
-        cellWidth: 10,
+        cellWidth: 12,
         halign: 'center',
         textColor: [100, 116, 139],
       },
@@ -2563,7 +2563,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
         halign: 'right',
       },
       8: {
-        cellWidth: 14,
+        cellWidth: 13.5,
         halign: 'center',
       },
       9: {
@@ -2571,7 +2571,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
         halign: 'center',
       },
       10: {
-        cellWidth: 18,
+        cellWidth: 17,
         halign: 'center',
       },
       11: {
