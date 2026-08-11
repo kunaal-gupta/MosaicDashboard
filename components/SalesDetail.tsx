@@ -9,6 +9,7 @@ import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
 import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
+import { preparePdfProfilePhoto } from './pdfProfilePhoto';
       import {Clock3, CalendarDays, Building2, Home, DoorOpen, Trees, Calendar, Hammer, GraduationCap} from "lucide-react";
 
 interface SalesDetailProps {
@@ -851,6 +852,7 @@ const DualRangeSlider = ({ min, max, value, onChange, formatLabel }: {
   if (v.includes('triple')) return 'Triple';
   if (v.includes('parking pad')) return 'Parking Pad';
   if (v.includes('surface')) return 'Surface';
+  if (v.includes('stall')) return 'Stall';
 
   return 'None';
 };
@@ -1336,6 +1338,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
     });
     const userName = currentUser?.name || 'Unknown User';
     const userTitle = currentUser?.jobTitle || currentUser?.title || currentUser?.professionalRole || currentUser?.role || 'Agent';
+    const profilePhoto = await preparePdfProfilePhoto(currentUser?.profilePhoto);
 
     doc.setFillColor(30, 41, 59);
     doc.rect(0, 0, pageWidth, 28, 'F');
@@ -1352,11 +1355,27 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
-    doc.text(userName, pageWidth - margin, 11, { align: 'right' });
+    const agentTextRight = pageWidth - margin - 22;
+    doc.text(userName, agentTextRight, 11, { align: 'right' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
-    doc.text(userTitle, pageWidth - margin, 16, { align: 'right' });
-    doc.text(`Downloaded: ${generatedTimestamp}`, pageWidth - margin, 21, { align: 'right' });
+    doc.text(userTitle, agentTextRight, 16, { align: 'right' });
+    doc.text(`Downloaded: ${generatedTimestamp}`, agentTextRight, 21, { align: 'right' });
+    if (profilePhoto) {
+      doc.addImage(profilePhoto, 'PNG', pageWidth - margin - 18, 5, 18, 18);
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(0.6);
+      doc.circle(pageWidth - margin - 9, 14, 9, 'S');
+    } else {
+      doc.setFillColor(71, 85, 105);
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(0.6);
+      doc.circle(pageWidth - margin - 9, 14, 9, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text(userName.trim().charAt(0).toUpperCase() || 'A', pageWidth - margin - 9, 16.5, { align: 'center' });
+    }
 
     const clusterName = getCommunityClusterName(community.id);
 

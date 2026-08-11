@@ -22,6 +22,14 @@ export default defineConfig(({ mode }) => {
                 changeOrigin: true,
                 secure: false,
               },
+              // Profile photos are served by Express outside the /api prefix.
+              // Proxy them in development so PDF exports can fetch and embed
+              // the same uploaded agent image shown in the dashboard.
+              '/uploads': {
+                target: 'http://127.0.0.1:3001',
+                changeOrigin: true,
+                secure: false,
+              },
             },
 
         }
