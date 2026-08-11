@@ -2489,8 +2489,8 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
       'Model',
       'Property Type',
       'List Price',
-      'Beds',
-      'Baths',
+      'Bed',
+      'Bath',
       'Sq. Ft.',
       'Garage',
       'Possession',
@@ -2520,7 +2520,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
       fillColor: [30, 41, 59],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: 7,
+      fontSize: 8,
       cellPadding: 4,
       lineWidth: 0.4,
       halign: 'left',
@@ -2532,7 +2532,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
 
     columnStyles: {
       0: {
-        cellWidth: 8,
+        cellWidth: 10,
         halign: 'center',
         textColor: [100, 116, 139],
       },
@@ -2563,16 +2563,16 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
         halign: 'right',
       },
       8: {
-        cellWidth: 12,
+        cellWidth: 14,
         halign: 'center',
       },
       9: {
-        cellWidth: 12,
+        cellWidth: 14,
         halign: 'center',
       },
       10: {
-        cellWidth: 16,
-        halign: 'right',
+        cellWidth: 18,
+        halign: 'center',
       },
       11: {
         cellWidth: 21,
