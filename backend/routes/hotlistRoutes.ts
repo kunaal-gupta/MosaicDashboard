@@ -4,6 +4,22 @@ import { HotlistRepo } from '../repos/hotlistRepo.js';
 
 const router = express.Router();
 
+router.get('/shared/:shareToken', async (req, res) => {
+  const shareToken = String(req.params.shareToken || '');
+  if (!/^[0-9a-f-]{36}$/i.test(shareToken)) return res.status(404).json({ error: 'Shared hotlist not found' });
+  const shared = await HotlistRepo.getSharedHotlist(shareToken);
+  if (!shared) return res.status(404).json({ error: 'Shared hotlist not found' });
+  res.json(shared);
+});
+
+router.post('/share', requireAuth, async (req, res) => {
+  if (!['Agent', 'SuperAdmin'].includes(req.user?.role || '')) {
+    return res.status(403).json({ error: 'Only agents and superadmins can share hotlists' });
+  }
+  const link = await HotlistRepo.replaceShareLink(req.user!.id);
+  res.status(201).json(link);
+});
+
 router.get('/', requireAuth, async (req, res) => {
   const rows = await HotlistRepo.listByUser(req.user!.id);
   res.json(rows);

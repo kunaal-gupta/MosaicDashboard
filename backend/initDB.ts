@@ -519,6 +519,16 @@ const initDb = async () => {
     `);
 
     await client.query(`
+      CREATE TABLE IF NOT EXISTS public.user_hotlist_share_links
+      (
+          user_id       TEXT PRIMARY KEY REFERENCES public.users(userid) ON DELETE CASCADE,
+          share_token   UUID UNIQUE NOT NULL DEFAULT gen_random_uuid(),
+          created_at    TIMESTAMP NOT NULL DEFAULT now(),
+          updated_at    TIMESTAMP NOT NULL DEFAULT now()
+      );
+    `);
+
+    await client.query(`
       CREATE TABLE IF NOT EXISTS public.property_notes
       (
           id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
