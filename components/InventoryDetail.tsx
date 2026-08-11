@@ -2560,7 +2560,7 @@ const buildInventoryPdf = (reportItems: InventoryItem[] = filteredInventory, rep
       7: {
         cellWidth: 23,
         fontStyle: 'bold',
-        halign: 'right',
+        halign: 'center',
       },
       8: {
         cellWidth: 13.5,
