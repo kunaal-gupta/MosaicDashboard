@@ -7,7 +7,6 @@ import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
-import { CommunityPropertyMap } from './CommunityPropertyMap';
 import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
       import {Clock3, CalendarDays, Building2, Home, DoorOpen, Trees, Calendar, Hammer, GraduationCap} from "lucide-react";
@@ -972,8 +971,10 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
-  const changeResultsLayout = (layout: 'list' | 'tiles' | 'map') => {
+  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => initialResultsLayout
+    ? (initialResultsLayout === 'tiles' ? 'tiles' : 'list')
+    : (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+  const changeResultsLayout = (layout: 'list' | 'tiles') => {
     setResultsLayout(layout);
     onResultsLayoutChange?.(layout);
   };
@@ -992,7 +993,7 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     return () => mobileResultsMedia.removeEventListener('change', syncMobileResultsLayout);
   }, [initialResultsLayout]);
   useEffect(() => {
-    if (initialResultsLayout) setResultsLayout(initialResultsLayout);
+    if (initialResultsLayout) setResultsLayout(initialResultsLayout === 'tiles' ? 'tiles' : 'list');
   }, [initialResultsLayout]);
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const [sortConfig, setSortConfig] = useState<SalesSortConfig>({ key: 'soldPrice', direction: 'desc' });
@@ -1678,7 +1679,6 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
                 <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">
                   <button type="button" onClick={() => changeResultsLayout('list')} className={`hidden md:inline-flex px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
                   <button type="button" onClick={() => changeResultsLayout('tiles')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Tiles</button>
-                    <button type="button" onClick={() => changeResultsLayout('map')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Map</button>
                 </div>
                 <button
                   onClick={() => setShowFilters(v => !v)}
@@ -1696,7 +1696,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
                     </span>
                   )}
                 </button>
-                    {resultsLayout !== 'map' && <button
+                    <button
                       onClick={() => setShowDownloadOptions(true)}
                       disabled={isGeneratingPdf}
                       className={`
@@ -1731,7 +1731,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
                       )}
 
                       {isGeneratingPdf ? 'Generating PDF…' : 'Export Data'}
-                    </button>}
+                    </button>
             </div>
         </div>
         {showFilters && (
@@ -2030,9 +2030,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
           <section className="min-w-0" aria-label="Property results">
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-pink-100/60 dark:ring-0">
           {renderPaginationControls()}
-          {resultsLayout === 'map' ? (
-            <CommunityPropertyMap community={community} items={sortedSales} mode="analytics" onPropertyLink={onPropertyLink} />
-          ) : resultsLayout === 'tiles' ? (
+          {resultsLayout === 'tiles' ? (
               <div className="bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
               <div className="flex flex-wrap items-center gap-2 border-b border-pink-100/80 p-4 dark:border-slate-800">
                 <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
