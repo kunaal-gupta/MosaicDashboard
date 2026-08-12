@@ -452,3 +452,51 @@ export async function sendReportPdfEmail({
     saveToSentItems: true,
   });
 }
+
+export async function sendHotlistEmail({
+  to,
+  hotlistUrl,
+  senderName,
+  senderEmail,
+  note,
+}: {
+  to: string;
+  hotlistUrl: string;
+  senderName?: string;
+  senderEmail?: string;
+  note?: string;
+}) {
+  const client = getGraphClient();
+  const escape = (value: string) => value.replace(/[<>&"']/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[char] || char));
+  const safeUrl = escape(hotlistUrl);
+  const safeName = escape(senderName || 'Your Radar advisor');
+  const noteBlock = note ? `<div style="margin:20px 0;padding:16px;border-left:4px solid #10b981;background:#f0fdf4;border-radius:8px;color:#334155;font-size:14px;line-height:1.65;">${escape(note).replace(/\n/g, '<br>')}</div>` : '';
+
+  await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
+    message: {
+      subject: `${safeName} shared a curated Radar hotlist with you`,
+      body: {
+        contentType: 'HTML',
+        content: `
+          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f1f5f9;padding:36px 18px;">
+            <div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 12px 32px rgba(15,23,42,.08);">
+              <div style="padding:30px;background:#0f172a;color:#fff;">
+                <p style="margin:0 0 8px;color:#6ee7b7;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;">Radar · Curated properties</p>
+                <h1 style="margin:0;font-size:25px;line-height:1.25;">Your personalized property hotlist is ready</h1>
+              </div>
+              <div style="padding:30px;">
+                <p style="margin:0;color:#334155;font-size:15px;line-height:1.7;"><strong>${safeName}</strong> selected a collection of properties for you to review. Open the secure link to compare current availability, pricing, floor plans, and possession details.</p>
+                ${noteBlock}
+                <a href="${safeUrl}" style="display:inline-block;margin:24px 0 16px;padding:13px 20px;border-radius:11px;background:#059669;color:#fff;text-decoration:none;font-size:14px;font-weight:800;">View your property hotlist</a>
+                <p style="margin:10px 0 0;color:#64748b;font-size:12px;line-height:1.6;">This link reflects the latest properties in the shared hotlist. If you have questions, reply directly to your Radar advisor.</p>
+              </div>
+            </div>
+          </div>`,
+      },
+      toRecipients: [{ emailAddress: { address: to } }],
+      ccRecipients: senderEmail ? [{ emailAddress: { address: senderEmail, name: senderName || undefined } }] : [],
+      replyTo: senderEmail ? [{ emailAddress: { address: senderEmail, name: senderName || undefined } }] : [],
+    },
+    saveToSentItems: true,
+  });
+}
