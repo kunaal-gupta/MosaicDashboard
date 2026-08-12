@@ -1637,6 +1637,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [hotlistRecipient, setHotlistRecipient] = useState('');
   const [hotlistNote, setHotlistNote] = useState('I thought these properties could be a strong fit for you. Please take a look, and let me know which ones you would like to discuss.');
   const [hotlistShareBusy, setHotlistShareBusy] = useState(false);
+  const [hotlistShareError, setHotlistShareError] = useState('');
 
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
   const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
@@ -2799,7 +2800,8 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
                 <input id="hotlist-recipient" type="email" value={hotlistRecipient} onChange={(e) => setHotlistRecipient(e.target.value)} placeholder="client@example.com" className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
                 <label htmlFor="hotlist-note" className="mb-2 mt-4 block text-xs font-bold text-slate-600 dark:text-slate-300">Personal note <span className="font-normal text-slate-400">(optional)</span></label>
                 <textarea id="hotlist-note" rows={3} maxLength={1200} value={hotlistNote} onChange={(e) => setHotlistNote(e.target.value)} className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
-                <button type="button" disabled={hotlistShareBusy || !hotlistShareUrl || !hotlistRecipient.trim() || !onEmailHotlist} onClick={async () => { try { setHotlistShareBusy(true); await onEmailHotlist?.(hotlistShareUrl, hotlistRecipient.trim(), hotlistNote); setShareStatus(`Hotlist emailed to ${hotlistRecipient.trim()}`); setShowHotlistShare(false); } catch (error) { setShareStatus(error instanceof Error ? error.message : 'Could not send email'); } finally { setHotlistShareBusy(false); window.setTimeout(() => setShareStatus(''), 5000); } }} className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-emerald-500/20 transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50">{hotlistShareBusy ? 'Sending…' : 'Send hotlist email'}</button>
+                {hotlistShareError ? <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold leading-5 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">{hotlistShareError}</div> : null}
+                <button type="button" disabled={hotlistShareBusy || !hotlistShareUrl || !hotlistRecipient.trim() || !onEmailHotlist} onClick={async () => { try { setHotlistShareError(''); setHotlistShareBusy(true); await onEmailHotlist?.(hotlistShareUrl, hotlistRecipient.trim(), hotlistNote); setShareStatus(`Hotlist emailed to ${hotlistRecipient.trim()}`); setShowHotlistShare(false); } catch (error) { setHotlistShareError(error instanceof Error ? error.message : 'Radar could not send the email. Please try again.'); } finally { setHotlistShareBusy(false); window.setTimeout(() => setShareStatus(''), 5000); } }} className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-emerald-500/20 transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50">{hotlistShareBusy ? 'Sending…' : 'Send hotlist email'}</button>
               </div>
             </div>
           </div>
@@ -2852,6 +2854,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
                     onClick={async () => {
                       try {
                         setHotlistShareBusy(true);
+                        setHotlistShareError('');
                         const url = await onShareHotlist();
                         setHotlistShareUrl(url);
                         setShowHotlistShare(true);

@@ -23,22 +23,30 @@ router.post('/share', requireAuth, async (req, res) => {
 });
 
 router.post('/share/email', requireAuth, async (req, res) => {
-  if (!['Agent', 'SuperAdmin'].includes(req.user?.role || '')) {
-    return res.status(403).json({ error: 'Only agents and superadmins can share hotlists' });
+  try {
+    if (!['Agent', 'SuperAdmin'].includes(req.user?.role || '')) {
+      return res.status(403).json({ error: 'Only agents and superadmins can share hotlists' });
+    }
+    const to = String(req.body?.to || '').trim().toLowerCase();
+    const shareToken = String(req.body?.shareToken || '');
+    const note = String(req.body?.note || '').trim().slice(0, 1200);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return res.status(400).json({ error: 'Enter a valid client email address' });
+    if (!/^[0-9a-f-]{36}$/i.test(shareToken) || !(await HotlistRepo.shareTokenBelongsToUser(req.user!.id, shareToken))) {
+      return res.status(400).json({ error: 'Create a valid hotlist link before sending' });
+    }
+    const { rows } = await pool.query('SELECT full_name, email FROM public.users WHERE userid = $1 LIMIT 1', [req.user!.id]);
+    const sender = rows[0];
+    if (!sender) return res.status(404).json({ error: 'Your Radar sender profile could not be found' });
+
+    const requestOrigin = String(req.body?.origin || '').replace(/\/$/, '');
+    const configuredOrigin = String(process.env.FRONTEND_URL || '').replace(/\/$/, '');
+    const allowedOrigin = configuredOrigin || (/^https?:\/\/localhost(?::\d+)?$/.test(requestOrigin) ? requestOrigin : 'https://radarre.tech');
+    await sendHotlistEmail({ to, hotlistUrl: `${allowedOrigin}/shared-hotlist/${shareToken}`, senderName: sender.full_name, senderEmail: sender.email, note });
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error('Hotlist email delivery failed:', error);
+    return res.status(502).json({ error: 'Radar could not deliver the email. Please verify the client address and try again, or copy the link instead.' });
   }
-  const to = String(req.body?.to || '').trim().toLowerCase();
-  const shareToken = String(req.body?.shareToken || '');
-  const note = String(req.body?.note || '').trim().slice(0, 1200);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return res.status(400).json({ error: 'Enter a valid client email address' });
-  if (!/^[0-9a-f-]{36}$/i.test(shareToken) || !(await HotlistRepo.shareTokenBelongsToUser(req.user!.id, shareToken))) {
-    return res.status(400).json({ error: 'Create a valid hotlist link before sending' });
-  }
-  const { rows } = await pool.query('SELECT full_name, email FROM public.users WHERE userid = $1 LIMIT 1', [req.user!.id]);
-  const sender = rows[0];
-  const origin = String(req.body?.origin || '').replace(/\/$/, '');
-  const allowedOrigin = process.env.NODE_ENV === 'production' ? 'https://radarre.tech' : (/^http:\/\/localhost(?::\d+)?$/.test(origin) ? origin : 'http://localhost:5173');
-  await sendHotlistEmail({ to, hotlistUrl: `${allowedOrigin}/shared-hotlist/${shareToken}`, senderName: sender?.full_name, senderEmail: sender?.email, note });
-  res.json({ ok: true });
 });
 
 router.get('/', requireAuth, async (req, res) => {

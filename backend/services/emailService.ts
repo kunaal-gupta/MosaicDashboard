@@ -471,10 +471,11 @@ export async function sendHotlistEmail({
   const safeUrl = escape(hotlistUrl);
   const safeName = escape(senderName || 'Your Radar advisor');
   const noteBlock = note ? `<div style="margin:20px 0;padding:16px;border-left:4px solid #10b981;background:#f0fdf4;border-radius:8px;color:#334155;font-size:14px;line-height:1.65;">${escape(note).replace(/\n/g, '<br>')}</div>` : '';
+  const canCopySender = Boolean(senderEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail) && senderEmail.toLowerCase() !== to.toLowerCase());
 
   await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
     message: {
-      subject: `${safeName} shared a curated Radar hotlist with you`,
+      subject: `${senderName || 'Your Radar advisor'} shared a curated Radar hotlist with you`,
       body: {
         contentType: 'HTML',
         content: `
@@ -494,8 +495,8 @@ export async function sendHotlistEmail({
           </div>`,
       },
       toRecipients: [{ emailAddress: { address: to } }],
-      ccRecipients: senderEmail ? [{ emailAddress: { address: senderEmail, name: senderName || undefined } }] : [],
-      replyTo: senderEmail ? [{ emailAddress: { address: senderEmail, name: senderName || undefined } }] : [],
+      ccRecipients: canCopySender ? [{ emailAddress: { address: senderEmail!, name: senderName || undefined } }] : [],
+      replyTo: canCopySender ? [{ emailAddress: { address: senderEmail!, name: senderName || undefined } }] : [],
     },
     saveToSentItems: true,
   });
