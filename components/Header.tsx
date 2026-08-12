@@ -13,7 +13,8 @@ interface HeaderProps {
   showNav?: boolean;
   currentDashboard?: 'INVENTORY' | 'ANALYTICS' ;
   onSwitchDashboard?: (type: 'INVENTORY' | 'ANALYTICS') => void;
-  activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE';
+  activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE';
+  quickPossessionCount?: number;
   hotlistCount?: number;
   priceDropsCount?: number;
   onPropertySearch?: (query: string) => void;
@@ -30,6 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
   currentDashboard,
   onSwitchDashboard,
   activePath,
+  quickPossessionCount = 0,
   hotlistCount = 0,
   priceDropsCount = 0,
   onPropertySearch
@@ -119,8 +121,11 @@ export const Header: React.FC<HeaderProps> = ({
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                     Map Search
                 </button>
+                <button onClick={() => onNavigate && onNavigate('QUICK_POSSESSION')} className={`${navButtonClass('QUICK_POSSESSION')} flex items-center gap-2`}>
+                    Quick Possession <CountBadge count={quickPossessionCount} />
+                </button>
                 <button onClick={() => onNavigate && onNavigate('HOTLIST')} className={`${navButtonClass('HOTLIST')} flex items-center gap-2`}>
-                    My Hotlist <CountBadge count={hotlistCount} tone="green" />
+                    My Hotlist <CountBadge count={hotlistCount} />
                 </button>
                 <button onClick={() => onNavigate && onNavigate('PRICE_DROPS')} className={`${navButtonClass('PRICE_DROPS')} flex items-center gap-2`}>
                     Price Drops <CountBadge count={priceDropsCount} tone="orange" />
@@ -211,6 +216,9 @@ export const Header: React.FC<HeaderProps> = ({
                     <button onClick={() => { onNavigate && onNavigate('HOME'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">Home</button>
                     <button onClick={() => { onNavigate && onNavigate('SEARCH'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">
                         {currentDashboard === 'ANALYTICS' ? 'Market Search' : 'Search'}
+                    </button>
+                    <button onClick={() => { onNavigate && onNavigate('QUICK_POSSESSION'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-emerald-300 hover:bg-slate-800">
+                        <span>Quick Possession</span><CountBadge count={quickPossessionCount} />
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('HOTLIST'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
                         <span>Hotlist</span><CountBadge count={hotlistCount} tone="orange" />
