@@ -2945,9 +2945,9 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
                           hotlistNote
                         );
 
-                        setShareStatus(
-                          `Hotlist emailed to ${hotlistRecipient.trim()}`
-                        );
+                        // setShareStatus(
+                        //   `Hotlist emailed to ${hotlistRecipient.trim()}`
+                        // );
 
                         setShowHotlistShare(false);
                       } catch (error) {
@@ -2997,9 +2997,9 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
                     {highlightQuery ? <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">Showing matches for <mark className="rounded-md bg-yellow-300 px-2 py-0.5 font-black text-slate-950 ring-1 ring-yellow-400">{highlightQuery}</mark></p> : null}
                     <p className="text-xs text-slate-500">
                       {community.id === 'hotlist'
-                        ? 'Your personalized collection of saved properties. Compare pricing, floor plans, availability, and possession dates in one place.'
+                        ? 'Your personalized collection of saved properties'
                         : community.id === 'hotlist-price-drops'
-                          ? 'Discover inventory homes with recent price reductions and compare updated pricing, floor plans, and possession dates.'
+                          ? 'Discover inventory homes with recent price reductions '
                           : 'Browse available homes, pricing, floor plans, and possession dates.'}
                     </p>
                 </div>
@@ -3111,7 +3111,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
                     ) : (
                         <>
                             <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                            Download PDF
+                            Export
                         </>
                     )}
                 </button>}
