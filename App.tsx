@@ -1100,7 +1100,7 @@ const handleSearchByCommunity = () => {
                 <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">{sharedHotlist.error}</p>
               </div>
             ) : (
-              <InventoryDetail community={sharedHotlistCommunity} onBack={() => undefined} inventoryData={sharedHotlistInventoryProperties} readOnlyShared currentUser={null} />
+              <InventoryDetail community={sharedHotlistCommunity} onBack={() => undefined} inventoryData={sharedHotlistInventoryProperties} readOnlyShared currentUser={null} allowMapView={false} />
             )
           ) : route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
             <InventoryDetail
@@ -1113,6 +1113,7 @@ const handleSearchByCommunity = () => {
               onToggleHotlist={toggleHotlistProperty}
               onToggleFavorite={handleToggleFavorite}
               onPropertyLink={() => undefined}
+              allowMapView={false}
               onShareHotlist={route.page === 'HOTLIST' && ['Agent', 'SuperAdmin'].includes(currentUser?.role || '') ? async () => {
                 const token = localStorage.getItem('mozaic_token');
                 const response = await fetch('/api/hotlist/share', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });

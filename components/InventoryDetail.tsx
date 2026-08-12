@@ -31,6 +31,7 @@ interface InventoryDetailProps {
   highlightQuery?: string;
   onShareHotlist?: () => Promise<string>;
   readOnlyShared?: boolean;
+  allowMapView?: boolean;
 }
 
 // --- Custom Dual Range Slider Component ---
@@ -1628,7 +1629,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, readOnlyShared = false }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, readOnlyShared = false, allowMapView = true }) => {
   const [shareStatus, setShareStatus] = useState('');
 
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
@@ -2845,13 +2846,15 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
                   >
                     Tiles
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => changeResultsLayout('map')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
-                  >
-                    Map
-                  </button>
+                  {allowMapView ? (
+                    <button
+                      type="button"
+                      onClick={() => changeResultsLayout('map')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'map' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
+                    >
+                      Map
+                    </button>
+                  ) : null}
 
                 </div>
                 <button
