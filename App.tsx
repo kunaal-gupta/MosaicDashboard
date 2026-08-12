@@ -31,7 +31,7 @@ const Dashboard: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
-  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST'>('HOME');
+  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST'>('HOME');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
@@ -51,7 +51,7 @@ const Dashboard: React.FC = () => {
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -64,6 +64,7 @@ const Dashboard: React.FC = () => {
 
     if (path === '/admin' || path.startsWith('/admin/')) return { page: 'ADMIN', adminSection: path.split('/')[2] || undefined };
     if (path === '/my-properties') return { page: 'FAVORITES' };
+    if (path === '/quick-possession') return { page: 'QUICK_POSSESSION', dashboardType: 'INVENTORY' };
     if (path === '/price-drops') return { page: 'PRICE_DROPS', dashboardType: 'INVENTORY' };
     if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY' };
     if (path.startsWith('/shared-hotlist/')) return { page: 'SHARED_HOTLIST', dashboardType: 'INVENTORY', token: path.split('/')[2] || undefined };
@@ -457,6 +458,32 @@ const handleSearchByCommunity = () => {
 
     const allInventoryProperties = useMemo<InventoryItem[]>(() => Object.values(inventoryData).flat(), [inventoryData]);
 
+    const quickPossessionInventoryProperties = useMemo<InventoryItem[]>(() => {
+      const now = new Date();
+      const sixMonthsFromNow = new Date(now);
+      sixMonthsFromNow.setMonth(sixMonthsFromNow.getMonth() + 6);
+
+      return allInventoryProperties.filter((property) => {
+        const possession = property.possession?.trim();
+        if (!possession) return false;
+
+        const normalized = possession.toLowerCase();
+        if (/\b(ready|immediate(?:ly)?|now|quick possession|move[- ]?in ready)\b/.test(normalized)) return true;
+
+        const relativeMonths = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)\b/);
+        if (relativeMonths) {
+          const upperBound = Number(relativeMonths[2] || relativeMonths[1]);
+          return upperBound < 6;
+        }
+
+        const relativeWeeks = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:wk|wks|week|weeks)\b/);
+        if (relativeWeeks) return Number(relativeWeeks[2] || relativeWeeks[1]) < 26;
+
+        const possessionDate = new Date(possession);
+        return !Number.isNaN(possessionDate.getTime()) && possessionDate < sixMonthsFromNow;
+      });
+    }, [allInventoryProperties]);
+
     const hotlistInventoryProperties = useMemo<InventoryItem[]>(() => (
       allInventoryProperties.filter((property) => hotlistPropertyIdSet.has(property.id))
     ), [allInventoryProperties, hotlistPropertyIdSet]);
@@ -490,6 +517,14 @@ const handleSearchByCommunity = () => {
       inventoryCount: hotlistInventoryProperties.filter((property) => property.status === 'Active').length,
       pendingCount: hotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
     }), [hotlistInventoryProperties, priceDropsCommunity]);
+
+    const quickPossessionCommunity = useMemo<Community>(() => ({
+      ...priceDropsCommunity,
+      id: 'quick-possession',
+      name: 'Quick Possession',
+      inventoryCount: quickPossessionInventoryProperties.filter((property) => property.status === 'Active').length,
+      pendingCount: quickPossessionInventoryProperties.filter((property) => property.status === 'Pending').length,
+    }), [priceDropsCommunity, quickPossessionInventoryProperties]);
 
     const sharedHotlistCommunity = useMemo<Community>(() => ({
       ...savedHotlistCommunity,
@@ -887,7 +922,7 @@ const handleSearchByCommunity = () => {
       return;
     }
 
-    if (route.page === 'PRICE_DROPS' || route.page === 'HOTLIST') {
+    if (route.page === 'QUICK_POSSESSION' || route.page === 'PRICE_DROPS' || route.page === 'HOTLIST') {
       setNavigationMode(route.page);
       setDashboardType('INVENTORY');
       setSelectedCommunity(null);
@@ -1081,11 +1116,13 @@ const handleSearchByCommunity = () => {
             activePath={route.page}
 
             hotlistCount={hotlistInventoryProperties.length}
+            quickPossessionCount={quickPossessionInventoryProperties.length}
             priceDropsCount={priceDropsInventoryProperties.length}
             onNavigate={m => {
               if (m === 'HOME') navigateTo('/');
               if (m === 'SEARCH') navigateTo(buildSearchPath(dashboardType));
               if (m === 'FAVORITES') navigateTo('/my-properties');
+              if (m === 'QUICK_POSSESSION') navigateTo('/quick-possession');
               if (m === 'PRICE_DROPS') navigateTo('/price-drops');
               if (m === 'HOTLIST') navigateTo('/hotlist');
             }}
@@ -1102,11 +1139,11 @@ const handleSearchByCommunity = () => {
             ) : (
               <InventoryDetail community={sharedHotlistCommunity} onBack={() => undefined} inventoryData={sharedHotlistInventoryProperties} readOnlyShared currentUser={null} allowMapView={false} />
             )
-          ) : route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
+          ) : route.page === 'QUICK_POSSESSION' || route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
             <InventoryDetail
-              community={route.page === 'HOTLIST' ? savedHotlistCommunity : priceDropsCommunity}
+              community={route.page === 'HOTLIST' ? savedHotlistCommunity : route.page === 'QUICK_POSSESSION' ? quickPossessionCommunity : priceDropsCommunity}
               onBack={() => navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory')}
-              inventoryData={route.page === 'HOTLIST' ? hotlistInventoryProperties : priceDropsInventoryProperties}
+              inventoryData={route.page === 'HOTLIST' ? hotlistInventoryProperties : route.page === 'QUICK_POSSESSION' ? quickPossessionInventoryProperties : priceDropsInventoryProperties}
               currentUser={currentUser}
               favoriteKeySet={favoriteKeySet}
               hotlistKeySet={hotlistPropertyIdSet}
