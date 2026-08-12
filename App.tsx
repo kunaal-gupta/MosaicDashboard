@@ -1114,12 +1114,34 @@ const handleSearchByCommunity = () => {
               onToggleFavorite={handleToggleFavorite}
               onPropertyLink={() => undefined}
               allowMapView={false}
-              onShareHotlist={route.page === 'HOTLIST' && ['Agent', 'SuperAdmin'].includes(currentUser?.role || '') ? async () => {
+              onShareHotlist={route.page === 'HOTLIST' && ['Agent', 'SuperAdmin'].includes(currentUser?.role || '') ? async (regenerate = false) => {
                 const token = localStorage.getItem('mozaic_token');
-                const response = await fetch('/api/hotlist/share', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+                const response = await fetch('/api/hotlist/share', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ regenerate }),
+                });
                 if (!response.ok) throw new Error('Unable to create share link');
                 const data = await response.json();
                 return `${window.location.origin}/shared-hotlist/${data.shareToken}`;
+              } : undefined}
+              onEmailHotlist={route.page === 'HOTLIST' && ['Agent', 'SuperAdmin'].includes(currentUser?.role || '') ? async (url, to, note) => {
+                const token = localStorage.getItem('mozaic_token');
+                const shareToken = url.split('/shared-hotlist/')[1];
+                const response = await fetch('/api/hotlist/share/email', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ to, note, shareToken, origin: window.location.origin }),
+                });
+                const responseText = await response.text();
+                let data: { error?: string } = {};
+                try { data = responseText ? JSON.parse(responseText) : {}; } catch { /* The API may return a proxy-generated non-JSON response. */ }
+                if (!response.ok) {
+                  const fallback = response.status === 404
+                    ? 'Hotlist email service is unavailable. Please refresh and try again, or copy the link.'
+                    : 'Radar could not send the email. Please try again, or copy the link.';
+                  throw new Error(data.error || fallback);
+                }
               } : undefined}
             />
           ) : navigationMode === 'FAVORITES' ? (
