@@ -90,13 +90,13 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-<header className="always-dark-header dark bg-slate-950/95 backdrop-blur-xl shadow-lg shadow-slate-950/20 border-b border-slate-800 sticky top-0 z-50 transition-colors duration-300">    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
+<header className="always-dark-header dark bg-slate-950/95 backdrop-blur-xl shadow-lg shadow-slate-950/20 border-b border-slate-800 sticky top-0 z-50 transition-colors duration-300">    <div className="max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8">
 
-    <div className="flex justify-between h-20">
-          <div className="flex items-center cursor-pointer group" onClick={() => onNavigate && onNavigate('HOME')}>
+    <div className="flex h-16 justify-between md:h-20">
+          <div className="flex min-w-0 items-center cursor-pointer group" onClick={() => onNavigate && onNavigate('HOME')}>
             <div className="flex-shrink-0 flex items-center gap-3">
               {config.logoUrl ? (
-                 <img src={config.logoUrl} alt={config.companyName} className="h-16 w-auto object-contain" />
+                 <img src={config.logoUrl} alt={config.companyName} className="h-11 max-w-[170px] w-auto object-contain sm:h-14 sm:max-w-[240px] md:h-16" />
               ) : (
                 <div className="relative w-12 h-10 transition-transform group-hover:scale-105 duration-300">
                     <PlaceholderLogo />
@@ -112,7 +112,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
           
-          <div className="hidden md:flex flex-1 items-center justify-end gap-5 pl-6">
+          <div className="hidden lg:flex flex-1 items-center justify-end gap-3 pl-4 xl:gap-5 xl:pl-6">
             {/*<PropertySearch />*/}
             {showNav && (
                 <nav className="flex gap-1 text-sm font-medium text-slate-300">
@@ -181,7 +181,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          <div className="-mr-2 flex items-center md:hidden gap-4">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:hidden">
              <button 
                 onClick={toggleTheme}
                 className="p-2 rounded-full text-slate-400 hover:bg-white/10 transition-colors"
@@ -209,7 +209,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Mobile Menu */}
       {isMenuOpen && (
-        <div className="md:hidden bg-slate-950 border-t border-slate-800 animate-slide-up">
+        <div className="lg:hidden max-h-[calc(100vh-4rem)] overflow-y-auto bg-slate-950 border-t border-slate-800 animate-slide-up">
           <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
             {showNav && (
                 <>
