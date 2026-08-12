@@ -22,6 +22,42 @@ import { useInventoryData } from "./components/api/useData";
 import { usePropertyNotes } from './components/api/usePropertyNotes';
 import { useHotlist } from './components/api/useHotlist';
 
+const isQuickPossession = (possession?: string | null, referenceDate = new Date()): boolean => {
+  const value = possession?.trim();
+  if (!value) return false;
+
+  const normalized = value.toLowerCase();
+
+  if (/(?:<|less than|under)\s*6\s*(?:mo|mos|month|months)\b/.test(normalized)) {
+    return true;
+  }
+
+  // A stated timeline takes precedence over words such as "ready". This keeps
+  // values like "ready in 6-12 months" out of the quick-possession list.
+  const relativeMonths = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)\b/);
+  if (relativeMonths) {
+    const latestMonth = Number(relativeMonths[2] || relativeMonths[1]);
+    return latestMonth < 6;
+  }
+
+  const relativeWeeks = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:wk|wks|week|weeks)\b/);
+  if (relativeWeeks) {
+    const latestWeek = Number(relativeWeeks[2] || relativeWeeks[1]);
+    return latestWeek < 26;
+  }
+
+  if (normalized === 'ready' || /\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|now)\b/.test(normalized)) {
+    return true;
+  }
+
+  const possessionDate = new Date(value);
+  if (Number.isNaN(possessionDate.getTime())) return false;
+
+  const sixMonthsFromReference = new Date(referenceDate);
+  sixMonthsFromReference.setMonth(sixMonthsFromReference.getMonth() + 6);
+  return possessionDate < sixMonthsFromReference;
+};
+
 const Dashboard: React.FC = () => {
 
   const { config, updateConfig } = useConfig();
@@ -458,31 +494,9 @@ const handleSearchByCommunity = () => {
 
     const allInventoryProperties = useMemo<InventoryItem[]>(() => Object.values(inventoryData).flat(), [inventoryData]);
 
-    const quickPossessionInventoryProperties = useMemo<InventoryItem[]>(() => {
-      const now = new Date();
-      const sixMonthsFromNow = new Date(now);
-      sixMonthsFromNow.setMonth(sixMonthsFromNow.getMonth() + 6);
-
-      return allInventoryProperties.filter((property) => {
-        const possession = property.possession?.trim();
-        if (!possession) return false;
-
-        const normalized = possession.toLowerCase();
-        if (/\b(ready|immediate(?:ly)?|now|quick possession|move[- ]?in ready)\b/.test(normalized)) return true;
-
-        const relativeMonths = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)\b/);
-        if (relativeMonths) {
-          const upperBound = Number(relativeMonths[2] || relativeMonths[1]);
-          return upperBound < 6;
-        }
-
-        const relativeWeeks = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:wk|wks|week|weeks)\b/);
-        if (relativeWeeks) return Number(relativeWeeks[2] || relativeWeeks[1]) < 26;
-
-        const possessionDate = new Date(possession);
-        return !Number.isNaN(possessionDate.getTime()) && possessionDate < sixMonthsFromNow;
-      });
-    }, [allInventoryProperties]);
+    const quickPossessionInventoryProperties = useMemo<InventoryItem[]>(() => (
+      allInventoryProperties.filter((property) => isQuickPossession(property.possession))
+    ), [allInventoryProperties]);
 
     const hotlistInventoryProperties = useMemo<InventoryItem[]>(() => (
       allInventoryProperties.filter((property) => hotlistPropertyIdSet.has(property.id))
