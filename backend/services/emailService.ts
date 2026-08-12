@@ -440,6 +440,10 @@ export async function sendReportPdfEmail({
         `,
       },
       toRecipients: [{ emailAddress: { address: to } }],
+      ccRecipients: senderEmail && senderEmail.toLowerCase() !== to.toLowerCase()
+        ? [{ emailAddress: { address: senderEmail, name: senderName || undefined } }]
+        : [],
+      replyTo: senderEmail ? [{ emailAddress: { address: senderEmail, name: senderName || undefined } }] : [],
       attachments: [
         {
           '@odata.type': '#microsoft.graph.fileAttachment',

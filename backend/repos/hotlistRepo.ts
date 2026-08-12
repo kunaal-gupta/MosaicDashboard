@@ -1,6 +1,17 @@
 import { pool } from '../db.js';
 
 export const HotlistRepo = {
+  async getOrCreateShareLink(userId: string) {
+    const { rows } = await pool.query(
+      `INSERT INTO public.user_hotlist_share_links (user_id)
+       VALUES ($1)
+       ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id
+       RETURNING share_token AS "shareToken"`,
+      [userId]
+    );
+    return rows[0];
+  },
+
   async replaceShareLink(userId: string) {
     const { rows } = await pool.query(
       `INSERT INTO public.user_hotlist_share_links (user_id, share_token)

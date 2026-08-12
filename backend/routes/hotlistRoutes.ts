@@ -18,7 +18,9 @@ router.post('/share', requireAuth, async (req, res) => {
   if (!['Agent', 'SuperAdmin'].includes(req.user?.role || '')) {
     return res.status(403).json({ error: 'Only agents and superadmins can share hotlists' });
   }
-  const link = await HotlistRepo.replaceShareLink(req.user!.id);
+  const link = req.body?.regenerate
+    ? await HotlistRepo.replaceShareLink(req.user!.id)
+    : await HotlistRepo.getOrCreateShareLink(req.user!.id);
   res.status(201).json(link);
 });
 

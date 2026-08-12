@@ -1165,9 +1165,13 @@ const handleSearchByCommunity = () => {
               onToggleFavorite={handleToggleFavorite}
               onPropertyLink={() => undefined}
               allowMapView={false}
-              onShareHotlist={route.page === 'HOTLIST' && ['Agent', 'SuperAdmin'].includes(currentUser?.role || '') ? async () => {
+              onShareHotlist={route.page === 'HOTLIST' && ['Agent', 'SuperAdmin'].includes(currentUser?.role || '') ? async (regenerate = false) => {
                 const token = localStorage.getItem('mozaic_token');
-                const response = await fetch('/api/hotlist/share', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+                const response = await fetch('/api/hotlist/share', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ regenerate }),
+                });
                 if (!response.ok) throw new Error('Unable to create share link');
                 const data = await response.json();
                 return `${window.location.origin}/shared-hotlist/${data.shareToken}`;
