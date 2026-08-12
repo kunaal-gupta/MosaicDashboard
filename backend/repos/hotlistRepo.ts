@@ -28,6 +28,15 @@ export const HotlistRepo = {
     return { owner: owners[0], properties };
   },
 
+  async shareTokenBelongsToUser(userId: string, shareToken: string) {
+    const { rowCount } = await pool.query(
+      `SELECT 1 FROM public.user_hotlist_share_links
+       WHERE user_id = $1 AND share_token = $2`,
+      [userId, shareToken]
+    );
+    return Boolean(rowCount);
+  },
+
   async add(userId: string, propertyId: string) {
     await pool.query(
       `

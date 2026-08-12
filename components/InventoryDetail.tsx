@@ -30,6 +30,7 @@ interface InventoryDetailProps {
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
   highlightQuery?: string;
   onShareHotlist?: () => Promise<string>;
+  onEmailHotlist?: (url: string, to: string, note: string) => Promise<void>;
   readOnlyShared?: boolean;
   allowMapView?: boolean;
 }
@@ -1629,8 +1630,14 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, readOnlyShared = false, allowMapView = true }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true }) => {
   const [shareStatus, setShareStatus] = useState('');
+  const [showHotlistShare, setShowHotlistShare] = useState(false);
+  const [hotlistShareUrl, setHotlistShareUrl] = useState('');
+  const [hotlistRecipient, setHotlistRecipient] = useState('');
+  const [hotlistNote, setHotlistNote] = useState('I thought these properties could be a strong fit for you. Please take a look, and let me know which ones you would like to discuss.');
+  const [hotlistShareBusy, setHotlistShareBusy] = useState(false);
+  const [hotlistShareError, setHotlistShareError] = useState('');
 
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
   const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
@@ -2768,9 +2775,40 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredInventory.length} allCount={inventoryData.length} onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
       {isGeneratingPdf && <ReportGenerationLoader />}
+      {showHotlistShare && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="share-hotlist-title" onMouseDown={(event) => event.target === event.currentTarget && setShowHotlistShare(false)}>
+          <div className="max-h-[94vh] w-full overflow-y-auto rounded-t-3xl border border-white/10 bg-white shadow-2xl sm:max-w-xl sm:rounded-3xl dark:bg-slate-900">
+            <div className="relative overflow-hidden bg-slate-950 px-6 py-6 text-white sm:px-8">
+              <div className="absolute -right-12 -top-16 h-44 w-44 rounded-full bg-emerald-500/20 blur-2xl" />
+              <button type="button" onClick={() => setShowHotlistShare(false)} className="absolute right-4 top-4 rounded-full p-2 text-slate-400 transition hover:bg-white/10 hover:text-white" aria-label="Close sharing dialog">✕</button>
+              <p className="mb-2 text-[11px] font-black uppercase tracking-[.2em] text-emerald-300">Private client sharing</p>
+              <h2 id="share-hotlist-title" className="text-2xl font-black">Share your curated hotlist</h2>
+              <p className="mt-2 max-w-md text-sm leading-6 text-slate-300">Create one secure link, then copy it or send it to your client in a polished Radar email.</p>
+            </div>
+            <div className="space-y-5 p-6 sm:p-8">
+              <div>
+                <label htmlFor="hotlist-share-url" className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-300">Customized link</label>
+                <div className="flex gap-2">
+                  <input id="hotlist-share-url" readOnly value={hotlistShareUrl} placeholder="Creating your private link…" className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" />
+                  <button type="button" disabled={!hotlistShareUrl} onClick={async () => { await navigator.clipboard.writeText(hotlistShareUrl); setShareStatus('Private link copied'); }} className="rounded-xl bg-slate-900 px-4 text-sm font-extrabold text-white transition hover:bg-slate-700 disabled:opacity-40 dark:bg-emerald-600 dark:hover:bg-emerald-500">Copy</button>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">Creating a new link replaces any previously shared link.</p>
+              </div>
+              <div className="border-t border-slate-200 pt-5 dark:border-slate-700">
+                <div className="mb-4 flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">✉</span><div><h3 className="text-sm font-black text-slate-900 dark:text-white">Email from Radar</h3><p className="text-xs text-slate-500">You will be CC'd and replies will come to you.</p></div></div>
+                <label htmlFor="hotlist-recipient" className="mb-2 block text-xs font-bold text-slate-600 dark:text-slate-300">Client email</label>
+                <input id="hotlist-recipient" type="email" value={hotlistRecipient} onChange={(e) => setHotlistRecipient(e.target.value)} placeholder="client@example.com" className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                <label htmlFor="hotlist-note" className="mb-2 mt-4 block text-xs font-bold text-slate-600 dark:text-slate-300">Personal note <span className="font-normal text-slate-400">(optional)</span></label>
+                <textarea id="hotlist-note" rows={3} maxLength={1200} value={hotlistNote} onChange={(e) => setHotlistNote(e.target.value)} className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                {hotlistShareError ? <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold leading-5 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">{hotlistShareError}</div> : null}
+                <button type="button" disabled={hotlistShareBusy || !hotlistShareUrl || !hotlistRecipient.trim() || !onEmailHotlist} onClick={async () => { try { setHotlistShareError(''); setHotlistShareBusy(true); await onEmailHotlist?.(hotlistShareUrl, hotlistRecipient.trim(), hotlistNote); setShareStatus(`Hotlist emailed to ${hotlistRecipient.trim()}`); setShowHotlistShare(false); } catch (error) { setHotlistShareError(error instanceof Error ? error.message : 'Radar could not send the email. Please try again.'); } finally { setHotlistShareBusy(false); window.setTimeout(() => setShareStatus(''), 5000); } }} className="mt-4 inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-emerald-500/20 transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50">{hotlistShareBusy ? 'Sending…' : 'Send hotlist email'}</button>
+              </div>
+            </div>
+          </div>
+        </div>, document.body)}
       {/* Top Navigation Bar */}
-      <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-emerald-100/80 dark:border-slate-800 sticky top-16 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-emerald-100/80 dark:border-slate-800 sticky top-16 md:top-20 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button
                     onClick={onBack}
@@ -2809,25 +2847,29 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-3 w-full md:w-auto">
+            <div className="flex flex-wrap gap-3 w-full lg:w-auto">
                 {community.id === 'hotlist' && onShareHotlist && !readOnlyShared ? (
                   <button
                     type="button"
                     onClick={async () => {
                       try {
+                        setHotlistShareBusy(true);
+                        setHotlistShareError('');
                         const url = await onShareHotlist();
-                        await navigator.clipboard.writeText(url);
-                        setShareStatus('New private link copied');
+                        setHotlistShareUrl(url);
+                        setShowHotlistShare(true);
                       } catch {
                         setShareStatus('Could not create link');
+                      } finally {
+                        setHotlistShareBusy(false);
                       }
-                      window.setTimeout(() => setShareStatus(''), 3000);
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-4 py-2 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-emerald-500/25"
+                    disabled={hotlistShareBusy}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-black text-white shadow-lg shadow-slate-950/20 transition hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-emerald-500/25 disabled:opacity-60 sm:w-auto dark:bg-gradient-to-r dark:from-emerald-600 dark:to-cyan-600"
                     title="Creates a new link and replaces your previous shared link"
                   >
                     <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12s-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6 6.632-3.316m0 0a3 3 0 105.368-2.684 3 3 0 00-5.368 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
-                    Share hotlist
+                    {hotlistShareBusy ? 'Creating link…' : 'Share hotlist'}
                   </button>
                 ) : null}
                 {shareStatus ? <span role="status" className="self-center text-xs font-bold text-emerald-700 dark:text-emerald-300">{shareStatus}</span> : null}
