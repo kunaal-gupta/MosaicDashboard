@@ -2828,7 +2828,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
             className="pr-10 text-base font-semibold tracking-tight"
           >
             {hotlistShareMode === 'share-url'
-              ? 'Share Hotlist'
+              ? 'Share Your Hotlist'
               : 'Email Hotlist Properties'}
           </h4>
         </div>
@@ -3009,72 +3009,66 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                     Hotlist Inventory PDF
                   </h3>
-
                   <p className="mt-0.5 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
                     List-view property listings.
                   </p>
                 </div>
               </div>
 
-              {/* PDF Recipient */}
+              {/* Email + Send */}
               <div>
-                <input
-                  id="hotlist-pdf-recipient"
-                  autoFocus
-                  type="email"
-                  value={hotlistRecipient}
-                  onChange={(e) =>
-                    setHotlistRecipient(e.target.value)
-                  }
-                  placeholder="client@example.com"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    id="hotlist-pdf-recipient"
+                    autoFocus
+                    type="email"
+                    value={hotlistRecipient}
+                    onChange={(e) => setHotlistRecipient(e.target.value)}
+                    placeholder="Enter client email address"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
 
-                <p className="mt-2 text-xs text-slate-500">
-                  The report is sent as an attachment, and you
-                  receive a copy.
+                  <button
+                    type="button"
+                    aria-label="Email PDF report"
+                    title="Email PDF report"
+                    disabled={isSharingPdf || !hotlistRecipient.trim()}
+                    onClick={async () => {
+                      try {
+                        setHotlistShareError('');
+                        await handleSharePDFByEmail(hotlistRecipient.trim());
+                        setShowHotlistShare(false);
+                      } catch (error) {
+                        setHotlistShareError(
+                          error instanceof Error ? error.message : 'Could not email the PDF.'
+                        );
+                      }
+                    }}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm transition-all hover:bg-emerald-700 hover:shadow-md active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isSharingPdf ? (
+                      <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                        <circle className="opacity-25" cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" />
+                        <path className="opacity-75" fill="currentColor" d="M21 12a9 9 0 00-9-9v3a6 6 0 016 6h3z" />
+                      </svg>
+                    ) : (
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M4 4h16v16H4V4zm0 4 8 5 8-5" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+
+                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  PDF is sent as an attachment and you receive a copy.
                 </p>
               </div>
 
               {hotlistShareError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
-                >
+                <div role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700 dark:bg-rose-500/10 dark:text-rose-200">
                   {hotlistShareError}
                 </div>
               )}
-
-              {/* Send PDF */}
-              <button
-                type="button"
-                disabled={
-                  isSharingPdf ||
-                  !hotlistRecipient.trim()
-                }
-                onClick={async () => {
-                  try {
-                    setHotlistShareError('');
-
-                    await handleSharePDFByEmail(
-                      hotlistRecipient.trim()
-                    );
-
-                    setShowHotlistShare(false);
-                  } catch (error) {
-                    setHotlistShareError(
-                      error instanceof Error
-                        ? error.message
-                        : 'Could not email the PDF.'
-                    );
-                  }
-                }}
-                className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-5 py-3.5 text-sm font-black text-white shadow-lg shadow-emerald-500/20 disabled:opacity-50"
-              >
-                {isSharingPdf
-                  ? 'Preparing and sending…'
-                  : 'Email PDF report'}
-              </button>
             </>
           )}
 
