@@ -868,33 +868,6 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
                         </div>
                     </section>
 
-                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4 xl:col-span-2">
-                        <div>
-                            <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Session History</h4>
-                            <p className="mt-1 text-xs text-slate-400">IP addresses are masked for privacy. Sessions without an explicit logout use last activity to estimate duration.</p>
-                        </div>
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[960px] text-left text-xs">
-                                <thead><tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-400 dark:border-slate-700"><th className="py-2 pr-3">Last login</th><th className="py-2 pr-3">Last activity</th><th className="py-2 pr-3">Logout</th><th className="py-2 pr-3">Duration</th><th className="py-2 pr-3">Device / browser</th><th className="py-2 pr-3">IP</th><th className="py-2 pr-3">Reason</th><th className="py-2">Status</th></tr></thead>
-                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                    {summary.sessions.length === 0 && <tr><td colSpan={8} className="py-4 text-slate-500">No retained sessions available.</td></tr>}
-                                    {summary.sessions.map((session) => (
-                                        <tr key={session.sessionId} className="text-slate-600 dark:text-slate-300">
-                                            <td className="py-3 pr-3">{formatActivityDateTime(session.loginAt)}</td>
-                                            <td className="py-3 pr-3">{formatActivityDateTime(session.lastSeenAt)}</td>
-                                            <td className="py-3 pr-3">{session.logoutAt ? formatActivityDateTime(session.logoutAt) : 'Approx. at last activity'}</td>
-                                            <td className="py-3 pr-3 font-semibold">{formatSessionDuration(session.durationSeconds)}</td>
-                                            <td className="py-3 pr-3">{getDeviceLabel(session.userAgent)}</td>
-                                            <td className="py-3 pr-3 font-mono">{session.ipAddress || 'Unavailable'}</td>
-                                            <td className="py-3 pr-3">{session.logoutReason || '—'}</td>
-                                            <td className="py-3"><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${session.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : session.status === 'IDLE' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{session.status.replace('_', ' ')}</span></td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-
                     <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5">
                         <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">Communities being explored</h4>
                         <div className="flex flex-wrap gap-2">
