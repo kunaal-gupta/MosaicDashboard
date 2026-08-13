@@ -649,6 +649,13 @@ const formatActivityDateTime = (value?: string | null) => {
     return date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 };
 
+const formatChartDate = (value?: string | null) => {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+};
+
 const getDeviceLabel = (userAgent?: string) => {
     if (!userAgent) return 'Unknown device';
     const browser = userAgent.includes('Edg/') ? 'Edge' : userAgent.includes('Chrome/') ? 'Chrome' : userAgent.includes('Firefox/') ? 'Firefox' : userAgent.includes('Safari/') ? 'Safari' : 'Browser';
@@ -670,15 +677,29 @@ const SessionAnalytics = ({ sessions }: { sessions: UserActivitySummary['session
     const recentSessions = sessions.slice(0, 10).reverse();
     const longestDuration = Math.max(1, ...recentSessions.map(session => session.durationSeconds));
     const averageDuration = sessions.length ? Math.round(sessions.reduce((total, session) => total + session.durationSeconds, 0) / sessions.length) : 0;
+    const statusStyles: Record<UserActivitySummary['sessions'][number]['status'], { bar: string; dot: string }> = {
+        ACTIVE: { bar: 'bg-emerald-500', dot: 'bg-emerald-500' },
+        IDLE: { bar: 'bg-amber-500', dot: 'bg-amber-500' },
+        INACTIVE: { bar: 'bg-slate-400', dot: 'bg-slate-400' },
+        LOGGED_OUT: { bar: 'bg-sky-500', dot: 'bg-sky-500' },
+        EXPIRED: { bar: 'bg-rose-500', dot: 'bg-rose-500' },
+    };
 
     return <div className="grid grid-cols-1 gap-6 xl:col-span-2 xl:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-            <div className="mb-5 flex items-start justify-between gap-4"><div><h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Session status mix</h4><p className="mt-1 text-xs text-slate-400">Current state of retained sessions</p></div><span className="rounded-xl bg-slate-100 px-3 py-2 text-lg font-black text-slate-700 dark:bg-slate-800 dark:text-white">{sessions.length}</span></div>
-            <div className="space-y-3">{statusCounts.map(({ status, count }) => <div key={status} className="grid grid-cols-[90px_1fr_28px] items-center gap-3"><span className="text-[10px] font-bold text-slate-500">{status.replace('_', ' ')}</span><div className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-500" style={{ width: `${sessions.length ? (count / sessions.length) * 100 : 0}%` }} /></div><span className="text-right text-xs font-bold text-slate-600 dark:text-slate-300">{count}</span></div>)}</div>
+            <div className="mb-5 flex items-start justify-between gap-4"><div><h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Session status mix</h4><p className="mt-1 text-xs text-slate-400">Number and share of all retained sessions</p></div><div className="text-right"><p className="text-lg font-black text-slate-700 dark:text-white">{sessions.length}</p><p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Total sessions</p></div></div>
+            <div className="space-y-3" aria-label="Session counts grouped by status">{statusCounts.map(({ status, count }) => {
+                const percentage = sessions.length ? Math.round((count / sessions.length) * 100) : 0;
+                return <div key={status} className="grid grid-cols-[104px_1fr_68px] items-center gap-3"><span className="flex items-center gap-2 text-[10px] font-bold text-slate-600 dark:text-slate-300"><span className={`h-2.5 w-2.5 rounded-full ${statusStyles[status].dot}`} />{status.replace('_', ' ')}</span><div className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" title={`${percentage}% of sessions`}><div className={`h-full rounded-full ${statusStyles[status].bar}`} style={{ width: `${percentage}%` }} /></div><span className="text-right text-xs font-bold text-slate-600 dark:text-slate-300">{count} <span className="font-normal text-slate-400">({percentage}%)</span></span></div>;
+            })}</div>
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
-            <div className="mb-5 flex items-start justify-between gap-4"><div><h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Recent session duration</h4><p className="mt-1 text-xs text-slate-400">Oldest to newest across the latest 10 sessions</p></div><div className="text-right"><p className="text-lg font-black text-slate-800 dark:text-white">{formatSessionDuration(averageDuration)}</p><p className="text-[10px] uppercase text-slate-400">Average</p></div></div>
-            <div className="flex h-32 items-end gap-2 border-b border-slate-200 px-1 dark:border-slate-700">{recentSessions.length === 0 && <p className="m-auto text-xs text-slate-500">No session data available.</p>}{recentSessions.map((session, index) => <div key={session.sessionId} className="group relative flex h-full flex-1 items-end"><div className="w-full rounded-t-md bg-gradient-to-t from-indigo-600 to-sky-400" style={{ height: `${Math.max(6, (session.durationSeconds / longestDuration) * 100)}%` }} /><span className="pointer-events-none absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-slate-950 px-2 py-1 text-[10px] text-white group-hover:block">Session {index + 1}: {formatSessionDuration(session.durationSeconds)}</span></div>)}</div>
+            <div className="mb-4 flex items-start justify-between gap-4"><div><h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Recent session duration</h4><p className="mt-1 text-xs text-slate-400">Latest 10 sessions, ordered oldest to newest</p></div><div className="text-right"><p className="text-lg font-black text-slate-800 dark:text-white">{formatSessionDuration(averageDuration)}</p><p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Overall average</p></div></div>
+            <div className="flex items-center gap-2 text-[10px] font-semibold text-slate-500"><span className="h-2.5 w-2.5 rounded-sm bg-indigo-500" />Bar height = session duration</div>
+            <div className="mt-3 grid grid-cols-[42px_1fr] gap-2">
+                <div className="flex h-36 flex-col justify-between pb-6 text-right text-[9px] text-slate-400"><span>{formatSessionDuration(longestDuration)}</span><span>{formatSessionDuration(Math.round(longestDuration / 2))}</span><span>0m</span></div>
+                <div><div className="relative flex h-[120px] items-end gap-2 border-b border-slate-300 bg-[linear-gradient(to_bottom,transparent_49%,rgb(226_232_240)_50%,transparent_51%)] px-1 dark:border-slate-600 dark:bg-[linear-gradient(to_bottom,transparent_49%,rgb(51_65_85)_50%,transparent_51%)]">{recentSessions.length === 0 && <p className="m-auto text-xs text-slate-500">No session data available.</p>}{recentSessions.map((session) => <div key={session.sessionId} className="group relative flex h-full min-w-0 flex-1 items-end"><div className="w-full rounded-t-md bg-gradient-to-t from-indigo-600 to-sky-400" style={{ height: `${Math.max(6, (session.durationSeconds / longestDuration) * 100)}%` }} /><span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-slate-950 px-2 py-1 text-[10px] text-white group-hover:block">{formatActivityDateTime(session.loginAt)} · {formatSessionDuration(session.durationSeconds)}</span></div>)}</div><div className="mt-2 flex justify-between text-[9px] text-slate-400"><span>{recentSessions[0] ? formatChartDate(recentSessions[0].loginAt) : 'Oldest'}</span><span>Login date →</span><span>{recentSessions.length ? formatChartDate(recentSessions[recentSessions.length - 1].loginAt) : 'Newest'}</span></div></div>
+            </div>
         </section>
     </div>;
 };
@@ -846,40 +867,13 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
                             <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Session History</h4>
                             <p className="mt-1 text-xs text-slate-400">IP addresses are masked for privacy. Sessions without an explicit logout use last activity to estimate duration.</p>
                         </div>
-                        <div className="max-h-[760px] overflow-auto" aria-label="Scrollable session history showing 15 records at a time">
+                        <div className="max-h-[520px] overflow-auto [scrollbar-gutter:stable]" aria-label="Scrollable session history">
                             <table className="w-full min-w-[960px] text-left text-xs">
                                 <thead className="sticky top-0 z-10 bg-white shadow-sm dark:bg-slate-900"><tr className="h-10 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-400 dark:border-slate-700"><th className="pr-3">Last login</th><th className="pr-3">Last activity</th><th className="pr-3">Logout</th><th className="pr-3">Duration</th><th className="pr-3">Device / browser</th><th className="pr-3">IP</th><th className="pr-3">Reason</th><th>Status</th></tr></thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                     {summary.sessions.length === 0 && <tr><td colSpan={8} className="py-4 text-slate-500">No retained sessions available.</td></tr>}
                                     {summary.sessions.map((session) => (
                                         <tr key={session.sessionId} className="h-12 whitespace-nowrap text-slate-600 dark:text-slate-300">
-                                            <td className="py-3 pr-3">{formatActivityDateTime(session.loginAt)}</td>
-                                            <td className="py-3 pr-3">{formatActivityDateTime(session.lastSeenAt)}</td>
-                                            <td className="py-3 pr-3">{session.logoutAt ? formatActivityDateTime(session.logoutAt) : 'Approx. at last activity'}</td>
-                                            <td className="py-3 pr-3 font-semibold">{formatSessionDuration(session.durationSeconds)}</td>
-                                            <td className="py-3 pr-3">{getDeviceLabel(session.userAgent)}</td>
-                                            <td className="py-3 pr-3 font-mono">{session.ipAddress || 'Unavailable'}</td>
-                                            <td className="py-3 pr-3">{session.logoutReason || '—'}</td>
-                                            <td className="py-3"><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${session.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : session.status === 'IDLE' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{session.status.replace('_', ' ')}</span></td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-
-                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4 xl:col-span-2">
-                        <div>
-                            <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Session History</h4>
-                            <p className="mt-1 text-xs text-slate-400">IP addresses are masked for privacy. Sessions without an explicit logout use last activity to estimate duration.</p>
-                        </div>
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[960px] text-left text-xs">
-                                <thead><tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-400 dark:border-slate-700"><th className="py-2 pr-3">Last login</th><th className="py-2 pr-3">Last activity</th><th className="py-2 pr-3">Logout</th><th className="py-2 pr-3">Duration</th><th className="py-2 pr-3">Device / browser</th><th className="py-2 pr-3">IP</th><th className="py-2 pr-3">Reason</th><th className="py-2">Status</th></tr></thead>
-                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                    {summary.sessions.length === 0 && <tr><td colSpan={8} className="py-4 text-slate-500">No retained sessions available.</td></tr>}
-                                    {summary.sessions.map((session) => (
-                                        <tr key={session.sessionId} className="text-slate-600 dark:text-slate-300">
                                             <td className="py-3 pr-3">{formatActivityDateTime(session.loginAt)}</td>
                                             <td className="py-3 pr-3">{formatActivityDateTime(session.lastSeenAt)}</td>
                                             <td className="py-3 pr-3">{session.logoutAt ? formatActivityDateTime(session.logoutAt) : 'Approx. at last activity'}</td>
@@ -903,21 +897,6 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
                         </div>
                     </section>
 
-                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 xl:col-span-2">
-                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">PDF download timeline</h4>
-                        <div className="space-y-3 max-h-80 overflow-auto pr-2">
-                            {summary.reportDownloads.length === 0 && <p className="text-sm text-slate-500">No report or PDF downloads tracked.</p>}
-                            {summary.reportDownloads.map((download) => (
-                                <div key={`${download.fileName}-${download.happenedAt}`} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 flex flex-wrap gap-3 items-center justify-between">
-                                    <div>
-                                        <p className="text-sm font-semibold text-slate-900 dark:text-white">{download.fileName}</p>
-                                        <p className="text-xs text-slate-500">{download.reportType} • {download.community || 'Multiple communities'} • {download.propertyCount} properties</p>
-                                    </div>
-                                    <p className="text-xs text-slate-500">{formatActivityDateTime(download.happenedAt)}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </section>
                 </div>
             )}
         </div>
