@@ -25,16 +25,29 @@ export const requireAuth = async (
     if (!userId || !decoded.sessionId) return res.status(401).json({ error: 'Session is no longer valid' });
 
     const { rows } = await pool.query(
-      `UPDATE public.auth_sessions
-       SET last_seen_at = now()
+      `WITH refreshed AS (
+         UPDATE public.auth_sessions
+         SET last_seen_at = now()
+         WHERE session_id = $1 AND user_id = $2
+           AND logout_at IS NULL AND revoked_at IS NULL AND expires_at > now()
+           AND last_seen_at <= now() - interval '2 minutes'
+         RETURNING session_id
+       )
+       SELECT session_id FROM refreshed
+       UNION ALL
+       SELECT session_id FROM public.auth_sessions
        WHERE session_id = $1 AND user_id = $2
          AND logout_at IS NULL AND revoked_at IS NULL AND expires_at > now()
-       RETURNING session_id`,
+       LIMIT 1`,
       [decoded.sessionId, userId]
     );
     if (!rows.length) return res.status(401).json({ error: 'Session is no longer valid' });
 
-    await pool.query('UPDATE public.users SET last_active = now() WHERE userid = $1', [userId]);
+    await pool.query(
+      `UPDATE public.users SET last_active = now()
+       WHERE userid = $1 AND (last_active IS NULL OR last_active <= now() - interval '2 minutes')`,
+      [userId]
+    );
 
     req.user = {
       id: userId,

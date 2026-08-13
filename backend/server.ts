@@ -20,6 +20,7 @@ import inquiryRoutes from './routes/inquiryRoutes.js';
 import propertyNotesRoutes from './routes/propertyNotesRoutes.js';
 import hotlistRoutes from './routes/hotlistRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
+import { cleanupAuthenticationHistory } from './services/authRetention.js';
 import {
   cleanupBuildbaseSyncHistory,
   executeScheduledBuildbaseSync
@@ -82,6 +83,15 @@ const startServer = async () => {
       console.log(`🔥 SERVER LISTENING ON ${PORT}`);
       cleanupExpiredOtps();
       setInterval(cleanupExpiredOtps, 60 * 60 * 1000);
+
+      cleanupAuthenticationHistory().catch((error) => {
+        console.error('Initial authentication retention cleanup failed:', error);
+      });
+      setInterval(() => {
+        cleanupAuthenticationHistory().catch((error) => {
+          console.error('Scheduled authentication retention cleanup failed:', error);
+        });
+      }, 24 * 60 * 60 * 1000);
 
       cleanupBuildbaseSyncHistory().catch((error) => {
         console.error('Initial BuildBase history cleanup failed:', error);
