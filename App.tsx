@@ -1290,7 +1290,7 @@ const handleSearchByCommunity = () => {
     {dashboardType === 'INVENTORY'
       ? config.heroSubtitle ||
         "Explore curated new construction inventory. Compare floor plans, analyze availability, and book private tours with confidence."
-      : "Professional visibility into historical and real-time sold property data. Analyze trends, regional performance, and market velocity."}
+      : "Analyze trends, regional performance, and market velocity."}
   </p>
 
 

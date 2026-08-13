@@ -2061,7 +2061,7 @@ if (maxPrice !== '') {
 
     return { total, active, pending, avgPrice, statusData, typeData, garageTypeData, scatterData, prices };
   }, [filteredInventory, garageFilter.length, garageTypeOptions, homeTypeOptions, typeFilter.length]);
-
+const [confirmRegenerate, setConfirmRegenerate] = useState(false);
 const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
   const doc = new jsPDF({
     orientation: 'landscape',
@@ -2949,7 +2949,6 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
                     ) : null}
                   </div>
                 ) : null}
-                {shareStatus ? <span role="status" className="self-center text-xs font-bold text-emerald-700 dark:text-emerald-300">{shareStatus}</span> : null}
                 <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
                   <button
                     type="button"
