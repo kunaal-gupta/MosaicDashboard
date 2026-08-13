@@ -505,6 +505,7 @@ export async function sendHotlistEmail({
                 <a href="${safeUrl}" style="display:inline-block;margin:18px 0 0;padding:12px 18px;border-radius:10px;background:#1e3a8a;color:#fff;text-decoration:none;font-size:14px;font-weight:700;">View your property hotlist</a>
                 <p style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:1.6;">You are receiving this email because ${safeName} shared a Radar hotlist with you. Reply directly to this email with any questions.</p>
               </div>
+              <div style="border-top:1px solid #e2e8f0;background:#f8fafc;padding:18px 34px;color:#94a3b8;font-size:11px;line-height:1.6;">Prepared for you with Radar · Current property details in one convenient place</div>
             </div>
           </div>`,
       },
