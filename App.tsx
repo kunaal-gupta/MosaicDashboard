@@ -140,7 +140,7 @@ const Dashboard: React.FC = () => {
   }, [currentUser]);
 
   const [route, setRoute] = useState<AppRoute>(() => parseRoute());
-  const [sharedHotlist, setSharedHotlist] = useState<{ propertyIds: Set<string>; loading: boolean; error?: string }>({ propertyIds: new Set(), loading: false });
+  const [sharedHotlist, setSharedHotlist] = useState<{ propertyIds: Set<string>; loading: boolean; ownerEmail?: string; error?: string }>({ propertyIds: new Set(), loading: false });
   const [authPrompt, setAuthPrompt] = useState<{ returnPath?: string } | null>(null);
 
   const navigateTo = useCallback((path: string, options?: { replace?: boolean }) => {
@@ -170,7 +170,7 @@ const Dashboard: React.FC = () => {
           imageUrl: owner.imageUrl || AGENT_DATA.imageUrl, companyBanner: owner.companyBanner || AGENT_DATA.companyBanner || '',
           licenseNumber: owner.licenseNumber || ''
         }});
-        setSharedHotlist({ propertyIds: new Set((data.properties || []).map((item: { propertyId: string }) => item.propertyId)), loading: false });
+        setSharedHotlist({ propertyIds: new Set((data.properties || []).map((item: { propertyId: string }) => item.propertyId)), ownerEmail: owner.email || '', loading: false });
       })
       .catch((error) => setSharedHotlist({ propertyIds: new Set(), loading: false, error: error.message }));
   }, [route.page, route.token]);
@@ -1151,7 +1151,7 @@ const handleSearchByCommunity = () => {
                 <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">{sharedHotlist.error}</p>
               </div>
             ) : (
-              <InventoryDetail community={sharedHotlistCommunity} onBack={() => undefined} inventoryData={sharedHotlistInventoryProperties} readOnlyShared currentUser={null} allowMapView={false} />
+              <InventoryDetail community={sharedHotlistCommunity} onBack={() => undefined} inventoryData={sharedHotlistInventoryProperties} readOnlyShared currentUser={null} allowMapView={false} showSharedAgentCard={!currentUser || currentUser.email.toLowerCase() !== (sharedHotlist.ownerEmail || '').toLowerCase()} />
             )
           ) : route.page === 'QUICK_POSSESSION' || route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
             <InventoryDetail

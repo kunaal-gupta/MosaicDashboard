@@ -429,12 +429,21 @@ export async function sendReportPdfEmail({
       body: {
         contentType: 'HTML',
         content: `
-          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;padding:28px;">
-            <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:28px;">
-              <h2 style="margin:0 0 12px;color:#0f172a;font-size:20px;">Radar Inventory Report</h2>
-              <p style="margin:0;color:#334155;font-size:14px;line-height:1.6;">${safeMessage}</p>
-              ${senderLine}
-              <p style="margin:24px 0 0;color:#64748b;font-size:12px;">The PDF is attached to this email.</p>
+          <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;padding:32px;">
+            <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;">
+              <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);padding:26px 30px;color:white;">
+                <p style="margin:0 0 8px;color:#2563eb;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;">Radar Real Estate</p>
+                <h1 style="margin:0;font-size:24px;line-height:1.2;">Your Radar inventory report is ready</h1>
+                <p style="margin:10px 0 0;color:#000000;font-size:14px;line-height:1.6;">A property report has been prepared and shared with you.</p>
+              </div>
+              <div style="padding:26px 30px;">
+                <div style="border:1px solid #dbeafe;background:#eff6ff;border-radius:14px;padding:16px;margin-bottom:18px;">
+                  <p style="margin:0 0 8px;color:#1e3a8a;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;">Attached report</p>
+                  <p style="margin:0;color:#0f172a;font-size:14px;line-height:1.7;">${safeMessage}</p>
+                </div>
+                ${senderLine}
+                <p style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:1.6;">The PDF is attached to this email. Reply directly to the sender if you have any questions.</p>
+              </div>
             </div>
           </div>
         `,
@@ -474,7 +483,7 @@ export async function sendHotlistEmail({
   const escape = (value: string) => value.replace(/[<>&"']/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[char] || char));
   const safeUrl = escape(hotlistUrl);
   const safeName = escape(senderName || 'Your Radar advisor');
-  const noteBlock = note ? `<div style="margin:20px 0;padding:16px;border-left:4px solid #10b981;background:#f0fdf4;border-radius:8px;color:#334155;font-size:14px;line-height:1.65;">${escape(note).replace(/\n/g, '<br>')}</div>` : '';
+  const noteBlock = note ? `<div style="border:1px solid #e2e8f0;border-radius:14px;padding:16px;background:#fff;margin-top:18px;"><p style="margin:0 0 8px;color:#64748b;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;">Message from ${safeName}</p><p style="margin:0;color:#0f172a;font-size:14px;line-height:1.7;white-space:pre-wrap;">${escape(note).replace(/\n/g, '<br>')}</p></div>` : '';
   const canCopySender = Boolean(senderEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail) && senderEmail.toLowerCase() !== to.toLowerCase());
 
   await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
@@ -483,17 +492,18 @@ export async function sendHotlistEmail({
       body: {
         contentType: 'HTML',
         content: `
-          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f1f5f9;padding:36px 18px;">
-            <div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 12px 32px rgba(15,23,42,.08);">
-              <div style="padding:30px;background:#0f172a;color:#fff;">
-                <p style="margin:0 0 8px;color:#6ee7b7;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;">Radar · Curated properties</p>
-                <h1 style="margin:0;font-size:25px;line-height:1.25;">Your personalized property hotlist is ready</h1>
+          <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f8fafc;padding:32px;">
+            <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;">
+              <div style="background:linear-gradient(135deg,#0f172a,#1e3a8a);padding:26px 30px;color:white;">
+                <p style="margin:0 0 8px;color:#2563eb;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;">Radar Real Estate</p>
+                <h1 style="margin:0;font-size:24px;line-height:1.2;">Your personalized property hotlist is ready</h1>
+                <p style="margin:10px 0 0;color:#000000;font-size:14px;line-height:1.6;">${safeName} shared a curated collection of properties with you.</p>
               </div>
-              <div style="padding:30px;">
+              <div style="padding:26px 30px;">
                 <p style="margin:0;color:#334155;font-size:15px;line-height:1.7;"><strong>${safeName}</strong> selected a collection of properties for you to review. Open the secure link to compare current availability, pricing, floor plans, and possession details.</p>
                 ${noteBlock}
-                <a href="${safeUrl}" style="display:inline-block;margin:24px 0 16px;padding:13px 20px;border-radius:11px;background:#059669;color:#fff;text-decoration:none;font-size:14px;font-weight:800;">View your property hotlist</a>
-                <p style="margin:10px 0 0;color:#64748b;font-size:12px;line-height:1.6;">This link reflects the latest properties in the shared hotlist. If you have questions, reply directly to your Radar advisor.</p>
+                <a href="${safeUrl}" style="display:inline-block;margin:18px 0 0;padding:12px 18px;border-radius:10px;background:#1e3a8a;color:#fff;text-decoration:none;font-size:14px;font-weight:700;">View your property hotlist</a>
+                <p style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:1.6;">You are receiving this email because ${safeName} shared a Radar hotlist with you. Reply directly to this email with any questions.</p>
               </div>
             </div>
           </div>`,
