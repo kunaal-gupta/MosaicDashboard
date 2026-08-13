@@ -552,6 +552,12 @@ const handleSearchByCommunity = () => {
       pendingCount: sharedHotlistInventoryProperties.filter((property) => property.status === 'Pending').length,
     }), [config.agent.name, savedHotlistCommunity, sharedHotlistInventoryProperties]);
 
+    // The advisor card is recipient-facing content. A valid generated share must
+    // have an owner, and that owner must not be the currently signed-in user.
+    const isExternalSharedHotlist = route.page === 'SHARED_HOTLIST'
+      && Boolean(sharedHotlist.ownerId)
+      && sharedHotlist.ownerId !== currentUser?.id;
+
   useEffect(() => {
     if (!currentUser?.accessScope?.permissions) return;
     const permissions = currentUser.accessScope.permissions;
@@ -1162,7 +1168,7 @@ const handleSearchByCommunity = () => {
                 readOnlyShared
                 currentUser={null}
                 allowMapView={false}
-                showProfessionalCard={!currentUser || sharedHotlist.ownerId !== currentUser.id}
+                showSharedHotlistProfessionalCard={isExternalSharedHotlist}
               />
             )
           ) : route.page === 'QUICK_POSSESSION' || route.page === 'PRICE_DROPS' || route.page === 'HOTLIST' ? (
