@@ -33,6 +33,7 @@ interface InventoryDetailProps {
   onEmailHotlist?: (url: string, to: string, note: string) => Promise<void>;
   readOnlyShared?: boolean;
   allowMapView?: boolean;
+  showSharedHotlistProfessionalCard?: boolean;
 }
 
 // --- Custom Dual Range Slider Component ---
@@ -1630,7 +1631,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
   const [shareStatus, setShareStatus] = useState('');
   const [showHotlistShare, setShowHotlistShare] = useState(false);
   const [showHotlistActions, setShowHotlistActions] = useState(false);
@@ -3493,7 +3494,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,20fr)_minmax(0,80fr)]">
           <aside className="lg:sticky lg:top-40 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2 [scrollbar-width:thin] [scrollbar-color:rgb(148_163_184)_transparent]">
-        {(community.id === 'hotlist' || community.id === 'hotlist-price-drops') && (
+        {readOnlyShared && showSharedHotlistProfessionalCard && (
           <CollapsibleChartCard title="Your real estate professional" defaultOpen={true} className="mb-5">
             <AgentCard />
           </CollapsibleChartCard>
