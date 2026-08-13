@@ -317,6 +317,12 @@ const initDb = async () => {
         metadata         JSONB NOT NULL DEFAULT '{}'::jsonb
       );
 
+      ALTER TABLE public.auth_events
+        ADD COLUMN IF NOT EXISTS event_category TEXT NOT NULL DEFAULT 'AUTHENTICATION';
+      ALTER TABLE public.auth_events DROP CONSTRAINT IF EXISTS auth_events_event_category_check;
+      ALTER TABLE public.auth_events ADD CONSTRAINT auth_events_event_category_check
+        CHECK (event_category IN ('AUTHENTICATION', 'SECURITY'));
+
       CREATE INDEX IF NOT EXISTS idx_auth_events_user_time
         ON public.auth_events(user_id, occurred_at DESC);
     `);
