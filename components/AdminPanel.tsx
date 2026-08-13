@@ -8,7 +8,6 @@ import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
 import { AccessRequestRecord, ModelDefaultsSyncRow, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
-import { fetchFavoritesAdminOverview, FavoritesAdminUser } from './api/useFavorites';
 import { AgentInviteManager } from './admin/AgentInviteManager';
 import { deleteInventoryInquiry, fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
 import {Trash2} from "lucide-react";
@@ -299,37 +298,13 @@ const TRANSACTION_TABLE_FIELDS: DataField[] = [
 
 type UserActivitySummary = {
     user: User;
-    loginTimeline: {
-        id: string;
-        type: 'LOGIN_SUCCESS' | 'LOGOUT';
-        happenedAt: string;
-        sessionId: string;
-        ipAddress?: string;
-        userAgent?: string;
-        metadata?: Record<string, any>;
-    }[];
     presence: { isActive: boolean; lastSeenAt?: string; activeSessionCount: number };
     sessions: {
         sessionId: string; loginAt: string; lastSeenAt: string; expiresAt: string;
         logoutAt?: string; logoutReason?: string; ipAddress?: string; userAgent?: string; isActive: boolean;
+        status: 'ACTIVE' | 'IDLE' | 'INACTIVE' | 'LOGGED_OUT' | 'EXPIRED'; durationSeconds: number;
     }[];
     communitiesViewed: string[];
-    propertyActivity: {
-        happenedAt: string;
-        dashboardType: string;
-        propertyId: string;
-        address: string;
-        community: string;
-        buildingType?: string;
-        garageType?: string;
-        beds?: number;
-        baths?: number;
-        listPrice?: number;
-    }[];
-    propertyNotes: {
-        id: string; propertyId: string; note: string; address: string; community: string;
-        createdAt: string; updatedAt: string;
-    }[];
     reportDownloads: {
         happenedAt: string;
         reportType: string;
@@ -681,6 +656,33 @@ const getDeviceLabel = (userAgent?: string) => {
     return `${browser} on ${platform}`;
 };
 
+const formatSessionDuration = (seconds?: number) => {
+    const totalMinutes = Math.max(0, Math.floor((seconds ?? 0) / 60));
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const minutes = totalMinutes % 60;
+    return [days ? `${days}d` : '', hours ? `${hours}h` : '', `${minutes}m`].filter(Boolean).join(' ');
+};
+
+const SessionAnalytics = ({ sessions }: { sessions: UserActivitySummary['sessions'] }) => {
+    const statuses: UserActivitySummary['sessions'][number]['status'][] = ['ACTIVE', 'IDLE', 'INACTIVE', 'LOGGED_OUT', 'EXPIRED'];
+    const statusCounts = statuses.map(status => ({ status, count: sessions.filter(session => session.status === status).length }));
+    const recentSessions = sessions.slice(0, 10).reverse();
+    const longestDuration = Math.max(1, ...recentSessions.map(session => session.durationSeconds));
+    const averageDuration = sessions.length ? Math.round(sessions.reduce((total, session) => total + session.durationSeconds, 0) / sessions.length) : 0;
+
+    return <div className="grid grid-cols-1 gap-6 xl:col-span-2 xl:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+            <div className="mb-5 flex items-start justify-between gap-4"><div><h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Session status mix</h4><p className="mt-1 text-xs text-slate-400">Current state of retained sessions</p></div><span className="rounded-xl bg-slate-100 px-3 py-2 text-lg font-black text-slate-700 dark:bg-slate-800 dark:text-white">{sessions.length}</span></div>
+            <div className="space-y-3">{statusCounts.map(({ status, count }) => <div key={status} className="grid grid-cols-[90px_1fr_28px] items-center gap-3"><span className="text-[10px] font-bold text-slate-500">{status.replace('_', ' ')}</span><div className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-500" style={{ width: `${sessions.length ? (count / sessions.length) * 100 : 0}%` }} /></div><span className="text-right text-xs font-bold text-slate-600 dark:text-slate-300">{count}</span></div>)}</div>
+        </section>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+            <div className="mb-5 flex items-start justify-between gap-4"><div><h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Recent session duration</h4><p className="mt-1 text-xs text-slate-400">Oldest to newest across the latest 10 sessions</p></div><div className="text-right"><p className="text-lg font-black text-slate-800 dark:text-white">{formatSessionDuration(averageDuration)}</p><p className="text-[10px] uppercase text-slate-400">Average</p></div></div>
+            <div className="flex h-32 items-end gap-2 border-b border-slate-200 px-1 dark:border-slate-700">{recentSessions.length === 0 && <p className="m-auto text-xs text-slate-500">No session data available.</p>}{recentSessions.map((session, index) => <div key={session.sessionId} className="group relative flex h-full flex-1 items-end"><div className="w-full rounded-t-md bg-gradient-to-t from-indigo-600 to-sky-400" style={{ height: `${Math.max(6, (session.durationSeconds / longestDuration) * 100)}%` }} /><span className="pointer-events-none absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-slate-950 px-2 py-1 text-[10px] text-white group-hover:block">Session {index + 1}: {formatSessionDuration(session.durationSeconds)}</span></div>)}</div>
+        </section>
+    </div>;
+};
+
 const AccessRequestsPanel = ({ requests, onApprove, onReject }: { requests: AccessRequestRecord[]; onApprove: (id: string) => void; onReject: (id: string) => void }) => {
     const [showArchive, setShowArchive] = useState(false);
     const pending = requests.filter((request) => request.status === 'Pending');
@@ -838,16 +840,31 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
 
             {!loading && !error && summary && (
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
-                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Login & Logout Timeline</h4>
-                        <div className="space-y-3 max-h-80 overflow-auto pr-2">
-                            {summary.loginTimeline.length === 0 && <p className="text-sm text-slate-500">No authentication timeline available yet.</p>}
-                            {summary.loginTimeline.map((event) => (
-                                <div key={`${event.id}-${event.happenedAt}`} className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-3">
-                                    <div className="flex items-center justify-between gap-3"><p className={`text-sm font-semibold ${event.type === 'LOGIN_SUCCESS' ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-900 dark:text-white'}`}>{event.type === 'LOGIN_SUCCESS' ? 'Successful login' : 'Signed out'}</p><span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{event.ipAddress || 'IP unavailable'}</span></div>
-                                    <p className="text-xs text-slate-500 mt-1">{formatActivityDateTime(event.happenedAt)} · {getDeviceLabel(event.userAgent)}</p>
-                                </div>
-                            ))}
+                    <SessionAnalytics sessions={summary.sessions} />
+                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4 xl:col-span-2">
+                        <div>
+                            <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500">Session History</h4>
+                            <p className="mt-1 text-xs text-slate-400">IP addresses are masked for privacy. Sessions without an explicit logout use last activity to estimate duration.</p>
+                        </div>
+                        <div className="max-h-[760px] overflow-auto" aria-label="Scrollable session history showing 15 records at a time">
+                            <table className="w-full min-w-[960px] text-left text-xs">
+                                <thead className="sticky top-0 z-10 bg-white shadow-sm dark:bg-slate-900"><tr className="h-10 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-400 dark:border-slate-700"><th className="pr-3">Last login</th><th className="pr-3">Last activity</th><th className="pr-3">Logout</th><th className="pr-3">Duration</th><th className="pr-3">Device / browser</th><th className="pr-3">IP</th><th className="pr-3">Reason</th><th>Status</th></tr></thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    {summary.sessions.length === 0 && <tr><td colSpan={8} className="py-4 text-slate-500">No retained sessions available.</td></tr>}
+                                    {summary.sessions.map((session) => (
+                                        <tr key={session.sessionId} className="h-12 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                                            <td className="py-3 pr-3">{formatActivityDateTime(session.loginAt)}</td>
+                                            <td className="py-3 pr-3">{formatActivityDateTime(session.lastSeenAt)}</td>
+                                            <td className="py-3 pr-3">{session.logoutAt ? formatActivityDateTime(session.logoutAt) : 'Approx. at last activity'}</td>
+                                            <td className="py-3 pr-3 font-semibold">{formatSessionDuration(session.durationSeconds)}</td>
+                                            <td className="py-3 pr-3">{getDeviceLabel(session.userAgent)}</td>
+                                            <td className="py-3 pr-3 font-mono">{session.ipAddress || 'Unavailable'}</td>
+                                            <td className="py-3 pr-3">{session.logoutReason || '—'}</td>
+                                            <td className="py-3"><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${session.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : session.status === 'IDLE' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{session.status.replace('_', ' ')}</span></td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
                     </section>
 
@@ -856,29 +873,6 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
                         <div className="flex flex-wrap gap-2">
                             {summary.communitiesViewed.length === 0 && <p className="text-sm text-slate-500">No community exploration captured.</p>}
                             {summary.communitiesViewed.map((community) => <span key={community} className="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">{community}</span>)}
-                        </div>
-                    </section>
-
-                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 xl:col-span-2">
-                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">Favorited properties</h4>
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 max-h-96 overflow-auto pr-2">
-                            {summary.propertyActivity.length === 0 && <p className="text-sm text-slate-500">No properties favorited yet.</p>}
-                            {summary.propertyActivity.map((item) => (
-                                <div key={`${item.propertyId}-${item.happenedAt}`} className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 bg-slate-50 dark:bg-slate-800/40 space-y-1">
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.address}</p>
-                                    <p className="text-xs text-slate-500">{item.community} • {item.dashboardType}</p>
-                                    <p className="text-xs text-slate-500">{[item.buildingType, formatGarageTypeLabel(item.garageType) ? `Garage: ${formatGarageTypeLabel(item.garageType)}` : null, item.beds ? `${item.beds} bed` : null, item.baths ? `${item.baths} bath` : null].filter(Boolean).join(' • ') || 'General exploration'}</p>
-                                    <p className="text-xs text-slate-500">{formatActivityDateTime(item.happenedAt)}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </section>
-
-                    <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 xl:col-span-2">
-                        <h4 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">Property notes</h4>
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 max-h-96 overflow-auto pr-2">
-                            {summary.propertyNotes.length === 0 && <p className="text-sm text-slate-500">No property notes added yet.</p>}
-                            {summary.propertyNotes.map((note) => <div key={note.id} className="rounded-xl border border-slate-100 dark:border-slate-800 bg-amber-50/60 dark:bg-amber-500/5 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-slate-900 dark:text-white">{note.address}</p><p className="text-xs text-slate-500">{note.community}</p></div><span className="text-xs text-slate-400">{formatActivityDateTime(note.updatedAt)}</span></div><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700 dark:text-slate-300">{note.note}</p></div>)}
                         </div>
                     </section>
 
@@ -3414,7 +3408,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     const [partners, setPartners] = useState<Partner[]>([]);
     const [reportDownloadLogs, setReportDownloadLogs] = useState<Record<string, any>[]>([]);
     const [modelDefaults, setModelDefaults] = useState<Record<string, any>[]>([]);
-    const [favoritesByUsers, setFavoritesByUsers] = useState<FavoritesAdminUser[]>([]);
     const [accessRequests, setAccessRequests] = useState<AccessRequestRecord[]>([]);
     const [communitySchools, setCommunitySchools] = useState<Record<string, { jrHighSchools: string[]; srHighSchools: string[] }>>({});
     const [schoolsSearch, setSchoolsSearch] = useState('');
@@ -3818,15 +3811,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         }
     };
 
-    const loadFavoritesByUsers = async () => {
-        try {
-            const data = await fetchFavoritesAdminOverview();
-            setFavoritesByUsers(Array.isArray(data) ? data : []);
-        } catch (err: any) {
-            showToast(err?.message || 'Failed to load user favorites', 'error');
-        }
-    };
-
     const loadAccessRequests = async () => {
         try {
             const data = await fetchAccessRequests(true);
@@ -3893,7 +3877,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         if (!isSuperAdmin) return;
         loadAgencies();
         loadReportDownloadLogs();
-        loadFavoritesByUsers();
         loadAccessRequests();
         loadCommunitySchools();
         loadModelDefaults();
@@ -4485,37 +4468,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                  )}
                              </div>
 
-                             {/*{isSuperAdmin && (*/}
-                             {/*   <div className="max-w-5xl mx-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">*/}
-                             {/*       <div className="flex items-center justify-between mb-4">*/}
-                             {/*           <h3 className="text-xl font-bold text-slate-900 dark:text-white">Users & Their Favorite Properties</h3>*/}
-                             {/*           <span className="text-xs font-semibold px-2 py-1 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">{favoritesByUsers.length} users</span>*/}
-                             {/*       </div>*/}
-                             {/*       <div className="space-y-3 max-h-[420px] overflow-auto pr-1 custom-scrollbar">*/}
-                             {/*           {favoritesByUsers.map((entry) => (*/}
-                             {/*               <div key={entry.userId} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">*/}
-                             {/*                   <div className="flex items-start justify-between gap-4">*/}
-                             {/*                       <div>*/}
-                             {/*                           <p className="font-bold text-slate-900 dark:text-white">{entry.userName}</p>*/}
-                             {/*                           <p className="text-xs text-slate-500 dark:text-slate-400">{entry.userEmail} • {entry.userRole}</p>*/}
-                             {/*                       </div>*/}
-                             {/*                       <span className="text-sm font-semibold text-emerald-600">{entry.favorites.length} favorites</span>*/}
-                             {/*                   </div>*/}
-                             {/*                   <ul className="mt-2 text-sm text-slate-700 dark:text-slate-300 space-y-1">*/}
-                             {/*                       {entry.favorites.map((fav) => (*/}
-                             {/*                           <li key={`${entry.userId}-${fav.dashboardType}-${fav.propertyId}`}>*/}
-                             {/*                               {fav.address} ({fav.community}) • {fav.dashboardType}*/}
-                             {/*                           </li>*/}
-                             {/*                       ))}*/}
-                             {/*                   </ul>*/}
-                             {/*               </div>*/}
-                             {/*           ))}*/}
-                             {/*           {favoritesByUsers.length === 0 && (*/}
-                             {/*               <p className="text-sm text-slate-500 dark:text-slate-400">No favorite properties found yet.</p>*/}
-                             {/*           )}*/}
-                             {/*       </div>*/}
-                             {/*   </div>*/}
-                             {/*)}*/}
                         </div>
                     )}
 
