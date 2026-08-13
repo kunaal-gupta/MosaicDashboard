@@ -474,7 +474,7 @@ export async function sendHotlistEmail({
   const escape = (value: string) => value.replace(/[<>&"']/g, (char) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[char] || char));
   const safeUrl = escape(hotlistUrl);
   const safeName = escape(senderName || 'Your Radar advisor');
-  const noteBlock = note ? `<div style="margin:20px 0;padding:16px;border-left:4px solid #10b981;background:#f0fdf4;border-radius:8px;color:#334155;font-size:14px;line-height:1.65;">${escape(note).replace(/\n/g, '<br>')}</div>` : '';
+  const noteBlock = note ? `<div style="margin:24px 0;padding:18px 20px;border:1px solid #a7f3d0;background:#ecfdf5;border-radius:12px;color:#334155;font-size:14px;line-height:1.7;"><p style="margin:0 0 6px;color:#047857;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;">A personal note from ${safeName}</p>${escape(note).replace(/\n/g, '<br>')}</div>` : '';
   const canCopySender = Boolean(senderEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail) && senderEmail.toLowerCase() !== to.toLowerCase());
 
   await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
@@ -483,18 +483,19 @@ export async function sendHotlistEmail({
       body: {
         contentType: 'HTML',
         content: `
-          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f1f5f9;padding:36px 18px;">
-            <div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;box-shadow:0 12px 32px rgba(15,23,42,.08);">
-              <div style="padding:30px;background:#0f172a;color:#fff;">
+          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f1f5f9;padding:40px 18px;color:#0f172a;">
+            <div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #dbe4ee;border-radius:20px;overflow:hidden;box-shadow:0 16px 40px rgba(15,23,42,.09);">
+              <div style="padding:34px;background:linear-gradient(135deg,#0f172a,#164e63);color:#fff;">
                 <p style="margin:0 0 8px;color:#6ee7b7;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;">Radar · Curated properties</p>
                 <h1 style="margin:0;font-size:25px;line-height:1.25;">Your personalized property hotlist is ready</h1>
               </div>
-              <div style="padding:30px;">
+              <div style="padding:32px 34px;">
                 <p style="margin:0;color:#334155;font-size:15px;line-height:1.7;"><strong>${safeName}</strong> selected a collection of properties for you to review. Open the secure link to compare current availability, pricing, floor plans, and possession details.</p>
                 ${noteBlock}
-                <a href="${safeUrl}" style="display:inline-block;margin:24px 0 16px;padding:13px 20px;border-radius:11px;background:#059669;color:#fff;text-decoration:none;font-size:14px;font-weight:800;">View your property hotlist</a>
-                <p style="margin:10px 0 0;color:#64748b;font-size:12px;line-height:1.6;">This link reflects the latest properties in the shared hotlist. If you have questions, reply directly to your Radar advisor.</p>
+                <a href="${safeUrl}" style="display:inline-block;margin:24px 0 18px;padding:14px 22px;border-radius:12px;background:#059669;color:#fff;text-decoration:none;font-size:14px;font-weight:800;box-shadow:0 8px 18px rgba(5,150,105,.22);">View my curated hotlist &nbsp;→</a>
+                <p style="margin:0;color:#64748b;font-size:12px;line-height:1.65;">This secure link always reflects the latest properties in your shared hotlist. Have a question? Reply to this email to reach ${safeName} directly.</p>
               </div>
+              <div style="border-top:1px solid #e2e8f0;background:#f8fafc;padding:18px 34px;color:#94a3b8;font-size:11px;line-height:1.6;">Prepared for you with Radar · Current property details in one convenient place</div>
             </div>
           </div>`,
       },
