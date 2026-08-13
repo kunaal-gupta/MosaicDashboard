@@ -51,7 +51,7 @@ const defaultConfig: BrandConfig = {
 
   // Content
   heroTitle: "Discover Modern Living",
-  heroSubtitle: "Exclusive access to the finest new construction homes. Browse inventory, view floor plans, and book your private tour today.",
+  heroSubtitle: "Exclusive access to the finest new construction homes",
 
   agent: AGENT_DATA,
   terms: TERMS_TEXT

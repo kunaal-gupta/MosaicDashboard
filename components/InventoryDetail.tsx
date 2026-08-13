@@ -2850,8 +2850,12 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
               )}
             </div>
           </div>
-        </div>, document.body)}
-      {/* Top Navigation Bar */}
+        </div>
+      </div>
+    </div>,
+    document.body
+  )}
+        {/* Top Navigation Bar */}
       <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-emerald-100/80 dark:border-slate-800 sticky top-16 md:top-20 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
