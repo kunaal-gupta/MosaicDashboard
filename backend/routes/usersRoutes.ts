@@ -7,6 +7,17 @@ import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 
 const router = Router();
 
+const maskIpAddress = (ip?: string | null) => {
+  if (!ip) return null;
+  const normalized = ip.replace(/^::ffff:/, '');
+  if (normalized.includes('.')) {
+    const parts = normalized.split('.');
+    return parts.length === 4 ? `${parts[0]}.${parts[1]}.xxx.xxx` : 'Masked';
+  }
+  const parts = normalized.split(':').filter(Boolean);
+  return `${parts.slice(0, 2).join(':') || 'IPv6'}:xxxx:xxxx`;
+};
+
 router.use(requireAuth, requireSuperAdmin);
 
 /* ✅ GET USERS (MISSING) */
@@ -25,61 +36,20 @@ router.get('/:id/activity-summary', async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    const [authResult, sessionResult, favoriteResult, noteResult, reportResult] = await Promise.all([
-      pool.query(
-        `
-          SELECT
-            event_id AS id, event_type AS type, occurred_at AS "happenedAt",
-            session_id AS "sessionId", ip_address AS "ipAddress", user_agent AS "userAgent", metadata
-          FROM public.auth_events WHERE user_id = $1
-          ORDER BY occurred_at DESC LIMIT 100
-        `,
-        [id]
-      ),
+    const [sessionResult, reportResult] = await Promise.all([
       pool.query(
         `SELECT session_id AS "sessionId", login_at AS "loginAt", last_seen_at AS "lastSeenAt",
                 expires_at AS "expiresAt", logout_at AS "logoutAt", logout_reason AS "logoutReason",
                 ip_address AS "ipAddress", user_agent AS "userAgent",
-                (logout_at IS NULL AND revoked_at IS NULL AND expires_at > now()
-                 AND last_seen_at >= now() - interval '5 minutes') AS "isActive"
+                CASE
+                  WHEN logout_at IS NOT NULL OR revoked_at IS NOT NULL THEN 'LOGGED_OUT'
+                  WHEN expires_at <= now() THEN 'EXPIRED'
+                  WHEN last_seen_at >= now() - interval '5 minutes' THEN 'ACTIVE'
+                  WHEN last_seen_at >= now() - interval '30 minutes' THEN 'IDLE'
+                  ELSE 'INACTIVE'
+                END AS status,
+                EXTRACT(EPOCH FROM (COALESCE(logout_at, last_seen_at) - login_at))::bigint AS "durationSeconds"
          FROM public.auth_sessions WHERE user_id = $1 ORDER BY login_at DESC LIMIT 50`,
-        [id]
-      ),
-      pool.query(
-        `SELECT pn.id, pn.property_id AS "propertyId", pn.note,
-                pn.created_at AS "createdAt", pn.updated_at AS "updatedAt",
-                p.address, p.community
-         FROM public.property_notes pn
-         JOIN public.properties p ON p.property_id = pn.property_id
-         WHERE pn.user_id = $1 ORDER BY pn.updated_at DESC LIMIT 100`,
-        [id]
-      ),
-      pool.query(
-        `
-          SELECT
-            f.created_at,
-            f.dashboard_type,
-            p.property_id,
-            p.address,
-            p.community,
-            p.building_type,
-            p.garage_type,
-            p.beds,
-            p.baths,
-            t.list_price
-          FROM public.user_favorites f
-          JOIN public.properties p ON p.property_id = f.property_id
-          LEFT JOIN LATERAL (
-            SELECT tr.list_price
-            FROM public.transactions tr
-            WHERE tr.property_id = p.property_id
-            ORDER BY tr.updated_on DESC
-            LIMIT 1
-          ) t ON true
-          WHERE f.user_id = $1
-          ORDER BY f.created_at DESC
-          LIMIT 100
-        `,
         [id]
       ),
       pool.query(
@@ -101,19 +71,11 @@ router.get('/:id/activity-summary', async (req, res) => {
       ),
     ]);
 
-    const loginTimeline = authResult.rows;
-
-    const propertyActivity = favoriteResult.rows.map((row) => ({
-      happenedAt: row.created_at,
-      dashboardType: row.dashboard_type,
-      propertyId: row.property_id,
-      address: row.address,
-      community: row.community,
-      buildingType: row.building_type,
-      garageType: row.garage_type,
-      beds: row.beds,
-      baths: row.baths,
-      listPrice: row.list_price,
+    const sessions = sessionResult.rows.map((session) => ({
+      ...session,
+      ipAddress: maskIpAddress(session.ipAddress),
+      isActive: session.status === 'ACTIVE',
+      durationSeconds: Number(session.durationSeconds ?? 0),
     }));
 
     const reportDownloads = reportResult.rows.map((row) => ({
@@ -128,23 +90,20 @@ router.get('/:id/activity-summary', async (req, res) => {
 
     const communitiesViewed = Array.from(
       new Set(
-        [...propertyActivity.map((item) => item.community), ...reportDownloads.map((item) => item.community)]
+        reportDownloads.map((item) => item.community)
           .filter((value): value is string => Boolean(value))
       )
     ).slice(0, 12);
 
     return res.json({
       user,
-      loginTimeline,
       presence: {
-        isActive: sessionResult.rows.some((session) => session.isActive),
-        lastSeenAt: sessionResult.rows[0]?.lastSeenAt ?? user.lastActive ?? null,
-        activeSessionCount: sessionResult.rows.filter((session) => session.isActive).length,
+        isActive: sessions.some((session) => session.isActive),
+        lastSeenAt: sessions[0]?.lastSeenAt ?? user.lastActive ?? null,
+        activeSessionCount: sessions.filter((session) => session.isActive).length,
       },
-      sessions: sessionResult.rows,
+      sessions,
       communitiesViewed,
-      propertyActivity,
-      propertyNotes: noteResult.rows,
       reportDownloads,
     });
   } catch (error: any) {

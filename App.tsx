@@ -22,11 +22,32 @@ import { useInventoryData } from "./components/api/useData";
 import { usePropertyNotes } from './components/api/usePropertyNotes';
 import { useHotlist } from './components/api/useHotlist';
 
+const getSeasonStartDate = (value: string): Date | null => {
+  const match = value.match(/\b(spring|summer|fall|autumn|winter)\s+(20\d{2})\b/i);
+  if (!match) return null;
+
+  const year = Number(match[2]);
+  const monthBySeason: Record<string, number> = {
+    spring: 2,
+    summer: 5,
+    fall: 8,
+    autumn: 8,
+    winter: 11,
+  };
+  return new Date(year, monthBySeason[match[1].toLowerCase()], 1);
+};
+
 const isQuickPossession = (possession?: string | null, referenceDate = new Date()): boolean => {
   const value = possession?.trim();
   if (!value) return false;
 
   const normalized = value.toLowerCase();
+
+  // Some Rohit/BuildBase records provide the quick-possession group label as
+  // the possession value instead of a specific date.
+  if (/quick\s+possessions?[^a-z0-9]+homes?\s+ready\s+immediately\s+or\s+within\s+6\s+months/.test(normalized)) {
+    return true;
+  }
 
   if (/(?:<|less than|under)\s*6\s*(?:mo|mos|month|months)\b/.test(normalized)) {
     return true;
@@ -37,25 +58,28 @@ const isQuickPossession = (possession?: string | null, referenceDate = new Date(
   const relativeMonths = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)\b/);
   if (relativeMonths) {
     const latestMonth = Number(relativeMonths[2] || relativeMonths[1]);
-    return latestMonth < 6;
+    return latestMonth <= 6;
   }
 
   const relativeWeeks = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:wk|wks|week|weeks)\b/);
   if (relativeWeeks) {
     const latestWeek = Number(relativeWeeks[2] || relativeWeeks[1]);
-    return latestWeek < 26;
+    return latestWeek <= 26;
   }
 
   if (normalized === 'ready' || /\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|now)\b/.test(normalized)) {
     return true;
   }
 
-  const possessionDate = new Date(value);
+  const seasonalDate = getSeasonStartDate(value);
+  const possessionDate = seasonalDate ?? new Date(value);
   if (Number.isNaN(possessionDate.getTime())) return false;
 
   const sixMonthsFromReference = new Date(referenceDate);
   sixMonthsFromReference.setMonth(sixMonthsFromReference.getMonth() + 6);
-  return possessionDate < sixMonthsFromReference;
+  // A past possession date describes a home that should already be ready, so
+  // it remains part of the quick-possession inventory.
+  return possessionDate <= sixMonthsFromReference;
 };
 
 const Dashboard: React.FC = () => {
