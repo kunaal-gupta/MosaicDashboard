@@ -116,7 +116,7 @@ export const Header: React.FC<HeaderProps> = ({
             {/*<PropertySearch />*/}
             {showNav && (
                 <nav className="flex gap-1 text-sm font-medium text-slate-300">
-                <button onClick={() => onNavigate && onNavigate('HOME')} className={navButtonClass('LANDING')}>Home</button>
+                {/*<button onClick={() => onNavigate && onNavigate('HOME')} className={navButtonClass('LANDING')}>Home</button>*/}
                 <button onClick={() => onNavigate && onNavigate('SEARCH')} className={`${navButtonClass('SEARCH')} flex items-center gap-2`}>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                     Map Search
@@ -128,7 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
                     My Hotlist <CountBadge count={hotlistCount} />
                 </button>
                 <button onClick={() => onNavigate && onNavigate('PRICE_DROPS')} className={`${navButtonClass('PRICE_DROPS')} flex items-center gap-2`}>
-                    Price Drops <CountBadge count={priceDropsCount} tone="orange" />
+                    Promotionals <CountBadge count={priceDropsCount} tone="orange" />
                 </button>
                 </nav>
             )}
@@ -213,7 +213,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
             {showNav && (
                 <>
-                    <button onClick={() => { onNavigate && onNavigate('HOME'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">Home</button>
+                    {/*<button onClick={() => { onNavigate && onNavigate('HOME'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">Home</button>*/}
                     <button onClick={() => { onNavigate && onNavigate('SEARCH'); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-white hover:bg-slate-800">
                         {currentDashboard === 'ANALYTICS' ? 'Market Search' : 'Search'}
                     </button>
@@ -224,7 +224,7 @@ export const Header: React.FC<HeaderProps> = ({
                         <span>Hotlist</span><CountBadge count={hotlistCount} tone="orange" />
                     </button>
                     <button onClick={() => { onNavigate && onNavigate('PRICE_DROPS'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
-                        <span>Price Drops</span><CountBadge count={priceDropsCount} tone="orange" />
+                        <span>Promotionals</span><CountBadge count={priceDropsCount} tone="orange" />
                     </button>
                 </>
             )}
