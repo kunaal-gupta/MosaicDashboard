@@ -1633,12 +1633,30 @@ const normalizeGarageType = (g?: string) => {
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true }) => {
   const [shareStatus, setShareStatus] = useState('');
   const [showHotlistShare, setShowHotlistShare] = useState(false);
+  const [showHotlistActions, setShowHotlistActions] = useState(false);
   const [hotlistShareUrl, setHotlistShareUrl] = useState('');
   const [hotlistRecipient, setHotlistRecipient] = useState('');
   const [hotlistNote, setHotlistNote] = useState('I thought these properties could be a strong fit for you. Please take a look, and let me know which ones you would like to discuss.');
   const [hotlistShareBusy, setHotlistShareBusy] = useState(false);
   const [hotlistShareError, setHotlistShareError] = useState('');
-  const [hotlistShareMode, setHotlistShareMode] = useState<'link' | 'pdf'>('link');
+  const [hotlistShareMode, setHotlistShareMode] = useState<'share-url' | 'get-url' | 'email-pdf'>('share-url');
+  const hotlistActionsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showHotlistActions) return;
+    const closeMenu = (event: MouseEvent) => {
+      if (!hotlistActionsRef.current?.contains(event.target as Node)) setShowHotlistActions(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowHotlistActions(false);
+    };
+    document.addEventListener('mousedown', closeMenu);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeMenu);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showHotlistActions]);
 
   const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
   const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
@@ -2778,398 +2796,59 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredInventory.length} allCount={inventoryData.length} onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
       {isGeneratingPdf && <ReportGenerationLoader />}
-{showHotlistShare &&
-  createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/55 backdrop-blur-[3px] sm:items-center sm:p-5"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="share-hotlist-title"
-      onMouseDown={(event) =>
-        event.target === event.currentTarget && setShowHotlistShare(false)
-      }
-    >
-      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[22px] border border-slate-200/70 bg-white shadow-[0_-12px_40px_rgba(15,23,42,0.16)] sm:max-w-[520px] sm:rounded-[20px] sm:shadow-[0_24px_70px_rgba(15,23,42,0.22)] dark:border-slate-700 dark:bg-slate-900">
-
-        {/* Header */}
-        <div className="relative shrink-0 border-b border-slate-200 bg-white px-4 py-4 sm:px-5 dark:border-slate-800 dark:bg-slate-900">
-          <button
-            type="button"
-            onClick={() => setShowHotlistShare(false)}
-            className="absolute right-3 top-3.5 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
-            aria-label="Close sharing dialog"
-          >
-            <span className="text-base leading-none">✕</span>
-          </button>
-
-          <div className="pr-10">
-            <h2
-              id="share-hotlist-title"
-              className="text-[17px] font-bold tracking-[-0.02em] text-slate-950 dark:text-white sm:text-lg"
-            >
-              Share hotlist
-            </h2>
-
-            <p className="mt-1 text-[12px] leading-5 text-slate-500 dark:text-slate-400">
-              Send a live link or client-ready PDF.
-            </p>
-          </div>
-        </div>
-
-        {/* Scrollable content */}
-        <div className="overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-          <div className="space-y-4">
-
-            {/* Tabs */}
-            <div
-              className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800"
-              role="tablist"
-              aria-label="Hotlist sharing format"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={hotlistShareMode === 'link'}
-                onClick={() => {
-                  setHotlistShareMode('link');
-                  setHotlistShareError('');
-                }}
-                className={`rounded-lg px-3 py-2 text-[12px] font-semibold transition-all ${
-                  hotlistShareMode === 'link'
-                    ? 'bg-white text-slate-950 shadow-sm ring-1 ring-black/[0.03] dark:bg-slate-700 dark:text-white'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-                }`}
-              >
-                Live link
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={hotlistShareMode === 'pdf'}
-                onClick={() => {
-                  setHotlistShareMode('pdf');
-                  setHotlistShareError('');
-                }}
-                className={`rounded-lg px-3 py-2 text-[12px] font-semibold transition-all ${
-                  hotlistShareMode === 'pdf'
-                    ? 'bg-white text-slate-950 shadow-sm ring-1 ring-black/[0.03] dark:bg-slate-700 dark:text-white'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-                }`}
-              >
-                PDF report
-              </button>
+      {showHotlistShare && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="share-hotlist-title" onMouseDown={(event) => event.target === event.currentTarget && setShowHotlistShare(false)}>
+          <div className="max-h-[94vh] w-full overflow-y-auto rounded-t-3xl border border-white/10 bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl dark:bg-slate-900">
+            <div className="relative overflow-hidden bg-[linear-gradient(135deg,#0f172a,#164e63)] px-6 py-7 text-white sm:px-8">
+              <div className="absolute -right-10 -top-16 h-44 w-44 rounded-full bg-emerald-400/20 blur-2xl" />
+              <button type="button" onClick={() => setShowHotlistShare(false)} className="absolute right-4 top-4 rounded-full p-2 text-slate-300 transition hover:bg-white/10 hover:text-white" aria-label="Close dialog">✕</button>
+              <p className="mb-2 text-[11px] font-black uppercase tracking-[.2em] text-emerald-300">Radar client experience</p>
+              <h2 id="share-hotlist-title" className="text-2xl font-black">
+                {hotlistShareMode === 'share-url' ? 'Share hotlist by email' : hotlistShareMode === 'get-url' ? 'Get your private URL' : 'Email a polished PDF'}
+              </h2>
+              <p className="mt-2 max-w-md text-sm leading-6 text-slate-300">
+                {hotlistShareMode === 'share-url' ? 'Send a personal, always-current hotlist directly to your client.' : hotlistShareMode === 'get-url' ? 'Copy a secure link for messages, presentations, or your CRM.' : 'Deliver a client-ready report as a professional PDF attachment.'}
+              </p>
             </div>
-
-            {hotlistShareMode === 'link' ? (
-              <>
-                {/* Live link */}
-                <section>
-                  <div className="mb-1.5 flex items-center justify-between gap-3">
-                    <label
-                      htmlFor="hotlist-share-url"
-                      className="text-[11px] font-semibold text-slate-700 dark:text-slate-300"
-                    >
-                      Private link
-                    </label>
-
-                    <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                      Live & synced
-                    </span>
-                  </div>
-
-                  <div className="flex items-stretch gap-2">
-                    <input
-                      id="hotlist-share-url"
-                      readOnly
-                      value={hotlistShareUrl}
-                      placeholder="Creating private link…"
-                      className="h-10 min-w-0 flex-1 truncate rounded-lg border border-slate-200 bg-slate-50 px-3 text-[12px] text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    />
-
-                    <button
-                      type="button"
-                      disabled={!hotlistShareUrl}
-                      onClick={async () => {
-                        await navigator.clipboard.writeText(hotlistShareUrl);
-                        setShareStatus('Private link copied');
-                      }}
-                      className="h-10 shrink-0 rounded-lg bg-slate-900 px-4 text-[12px] font-semibold text-white transition hover:bg-slate-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
-                    >
-                      Copy
-                    </button>
-                  </div>
-
-                  <div className="mt-2 flex items-start justify-between gap-4">
-                    <p className="max-w-[290px] text-[10.5px] leading-4 text-slate-400">
-                      Updates automatically when your hotlist changes.
-                    </p>
-
-                    <button
-                      type="button"
-                      disabled={hotlistShareBusy}
-                      onClick={async () => {
-                        if (
-                          !window.confirm(
-                            'Generate a new private link? Your previous link will stop working immediately.'
-                          )
-                        )
-                          return;
-
-                        try {
-                          setHotlistShareBusy(true);
-                          setHotlistShareError('');
-
-                          setHotlistShareUrl(
-                            (await onShareHotlist?.(true)) || ''
-                          );
-
-                          setShareStatus('New private link created');
-                        } catch {
-                          setHotlistShareError(
-                            'Could not generate a new link. Your existing link is unchanged.'
-                          );
-                        } finally {
-                          setHotlistShareBusy(false);
-                        }
-                      }}
-                      className="shrink-0 text-[10.5px] font-semibold text-rose-500 transition hover:text-rose-600 disabled:opacity-50 dark:text-rose-400"
-                    >
-                      Reset link
-                    </button>
-                  </div>
-                </section>
-
-                {/* Divider */}
-                <div className="h-px bg-slate-100 dark:bg-slate-800" />
-
-                {/* Email */}
-                <section>
-                  <div className="mb-3 flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-sm text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
-                      ✉
-                    </div>
-
-                    <div className="min-w-0">
-                      <h3 className="text-[13px] font-semibold text-slate-900 dark:text-white">
-                        Email hotlist
-                      </h3>
-
-                      <p className="text-[10.5px] leading-4 text-slate-400">
-                        You’ll be CC’d on the email.
-                      </p>
+            <div className="space-y-5 p-6 sm:p-8">
+              {hotlistShareMode === 'get-url' ? (
+                <>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
+                    <label htmlFor="hotlist-share-url" className="mb-2 block text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-300">Private hotlist URL</label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <input id="hotlist-share-url" readOnly value={hotlistShareUrl} placeholder="Creating your private link…" className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" />
+                      <button type="button" disabled={!hotlistShareUrl} onClick={async () => { await navigator.clipboard.writeText(hotlistShareUrl); setShareStatus('Private URL copied'); window.setTimeout(() => setShareStatus(''), 5000); }} className="rounded-xl bg-slate-950 px-5 py-3 text-sm font-extrabold text-white transition hover:bg-slate-700 disabled:opacity-40 dark:bg-emerald-600 dark:hover:bg-emerald-500">Copy URL</button>
                     </div>
                   </div>
-
-                  <div className="space-y-3">
-                    <div>
-                      <label
-                        htmlFor="hotlist-recipient"
-                        className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-slate-300"
-                      >
-                        Client email
-                      </label>
-
-                      <input
-                        id="hotlist-recipient"
-                        type="email"
-                        value={hotlistRecipient}
-                        onChange={(e) => setHotlistRecipient(e.target.value)}
-                        placeholder="client@example.com"
-                        className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                      />
-                    </div>
-
-                    <div>
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <label
-                          htmlFor="hotlist-note"
-                          className="text-[11px] font-medium text-slate-600 dark:text-slate-300"
-                        >
-                          Personal note
-                        </label>
-
-                        <span className="text-[10px] text-slate-400">
-                          Optional
-                        </span>
-                      </div>
-
-                      <textarea
-                        id="hotlist-note"
-                        rows={2}
-                        maxLength={1200}
-                        value={hotlistNote}
-                        onChange={(e) => setHotlistNote(e.target.value)}
-                        placeholder="Add a quick note for your client…"
-                        className="min-h-[72px] w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[12px] leading-5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                      />
-                    </div>
+                  <div className="flex items-start gap-3 rounded-xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100"><span aria-hidden="true">✓</span><p>The URL automatically reflects future changes to this hotlist. Only regenerate it if you need to revoke the current URL.</p></div>
+                  {hotlistShareError ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">{hotlistShareError}</div> : null}
+                  <button type="button" disabled={hotlistShareBusy} onClick={async () => { if (!window.confirm('Generate a new private URL? Your previous URL will stop working immediately.')) return; try { setHotlistShareBusy(true); setHotlistShareError(''); setHotlistShareUrl(await onShareHotlist?.(true) || ''); setShareStatus('New private URL created'); } catch { setHotlistShareError('Could not generate a new URL. Your existing URL is unchanged.'); } finally { setHotlistShareBusy(false); } }} className="w-full rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-black text-slate-700 transition hover:border-rose-300 hover:text-rose-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">Regenerate private URL</button>
+                </>
+              ) : hotlistShareMode === 'share-url' ? (
+                <>
+                  <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">✉</span><div><p className="text-sm font-black text-slate-900 dark:text-white">Branded Radar email</p><p className="text-xs leading-5 text-slate-500 dark:text-slate-300">You are CC’d, and client replies come directly to you.</p></div></div>
+                  <div>
+                    <label htmlFor="hotlist-recipient" className="mb-2 block text-xs font-bold text-slate-700 dark:text-slate-300">Client email address</label>
+                    <input id="hotlist-recipient" autoFocus type="email" value={hotlistRecipient} onChange={(e) => setHotlistRecipient(e.target.value)} placeholder="client@example.com" className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                    <label htmlFor="hotlist-note" className="mb-2 mt-4 block text-xs font-bold text-slate-700 dark:text-slate-300">Personal message <span className="font-normal text-slate-400">(optional)</span></label>
+                    <textarea id="hotlist-note" rows={4} maxLength={1200} value={hotlistNote} onChange={(e) => setHotlistNote(e.target.value)} className="w-full resize-none rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
                   </div>
-
-                  {hotlistShareError ? (
-                    <div
-                      role="alert"
-                      className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[11px] font-medium leading-4 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
-                    >
-                      {hotlistShareError}
-                    </div>
-                  ) : null}
-
-                  <button
-                    type="button"
-                    disabled={
-                      hotlistShareBusy ||
-                      !hotlistShareUrl ||
-                      !hotlistRecipient.trim() ||
-                      !onEmailHotlist
-                    }
-                    onClick={async () => {
-                      try {
-                        setHotlistShareError('');
-                        setHotlistShareBusy(true);
-
-                        await onEmailHotlist?.(
-                          hotlistShareUrl,
-                          hotlistRecipient.trim(),
-                          hotlistNote
-                        );
-
-                        setShareStatus(
-                          `Hotlist emailed to ${hotlistRecipient.trim()}`
-                        );
-
-                        setShowHotlistShare(false);
-                      } catch (error) {
-                        setHotlistShareError(
-                          error instanceof Error
-                            ? error.message
-                            : 'Radar could not send the email. Please try again.'
-                        );
-                      } finally {
-                        setHotlistShareBusy(false);
-                        window.setTimeout(() => setShareStatus(''), 5000);
-                      }
-                    }}
-                    className="mt-3 flex h-10 w-full items-center justify-center rounded-lg bg-emerald-600 px-4 text-[12px] font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {hotlistShareBusy ? (
-                      <span className="flex items-center gap-2">
-                        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                        Sending…
-                      </span>
-                    ) : (
-                      'Send hotlist'
-                    )}
-                  </button>
-                </section>
-              </>
-            ) : (
-              <div className="space-y-4">
-
-                {/* PDF Export */}
-                <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-[10px] font-bold text-rose-600 dark:bg-rose-500/10 dark:text-rose-300">
-                      PDF
-                    </div>
-
-                    <div className="min-w-0">
-                      <h3 className="text-[13px] font-semibold text-slate-900 dark:text-white">
-                        Hotlist PDF report
-                      </h3>
-
-                      <p className="mt-0.5 text-[10.5px] leading-4 text-slate-500 dark:text-slate-400">
-                        Export property details in a client-ready Radar report.
-                      </p>
-                    </div>
+                  {hotlistShareError ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">{hotlistShareError}</div> : null}
+                  <button type="button" disabled={hotlistShareBusy || !hotlistShareUrl || !hotlistRecipient.trim() || !onEmailHotlist} onClick={async () => { try { setHotlistShareError(''); setHotlistShareBusy(true); await onEmailHotlist?.(hotlistShareUrl, hotlistRecipient.trim(), hotlistNote); setShareStatus(`Hotlist emailed to ${hotlistRecipient.trim()}`); setShowHotlistShare(false); } catch (error) { setHotlistShareError(error instanceof Error ? error.message : 'Radar could not send the email. Please try again.'); } finally { setHotlistShareBusy(false); window.setTimeout(() => setShareStatus(''), 5000); } }} className="inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-5 py-3.5 text-sm font-black text-white shadow-lg shadow-emerald-500/20 transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50">{hotlistShareBusy ? 'Sending your email…' : 'Send hotlist email'}</button>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-700 dark:bg-slate-800/60"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-sm font-black text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">PDF</span><div><h3 className="font-black text-slate-900 dark:text-white">Client-ready attachment</h3><p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-300">Radar formats the current property details into a clear, presentation-quality report.</p></div></div>
+                  <div>
+                    <label htmlFor="hotlist-pdf-recipient" className="mb-2 block text-xs font-bold text-slate-700 dark:text-slate-300">Client email address</label>
+                    <input id="hotlist-pdf-recipient" autoFocus type="email" value={hotlistRecipient} onChange={(e) => setHotlistRecipient(e.target.value)} placeholder="client@example.com" className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+                    <p className="mt-2 text-xs text-slate-500">The report is sent as an attachment, and you receive a copy.</p>
                   </div>
-
-                  <button
-                    type="button"
-                    disabled={isGeneratingPdf}
-                    onClick={() => {
-                      setShowHotlistShare(false);
-                      setShowDownloadOptions(true);
-                    }}
-                    className="mt-3 flex h-10 w-full items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-[12px] font-semibold text-slate-800 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:hover:bg-slate-600"
-                  >
-                    {isGeneratingPdf ? 'Preparing PDF…' : 'Export PDF'}
-                  </button>
-                </section>
-
-                <div className="h-px bg-slate-100 dark:bg-slate-800" />
-
-                {/* Email PDF */}
-                <section>
-                  <div className="mb-3">
-                    <h3 className="text-[13px] font-semibold text-slate-900 dark:text-white">
-                      Email PDF
-                    </h3>
-
-                    <p className="mt-0.5 text-[10.5px] leading-4 text-slate-400">
-                      Radar attaches the report and CCs you.
-                    </p>
-                  </div>
-
-                  <label
-                    htmlFor="hotlist-pdf-recipient"
-                    className="mb-1.5 block text-[11px] font-medium text-slate-600 dark:text-slate-300"
-                  >
-                    Client email
-                  </label>
-
-                  <input
-                    id="hotlist-pdf-recipient"
-                    type="email"
-                    value={hotlistRecipient}
-                    onChange={(e) => setHotlistRecipient(e.target.value)}
-                    placeholder="client@example.com"
-                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                  />
-
-                  {hotlistShareError ? (
-                    <div
-                      role="alert"
-                      className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[11px] font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
-                    >
-                      {hotlistShareError}
-                    </div>
-                  ) : null}
-
-                  <button
-                    type="button"
-                    disabled={isSharingPdf || !hotlistRecipient.trim()}
-                    onClick={async () => {
-                      try {
-                        setHotlistShareError('');
-
-                        await handleSharePDFByEmail(
-                          hotlistRecipient.trim()
-                        );
-
-                        setShowHotlistShare(false);
-                      } catch (error) {
-                        setHotlistShareError(
-                          error instanceof Error
-                            ? error.message
-                            : 'Could not email the PDF.'
-                        );
-                      }
-                    }}
-                    className="mt-3 flex h-10 w-full items-center justify-center rounded-lg bg-emerald-600 px-4 text-[12px] font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {isSharingPdf ? (
-                      <span className="flex items-center gap-2">
-                        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                        Preparing & sending…
-                      </span>
-                    ) : (
-                      'Email PDF'
-                    )}
-                  </button>
-                </section>
-              </div>
-            )}
+                  {hotlistShareError ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">{hotlistShareError}</div> : null}
+                  <button type="button" disabled={isSharingPdf || !hotlistRecipient.trim()} onClick={async () => { try { setHotlistShareError(''); await handleSharePDFByEmail(hotlistRecipient.trim()); setShowHotlistShare(false); } catch (error) { setHotlistShareError(error instanceof Error ? error.message : 'Could not email the PDF.'); } }} className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-5 py-3.5 text-sm font-black text-white shadow-lg shadow-emerald-500/20 disabled:opacity-50">{isSharingPdf ? 'Preparing and sending…' : 'Email PDF report'}</button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -3219,28 +2898,51 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
 
             <div className="flex flex-wrap gap-3 w-full lg:w-auto">
                 {community.id === 'hotlist' && onShareHotlist && !readOnlyShared ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        setHotlistShareBusy(true);
-                        setHotlistShareError('');
-                        const url = await onShareHotlist(false);
-                        setHotlistShareUrl(url);
-                        setShowHotlistShare(true);
-                      } catch {
-                        setShareStatus('Could not create link');
-                      } finally {
-                        setHotlistShareBusy(false);
-                      }
-                    }}
-                    disabled={hotlistShareBusy}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-black text-white shadow-lg shadow-slate-950/20 transition hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-emerald-500/25 disabled:opacity-60 sm:w-auto dark:bg-gradient-to-r dark:from-emerald-600 dark:to-cyan-600"
-                    title="Share a live link or export and email a PDF"
-                  >
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12s-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6 6.632-3.316m0 0a3 3 0 105.368-2.684 3 3 0 00-5.368 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
-                    {hotlistShareBusy ? 'Opening…' : 'Share & export'}
-                  </button>
+                  <div ref={hotlistActionsRef} className="relative w-full sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => setShowHotlistActions((open) => !open)}
+                      aria-haspopup="menu"
+                      aria-expanded={showHotlistActions}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-black text-white shadow-lg shadow-slate-950/20 transition hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-emerald-500/25 sm:w-auto dark:bg-gradient-to-r dark:from-emerald-600 dark:to-cyan-600"
+                      title="Share or export your hotlist"
+                    >
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 5v14m-7-7h14" /></svg>
+                      Hotlist actions
+                      <svg className={`h-4 w-4 transition-transform ${showHotlistActions ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m6 9 6 6 6-6" /></svg>
+                    </button>
+                    {showHotlistActions ? (
+                      <div role="menu" aria-label="Hotlist sharing options" className="absolute right-0 top-full z-50 mt-2 w-full min-w-[290px] overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_22px_60px_rgba(15,23,42,0.22)] sm:w-80 dark:border-slate-700 dark:bg-slate-900">
+                        {([
+                          { mode: 'share-url', label: 'Share URL', detail: 'Email a live link to your client', icon: '✉', tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+                          { mode: 'get-url', label: 'Get URL', detail: 'Copy your private hotlist link', icon: '↗', tone: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300' },
+                          { mode: 'email-pdf', label: 'Share PDF by email', detail: 'Send a polished PDF attachment', icon: 'PDF', tone: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' },
+                          { mode: 'export-pdf', label: 'Export PDF', detail: 'Download a client-ready report', icon: '↓', tone: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300' },
+                        ] as const).map((action) => (
+                          <button key={action.mode} type="button" role="menuitem" onClick={async () => {
+                            setShowHotlistActions(false);
+                            setHotlistShareError('');
+                            if (action.mode === 'export-pdf') { setShowDownloadOptions(true); return; }
+                            setHotlistShareMode(action.mode);
+                            setShowHotlistShare(true);
+                            if (action.mode === 'email-pdf') return;
+                            try {
+                              setHotlistShareBusy(true);
+                              setHotlistShareUrl(await onShareHotlist(false));
+                            } catch {
+                              setHotlistShareError('Could not prepare your private URL. Please try again.');
+                            } finally {
+                              setHotlistShareBusy(false);
+                            }
+                          }} className="group flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:hover:bg-slate-800 dark:focus:bg-slate-800">
+                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-black ${action.tone}`}>{action.icon}</span>
+                            <span className="min-w-0 flex-1"><span className="block text-sm font-black text-slate-900 dark:text-white">{action.label}</span><span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{action.detail}</span></span>
+                            <span className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500">›</span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
                 ) : null}
                 {shareStatus ? <span role="status" className="self-center text-xs font-bold text-emerald-700 dark:text-emerald-300">{shareStatus}</span> : null}
                 <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
