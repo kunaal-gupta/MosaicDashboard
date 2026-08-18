@@ -52,6 +52,11 @@ export async function sendOTPEmail(to: string, otp: string) {
   await client.api(`/users/${process.env.EMAIL_FROM}/sendMail`).post({
     message: {
       subject: "Your Radar Secure Login Code",
+      importance: "high",
+      internetMessageHeaders: [
+        { name: "X-Priority", value: "1" },
+        { name: "X-MSMail-Priority", value: "High" },
+      ],
       body: {
         contentType: "HTML",
         content: `
@@ -128,6 +133,9 @@ export async function sendOTPEmail(to: string, otp: string) {
         },
       ],
     },
+    // OTP mail does not need a copy in Sent Items. Avoiding that extra mailbox
+    // write keeps the request as lightweight as possible.
+    saveToSentItems: false,
   });
 }
 
