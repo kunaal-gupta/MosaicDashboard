@@ -2062,7 +2062,7 @@ if (maxPrice !== '') {
 const [confirmRegenerate, setConfirmRegenerate] = useState(false);
 const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
   const doc = new jsPDF({
-    orientation: 'landscape',
+    orientation: reportLayout === 'tiles' ? 'portrait' : 'landscape',
     unit: 'mm',
     format: 'legal',
   });
@@ -2855,7 +2855,7 @@ details.forEach((detail, index) => {
 
   if (reportLayout === 'tiles') {
     const columns = 3;
-    const rows = 2;
+    const rows = 4;
     const tilesPerPage = columns * rows;
     const horizontalGap = 4;
     const verticalGap = 4;
