@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User } from '../types';
 import radarLogo from '../assets/Radar.png';
 
@@ -46,6 +46,13 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
 
 
     const [loading, setLoading] = useState(false);
+    const [resendDelay, setResendDelay] = useState(0);
+
+    useEffect(() => {
+      if (resendDelay <= 0) return;
+      const timer = window.setTimeout(() => setResendDelay((seconds) => seconds - 1), 1000);
+      return () => window.clearTimeout(timer);
+    }, [resendDelay]);
 
     const requestOTP = async () => {
       if (loading) return;
@@ -63,9 +70,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
 
         if (!res.ok) throw new Error();
 
-        setInfoMsg('If you are registered, you will receive an OTP.');
+        setInfoMsg('Login code sent. It usually arrives within 30 seconds. Check spam or resend if it does not.');
         setStep('OTP');
         setOtp('');
+        setResendDelay(30);
       } catch {
         setError('Something went wrong. Please try again.');
       } finally {
@@ -252,6 +260,16 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isOpen, onClose, onLogin
                 <button disabled={loading} className="w-full bg-white text-slate-950 py-4 rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-slate-100 transition-all disabled:opacity-50">
                   {loading ? 'Please wait…' : step === 'EMAIL' ? 'Send Login Code' : 'Verify & Sign In'}
                 </button>
+                {step === 'OTP' && (
+                  <button
+                    type="button"
+                    onClick={requestOTP}
+                    disabled={loading || resendDelay > 0}
+                    className="w-full text-xs font-bold text-slate-300 transition hover:text-white disabled:cursor-not-allowed disabled:text-slate-600"
+                  >
+                    {resendDelay > 0 ? `Resend code in ${resendDelay}s` : 'Resend login code'}
+                  </button>
+                )}
               </form>
 
               <div className="mt-8 rounded-2xl border-2 border-white/40 bg-red/[0.03] p-4 text-center">

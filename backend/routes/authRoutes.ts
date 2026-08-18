@@ -111,11 +111,11 @@ router.post('/register', upload.single('profilePhoto'), async (req, res) => {
 /* REQUEST OTP */
 router.post('/request-otp', async (req, res) => {
   const { email } = req.body;
-  if (!email) {
+  if (typeof email !== 'string' || !email.trim()) {
     return res.status(400).json({ message: 'Email required' });
   }
 
-  const normalizedEmail = email.toLowerCase();
+  const normalizedEmail = email.trim().toLowerCase();
 
   // ✅ Check ACTIVE user exists
   const userRes = await pool.query(
@@ -133,12 +133,13 @@ router.post('/request-otp', async (req, res) => {
     return res.json({ success: true });
   }
 
-  // ✅ Invalidate previous OTPs FIRST
+  // Remove codes that can no longer be used, but keep recently requested codes
+  // valid. Email providers can deliver messages out of order; invalidating the
+  // previous code here makes a delayed email useless as soon as a user resends.
   await pool.query(
     `
-    UPDATE login_otps
-    SET used = true
-    WHERE email = $1 AND used = false
+    DELETE FROM login_otps
+    WHERE email = $1 AND (used = true OR expires_at <= now())
     `,
     [normalizedEmail]
   );
@@ -156,7 +157,24 @@ router.post('/request-otp', async (req, res) => {
     [normalizedEmail, otpHash, expiresAt]
   );
 
-  await sendOTPEmail(email, otp);
+  // Bound the number of simultaneously valid codes while still tolerating
+  // delayed or out-of-order delivery.
+  await pool.query(
+    `
+    UPDATE login_otps
+    SET used = true
+    WHERE id IN (
+      SELECT id
+      FROM login_otps
+      WHERE email = $1 AND used = false
+      ORDER BY created_at DESC
+      OFFSET 3
+    )
+    `,
+    [normalizedEmail]
+  );
+
+  await sendOTPEmail(normalizedEmail, otp);
 
 
   return res.json({ success: true });
@@ -165,7 +183,10 @@ router.post('/request-otp', async (req, res) => {
 /* VERIFY OTP */
 router.post('/verify-otp', async (req, res) => {
   const { email, otp } = req.body;
-  const normalizedEmail = email.toLowerCase();
+  if (typeof email !== 'string' || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) {
+    return res.status(400).json({ message: 'Email and a 6-digit code are required' });
+  }
+  const normalizedEmail = email.trim().toLowerCase();
 
   const otpHash = hashOTP(otp);
 
@@ -187,10 +208,10 @@ router.post('/verify-otp', async (req, res) => {
     return res.status(401).json({ message: 'Invalid or expired OTP' });
   }
 
-  // ✅ Mark ONLY this OTP as used
+  // A successful sign-in consumes every outstanding code for this address.
   await pool.query(
-    `UPDATE login_otps SET used = true WHERE id = $1`,
-    [rows[0].id]
+    `UPDATE login_otps SET used = true WHERE email = $1 AND used = false`,
+    [normalizedEmail]
   );
 
   const userRes = await pool.query(
