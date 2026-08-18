@@ -2335,103 +2335,523 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     }
   };
 
-  const drawInventoryTile = (item: InventoryItem, x: number, y: number, width: number, height: number) => {
-    const padding = 5;
-    const right = x + width - padding;
-    const builderName = safeText(item.propertyBuilder);
-    const builderKey = String(item.propertyBuilder ?? '').toLowerCase();
-    const builderLogo = builderKey.includes('rohit')
-      ? RohitLogo
-      : builderKey.includes('happy planet')
-        ? HappyPlanetLogo
-        : null;
+const drawInventoryTile = (
+  item: InventoryItem,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+) => {
+  const padding = 5;
+  const right = x + width - padding;
 
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.3);
-    doc.roundedRect(x, y, width, height, 2.5, 2.5, 'FD');
+  const builderName = safeText(item.propertyBuilder);
+  const builderKey = String(item.propertyBuilder ?? '').toLowerCase();
 
-    // A slim accent rail gives each card a clear status at a glance without
-    // competing with the property information in the compact 3 x 3 layout.
-    const [statusR, statusG, statusB] = statusColor(item.status);
-    doc.setFillColor(statusR, statusG, statusB);
-    doc.roundedRect(x, y, 1.8, height, 0.9, 0.9, 'F');
+  const builderLogo = builderKey.includes('rohit')
+    ? RohitLogo
+    : builderKey.includes('happy planet')
+      ? HappyPlanetLogo
+      : null;
 
-    const status = normalizeStatus(item.status).toUpperCase();
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(5.5);
-    const statusWidth = Math.max(17, doc.getTextWidth(status) + 6);
-    doc.setFillColor(
-      Math.round(statusR + (255 - statusR) * 0.88),
-      Math.round(statusG + (255 - statusG) * 0.88),
-      Math.round(statusB + (255 - statusB) * 0.88),
-    );
-    doc.roundedRect(x + padding, y + 4, statusWidth, 5.5, 2.75, 2.75, 'F');
-    doc.setTextColor(statusR, statusG, statusB);
-    doc.text(status, x + padding + statusWidth / 2, y + 7.8, { align: 'center' });
+  // ==============================
+  // HELPERS
+  // ==============================
+  const compactText = (value: unknown, fallback = '—') => {
+    const text = safeText(value);
+    return text && text !== '—' ? text : fallback;
+  };
 
-    doc.setFontSize(5.2);
-    doc.setTextColor(148, 163, 184);
-    doc.text('LIST PRICE', right, y + 4.8, { align: 'right' });
-    doc.setFontSize(9.5);
-    doc.setTextColor(2, 6, 23);
-    doc.text(money(item.listPrice), right, y + 10.8, { align: 'right' });
-
-    doc.setFontSize(8.3);
-    doc.text(safeText(item.address), x + padding, y + 16.5, { maxWidth: width - padding * 2 });
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(5.8);
-    doc.setTextColor(100, 116, 139);
-    doc.text(`${safeText(item.community)}  •  ${safeText(item.model)}`, x + padding, y + 22, { maxWidth: width * 0.72 });
-
-    if (builderLogo) {
-      try {
-        const imageProperties = doc.getImageProperties(builderLogo);
-        const logoWidth = 14;
-        const logoHeight = Math.min(5, (imageProperties.height * logoWidth) / imageProperties.width);
-        doc.addImage(builderLogo, builderKey.includes('rohit') ? 'PNG' : 'JPEG', right - logoWidth, y + 18, logoWidth, logoHeight);
-      } catch {
-        doc.setFontSize(5);
-        doc.text(builderName, right, y + 22, { align: 'right' });
-      }
-    } else {
-      doc.setFontSize(5);
-      doc.text(builderName, right, y + 22, { align: 'right', maxWidth: width * 0.25 });
+  const yesNo = (value: unknown) => {
+    if (
+      value === true ||
+      value === 1 ||
+      String(value).toLowerCase() === 'true' ||
+      String(value).toLowerCase() === 'yes' ||
+      String(value) === '1'
+    ) {
+      return 'Yes';
     }
 
-    const metricY = y + 26;
-    const metricGap = 1.8;
-    const metricWidth = (width - padding * 2 - metricGap * 3) / 4;
-    const metrics = [
-      { label: 'BEDS', value: safeText(item.beds), color: [8, 145, 178] as [number, number, number] },
-      { label: 'BATHS', value: safeText(item.baths), color: [2, 132, 199] as [number, number, number] },
-      { label: 'SQFT', value: item.size ? numberText(item.size) : '—', color: [79, 70, 229] as [number, number, number] },
-      { label: 'GARAGE', value: normalizeGarageType(item.garageType) || '—', color: [5, 150, 105] as [number, number, number] },
-    ];
-    metrics.forEach((metric, index) => {
-      const metricX = x + padding + index * (metricWidth + metricGap);
-      doc.setFillColor(255, 255, 255);
-      doc.setDrawColor(224, 242, 254);
-      doc.setLineWidth(0.35);
-      doc.roundedRect(metricX, metricY, metricWidth, 11.5, 1.5, 1.5, 'FD');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(4.8);
-      doc.setTextColor(...metric.color);
-      doc.text(metric.label, metricX + metricWidth / 2, metricY + 4.3, { align: 'center' });
-      doc.setFontSize(7);
-      doc.setTextColor(15, 23, 42);
-      doc.text(metric.value, metricX + metricWidth / 2, metricY + 9, { align: 'center', maxWidth: metricWidth - 2 });
-    });
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(5.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text([item.buildingType, item.propertyStyle].filter(Boolean).join(' • ') || 'Property details unavailable', x + padding, y + 43, { maxWidth: width * 0.55 });
-    const possession = safeText(item.possession);
-    doc.setTextColor(51, 65, 85);
-    doc.text(`Possession: ${possession}`, right, y + 43, { align: 'right', maxWidth: width * 0.42 });
+    return 'No';
   };
+
+  // ==============================
+  // CARD
+  // ==============================
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+
+  doc.roundedRect(
+    x,
+    y,
+    width,
+    height,
+    2.5,
+    2.5,
+    'FD'
+  );
+
+  // ==============================
+  // STATUS ACCENT RAIL
+  // ==============================
+  const [statusR, statusG, statusB] =
+    statusColor(item.status);
+
+  doc.setFillColor(statusR, statusG, statusB);
+
+  doc.roundedRect(
+    x,
+    y,
+    1.8,
+    height,
+    0.9,
+    0.9,
+    'F'
+  );
+
+  // ==============================
+  // STATUS BADGE
+  // ==============================
+  const status =
+    normalizeStatus(item.status).toUpperCase();
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.2);
+
+  const statusWidth =
+    Math.max(
+      18,
+      doc.getTextWidth(status) + 6
+    );
+
+  doc.setFillColor(
+    Math.round(statusR + (255 - statusR) * 0.88),
+    Math.round(statusG + (255 - statusG) * 0.88),
+    Math.round(statusB + (255 - statusB) * 0.88)
+  );
+
+  doc.roundedRect(
+    x + padding,
+    y + 4,
+    statusWidth,
+    5.8,
+    2.9,
+    2.9,
+    'F'
+  );
+
+  doc.setTextColor(statusR, statusG, statusB);
+
+  doc.text(
+    status,
+    x + padding + statusWidth / 2,
+    y + 8,
+    {
+      align: 'center'
+    }
+  );
+
+  // ==============================
+  // LIST PRICE
+  // ==============================
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.8);
+  doc.setTextColor(148, 163, 184);
+
+  doc.text(
+    'LIST PRICE',
+    right,
+    y + 4.9,
+    {
+      align: 'right'
+    }
+  );
+
+  doc.setFontSize(10.5);
+  doc.setTextColor(2, 6, 23);
+
+  doc.text(
+    money(item.listPrice),
+    right,
+    y + 11,
+    {
+      align: 'right'
+    }
+  );
+
+  // ==============================
+  // ADDRESS
+  // ==============================
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+
+  doc.text(
+    safeText(item.address),
+    x + padding,
+    y + 17,
+    {
+      maxWidth: width - padding * 2
+    }
+  );
+
+  // ==============================
+  // COMMUNITY + MODEL
+  // ==============================
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.3);
+  doc.setTextColor(100, 116, 139);
+
+  doc.text(
+    `${safeText(item.community)}  •  ${safeText(item.model)}`,
+    x + padding,
+    y + 22.5,
+    {
+      maxWidth: width * 0.7
+    }
+  );
+
+  // ==============================
+  // BUILDING TYPE + STYLE
+  // ==============================
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.1);
+  doc.setTextColor(100, 116, 139);
+
+  doc.text(
+    `${safeText(item.buildingType)}  •  ${safeText(item.propertyStyle)}`,
+    x + padding,
+    y + 25,
+    {
+      maxWidth: width * 0.7
+    }
+  );
+
+  // ==============================
+  // BUILDER LOGO
+  // ==============================
+  if (builderLogo) {
+    try {
+      const imageProperties =
+        doc.getImageProperties(builderLogo);
+
+      const logoWidth = 14;
+
+      const logoHeight =
+        Math.min(
+          5,
+          (imageProperties.height * logoWidth) /
+            imageProperties.width
+        );
+
+      doc.addImage(
+        builderLogo,
+        builderKey.includes('rohit') ? 'PNG' : 'JPEG',
+        right - logoWidth,
+        y + 18,
+        logoWidth,
+        logoHeight
+      );
+    } catch {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(5.5);
+      doc.setTextColor(71, 85, 105);
+
+      doc.text(
+        builderName,
+        right,
+        y + 22.5,
+        {
+          align: 'right'
+        }
+      );
+    }
+  } else {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.5);
+    doc.setTextColor(71, 85, 105);
+
+    doc.text(
+      builderName,
+      right,
+      y + 22.5,
+      {
+        align: 'right',
+        maxWidth: width * 0.25
+      }
+    );
+  }
+
+  // ==============================
+  // PRIMARY METRICS
+  // Beds | Baths | SqFt
+  // ==============================
+  const metricY = y + 28;
+  const metricGap = 2;
+
+  const metricWidth =
+    (width - padding * 2 - metricGap * 2) / 3;
+
+  const metrics = [
+    {
+      label: 'BEDS',
+      value: safeText(item.beds),
+      color: [8, 145, 178] as [number, number, number]
+    },
+    {
+      label: 'BATHS',
+      value: safeText(item.baths),
+      color: [2, 132, 199] as [number, number, number]
+    },
+    {
+      label: 'SQFT',
+      value: item.size
+        ? numberText(item.size)
+        : '—',
+      color: [79, 70, 229] as [number, number, number]
+    }
+  ];
+
+  metrics.forEach((metric, index) => {
+    const metricX =
+      x +
+      padding +
+      index * (metricWidth + metricGap);
+
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(224, 242, 254);
+    doc.setLineWidth(0.35);
+
+    doc.roundedRect(
+      metricX,
+      metricY,
+      metricWidth,
+      12.5,
+      1.7,
+      1.7,
+      'FD'
+    );
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.3);
+    doc.setTextColor(...metric.color);
+
+    doc.text(
+      metric.label,
+      metricX + metricWidth / 2,
+      metricY + 4.5,
+      {
+        align: 'center'
+      }
+    );
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.8);
+    doc.setTextColor(15, 23, 42);
+
+    doc.text(
+      metric.value,
+      metricX + metricWidth / 2,
+      metricY + 9.6,
+      {
+        align: 'center',
+        maxWidth: metricWidth - 2
+      }
+    );
+  });
+
+    // ==============================
+// DETAIL SECTION
+//
+// Interior   | Flooring      | Landscape
+// Garage     | Basement      | Side Entry
+// Den Level  | Zero Lot Line |
+// ==============================
+
+const detailY = metricY + 15.5;
+
+// 3 columns
+const detailColumns = 3;
+
+// Horizontal space between columns
+const detailGapX = 3;
+
+// Vertical space between rows
+const detailGapY = 2;
+
+// Width of each detail column
+const detailWidth =
+  (
+    width -
+    padding * 2 -
+    detailGapX * (detailColumns - 1)
+  ) / detailColumns;
+
+// Reserve space at bottom for possession
+const possessionAreaHeight = 7;
+
+// Bottom limit for detail section
+const detailBottomLimit =
+  y + height - possessionAreaHeight - padding;
+
+// Total room available
+const availableDetailHeight =
+  detailBottomLimit - detailY;
+
+// 8 items / 3 columns = 3 rows
+const detailRows = 3;
+
+// Height allocated to each row
+const detailHeight =
+  (
+    availableDetailHeight -
+    detailGapY * (detailRows - 1)
+  ) / detailRows;
+
+const details = [
+  {
+    label: 'INTERIOR',
+    value: compactText(item.interiors)
+  },
+  {
+    label: 'FLOORING',
+    value: compactText(item.flooring)
+  },
+  {
+    label: 'LANDSCAPE',
+    value: yesNo(item.landscaped)
+  },
+
+  {
+    label: 'GARAGE',
+    value: compactText(
+      normalizeGarageType(item.garageType)
+    )
+  },
+  {
+    label: 'BASEMENT',
+    value: compactText(
+      [
+        item.basement,
+        item.basementDevelopment
+      ]
+        .filter(Boolean)
+        .join(' • ')
+    )
+  },
+  {
+    label: 'SIDE ENTRY',
+    value: yesNo(item.separateEntrance)
+  },
+
+  {
+    label: 'DEN LEVEL',
+    value: compactText(item.denLevel)
+  },
+  {
+    label: 'ZERO LOT LINE',
+    value: yesNo(item.zeroLotLine)
+  }
+];
+
+details.forEach((detail, index) => {
+  // 0,1,2 -> first row
+  // 3,4,5 -> second row
+  // 6,7   -> third row
+  const column = index % detailColumns;
+  const row = Math.floor(index / detailColumns);
+
+  const detailX =
+    x +
+    padding +
+    column * (detailWidth + detailGapX);
+
+  const currentY =
+    detailY +
+    row * (detailHeight + detailGapY);
+
+  // ============================
+  // LABEL
+  // ============================
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(4.6);
+  doc.setTextColor(100, 116, 139);
+
+  doc.text(
+    detail.label,
+    detailX,
+    currentY + 2.5
+  );
+
+  // ============================
+  // VALUE
+  // ============================
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.5);
+  doc.setTextColor(15, 23, 42);
+
+  const maxValueWidth =
+    detailWidth - 1;
+
+  const valueLines =
+    doc.splitTextToSize(
+      detail.value,
+      maxValueWidth
+    );
+
+  doc.text(
+    valueLines.slice(0, 1),
+    detailX,
+    currentY + 4.7,
+    {
+      maxWidth: maxValueWidth
+    }
+  );
+});
+
+    // ==============================
+    // POSSESSION
+    // Dedicated bottom row
+    // ==============================
+
+    const possession = safeText(item.possession);
+
+    // Position relative to actual card bottom
+    const possessionY =
+      y + height - 2.8;
+
+    // Separator above possession
+    const possessionSeparatorY =
+      y + height - 6.2;
+
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.2);
+
+    doc.line(
+      x + padding,
+      possessionSeparatorY,
+      right,
+      possessionSeparatorY
+    );
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.2);
+    doc.setTextColor(51, 65, 85);
+
+    const possessionText =
+      `Possession: ${possession}`;
+
+    doc.text(
+      possessionText,
+      x + padding,
+      possessionY,
+      {
+        maxWidth: width - padding * 2
+      }
+    );
+};
 
   if (reportLayout === 'tiles') {
     const columns = 3;
