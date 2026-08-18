@@ -2855,7 +2855,7 @@ details.forEach((detail, index) => {
 
   if (reportLayout === 'tiles') {
     const columns = 3;
-    const rows = 3;
+    const rows = 4;
     const tilesPerPage = columns * rows;
     const horizontalGap = 4;
     const verticalGap = 4;
