@@ -250,7 +250,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
         overflow-hidden
         rounded-[28px]
         border border-white/[0.08]
-        bg-slate-900
+        bg-white
         shadow-[0_30px_100px_rgba(0,0,0,0.55)]
       `
     : `
@@ -264,7 +264,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
         flex w-full
         flex-col items-center justify-center
         overflow-y-auto
-        bg-slate-900
+        bg-slate-800
         p-6 sm:p-10
       `
     : `
