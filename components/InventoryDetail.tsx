@@ -2085,14 +2085,33 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     minute: '2-digit',
   });
 
-  const userName = currentUser?.name || 'Unknown User';
+  // jsPDF.text only accepts strings (or string arrays). User profile fields can
+  // contain nulls or unexpected values from older sessions/API payloads, so do
+  // not pass the raw values into the PDF renderer.
+  const pdfHeaderText = (values: unknown[], fallback: string) => {
+    for (const value of values) {
+      if (typeof value === 'string' && value.trim()) {
+        return value.trim();
+      }
 
-  const userTitle =
-    currentUser?.jobTitle ||
-    currentUser?.title ||
-    currentUser?.professionalRole ||
-    currentUser?.role ||
-    'Agent';
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        return String(value);
+      }
+    }
+
+    return fallback;
+  };
+
+  const userName = pdfHeaderText([currentUser?.name], 'Unknown User');
+  const userTitle = pdfHeaderText(
+    [
+      currentUser?.jobTitle,
+      currentUser?.title,
+      currentUser?.professionalRole,
+      currentUser?.role,
+    ],
+    'Agent',
+  );
   const profilePhoto = await preparePdfProfilePhoto(currentUser?.profilePhoto);
 
   const safeText = (value: unknown) => {
