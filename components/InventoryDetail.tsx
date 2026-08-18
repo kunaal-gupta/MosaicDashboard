@@ -2062,7 +2062,7 @@ if (maxPrice !== '') {
 const [confirmRegenerate, setConfirmRegenerate] = useState(false);
 const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
   const doc = new jsPDF({
-    orientation: 'landscape',
+    orientation: reportLayout === 'tiles' ? 'portrait' : 'landscape',
     unit: 'mm',
     format: 'legal',
   });
@@ -2418,7 +2418,7 @@ const drawInventoryTile = (
     normalizeStatus(item.status).toUpperCase();
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.2);
+  doc.setFontSize(5.8);
 
   const statusWidth =
     Math.max(
@@ -2457,7 +2457,7 @@ const drawInventoryTile = (
   // LIST PRICE
   // ==============================
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.8);
+  doc.setFontSize(5.4);
   doc.setTextColor(148, 163, 184);
 
   doc.text(
@@ -2469,7 +2469,7 @@ const drawInventoryTile = (
     }
   );
 
-  doc.setFontSize(10.5);
+  doc.setFontSize(9.5);
   doc.setTextColor(2, 6, 23);
 
   doc.text(
@@ -2485,7 +2485,7 @@ const drawInventoryTile = (
   // ADDRESS
   // ==============================
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
+  doc.setFontSize(8.2);
   doc.setTextColor(15, 23, 42);
 
   doc.text(
@@ -2501,7 +2501,7 @@ const drawInventoryTile = (
   // COMMUNITY + MODEL
   // ==============================
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.3);
+  doc.setFontSize(5.8);
   doc.setTextColor(100, 116, 139);
 
   doc.text(
@@ -2517,7 +2517,7 @@ const drawInventoryTile = (
   // BUILDING TYPE + STYLE
   // ==============================
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.1);
+  doc.setFontSize(5.6);
   doc.setTextColor(100, 116, 139);
 
   doc.text(
@@ -2556,7 +2556,7 @@ const drawInventoryTile = (
       );
     } catch {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(5.5);
+      doc.setFontSize(5);
       doc.setTextColor(71, 85, 105);
 
       doc.text(
@@ -2570,7 +2570,7 @@ const drawInventoryTile = (
     }
   } else {
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(5.5);
+    doc.setFontSize(5);
     doc.setTextColor(71, 85, 105);
 
     doc.text(
@@ -2635,7 +2635,7 @@ const drawInventoryTile = (
     );
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(5.3);
+    doc.setFontSize(4.9);
     doc.setTextColor(...metric.color);
 
     doc.text(
@@ -2648,7 +2648,7 @@ const drawInventoryTile = (
     );
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.8);
+    doc.setFontSize(7.2);
     doc.setTextColor(15, 23, 42);
 
     doc.text(
@@ -2776,7 +2776,7 @@ details.forEach((detail, index) => {
   // LABEL
   // ============================
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(4.6);
+  doc.setFontSize(4.3);
   doc.setTextColor(100, 116, 139);
 
   doc.text(
@@ -2789,7 +2789,7 @@ details.forEach((detail, index) => {
   // VALUE
   // ============================
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.5);
+  doc.setFontSize(5);
   doc.setTextColor(15, 23, 42);
 
   const maxValueWidth =
@@ -2837,7 +2837,7 @@ details.forEach((detail, index) => {
     );
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(5.2);
+    doc.setFontSize(4.8);
     doc.setTextColor(51, 65, 85);
 
     const possessionText =
@@ -2855,21 +2855,48 @@ details.forEach((detail, index) => {
 
   if (reportLayout === 'tiles') {
     const columns = 3;
-    const rows = 2;
+    const rows = 3;
     const tilesPerPage = columns * rows;
     const horizontalGap = 4;
     const verticalGap = 4;
-    const contentTop = headerHeight + 7;
+    const contentTop = headerHeight + 15;
     const contentBottom = pageHeight - footerHeight - 4;
     const cardWidth = (pageWidth - margin * 2 - horizontalGap * (columns - 1)) / columns;
     const cardHeight = (contentBottom - contentTop - verticalGap * (rows - 1)) / rows;
+    const sortedReportItems = [...reportItems].sort((first, second) => {
+      const communityOrder = safeText(first.community).localeCompare(safeText(second.community), undefined, { sensitivity: 'base' });
+      return communityOrder || safeText(first.address).localeCompare(safeText(second.address), undefined, { sensitivity: 'base' });
+    });
 
-    reportItems.forEach((item, index) => {
+    sortedReportItems.forEach((item, index) => {
       const pageIndex = index % tilesPerPage;
       if (pageIndex === 0) {
         if (index > 0) doc.addPage();
         addPageHeader('Inventory Tile Report');
         addPageBackground();
+
+        const pageCommunities = Array.from(new Set(
+          sortedReportItems
+            .slice(index, index + tilesPerPage)
+            .map((property) => safeText(property.community))
+            .filter((name) => name !== '—'),
+        ));
+        const communityLabel = pageCommunities.length
+          ? `COMMUNITIES REPRESENTED  •  ${pageCommunities.join('  •  ')}`
+          : 'COMMUNITY INFORMATION UNAVAILABLE';
+
+        doc.setFillColor(236, 253, 245);
+        doc.setDrawColor(167, 243, 208);
+        doc.setLineWidth(0.25);
+        doc.roundedRect(margin, headerHeight + 3, pageWidth - margin * 2, 9, 2, 2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.4);
+        doc.setTextColor(6, 95, 70);
+        const communityLabelLines = doc.splitTextToSize(communityLabel, pageWidth - margin * 2 - 8);
+        doc.text(communityLabelLines.slice(0, 2), pageWidth / 2, headerHeight + 6.3, {
+          align: 'center',
+          lineHeightFactor: 1.15,
+        });
       }
 
       const column = pageIndex % columns;
