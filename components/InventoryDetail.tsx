@@ -2406,18 +2406,64 @@ const drawInventoryTile = (
 
   // A restrained full-width community ribbon keeps mixed-community pages easy
   // to scan without overpowering the property information below it.
-  const communityLabel = String(item.community || 'Community not specified').trim().toUpperCase();
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.8);
-  doc.setFillColor(241, 245, 249);
-  doc.setDrawColor(203, 213, 225);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(x, y - 2.2, width, 7, 2.5, 2.5, 'FD');
-  doc.setFillColor(5, 150, 105);
-  doc.roundedRect(x, y - 2.2, 2.2, 7, 1.1, 1.1, 'F');
-  doc.setTextColor(51, 65, 85);
-  doc.text(communityLabel, x + padding, y + 2.8, { maxWidth: width - padding * 2 });
+// ==============================
+// COMMUNITY HEADER
+// ==============================
 
+const communityLabel = String(
+  item.community || 'Community not specified'
+)
+  .trim()
+  .toUpperCase();
+
+const communityHeaderHeight = 8.5;
+
+// Subtle header background
+doc.setFillColor(248, 250, 252);
+doc.setDrawColor(226, 232, 240);
+doc.setLineWidth(0.2);
+
+doc.roundedRect(
+  x + 0.3,
+  y + 0.3,
+  width - 0.6,
+  communityHeaderHeight,
+  2.1,
+  2.1,
+  'FD'
+);
+
+// Thin professional accent
+doc.setFillColor(5, 150, 105);
+doc.roundedRect(
+  x + 1.2,
+  y + 1.6,
+  1.1,
+  5.6,
+  0.5,
+  0.5,
+  'F'
+);
+
+// Small eyebrow label
+doc.setFont('helvetica', 'bold');
+doc.setFontSize(4);
+doc.setTextColor(100, 116, 139);
+
+
+// Community name
+doc.setFont('helvetica', 'bold');
+doc.setFontSize(6.8);
+doc.setTextColor(30, 41, 59);
+
+doc.text(
+  communityLabel,
+  x + padding + 1.5,
+  y + 4.3,
+  {
+    maxWidth: width - padding * 2 - 2
+  }
+);
   // ==============================
   // STATUS ACCENT RAIL
   // ==============================
