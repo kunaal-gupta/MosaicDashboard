@@ -2856,7 +2856,9 @@ details.forEach((detail, index) => {
   if (reportLayout === 'tiles') {
     const columns = 3;
     const rows = 4;
-    const tilesPerPage = columns * rows;
+    // The first row is a useful community masthead rather than dead space. The
+    // remaining three rows preserve the 3 x 4 grid rhythm and hold nine homes.
+    const tilesPerPage = columns * (rows - 1);
     const horizontalGap = 4;
     const verticalGap = 4;
     const contentTop = headerHeight + 7;
@@ -2864,32 +2866,210 @@ details.forEach((detail, index) => {
     const cardWidth = (pageWidth - margin * 2 - horizontalGap * (columns - 1)) / columns;
     const cardHeight = (contentBottom - contentTop - verticalGap * (rows - 1)) / rows;
 
-    reportItems.forEach((item, index) => {
-      const pageIndex = index % tilesPerPage;
-      if (pageIndex === 0) {
-        if (index > 0) doc.addPage();
-        addPageHeader('Inventory Tile Report');
-        addPageBackground();
-      }
+    const groupedItems = Array.from(reportItems.reduce((groups, item) => {
+      const communityName = String(item.community || community.name || 'Community not specified').trim();
+      if (!groups.has(communityName)) groups.set(communityName, []);
+      groups.get(communityName)!.push(item);
+      return groups;
+    }, new Map<string, InventoryItem[]>()));
+    const indexRowsPerPage = 23;
+    const indexPageCount = Math.max(1, Math.ceil(groupedItems.length / indexRowsPerPage));
+    const reportPrices = reportItems
+      .map(item => Number(item.listPrice))
+      .filter(price => Number.isFinite(price) && price > 0);
+    const averagePrice = reportPrices.length
+      ? Math.round(reportPrices.reduce((sum, price) => sum + price, 0) / reportPrices.length)
+      : 0;
 
-      const column = pageIndex % columns;
-      const row = Math.floor(pageIndex / columns);
-      drawInventoryTile(
-        item,
-        margin + column * (cardWidth + horizontalGap),
-        contentTop + row * (cardHeight + verticalGap),
-        cardWidth,
-        cardHeight,
-      );
+    // Page one: a client-ready executive summary and linked report directory.
+    addPageHeader('INVENTORY PORTFOLIO');
+    addPageBackground();
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(23);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Inventory at a glance', margin, 48);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(
+      'A curated, community-by-community overview of currently selected homes, organized for quick review and straightforward navigation.',
+      margin,
+      57,
+      { maxWidth: pageWidth - margin * 2 },
+    );
+
+    const metricGap = 4;
+    const metricWidth = (pageWidth - margin * 2 - metricGap * 2) / 3;
+    drawMetric('Properties', numberText(reportItems.length), margin, 70, metricWidth, [5, 150, 105]);
+    drawMetric('Communities', numberText(groupedItems.length), margin + metricWidth + metricGap, 70, metricWidth, [2, 132, 199]);
+    drawMetric('Average list price', money(averagePrice), margin + (metricWidth + metricGap) * 2, 70, metricWidth, [79, 70, 229]);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Community index', margin, 105);
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('SELECT A COMMUNITY TO JUMP TO ITS FIRST PAGE', margin, 111);
+
+    let nextPropertyPage = indexPageCount + 1;
+    groupedItems.forEach(([communityName, items], index) => {
+      const indexRow = index % indexRowsPerPage;
+      if (index > 0 && indexRow === 0) {
+        doc.addPage();
+        addPageHeader('COMMUNITY INDEX');
+        addPageBackground();
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(17);
+        doc.setTextColor(15, 23, 42);
+        doc.text('Community index, continued', margin, 48);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text('Select a community to jump directly to its inventory.', margin, 56);
+      }
+      const pagesForCommunity = Math.max(1, Math.ceil(items.length / tilesPerPage));
+      const firstPage = nextPropertyPage;
+      const lastPage = firstPage + pagesForCommunity - 1;
+      const rowY = (index < indexRowsPerPage ? 119 : 65) + indexRow * 9;
+      const rowWidth = pageWidth - margin * 2;
+      doc.setFillColor(index % 2 === 0 ? 255 : 241, index % 2 === 0 ? 255 : 245, index % 2 === 0 ? 255 : 249);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(margin, rowY, rowWidth, 7, 1.2, 1.2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text(communityName, margin + 3, rowY + 4.7, { maxWidth: rowWidth * 0.55 });
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(71, 85, 105);
+      doc.text(`${items.length} ${items.length === 1 ? 'property' : 'properties'}`, pageWidth - margin - 40, rowY + 4.7, { align: 'right' });
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(2, 132, 199);
+      doc.text(firstPage === lastPage ? `Page ${firstPage}` : `Pages ${firstPage}–${lastPage}`, pageWidth - margin - 3, rowY + 4.7, { align: 'right' });
+      doc.link(margin, rowY, rowWidth, 7, { pageNumber: firstPage });
+      nextPropertyPage += pagesForCommunity;
     });
 
     if (reportItems.length === 0) {
-      addPageHeader('Inventory Tile Report');
-      addPageBackground();
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(11);
+      doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
-      doc.text('No properties match the selected filters.', pageWidth / 2, pageHeight / 2, { align: 'center' });
+      doc.text('No properties match the selected filters.', margin, 123);
+    } else {
+      groupedItems.forEach(([communityName, items]) => {
+        const communityPrices = items
+          .map(item => Number(item.listPrice))
+          .filter(price => Number.isFinite(price) && price > 0);
+        const communitySizes = items
+          .map(item => Number(item.size))
+          .filter(size => Number.isFinite(size) && size > 0);
+        const communityAveragePrice = communityPrices.length
+          ? Math.round(communityPrices.reduce((sum, price) => sum + price, 0) / communityPrices.length)
+          : 0;
+        const communityAverageSize = communitySizes.length
+          ? Math.round(communitySizes.reduce((sum, size) => sum + size, 0) / communitySizes.length)
+          : 0;
+        const communityActive = items.filter(item => normalizeStatus(item.status).toLowerCase() === 'active').length;
+        const communityPending = items.filter(item => normalizeStatus(item.status).toLowerCase() === 'pending').length;
+        const communityOther = Math.max(0, items.length - communityActive - communityPending);
+        const communityPriceRange = communityPrices.length
+          ? `${money(Math.min(...communityPrices))} – ${money(Math.max(...communityPrices))}`
+          : 'Pricing unavailable';
+
+        for (let offset = 0; offset < items.length; offset += tilesPerPage) {
+          doc.addPage();
+          addPageHeader('Inventory Tile Report');
+          addPageBackground();
+
+          // A full-width, information-rich masthead fills the grid's top row.
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(203, 213, 225);
+          doc.roundedRect(margin, contentTop, pageWidth - margin * 2, cardHeight, 2.5, 2.5, 'FD');
+          doc.setFillColor(5, 150, 105);
+          doc.roundedRect(margin, contentTop, 3, cardHeight, 1.5, 1.5, 'F');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(16);
+          doc.setTextColor(15, 23, 42);
+          doc.text(communityName, margin + 9, contentTop + 16, { maxWidth: pageWidth - margin * 2 - 70 });
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(100, 116, 139);
+          doc.text('COMMUNITY INVENTORY', margin + 9, contentTop + 7);
+          doc.text(`${items.length} ${items.length === 1 ? 'property' : 'properties'}  •  ${communityPriceRange}`, margin + 9, contentTop + 24, {
+            maxWidth: pageWidth - margin * 2 - 70,
+          });
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10);
+          doc.setTextColor(5, 150, 105);
+          doc.text(`${Math.floor(offset / tilesPerPage) + 1} / ${Math.ceil(items.length / tilesPerPage)}`, pageWidth - margin - 9, contentTop + 16, { align: 'right' });
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(6.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text('COMMUNITY PAGE', pageWidth - margin - 9, contentTop + 22, { align: 'right' });
+
+          // Compact market snapshot turns the rest of the masthead into useful
+          // client-facing context without competing with the property cards.
+          const snapshotTop = contentTop + 31;
+          const snapshotGap = 3;
+          const snapshotWidth = (pageWidth - margin * 2 - 18 - snapshotGap * 3) / 4;
+          const snapshotItems = [
+            { label: 'ACTIVE', value: numberText(communityActive), accent: [5, 150, 105] as [number, number, number] },
+            { label: 'PENDING', value: numberText(communityPending), accent: [217, 119, 6] as [number, number, number] },
+            { label: 'AVG. PRICE', value: money(communityAveragePrice), accent: [2, 132, 199] as [number, number, number] },
+            { label: 'AVG. SIZE', value: communityAverageSize ? `${numberText(communityAverageSize)} sq ft` : '—', accent: [79, 70, 229] as [number, number, number] },
+          ];
+
+          snapshotItems.forEach((snapshot, snapshotIndex) => {
+            const snapshotX = margin + 9 + snapshotIndex * (snapshotWidth + snapshotGap);
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(226, 232, 240);
+            doc.roundedRect(snapshotX, snapshotTop, snapshotWidth, 18, 1.8, 1.8, 'FD');
+            doc.setFillColor(...snapshot.accent);
+            doc.roundedRect(snapshotX, snapshotTop, 1.7, 18, 0.8, 0.8, 'F');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(5.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text(snapshot.label, snapshotX + 5, snapshotTop + 6);
+            doc.setFontSize(9);
+            doc.setTextColor(15, 23, 42);
+            doc.text(snapshot.value, snapshotX + 5, snapshotTop + 13, { maxWidth: snapshotWidth - 8 });
+          });
+
+          const statusBarX = margin + 9;
+          const statusBarY = snapshotTop + 23;
+          const statusBarWidth = pageWidth - margin * 2 - 18;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(5.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text('AVAILABILITY MIX', statusBarX, statusBarY);
+          doc.setFillColor(226, 232, 240);
+          doc.roundedRect(statusBarX, statusBarY + 3, statusBarWidth, 3.2, 1.5, 1.5, 'F');
+          let statusCursor = statusBarX;
+          [
+            { count: communityActive, color: [5, 150, 105] as [number, number, number] },
+            { count: communityPending, color: [217, 119, 6] as [number, number, number] },
+            { count: communityOther, color: [100, 116, 139] as [number, number, number] },
+          ].forEach(segment => {
+            if (!segment.count || !items.length) return;
+            const segmentWidth = statusBarWidth * (segment.count / items.length);
+            doc.setFillColor(...segment.color);
+            doc.rect(statusCursor, statusBarY + 3, segmentWidth, 3.2, 'F');
+            statusCursor += segmentWidth;
+          });
+
+          items.slice(offset, offset + tilesPerPage).forEach((item, pageIndex) => {
+            const column = pageIndex % columns;
+            const row = Math.floor(pageIndex / columns) + 1;
+            drawInventoryTile(
+              item,
+              margin + column * (cardWidth + horizontalGap),
+              contentTop + row * (cardHeight + verticalGap),
+              cardWidth,
+              cardHeight,
+            );
+          });
+        }
+      });
     }
 
     drawFooter();
