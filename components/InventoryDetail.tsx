@@ -2071,6 +2071,19 @@ if (maxPrice !== '') {
     return { total, active, pending, avgPrice, statusData, typeData, garageTypeData, scatterData, prices };
   }, [filteredInventory, garageFilter.length, garageTypeOptions, homeTypeOptions, typeFilter.length]);
 const [confirmRegenerate, setConfirmRegenerate] = useState(false);
+const reportBranding = useMemo(() => {
+  switch (community.id) {
+    case 'hotlist':
+      return { title: 'My Hotlist', fileStem: 'RADARR_My_Hotlist' };
+    case 'quick-possession':
+      return { title: 'Quick Possession', fileStem: 'RADARR_Quick_Possession' };
+    case 'hotlist-price-drops':
+      return { title: 'Promotionals', fileStem: 'RADARR_Promotionals' };
+    default:
+      return { title: 'Inventory Report', fileStem: 'RADARR_Inventory' };
+  }
+}, [community.id]);
+
 const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
   const doc = new jsPDF({
     orientation: reportLayout === 'tiles' ? 'portrait' : 'landscape',
@@ -2406,64 +2419,18 @@ const drawInventoryTile = (
 
   // A restrained full-width community ribbon keeps mixed-community pages easy
   // to scan without overpowering the property information below it.
-// ==============================
-// COMMUNITY HEADER
-// ==============================
+  const communityLabel = String(item.community || 'Community not specified').trim().toUpperCase();
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.8);
+  doc.setFillColor(241, 245, 249);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(x, y - 2.2, width, 7, 2.5, 2.5, 'FD');
+  doc.setFillColor(5, 150, 105);
+  doc.roundedRect(x, y - 2.2, 2.2, 7, 1.1, 1.1, 'F');
+  doc.setTextColor(51, 65, 85);
+  doc.text(communityLabel, x + padding, y + 2.8, { maxWidth: width - padding * 2 });
 
-const communityLabel = String(
-  item.community || 'Community not specified'
-)
-  .trim()
-  .toUpperCase();
-
-const communityHeaderHeight = 8.5;
-
-// Subtle header background
-doc.setFillColor(248, 250, 252);
-doc.setDrawColor(226, 232, 240);
-doc.setLineWidth(0.2);
-
-doc.roundedRect(
-  x + 0.3,
-  y + 0.3,
-  width - 0.6,
-  communityHeaderHeight,
-  2.1,
-  2.1,
-  'FD'
-);
-
-// Thin professional accent
-doc.setFillColor(5, 150, 105);
-doc.roundedRect(
-  x + 1.2,
-  y + 1.6,
-  1.1,
-  5.6,
-  0.5,
-  0.5,
-  'F'
-);
-
-// Small eyebrow label
-doc.setFont('helvetica', 'bold');
-doc.setFontSize(4);
-doc.setTextColor(100, 116, 139);
-
-
-// Community name
-doc.setFont('helvetica', 'bold');
-doc.setFontSize(6.8);
-doc.setTextColor(30, 41, 59);
-
-doc.text(
-  communityLabel,
-  x + padding + 1.5,
-  y + 4.3,
-  {
-    maxWidth: width - padding * 2 - 2
-  }
-);
   // ==============================
   // STATUS ACCENT RAIL
   // ==============================
@@ -2956,12 +2923,12 @@ details.forEach((detail, index) => {
       : 0;
 
     // Page one: a client-ready executive summary and linked report directory.
-    addPageHeader('INVENTORY PORTFOLIO');
+    addPageHeader(reportBranding.title);
     addPageBackground();
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(23);
     doc.setTextColor(15, 23, 42);
-    doc.text('Inventory at a glance', margin, 48);
+    doc.text(`${reportBranding.title} at a glance`, margin, 48);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
     doc.setTextColor(71, 85, 105);
@@ -3001,7 +2968,7 @@ details.forEach((detail, index) => {
       const indexRow = index % indexRowsPerPage;
       if (index > 0 && indexRow === 0) {
         doc.addPage();
-        addPageHeader('COMMUNITY INDEX');
+        addPageHeader(`${reportBranding.title} · Community Index`);
         addPageBackground();
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(17);
@@ -3043,7 +3010,7 @@ details.forEach((detail, index) => {
       // a page; the ribbon on each tile provides the community context.
       for (let offset = 0; offset < reportItems.length; offset += tilesPerPage) {
         doc.addPage();
-        addPageHeader('Inventory Tile Report');
+        addPageHeader(`${reportBranding.title} · Tile View`);
         addPageBackground();
 
         reportItems.slice(offset, offset + tilesPerPage).forEach((item, pageIndex) => {
@@ -3079,12 +3046,12 @@ details.forEach((detail, index) => {
     ? Math.round(listPrices.reduce((sum, price) => sum + price, 0) / listPrices.length)
     : 0;
 
-  addPageHeader('INVENTORY PORTFOLIO');
+  addPageHeader(reportBranding.title);
   addPageBackground();
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(23);
   doc.setTextColor(15, 23, 42);
-  doc.text('Inventory at a glance', margin, 48);
+  doc.text(`${reportBranding.title} at a glance`, margin, 48);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(71, 85, 105);
@@ -3112,7 +3079,7 @@ details.forEach((detail, index) => {
   // community table has rendered, their exact autoTable page ranges are known.
   for (let page = 1; page < listIndexPageCount; page += 1) {
     doc.addPage();
-    addPageHeader('COMMUNITY INDEX');
+    addPageHeader(`${reportBranding.title} · Community Index`);
     addPageBackground();
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(17);
@@ -3129,7 +3096,7 @@ details.forEach((detail, index) => {
   listGroups.forEach(([communityName, items]) => {
     doc.addPage();
     const firstPage = doc.getNumberOfPages();
-    addPageHeader('Inventory List Report');
+    addPageHeader(`${reportBranding.title} · List View`);
     addPageBackground();
 
     const prices = items.map(item => Number(item.listPrice)).filter(price => Number.isFinite(price) && price > 0);
@@ -3220,7 +3187,7 @@ details.forEach((detail, index) => {
       },
       didDrawPage: data => {
         if (data.pageNumber <= 1) return;
-        addPageHeader('Inventory List Report');
+        addPageHeader(`${reportBranding.title} · List View`);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(9);
         doc.setTextColor(15, 23, 42);
@@ -3271,18 +3238,24 @@ details.forEach((detail, index) => {
   return doc;
 };
 
-  const getInventoryReportMeta = (reportItems: InventoryItem[] = filteredInventory, scope: ReportDataScope = 'filtered', layout: ReportLayout = 'list') => ({
-    fileName: `${community.name}_Inventory_Report.pdf`,
-    payload: {
-      reportType: 'inventory' as const,
-      fileName: `${community.name}_Inventory_Report.pdf`,
-      community: community.name,
-      propertyCount: reportItems.length,
-      propertyIds: reportItems.map(item => item.id),
-      filters: { communityFilter, builderFilter, statusFilter, typeFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice },
-      metadata: { generatedAt: new Date().toISOString(), scope, layout }
-    }
-  });
+  const getInventoryReportMeta = (reportItems: InventoryItem[] = filteredInventory, scope: ReportDataScope = 'filtered', layout: ReportLayout = 'list') => {
+    const reportDate = new Date().toISOString().slice(0, 10);
+    const layoutName = layout === 'tiles' ? 'Tile' : 'List';
+    const fileName = `${reportBranding.fileStem}_${layoutName}_Report_${reportDate}.pdf`;
+
+    return {
+      fileName,
+      payload: {
+        reportType: 'inventory' as const,
+        fileName,
+        community: community.name,
+        propertyCount: reportItems.length,
+        propertyIds: reportItems.map(item => item.id),
+        filters: { communityFilter, builderFilter, statusFilter, typeFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice },
+        metadata: { generatedAt: new Date().toISOString(), scope, layout, reportTitle: reportBranding.title }
+      }
+    };
+  };
 
   // --- PDF Download Handler ---
   const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
@@ -3318,9 +3291,10 @@ details.forEach((detail, index) => {
     if (!recipientEmail) return;
     setIsSharingPdf(true);
     try {
-      const doc = await buildInventoryPdf();
-      const { fileName, payload } = getInventoryReportMeta();
-      await shareReportPdf({ to: recipientEmail.trim(), fileName, pdfBase64: doc.output('datauristring').split(',')[1], subject: `${community.name} Inventory Report`, message: `Attached is the latest inventory report for ${community.name}.` });
+      const emailLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list';
+      const doc = await buildInventoryPdf(filteredInventory, emailLayout);
+      const { fileName, payload } = getInventoryReportMeta(filteredInventory, 'filtered', emailLayout);
+      await shareReportPdf({ to: recipientEmail.trim(), fileName, pdfBase64: doc.output('datauristring').split(',')[1], subject: `${reportBranding.title} | RADARR Property Report`, message: `Attached is your latest ${reportBranding.title.toLowerCase()} property report from RADARR.` });
       trackReportDownload({ ...payload, metadata: { ...payload.metadata, sharedByEmail: true, recipientEmail: recipientEmail.trim() } }).catch(() => {});
       if (!email) alert('Inventory PDF emailed successfully.');
       else setShareStatus(`Hotlist PDF emailed to ${recipientEmail.trim()}`);
