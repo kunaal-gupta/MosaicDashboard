@@ -957,6 +957,7 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
 
 export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const [communityFilter, setCommunityFilter] = useState<string[]>([]);
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
@@ -1015,6 +1016,11 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   [salesData]
 );
 
+const communityOptions = useMemo(
+  () => [...new Set(salesData.map(item => String(item.community ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+  [salesData]
+);
+
 const garageTypes = useMemo(
   () => [...new Set(salesData.map(s => normalizeGarageType(s.garageType)))],
   [salesData]
@@ -1065,6 +1071,8 @@ const filteredSales = useMemo(() => {
       if (!matchesSearch) return false;
     }
 
+    if (communityFilter.length && !communityFilter.includes(s.community)) return false;
+
     // ✅ Status (multi)
     if (statusFilter.length && !statusFilter.includes(s.status)) return false;
 
@@ -1105,6 +1113,7 @@ const filteredSales = useMemo(() => {
 }, [
   salesData,
   searchTerm,
+  communityFilter,
   statusFilter,
   propertyTypeFilter,
   garageTypeFilter,
@@ -1120,6 +1129,7 @@ const filteredSales = useMemo(() => {
 const hasActiveFilters = useMemo(() => {
   return (
     searchTerm.length > 0 ||
+    communityFilter.length > 0 ||
     statusFilter.length > 0 ||
     propertyTypeFilter.length > 0 ||
     garageTypeFilter.length > 0 ||
@@ -1132,6 +1142,7 @@ const hasActiveFilters = useMemo(() => {
   );
 }, [
   searchTerm,
+  communityFilter,
   statusFilter,
   propertyTypeFilter,
   garageTypeFilter,
@@ -1191,7 +1202,7 @@ const paginatedSales = useMemo(() => {
 
 useEffect(() => {
   setCurrentPage(1);
-}, [searchTerm, statusFilter, propertyTypeFilter, garageTypeFilter, minPrice, maxPrice, bedFilter, bathFilter, sideEntryFilter, areaRange, dateRange, itemsPerPage]);
+}, [searchTerm, communityFilter, statusFilter, propertyTypeFilter, garageTypeFilter, minPrice, maxPrice, bedFilter, bathFilter, sideEntryFilter, areaRange, dateRange, itemsPerPage]);
 
 useEffect(() => {
   setCurrentPage((page) => Math.min(page, totalPages));
@@ -1579,6 +1590,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
       propertyIds: reportSales.map(item => item.id),
       filters: {
         searchTerm,
+        communityFilter,
         statusFilter,
         propertyTypeFilter,
         garageTypeFilter,
@@ -1737,8 +1749,8 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
         {showFilters && (
           <div className="border-t border-white/10 bg-slate-900">
             <div className="max-w-[1440px] mx-auto px-8 py-6 space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
-                <div className="md:col-span-3">
+              <div className="grid grid-cols-1 gap-6 items-end md:grid-cols-2 xl:grid-cols-5">
+                <div>
                   <label className="block text-[11px] uppercase tracking-widest text-slate-400 mb-2">Search</label>
                   <input
                     type="text"
@@ -1749,7 +1761,17 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
                   />
                 </div>
 
-                <div className="md:col-span-3 min-w-0">
+                <div className="min-w-0">
+                  <MultiSelectDropdown
+                    label="Community"
+                    placeholder="All Communities"
+                    options={communityOptions}
+                    values={communityFilter}
+                    onChange={setCommunityFilter}
+                  />
+                </div>
+
+                <div className="min-w-0">
                   <MultiSelectDropdown
                     label="Status"
                     placeholder="All Statuses"
@@ -1759,7 +1781,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
                   />
                 </div>
 
-                <div className="md:col-span-3 min-w-0">
+                <div className="min-w-0">
                   <MultiSelectDropdown
                     label="Home Type"
                     placeholder="All Types"
@@ -1769,7 +1791,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
                   />
                 </div>
 
-                <div className="md:col-span-3 min-w-0">
+                <div className="min-w-0">
                   <MultiSelectDropdown
                     label="Garage Type"
                     placeholder="All Garage Types"
@@ -1898,6 +1920,12 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
       </span>
     )}
 
+    {communityFilter.map(communityName => (
+      <span key={`community-${communityName}`} className="px-3 py-1 rounded-full bg-sky-100 text-sky-700 font-medium">
+        Community: {communityName}
+      </span>
+    ))}
+
     {statusFilter.map(s => (
       <span key={s} className={propertyStatusBadgeClass(s, 'px-3 py-1 text-xs')}>
         Status: {formatPropertyStatusLabel(s)}
@@ -1952,6 +1980,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
     <button
       onClick={() => {
         setSearchTerm('');
+        setCommunityFilter([]);
         setStatusFilter([]);
         setPropertyTypeFilter([]);
         setGarageTypeFilter([]);
