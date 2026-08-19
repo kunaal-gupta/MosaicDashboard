@@ -2404,20 +2404,19 @@ const drawInventoryTile = (
     'FD'
   );
 
-  // A prominent community ribbon keeps mixed-community pages effortless to
-  // scan without requiring a page-level community masthead.
+  // A restrained full-width community ribbon keeps mixed-community pages easy
+  // to scan without overpowering the property information below it.
   const communityLabel = String(item.community || 'Community not specified').trim().toUpperCase();
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(5.8);
-  const communityLabelWidth = Math.min(width - padding * 2, Math.max(30, doc.getTextWidth(communityLabel) + 13));
-  doc.setFillColor(15, 23, 42);
-  doc.setDrawColor(5, 150, 105);
-  doc.setLineWidth(0.45);
-  doc.roundedRect(x + padding, y - 2.2, communityLabelWidth, 7, 3.5, 3.5, 'FD');
-  doc.setFillColor(52, 211, 153);
-  doc.circle(x + padding + 4, y + 1.3, 1.1, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.text(communityLabel, x + padding + 7, y + 2.8, { maxWidth: communityLabelWidth - 10 });
+  doc.setFillColor(241, 245, 249);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(x, y - 2.2, width, 7, 2.5, 2.5, 'FD');
+  doc.setFillColor(5, 150, 105);
+  doc.roundedRect(x, y - 2.2, 2.2, 7, 1.1, 1.1, 'F');
+  doc.setTextColor(51, 65, 85);
+  doc.text(communityLabel, x + padding, y + 2.8, { maxWidth: width - padding * 2 });
 
   // ==============================
   // STATUS ACCENT RAIL
@@ -2524,14 +2523,14 @@ const drawInventoryTile = (
   );
 
   // ==============================
-  // COMMUNITY + MODEL
+  // MODEL (community is presented in the full-width ribbon above)
   // ==============================
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.3);
   doc.setTextColor(100, 116, 139);
 
   doc.text(
-    `${safeText(item.community)}  •  ${safeText(item.model)}`,
+    safeText(item.model),
     x + padding,
     y + 22.5,
     {
@@ -2891,7 +2890,9 @@ details.forEach((detail, index) => {
     const contentTop = headerHeight + 7;
     const contentBottom = pageHeight - footerHeight - 4;
     const cardWidth = (pageWidth - margin * 2 - horizontalGap * (columns - 1)) / columns;
-    const cardHeight = (contentBottom - contentTop - verticalGap * (rowsPerPage - 1)) / rowsPerPage;
+    // Size cards against the complete 3 x 4 structure, but intentionally fill
+    // only the first three rows so every generated page remains a 3 x 3 report.
+    const cardHeight = (contentBottom - contentTop - verticalGap * (supportedRows - 1)) / supportedRows;
 
     const groupedItems = Array.from(reportItems.reduce((groups, item) => {
       const communityName = String(item.community || community.name || 'Community not specified').trim();
