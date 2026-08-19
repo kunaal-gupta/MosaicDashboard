@@ -3038,24 +3038,24 @@ details.forEach((detail, index) => {
           const statusBarX = margin + 9;
           const statusBarY = snapshotTop + 23;
           const statusBarWidth = pageWidth - margin * 2 - 18;
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(5.5);
-          doc.setTextColor(100, 116, 139);
-          doc.text('AVAILABILITY MIX', statusBarX, statusBarY);
-          doc.setFillColor(226, 232, 240);
-          doc.roundedRect(statusBarX, statusBarY + 3, statusBarWidth, 3.2, 1.5, 1.5, 'F');
-          let statusCursor = statusBarX;
-          [
-            { count: communityActive, color: [5, 150, 105] as [number, number, number] },
-            { count: communityPending, color: [217, 119, 6] as [number, number, number] },
-            { count: communityOther, color: [100, 116, 139] as [number, number, number] },
-          ].forEach(segment => {
-            if (!segment.count || !items.length) return;
-            const segmentWidth = statusBarWidth * (segment.count / items.length);
-            doc.setFillColor(...segment.color);
-            doc.rect(statusCursor, statusBarY + 3, segmentWidth, 3.2, 'F');
-            statusCursor += segmentWidth;
-          });
+          // doc.setFont('helvetica', 'bold');
+          // doc.setFontSize(5.5);
+          // doc.setTextColor(100, 116, 139);
+          // // doc.text('AVAILABILITY MIX', statusBarX, statusBarY);
+          // // doc.setFillColor(226, 232, 240);
+          // doc.roundedRect(statusBarX, statusBarY + 3, statusBarWidth, 3.2, 1.5, 1.5, 'F');
+          // let statusCursor = statusBarX;
+          // [
+          //   { count: communityActive, color: [5, 150, 105] as [number, number, number] },
+          //   { count: communityPending, color: [217, 119, 6] as [number, number, number] },
+          //   { count: communityOther, color: [100, 116, 139] as [number, number, number] },
+          // ].forEach(segment => {
+          //   if (!segment.count || !items.length) return;
+          //   const segmentWidth = statusBarWidth * (segment.count / items.length);
+          //   doc.setFillColor(...segment.color);
+          //   doc.rect(statusCursor, statusBarY + 3, segmentWidth, 3.2, 'F');
+          //   statusCursor += segmentWidth;
+          // });
 
           items.slice(offset, offset + tilesPerPage).forEach((item, pageIndex) => {
             const column = pageIndex % columns;
