@@ -1665,6 +1665,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
     // State for Filters
   const [searchTerm, setSearchTerm] = useState('');
+  const [communityFilter, setCommunityFilter] = useState<string[]>([]);
   const [builderFilter, setBuilderFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
@@ -1706,6 +1707,11 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
   const builderOptions = useMemo(
     () => [...new Set(inventoryData.map((item) => item.propertyBuilder).filter((builder): builder is string => Boolean(builder)))].sort((a, b) => a.localeCompare(b)),
+    [inventoryData]
+  );
+
+  const communityOptions = useMemo(
+    () => [...new Set(inventoryData.map((item) => String(item.community ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
     [inventoryData]
   );
 
@@ -1763,6 +1769,10 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         item.possession,
         item.garageType,
       ].some((value) => String(value ?? '').toLowerCase().includes(normalizedSearchTerm)));
+    }
+
+    if (communityFilter.length) {
+      result = result.filter(item => Boolean(item.community) && communityFilter.includes(item.community));
     }
 
     // 1. Builder Filter
@@ -1884,13 +1894,14 @@ if (maxPrice !== '') {
     }
 
     return result;
-  }, [searchTerm, builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
+  }, [searchTerm, communityFilter, builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, inventoryData]);
 
     // --- Pagination Logic ---
 
   const hasActiveFilters = useMemo(() => {
     return (
       searchTerm.trim() !== '' ||
+      communityFilter.length > 0 ||
       builderFilter.length > 0 ||
       statusFilter.length > 0 ||
       typeFilter.length > 0 ||
@@ -1904,7 +1915,7 @@ if (maxPrice !== '') {
       minPrice !== '' ||
       maxPrice !== ''
     );
-  }, [searchTerm, builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
+  }, [searchTerm, communityFilter, builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice]);
 
   const effectiveItemsPerPage = itemsPerPage === 'all' ? Math.max(1, filteredInventory.length) : itemsPerPage;
 
@@ -1918,7 +1929,7 @@ if (maxPrice !== '') {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, itemsPerPage]);
+  }, [searchTerm, communityFilter, builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, itemsPerPage]);
 
   useEffect(() => {
     setCurrentPage((page) => Math.min(page, totalPages));
@@ -2060,6 +2071,19 @@ if (maxPrice !== '') {
     return { total, active, pending, avgPrice, statusData, typeData, garageTypeData, scatterData, prices };
   }, [filteredInventory, garageFilter.length, garageTypeOptions, homeTypeOptions, typeFilter.length]);
 const [confirmRegenerate, setConfirmRegenerate] = useState(false);
+const reportBranding = useMemo(() => {
+  switch (community.id) {
+    case 'hotlist':
+      return { title: 'My Hotlist', fileStem: 'RADARR_My_Hotlist' };
+    case 'quick-possession':
+      return { title: 'Quick Possession', fileStem: 'RADARR_Quick_Possession' };
+    case 'hotlist-price-drops':
+      return { title: 'Promotionals', fileStem: 'RADARR_Promotionals' };
+    default:
+      return { title: 'Inventory Report', fileStem: 'RADARR_Inventory' };
+  }
+}, [community.id]);
+
 const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
   const doc = new jsPDF({
     orientation: reportLayout === 'tiles' ? 'portrait' : 'landscape',
@@ -2393,6 +2417,20 @@ const drawInventoryTile = (
     'FD'
   );
 
+  // A restrained full-width community ribbon keeps mixed-community pages easy
+  // to scan without overpowering the property information below it.
+  const communityLabel = String(item.community || 'Community not specified').trim().toUpperCase();
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.8);
+  doc.setFillColor(241, 245, 249);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(x, y - 2.2, width, 7, 2.5, 2.5, 'FD');
+  doc.setFillColor(5, 150, 105);
+  doc.roundedRect(x, y - 2.2, 2.2, 7, 1.1, 1.1, 'F');
+  doc.setTextColor(51, 65, 85);
+  doc.text(communityLabel, x + padding, y + 2.8, { maxWidth: width - padding * 2 });
+
   // ==============================
   // STATUS ACCENT RAIL
   // ==============================
@@ -2434,7 +2472,7 @@ const drawInventoryTile = (
 
   doc.roundedRect(
     x + padding,
-    y + 4,
+    y + 6,
     statusWidth,
     5.8,
     2.9,
@@ -2447,7 +2485,7 @@ const drawInventoryTile = (
   doc.text(
     status,
     x + padding + statusWidth / 2,
-    y + 8,
+    y + 10,
     {
       align: 'center'
     }
@@ -2463,7 +2501,7 @@ const drawInventoryTile = (
   doc.text(
     'LIST PRICE',
     right,
-    y + 4.9,
+    y + 6.9,
     {
       align: 'right'
     }
@@ -2475,7 +2513,7 @@ const drawInventoryTile = (
   doc.text(
     money(item.listPrice),
     right,
-    y + 11,
+    y + 13,
     {
       align: 'right'
     }
@@ -2498,14 +2536,14 @@ const drawInventoryTile = (
   );
 
   // ==============================
-  // COMMUNITY + MODEL
+  // MODEL (community is presented in the full-width ribbon above)
   // ==============================
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.3);
   doc.setTextColor(100, 116, 139);
 
   doc.text(
-    `${safeText(item.community)}  •  ${safeText(item.model)}`,
+    safeText(item.model),
     x + padding,
     y + 22.5,
     {
@@ -2855,304 +2893,369 @@ details.forEach((detail, index) => {
 
   if (reportLayout === 'tiles') {
     const columns = 3;
-    const rows = 4;
-    const tilesPerPage = columns * rows;
+    const supportedRows = 4;
+    const rowsPerPage = Math.min(3, supportedRows);
+    // Keep the renderer provisioned for a 3 x 4 grid while presenting the
+    // requested, more readable 3 x 3 arrangement (nine homes per page).
+    const tilesPerPage = columns * rowsPerPage;
     const horizontalGap = 4;
     const verticalGap = 4;
     const contentTop = headerHeight + 7;
     const contentBottom = pageHeight - footerHeight - 4;
     const cardWidth = (pageWidth - margin * 2 - horizontalGap * (columns - 1)) / columns;
-    const cardHeight = (contentBottom - contentTop - verticalGap * (rows - 1)) / rows;
+    // Size cards against the complete 3 x 4 structure, but intentionally fill
+    // only the first three rows so every generated page remains a 3 x 3 report.
+    const cardHeight = (contentBottom - contentTop - verticalGap * (supportedRows - 1)) / supportedRows;
 
-    reportItems.forEach((item, index) => {
-      const pageIndex = index % tilesPerPage;
-      if (pageIndex === 0) {
-        if (index > 0) doc.addPage();
-        addPageHeader('Inventory Tile Report');
+    const groupedItems = Array.from(reportItems.reduce((groups, item) => {
+      const communityName = String(item.community || community.name || 'Community not specified').trim();
+      if (!groups.has(communityName)) groups.set(communityName, []);
+      groups.get(communityName)!.push(item);
+      return groups;
+    }, new Map<string, InventoryItem[]>()));
+    const indexRowsPerPage = 23;
+    const indexPageCount = Math.max(1, Math.ceil(groupedItems.length / indexRowsPerPage));
+    const reportPrices = reportItems
+      .map(item => Number(item.listPrice))
+      .filter(price => Number.isFinite(price) && price > 0);
+    const averagePrice = reportPrices.length
+      ? Math.round(reportPrices.reduce((sum, price) => sum + price, 0) / reportPrices.length)
+      : 0;
+
+    // Page one: a client-ready executive summary and linked report directory.
+    addPageHeader(reportBranding.title);
+    addPageBackground();
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(23);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`${reportBranding.title} at a glance`, margin, 48);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(
+      'A curated overview of currently selected homes, presented in report order with clear community identification and straightforward navigation.',
+      margin,
+      57,
+      { maxWidth: pageWidth - margin * 2 },
+    );
+
+    const metricGap = 4;
+    const metricWidth = (pageWidth - margin * 2 - metricGap * 2) / 3;
+    drawMetric('Properties', numberText(reportItems.length), margin, 70, metricWidth, [5, 150, 105]);
+    drawMetric('Communities', numberText(groupedItems.length), margin + metricWidth + metricGap, 70, metricWidth, [2, 132, 199]);
+    drawMetric('Average list price', money(averagePrice), margin + (metricWidth + metricGap) * 2, 70, metricWidth, [79, 70, 229]);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Community index', margin, 105);
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('SELECT A COMMUNITY TO JUMP TO ITS FIRST PAGE', margin, 111);
+
+    const communityPageRanges = new Map<string, { firstPage: number; lastPage: number }>();
+    reportItems.forEach((item, itemIndex) => {
+      const communityName = String(item.community || community.name || 'Community not specified').trim();
+      const pageNumber = indexPageCount + 1 + Math.floor(itemIndex / tilesPerPage);
+      const existingRange = communityPageRanges.get(communityName);
+      communityPageRanges.set(communityName, {
+        firstPage: existingRange?.firstPage ?? pageNumber,
+        lastPage: pageNumber,
+      });
+    });
+
+    groupedItems.forEach(([communityName, items], index) => {
+      const indexRow = index % indexRowsPerPage;
+      if (index > 0 && indexRow === 0) {
+        doc.addPage();
+        addPageHeader(`${reportBranding.title} · Community Index`);
         addPageBackground();
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(17);
+        doc.setTextColor(15, 23, 42);
+        doc.text('Community index, continued', margin, 48);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text('Select a community to jump directly to its first appearance.', margin, 56);
       }
-
-      const column = pageIndex % columns;
-      const row = Math.floor(pageIndex / columns);
-      drawInventoryTile(
-        item,
-        margin + column * (cardWidth + horizontalGap),
-        contentTop + row * (cardHeight + verticalGap),
-        cardWidth,
-        cardHeight,
-      );
+      const range = communityPageRanges.get(communityName);
+      const firstPage = range?.firstPage ?? indexPageCount + 1;
+      const lastPage = range?.lastPage ?? firstPage;
+      const rowY = (index < indexRowsPerPage ? 119 : 65) + indexRow * 9;
+      const rowWidth = pageWidth - margin * 2;
+      doc.setFillColor(index % 2 === 0 ? 255 : 241, index % 2 === 0 ? 255 : 245, index % 2 === 0 ? 255 : 249);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(margin, rowY, rowWidth, 7, 1.2, 1.2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text(communityName, margin + 3, rowY + 4.7, { maxWidth: rowWidth * 0.55 });
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(71, 85, 105);
+      doc.text(`${items.length} ${items.length === 1 ? 'property' : 'properties'}`, pageWidth - margin - 40, rowY + 4.7, { align: 'right' });
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(2, 132, 199);
+      doc.text(firstPage === lastPage ? `Page ${firstPage}` : `Pages ${firstPage}–${lastPage}`, pageWidth - margin - 3, rowY + 4.7, { align: 'right' });
+      doc.link(margin, rowY, rowWidth, 7, { pageNumber: firstPage });
     });
 
     if (reportItems.length === 0) {
-      addPageHeader('Inventory Tile Report');
-      addPageBackground();
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(11);
+      doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
-      doc.text('No properties match the selected filters.', pageWidth / 2, pageHeight / 2, { align: 'center' });
+      doc.text('No properties match the selected filters.', margin, 123);
+    } else {
+      // Preserve the report's current sort/filter order. Communities may share
+      // a page; the ribbon on each tile provides the community context.
+      for (let offset = 0; offset < reportItems.length; offset += tilesPerPage) {
+        doc.addPage();
+        addPageHeader(`${reportBranding.title} · Tile View`);
+        addPageBackground();
+
+        reportItems.slice(offset, offset + tilesPerPage).forEach((item, pageIndex) => {
+          const column = pageIndex % columns;
+          const row = Math.floor(pageIndex / columns);
+          drawInventoryTile(
+            item,
+            margin + column * (cardWidth + horizontalGap),
+            contentTop + row * (cardHeight + verticalGap),
+            cardWidth,
+            cardHeight,
+          );
+        });
+      }
     }
 
     drawFooter();
     return doc;
   }
 
-  // Match the analytics list report hierarchy so the two exports are easy to
-  // compare while preserving inventory-specific data.
-  addPageHeader('INVENTORY REPORT');
+  // The list report follows the same portfolio hierarchy as the tile report:
+  // executive summary, linked community index, then isolated community sections.
+  const listGroups = Array.from(reportItems.reduce((groups, item) => {
+    const communityName = String(item.community || community.name || 'Community not specified').trim();
+    if (!groups.has(communityName)) groups.set(communityName, []);
+    groups.get(communityName)!.push(item);
+    return groups;
+  }, new Map<string, InventoryItem[]>()));
+  const listIndexRowsPerPage = 23;
+  const listIndexPageCount = Math.max(1, Math.ceil(listGroups.length / listIndexRowsPerPage));
+  const listPrices = reportItems.map(item => Number(item.listPrice)).filter(price => Number.isFinite(price) && price > 0);
+  const listAveragePrice = listPrices.length
+    ? Math.round(listPrices.reduce((sum, price) => sum + price, 0) / listPrices.length)
+    : 0;
+
+  addPageHeader(reportBranding.title);
   addPageBackground();
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(23);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`${reportBranding.title} at a glance`, margin, 48);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    'A professional community-by-community inventory directory with detailed property specifications and direct navigation.',
+    margin,
+    57,
+    { maxWidth: pageWidth - margin * 2 },
+  );
+  const listMetricGap = 4;
+  const listMetricWidth = (pageWidth - margin * 2 - listMetricGap * 2) / 3;
+  drawMetric('Properties', numberText(reportItems.length), margin, 70, listMetricWidth, [5, 150, 105]);
+  drawMetric('Communities', numberText(listGroups.length), margin + listMetricWidth + listMetricGap, 70, listMetricWidth, [2, 132, 199]);
+  drawMetric('Average list price', money(listAveragePrice), margin + (listMetricWidth + listMetricGap) * 2, 70, listMetricWidth, [79, 70, 229]);
 
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
   doc.setTextColor(15, 23, 42);
-  doc.setFontSize(11);
-  doc.text(`Cluster: ${clusterName}`, margin, 40);
+  doc.text('Community index', margin, 105);
+  doc.setFontSize(6.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text('SELECT A COMMUNITY TO JUMP TO ITS FIRST PAGE', margin, 111);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.setTextColor(71, 85, 105);
-  doc.text(`Community: ${community.name}`, margin, 47);
-
-  doc.setFillColor(248, 250, 252);
-  doc.rect(margin, 54, pageWidth - margin * 2, 20, 'F');
-  doc.setDrawColor(226, 232, 240);
-  doc.rect(margin, 54, pageWidth - margin * 2, 20, 'S');
-
-  const reportActive = reportItems.filter(item => normalizeStatus(item.status).toLowerCase() === 'active').length;
-  const reportPending = reportItems.filter(item => normalizeStatus(item.status).toLowerCase() === 'pending').length;
-  const reportPrices = reportItems.map(item => Number(item.listPrice)).filter(price => Number.isFinite(price) && price > 0);
-  const reportAveragePrice = reportPrices.length
-    ? Math.round(reportPrices.reduce((sum, price) => sum + price, 0) / reportPrices.length)
-    : 0;
-  const statCenters = Array.from({ length: 4 }, (_, index) =>
-    margin + ((pageWidth - margin * 2) / 4) * index + (pageWidth - margin * 2) / 8
-  );
-  const drawStat = (label: string, value: string, x: number, valueColor: [number, number, number] = [33, 33, 33]) => {
-    doc.setFontSize(10);
+  // Reserve any continuation index pages before laying out tables. Once every
+  // community table has rendered, their exact autoTable page ranges are known.
+  for (let page = 1; page < listIndexPageCount; page += 1) {
+    doc.addPage();
+    addPageHeader(`${reportBranding.title} · Community Index`);
+    addPageBackground();
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(33, 33, 33);
-    doc.text(label, x, 63, { align: 'center' });
+    doc.setFontSize(17);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Community index, continued', margin, 48);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(...valueColor);
-    doc.text(value, x, 68, { align: 'center' });
-  };
-  drawStat('TOTAL INVENTORY', String(reportItems.length), statCenters[0]);
-  drawStat('ACTIVE', String(reportActive), statCenters[1], [16, 185, 129]);
-  drawStat('PENDING', String(reportPending), statCenters[2], [245, 158, 11]);
-  drawStat('AVG LIST PRICE', money(reportAveragePrice), statCenters[3]);
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Select a community to jump directly to its inventory.', margin, 56);
+  }
 
-  // ---------------------------------------------------------------------------
-  // Table data
-  // ---------------------------------------------------------------------------
+  const listPageRanges: Array<{ name: string; count: number; firstPage: number; lastPage: number }> = [];
 
-  const tableRows = reportItems.map((item, index) => {
-    const possessionText = safeText(item.possession);
+  listGroups.forEach(([communityName, items]) => {
+    doc.addPage();
+    const firstPage = doc.getNumberOfPages();
+    addPageHeader(`${reportBranding.title} · List View`);
+    addPageBackground();
 
-    return [
-      String(index + 1),
-      normalizeStatus(item.status),
-      safeText(item.address),
-      safeText(item.community),
-      safeText(item.propertyBuilder),
-      safeText(item.model),
-      safeText(item.buildingType),
-      money(item.listPrice),
-      safeText(item.beds),
-      safeText(item.baths),
-      numberText(item.size),
-      normalizeGarageType(item.garageType) || '—',
-      possessionText,
-      safeText(item.interiors),
+    const prices = items.map(item => Number(item.listPrice)).filter(price => Number.isFinite(price) && price > 0);
+    const sizes = items.map(item => Number(item.size)).filter(size => Number.isFinite(size) && size > 0);
+    const active = items.filter(item => normalizeStatus(item.status).toLowerCase() === 'active').length;
+    const pending = items.filter(item => normalizeStatus(item.status).toLowerCase() === 'pending').length;
+    const averagePrice = prices.length ? Math.round(prices.reduce((sum, price) => sum + price, 0) / prices.length) : 0;
+    const averageSize = sizes.length ? Math.round(sizes.reduce((sum, size) => sum + size, 0) / sizes.length) : 0;
+
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(margin, 35, pageWidth - margin * 2, 42, 2.5, 2.5, 'FD');
+    doc.setFillColor(5, 150, 105);
+    doc.roundedRect(margin, 35, 3, 42, 1.5, 1.5, 'F');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('COMMUNITY INVENTORY', margin + 9, 43);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(15, 23, 42);
+    doc.text(communityName, margin + 9, 53, { maxWidth: 100 });
+
+    const summaryItems = [
+      { label: 'PROPERTIES', value: numberText(items.length), color: [5, 150, 105] as [number, number, number] },
+      { label: 'ACTIVE', value: numberText(active), color: [5, 150, 105] as [number, number, number] },
+      { label: 'PENDING', value: numberText(pending), color: [217, 119, 6] as [number, number, number] },
+      { label: 'AVG. PRICE', value: money(averagePrice), color: [2, 132, 199] as [number, number, number] },
+      { label: 'AVG. SIZE', value: averageSize ? `${numberText(averageSize)} sq ft` : '—', color: [79, 70, 229] as [number, number, number] },
     ];
+    const summaryStartX = margin + 118;
+    const summaryWidth = (pageWidth - margin - summaryStartX - 6 * 4) / 5;
+    summaryItems.forEach((summary, index) => {
+      const x = summaryStartX + index * (summaryWidth + 6);
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(x, 43, summaryWidth, 25, 1.8, 1.8, 'FD');
+      doc.setFillColor(...summary.color);
+      doc.rect(x, 43, 1.6, 25, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(5.2);
+      doc.setTextColor(100, 116, 139);
+      doc.text(summary.label, x + 5, 51);
+      doc.setFontSize(8.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text(summary.value, x + 5, 61, { maxWidth: summaryWidth - 8 });
+    });
+
+    const tableRows = items.map((item, index) => [
+      String(index + 1), normalizeStatus(item.status), safeText(item.address), safeText(item.community),
+      safeText(item.propertyBuilder), safeText(item.model), safeText(item.buildingType), money(item.listPrice),
+      safeText(item.beds), safeText(item.baths), numberText(item.size), normalizeGarageType(item.garageType) || '—',
+      safeText(item.possession), safeText(item.interiors),
+    ]);
+
+    autoTable(doc, {
+      startY: 84,
+      margin: { left: margin, right: margin, top: headerHeight + 15, bottom: footerHeight + 4 },
+      head: [[
+        '#', 'Status', 'Address', 'Community', 'Builder', 'Model', 'Property Type', 'List Price',
+        'Bed', 'Bath', 'Sq. Ft.', 'Garage', 'Possession', 'Interior',
+      ]],
+      body: tableRows,
+      theme: 'grid',
+      tableWidth: pageWidth - margin * 2,
+      styles: { font: 'helvetica', fontSize: 8, textColor: [50, 50, 50], cellPadding: 3, lineColor: [226, 232, 240], lineWidth: 0.25, valign: 'middle', overflow: 'linebreak' },
+      headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8, cellPadding: 4, lineWidth: 0.4, halign: 'left' },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      columnStyles: {
+        0: { cellWidth: 12, halign: 'center', textColor: [100, 116, 139] },
+        1: { cellWidth: 18, fontStyle: 'bold' }, 2: { cellWidth: 39, fontStyle: 'bold' },
+        3: { cellWidth: 28 }, 4: { cellWidth: 25 }, 5: { cellWidth: 20, textColor: [37, 99, 235] },
+        6: { cellWidth: 26 }, 7: { cellWidth: 23, fontStyle: 'bold', halign: 'center' },
+        8: { cellWidth: 13.5, halign: 'center' }, 9: { cellWidth: 14, halign: 'center' },
+        10: { cellWidth: 17, halign: 'center' }, 11: { cellWidth: 21 }, 12: { cellWidth: 33 }, 13: { cellWidth: 46.6 },
+      },
+      didParseCell: data => {
+        if (data.section === 'body' && data.column.index === 1) {
+          const [r, g, b] = statusColor(String(data.cell.raw || ''));
+          data.cell.styles.textColor = [r, g, b];
+          data.cell.styles.fontStyle = 'bold';
+        }
+      },
+      didDrawCell: data => {
+        if (data.section !== 'body' || data.column.index !== 5) return;
+        const floorPlanUrl = items[data.row.index]?.floorPlanUrl?.trim();
+        if (floorPlanUrl) doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url: floorPlanUrl });
+      },
+      didDrawPage: data => {
+        if (data.pageNumber <= 1) return;
+        addPageHeader(`${reportBranding.title} · List View`);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(15, 23, 42);
+        doc.text(communityName, margin, 36);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text('COMMUNITY INVENTORY — CONTINUED', margin, 41);
+      },
+    });
+
+    listPageRanges.push({ name: communityName, count: items.length, firstPage, lastPage: doc.getNumberOfPages() });
   });
 
-  autoTable(doc, {
-    startY: 81,
-
-    margin: {
-      left: margin,
-      right: margin,
-      top: headerHeight + 9,
-      bottom: footerHeight + 4,
-    },
-
-    head: [[
-      '#',
-      'Status',
-      'Address',
-      'Community',
-      'Builder',
-      'Model',
-      'Property Type',
-      'List Price',
-      'Bed',
-      'Bath',
-      'Sq. Ft.',
-      'Garage',
-      'Possession',
-      'Interior',
-    ]],
-
-    body: tableRows,
-
-    theme: 'grid',
-
-    // Use the full printable width, as the analytics report does, rather than
-    // leaving unused whitespace beside an inventory-specific table.
-    tableWidth: pageWidth - margin * 2,
-
-    styles: {
-      font: 'helvetica',
-      fontSize: 8,
-      textColor: [50, 50, 50],
-      cellPadding: 3,
-      lineColor: [226, 232, 240],
-      lineWidth: 0.25,
-      valign: 'middle',
-      overflow: 'linebreak',
-    },
-
-    headStyles: {
-      fillColor: [30, 41, 59],
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      fontSize: 8,
-      cellPadding: 4,
-      lineWidth: 0.4,
-      halign: 'left',
-    },
-
-    alternateRowStyles: {
-      fillColor: [248, 250, 252],
-    },
-
-    columnStyles: {
-      0: {
-        cellWidth: 12,
-        halign: 'center',
-        textColor: [100, 116, 139],
-      },
-      1: {
-        cellWidth: 18,
-        fontStyle: 'bold',
-      },
-      2: {
-        cellWidth: 39,
-        fontStyle: 'bold',
-      },
-      3: {
-        cellWidth: 28,
-      },
-      4: {
-        cellWidth: 25,
-      },
-      5: {
-        cellWidth: 20,
-        textColor: [37, 99, 235],
-      },
-      6: {
-        cellWidth: 26,
-      },
-      7: {
-        cellWidth: 23,
-        fontStyle: 'bold',
-        halign: 'center',
-      },
-      8: {
-        cellWidth: 13.5,
-        halign: 'center',
-      },
-      9: {
-        cellWidth: 14,
-        halign: 'center',
-      },
-      10: {
-        cellWidth: 17,
-        halign: 'center',
-      },
-      11: {
-        cellWidth: 21,
-      },
-      12: {
-        cellWidth: 33,
-      },
-      13: {
-        cellWidth: 46.6,
-      },
-    },
-
-    didParseCell: (data) => {
-      if (data.section !== 'body') return;
-
-      // Status column
-      if (data.column.index === 1) {
-        const status = String(data.cell.raw || '');
-        const [r, g, b] = statusColor(status);
-
-        data.cell.styles.textColor = [r, g, b];
-        data.cell.styles.fontStyle = 'bold';
-      }
-
-    },
-
-    didDrawCell: (data) => {
-      if (data.section !== 'body' || data.column.index !== 5) return;
-
-      const floorPlanUrl = reportItems[data.row.index]?.floorPlanUrl?.trim();
-      if (!floorPlanUrl) return;
-
-      // Make the entire model cell clickable while preserving autoTable's
-      // familiar analytics-table typography and wrapping.
-      doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, {
-        url: floorPlanUrl,
-      });
-    },
-
-    didDrawPage: (data) => {
-      // autoTable creates additional pages automatically.
-      if (data.pageNumber > 1) {
-        addPageHeader('Inventory Report');
-      }
-
-      // Keep the page background behind the table on automatically created pages.
-      if (data.pageNumber > 1) {
-        doc.setFillColor(248, 250, 252);
-
-        // This avoids drawing over the table itself.
-        doc.rect(
-          0,
-          headerHeight,
-          margin - 1,
-          pageHeight - headerHeight,
-          'F',
-        );
-
-        doc.rect(
-          pageWidth - margin + 1,
-          headerHeight,
-          margin,
-          pageHeight - headerHeight,
-          'F',
-        );
-      }
-    },
+  // Now that autoTable has established exact pagination, populate the reserved
+  // index pages and make every community row a reliable internal PDF link.
+  listPageRanges.forEach((range, index) => {
+    const indexPage = Math.floor(index / listIndexRowsPerPage) + 1;
+    const indexRow = index % listIndexRowsPerPage;
+    doc.setPage(indexPage);
+    const rowY = (indexPage === 1 ? 119 : 65) + indexRow * 9;
+    const rowWidth = pageWidth - margin * 2;
+    doc.setFillColor(index % 2 === 0 ? 255 : 241, index % 2 === 0 ? 255 : 245, index % 2 === 0 ? 255 : 249);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(margin, rowY, rowWidth, 7, 1.2, 1.2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(15, 23, 42);
+    doc.text(range.name, margin + 3, rowY + 4.7, { maxWidth: rowWidth * 0.55 });
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(71, 85, 105);
+    doc.text(`${range.count} ${range.count === 1 ? 'property' : 'properties'}`, pageWidth - margin - 40, rowY + 4.7, { align: 'right' });
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(2, 132, 199);
+    doc.text(range.firstPage === range.lastPage ? `Page ${range.firstPage}` : `Pages ${range.firstPage}–${range.lastPage}`, pageWidth - margin - 3, rowY + 4.7, { align: 'right' });
+    doc.link(margin, rowY, rowWidth, 7, { pageNumber: range.firstPage });
   });
+
+  if (!reportItems.length) {
+    doc.setPage(1);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139);
+    doc.text('No properties match the selected filters.', margin, 123);
+  }
 
   drawFooter();
-
   return doc;
 };
 
-  const getInventoryReportMeta = (reportItems: InventoryItem[] = filteredInventory, scope: ReportDataScope = 'filtered', layout: ReportLayout = 'list') => ({
-    fileName: `${community.name}_Inventory_Report.pdf`,
-    payload: {
-      reportType: 'inventory' as const,
-      fileName: `${community.name}_Inventory_Report.pdf`,
-      community: community.name,
-      propertyCount: reportItems.length,
-      propertyIds: reportItems.map(item => item.id),
-      filters: { builderFilter, statusFilter, typeFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice },
-      metadata: { generatedAt: new Date().toISOString(), scope, layout }
-    }
-  });
+  const getInventoryReportMeta = (reportItems: InventoryItem[] = filteredInventory, scope: ReportDataScope = 'filtered', layout: ReportLayout = 'list') => {
+    const reportDate = new Date().toISOString().slice(0, 10);
+    const layoutName = layout === 'tiles' ? 'Tile' : 'List';
+    const fileName = `${reportBranding.fileStem}_${layoutName}_Report_${reportDate}.pdf`;
+
+    return {
+      fileName,
+      payload: {
+        reportType: 'inventory' as const,
+        fileName,
+        community: community.name,
+        propertyCount: reportItems.length,
+        propertyIds: reportItems.map(item => item.id),
+        filters: { communityFilter, builderFilter, statusFilter, typeFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice },
+        metadata: { generatedAt: new Date().toISOString(), scope, layout, reportTitle: reportBranding.title }
+      }
+    };
+  };
 
   // --- PDF Download Handler ---
   const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
@@ -3188,9 +3291,10 @@ details.forEach((detail, index) => {
     if (!recipientEmail) return;
     setIsSharingPdf(true);
     try {
-      const doc = await buildInventoryPdf();
-      const { fileName, payload } = getInventoryReportMeta();
-      await shareReportPdf({ to: recipientEmail.trim(), fileName, pdfBase64: doc.output('datauristring').split(',')[1], subject: `${community.name} Inventory Report`, message: `Attached is the latest inventory report for ${community.name}.` });
+      const emailLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list';
+      const doc = await buildInventoryPdf(filteredInventory, emailLayout);
+      const { fileName, payload } = getInventoryReportMeta(filteredInventory, 'filtered', emailLayout);
+      await shareReportPdf({ to: recipientEmail.trim(), fileName, pdfBase64: doc.output('datauristring').split(',')[1], subject: `${reportBranding.title} | RADARR Property Report`, message: `Attached is your latest ${reportBranding.title.toLowerCase()} property report from RADARR.` });
       trackReportDownload({ ...payload, metadata: { ...payload.metadata, sharedByEmail: true, recipientEmail: recipientEmail.trim() } }).catch(() => {});
       if (!email) alert('Inventory PDF emailed successfully.');
       else setShareStatus(`Hotlist PDF emailed to ${recipientEmail.trim()}`);
@@ -3680,6 +3784,14 @@ details.forEach((detail, index) => {
         {/* Collapsible Filter Panel */}
         <div className={`transition-all duration-300 ease-in-out bg-gradient-to-br from-white via-emerald-50/70 to-sky-50/80 dark:from-slate-900/50 dark:via-slate-900/50 dark:to-slate-900/50 border-t border-emerald-100/80 dark:border-slate-800 ${showFilters ? 'max-h-[760px] overflow-visible opacity-100' : 'max-h-0 overflow-hidden opacity-0'}`}>
             <div className="w-full px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                <MultiSelectDropdown
+                  label="Community"
+                  placeholder="All Communities"
+                  options={communityOptions}
+                  values={communityFilter}
+                  onChange={setCommunityFilter}
+                />
+
                 {/* Builder */}
                 <MultiSelectDropdown
                   label="Builder"
@@ -3842,6 +3954,12 @@ details.forEach((detail, index) => {
               </span>
             )}
 
+            {communityFilter.map((communityName) => (
+              <span key={`community-${communityName}`} className="px-3 py-1 rounded-full bg-sky-100 text-sky-700 font-medium">
+                Community: {communityName}
+              </span>
+            ))}
+
             {builderFilter.map((builder) => (
               <span key={`builder-${builder}`} className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium">
                 Builder: {builder}
@@ -3911,6 +4029,7 @@ details.forEach((detail, index) => {
             <button
               onClick={() => {
                 setSearchTerm('');
+                setCommunityFilter([]);
                 setBuilderFilter([]);
                 setStatusFilter([]);
                 setTypeFilter([]);
