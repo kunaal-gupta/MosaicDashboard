@@ -1,6 +1,7 @@
 // src/env.ts
 import dotenv from 'dotenv';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
 // Decide env
 const NODE_ENV = process.env.NODE_ENV || 'development';
@@ -11,12 +12,21 @@ const envFile =
     ? '.env.production'
     : '.env.development';
 
-// Load from PROJECT ROOT (not dist!)
+// Resolve relative to the backend package rather than the process working
+// directory. Production process managers can launch dist/server.js from the
+// repository root, which previously selected the frontend env file and left
+// backend-only values (including the BuildBase credentials) undefined.
+const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
+const backendDirectory = path.basename(moduleDirectory) === 'dist'
+  ? path.dirname(moduleDirectory)
+  : moduleDirectory;
+const envPath = path.join(backendDirectory, envFile);
+
 dotenv.config({
-  path: path.resolve(process.cwd(), envFile),
+  path: envPath,
 });
 
-console.log(`🟢 Loaded env file: ${envFile}`);
+console.log(`🟢 Loaded env file: ${envPath}`);
 
 // --- hard fail if critical env missing ---
 const requiredVars = [
