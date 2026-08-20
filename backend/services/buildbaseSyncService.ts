@@ -331,9 +331,9 @@ const normalizeBaths = (listing: BuildbaseListing): number | null => {
 };
 
 const buildbaseUrl = () => {
-  const appKey = process.env.BUILDBASE_APP_KEY;
-  const clientId = process.env.BUILDBASE_CLIENT_ID;
-  const regionId = process.env.BUILDBASE_REGION_ID;
+  const appKey = process.env.BUILDBASE_APP_KEY?.trim();
+  const clientId = process.env.BUILDBASE_CLIENT_ID?.trim();
+  const regionId = process.env.BUILDBASE_REGION_ID?.trim();
 
   if (!appKey || !clientId || !regionId) {
     throw new Error('Missing BuildBase credentials. Please set BUILDBASE_APP_KEY, BUILDBASE_CLIENT_ID, and BUILDBASE_REGION_ID.');
