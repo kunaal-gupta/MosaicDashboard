@@ -2400,14 +2400,54 @@ const drawInventoryTile = (
     return 'No';
   };
 
-  const tileHouseType = (value: unknown) => {
+  type TileRibbonStyle = {
+    label: string;
+    fill: [number, number, number];
+    border: [number, number, number];
+    accent: [number, number, number];
+    text: [number, number, number];
+  };
+
+  const tileHouseType = (value: unknown): TileRibbonStyle => {
     const normalized = String(value ?? '').trim().toLowerCase();
 
-    if (normalized.includes('duplex')) return 'Half Dup';
-    if (normalized.includes('detached') || normalized.includes('single family')) return 'Detached SF';
-    if (normalized.includes('town') || normalized.includes('attached')) return 'Townhouse';
+    if (normalized.includes('duplex')) {
+      return {
+        label: 'Half Dup',
+        fill: [254, 243, 199],
+        border: [245, 158, 11],
+        accent: [217, 119, 6],
+        text: [120, 53, 15],
+      };
+    }
 
-    return compactText(value);
+    if (normalized.includes('detached') || normalized.includes('single family')) {
+      return {
+        label: 'Detached SF',
+        fill: [237, 233, 254],
+        border: [139, 92, 246],
+        accent: [109, 40, 217],
+        text: [76, 29, 149],
+      };
+    }
+
+    if (normalized.includes('town') || normalized.includes('attached')) {
+      return {
+        label: 'Townhouse',
+        fill: [224, 242, 254],
+        border: [14, 165, 233],
+        accent: [2, 132, 199],
+        text: [12, 74, 110],
+      };
+    }
+
+    return {
+      label: compactText(value),
+      fill: [241, 245, 249],
+      border: [148, 163, 184],
+      accent: [71, 85, 105],
+      text: [51, 65, 85],
+    };
   };
 
   // ==============================
@@ -2430,17 +2470,18 @@ const drawInventoryTile = (
   // A restrained full-width community and house-type ribbon keeps
   // mixed-community pages easy to scan without overpowering property details.
   const communityName = String(item.community || 'Community not specified').trim();
-  const communityLabel = `${communityName} . ${tileHouseType(item.buildingType)}`.toUpperCase();
+  const ribbonStyle = tileHouseType(item.buildingType);
+  const communityLabel = `${communityName} . ${ribbonStyle.label}`.toUpperCase();
   const communityRibbonY = y - 3.2;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(5.8);
-  doc.setFillColor(241, 245, 249);
-  doc.setDrawColor(203, 213, 225);
+  doc.setFillColor(...ribbonStyle.fill);
+  doc.setDrawColor(...ribbonStyle.border);
   doc.setLineWidth(0.3);
   doc.roundedRect(x, communityRibbonY, width, 7, 2.5, 2.5, 'FD');
-  doc.setFillColor(5, 150, 105);
+  doc.setFillColor(...ribbonStyle.accent);
   doc.roundedRect(x, communityRibbonY, 2.2, 7, 1.1, 1.1, 'F');
-  doc.setTextColor(51, 65, 85);
+  doc.setTextColor(...ribbonStyle.text);
   doc.text(communityLabel, x + padding, communityRibbonY + 5, { maxWidth: width - padding * 2 });
 
   // ==============================
@@ -2911,7 +2952,7 @@ details.forEach((detail, index) => {
     // requested, more readable 3 x 3 arrangement (nine homes per page).
     const tilesPerPage = columns * rowsPerPage;
     const horizontalGap = 4;
-    const verticalGap = 4;
+    const verticalGap = 6;
     const contentTop = headerHeight + 7;
     const contentBottom = pageHeight - footerHeight - 4;
     const cardWidth = (pageWidth - margin * 2 - horizontalGap * (columns - 1)) / columns;
