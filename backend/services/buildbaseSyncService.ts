@@ -304,13 +304,27 @@ const normalizeGarageType = (listing: BuildbaseListing): string | null => {
   return toTitleCase(normalized.replace(/\bgarage\b/g, ' ').replace(/\s+/g, ' ').trim());
 };
 
+const buildbasePossessionDescriptions: Record<string, string> = {
+  'quick possessions homes ready immediately or within 6 months': 'Ready now or within 6 months',
+  'under construction homes ready within 6 12 months': 'Expected possession in 6–12 months',
+  'under construction homes ready within 12 months': 'Expected possession within 12 months'
+};
+
+const normalizePossessionDescription = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2010-\u2015-]+/g, ' ')
+    .replace(/\s+/g, ' ');
+
 const getPossessionLabel = (group: BuildbaseGroup): string | null => {
   const title = String(group?.title ?? '').trim();
   const subtitle = String(group?.subtitle ?? '').trim();
   if (!title && !subtitle) return null;
-  if (!subtitle) return title;
-  if (!title) return subtitle;
-  return `${title} - ${subtitle}`;
+
+  const sourceDescription = [title, subtitle].filter(Boolean).join(' - ');
+  return buildbasePossessionDescriptions[normalizePossessionDescription(sourceDescription)]
+    ?? sourceDescription;
 };
 
 const getBlockLot = (listing: BuildbaseListing): string | null => {
