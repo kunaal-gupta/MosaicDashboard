@@ -2606,7 +2606,7 @@ const drawInventoryTile = (
   doc.setTextColor(100, 116, 139);
 
   doc.text(
-    safeText(item.model),
+    safeText(item.community),
     x + padding,
     y + 22.5,
     {
@@ -2622,7 +2622,7 @@ const drawInventoryTile = (
   doc.setTextColor(100, 116, 139);
 
   doc.text(
-    `${safeText(item.buildingType)}  •  ${safeText(item.propertyStyle)}`,
+    `${safeText(item.model)}  •  ${safeText(item.propertyStyle)}`,
     x + padding,
     y + 25,
     {
