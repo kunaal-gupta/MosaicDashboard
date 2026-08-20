@@ -347,7 +347,14 @@ const buildbaseUrl = () => {
 };
 
 const BUILDBASE_FETCH_ATTEMPTS = 3;
-const BUILDBASE_FETCH_TIMEOUT_MS = 30_000;
+// This endpoint can return the full regional inventory and may take longer
+// than 30 seconds. Keep a guard against permanently hung requests, but
+// do not abort a healthy large response prematurely. Operators can tune this
+// without a deployment when BuildBase performance changes.
+const configuredBuildbaseTimeout = Number(process.env.BUILDBASE_FETCH_TIMEOUT_MS);
+const BUILDBASE_FETCH_TIMEOUT_MS = Number.isFinite(configuredBuildbaseTimeout) && configuredBuildbaseTimeout > 0
+  ? configuredBuildbaseTimeout
+  : 120_000;
 
 const wait = (milliseconds: number) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -385,7 +392,10 @@ const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
         }
       }
     } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
+      const caughtError = error instanceof Error ? error : new Error(String(error));
+      lastError = caughtError.name === 'TimeoutError' || caughtError.name === 'AbortError'
+        ? new Error(`BuildBase did not finish responding within ${BUILDBASE_FETCH_TIMEOUT_MS}ms`)
+        : caughtError;
       // Do not retry explicit non-retryable HTTP errors thrown above.
       if (/BuildBase sync failed \(4\d\d\)/.test(lastError.message) &&
           !/BuildBase sync failed \(429\)/.test(lastError.message)) {
