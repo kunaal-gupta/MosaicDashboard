@@ -346,14 +346,61 @@ const buildbaseUrl = () => {
   return url.toString();
 };
 
+const BUILDBASE_FETCH_ATTEMPTS = 3;
+const BUILDBASE_FETCH_TIMEOUT_MS = 30_000;
+
+const wait = (milliseconds: number) =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
 const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
-  const response = await fetch(buildbaseUrl());
-  if (!response.ok) {
-    const payload = await response.text();
-    throw new Error(`BuildBase sync failed (${response.status}): ${payload.slice(0, 500)}`);
+  let lastError: Error | null = null;
+
+  for (let attempt = 1; attempt <= BUILDBASE_FETCH_ATTEMPTS; attempt += 1) {
+    try {
+      const response = await fetch(buildbaseUrl(), {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(BUILDBASE_FETCH_TIMEOUT_MS)
+      });
+      const responseBody = await response.text();
+
+      if (!response.ok) {
+        const message = responseBody.trim() || response.statusText || 'empty response body';
+        const error = new Error(`BuildBase sync failed (${response.status}): ${message.slice(0, 500)}`);
+
+        // Authentication and other client errors will not improve on retry.
+        if (response.status < 500 && response.status !== 429) throw error;
+        lastError = error;
+      } else if (!responseBody.trim()) {
+        // BuildBase occasionally closes a successful response without sending
+        // its JSON body. Treat that as transient rather than passing it to
+        // response.json(), which only produces "Unexpected end of JSON input".
+        lastError = new Error(`BuildBase returned an empty response (HTTP ${response.status})`);
+      } else {
+        try {
+          return JSON.parse(responseBody) as BuildbasePayload;
+        } catch {
+          lastError = new Error(
+            `BuildBase returned invalid JSON (HTTP ${response.status}): ${responseBody.slice(0, 500)}`
+          );
+        }
+      }
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      // Do not retry explicit non-retryable HTTP errors thrown above.
+      if (/BuildBase sync failed \(4\d\d\)/.test(lastError.message) &&
+          !/BuildBase sync failed \(429\)/.test(lastError.message)) {
+        throw lastError;
+      }
+    }
+
+    if (attempt < BUILDBASE_FETCH_ATTEMPTS) {
+      await wait(attempt * 500);
+    }
   }
 
-  return (await response.json()) as BuildbasePayload;
+  throw new Error(
+    `BuildBase fetch failed after ${BUILDBASE_FETCH_ATTEMPTS} attempts: ${lastError?.message ?? 'Unknown error'}`
+  );
 };
 
 const logBuildbaseEvent = async (
