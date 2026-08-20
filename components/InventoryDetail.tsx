@@ -2400,6 +2400,16 @@ const drawInventoryTile = (
     return 'No';
   };
 
+  const tileHouseType = (value: unknown) => {
+    const normalized = String(value ?? '').trim().toLowerCase();
+
+    if (normalized.includes('duplex')) return 'Half Dup';
+    if (normalized.includes('detached') || normalized.includes('single family')) return 'Detached SF';
+    if (normalized.includes('town') || normalized.includes('attached')) return 'Townhouse';
+
+    return compactText(value);
+  };
+
   // ==============================
   // CARD
   // ==============================
@@ -2417,19 +2427,21 @@ const drawInventoryTile = (
     'FD'
   );
 
-  // A restrained full-width community ribbon keeps mixed-community pages easy
-  // to scan without overpowering the property information below it.
-  const communityLabel = String(item.community || 'Community not specified').trim().toUpperCase();
+  // A restrained full-width community and house-type ribbon keeps
+  // mixed-community pages easy to scan without overpowering property details.
+  const communityName = String(item.community || 'Community not specified').trim();
+  const communityLabel = `${communityName} . ${tileHouseType(item.buildingType)}`.toUpperCase();
+  const communityRibbonY = y - 3.2;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(5.8);
   doc.setFillColor(241, 245, 249);
   doc.setDrawColor(203, 213, 225);
   doc.setLineWidth(0.3);
-  doc.roundedRect(x, y - 2.2, width, 7, 2.5, 2.5, 'FD');
+  doc.roundedRect(x, communityRibbonY, width, 7, 2.5, 2.5, 'FD');
   doc.setFillColor(5, 150, 105);
-  doc.roundedRect(x, y - 2.2, 2.2, 7, 1.1, 1.1, 'F');
+  doc.roundedRect(x, communityRibbonY, 2.2, 7, 1.1, 1.1, 'F');
   doc.setTextColor(51, 65, 85);
-  doc.text(communityLabel, x + padding, y + 2.8, { maxWidth: width - padding * 2 });
+  doc.text(communityLabel, x + padding, communityRibbonY + 5, { maxWidth: width - padding * 2 });
 
   // ==============================
   // STATUS ACCENT RAIL
