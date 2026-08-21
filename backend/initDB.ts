@@ -446,6 +446,34 @@ const initDb = async () => {
 
     `);
 
+    // Rewrite properties saved by earlier BuildBase syncs during startup. This
+    // runs before the server starts or any scheduled BuildBase sync is checked,
+    // so legacy records do not depend on appearing in a future API response.
+    await client.query(`
+      UPDATE public.properties
+      SET possession = CASE LOWER(TRIM(possession))
+        WHEN 'quick possessions - homes ready immediately or within 6 months'
+          THEN 'Ready now or within 6 months'
+        WHEN 'under construction - homes ready within 6-12 months'
+          THEN 'Expected possession in 6–12 months'
+        WHEN 'under construction - homes ready within 12 months'
+          THEN 'Expected possession within 12 months'
+        ELSE possession
+      END
+      WHERE LOWER(TRIM(property_builder)) = 'rohit homes'
+        AND LOWER(TRIM(possession)) IN (
+          'quick possessions - homes ready immediately or within 6 months',
+          'under construction - homes ready within 6-12 months',
+          'under construction - homes ready within 12 months'
+        )
+        AND EXISTS (
+          SELECT 1
+          FROM public.transactions
+          WHERE transactions.property_id = properties.property_id
+            AND LOWER(TRIM(transactions.mls_source)) = 'buildbase api'
+        );
+    `);
+
     await client.query(`
       DO $$
       DECLARE

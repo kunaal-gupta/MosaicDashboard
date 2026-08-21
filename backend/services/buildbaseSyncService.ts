@@ -983,35 +983,6 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
   try {
     await client.query('BEGIN');
 
-    // Also migrate Rohit inventory saved by earlier BuildBase syncs, including
-    // homes that are no longer present in the current active inventory payload.
-    await client.query(
-      `
-        UPDATE properties
-        SET possession = CASE LOWER(TRIM(possession))
-          WHEN 'quick possessions - homes ready immediately or within 6 months'
-            THEN 'Ready now or within 6 months'
-          WHEN 'under construction - homes ready within 6-12 months'
-            THEN 'Expected possession in 6–12 months'
-          WHEN 'under construction - homes ready within 12 months'
-            THEN 'Expected possession within 12 months'
-          ELSE possession
-        END
-        WHERE LOWER(TRIM(property_builder)) = 'rohit homes'
-          AND LOWER(TRIM(possession)) IN (
-            'quick possessions - homes ready immediately or within 6 months',
-            'under construction - homes ready within 6-12 months',
-            'under construction - homes ready within 12 months'
-          )
-          AND EXISTS (
-            SELECT 1
-            FROM transactions
-            WHERE transactions.property_id = properties.property_id
-              AND LOWER(TRIM(transactions.mls_source)) = 'buildbase api'
-          )
-      `
-    );
-
     for (const row of rows) {
       if (
         !row?.property?.community ||
