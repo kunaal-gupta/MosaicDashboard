@@ -2186,7 +2186,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
       case 'pending':
         return [217, 119, 6];
       case 'sold':
-        return [37, 99, 235];
+        return [234, 88, 12];
       default:
         return [71, 85, 105];
     }
@@ -2211,6 +2211,12 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     }
 
     return { sortKey: normalized || 'Other', fill: [248, 250, 252] as [number, number, number], text: [50, 50, 50] as [number, number, number] };
+  };
+
+  const promotionDeltaText = (item?: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>) => {
+    if (community.id !== 'hotlist-price-drops' || !item) return null;
+    const savings = getListPriceSavings(item);
+    return savings === null ? null : `▼ ${money(savings)}`;
   };
 
   const addPageHeader = (reportTitle = 'Inventory Report') => {
@@ -2602,6 +2608,14 @@ const drawInventoryTile = (
     }
   );
 
+  const promotionDelta = promotionDeltaText(item);
+  if (promotionDelta) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(4.8);
+    doc.setTextColor(220, 38, 38);
+    doc.text(promotionDelta, right, y + 17, { align: 'right' });
+  }
+
   // ==============================
   // ADDRESS
   // ==============================
@@ -2614,7 +2628,7 @@ const drawInventoryTile = (
     x + padding,
     y + 17,
     {
-      maxWidth: width - padding * 2
+      maxWidth: promotionDelta ? width * 0.55 : width - padding * 2
     }
   );
 
@@ -3176,13 +3190,30 @@ details.forEach((detail, index) => {
           data.cell.styles.fontStyle = 'bold';
         }
         if (data.section === 'body' && data.column.index === 1) {
+          data.cell.styles.textColor = statusColor(String(data.cell.raw || ''));
           data.cell.styles.fontStyle = 'bold';
+        }
+        if (data.section === 'body' && data.column.index === 7 && promotionDeltaText(listItems[data.row.index])) {
+          data.cell.styles.valign = 'top';
         }
       },
       didDrawCell: data => {
-        if (data.section !== 'body' || data.column.index !== 5) return;
-        const floorPlanUrl = listItems[data.row.index]?.floorPlanUrl?.trim();
-        if (floorPlanUrl) doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url: floorPlanUrl });
+        if (data.section !== 'body') return;
+        const item = listItems[data.row.index];
+
+        if (data.column.index === 5) {
+          const floorPlanUrl = item?.floorPlanUrl?.trim();
+          if (floorPlanUrl) doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url: floorPlanUrl });
+        }
+
+        if (data.column.index === 7) {
+          const delta = promotionDeltaText(item);
+          if (!delta) return;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(5.2);
+          doc.setTextColor(220, 38, 38);
+          doc.text(delta, data.cell.x + data.cell.width / 2, data.cell.y + data.cell.height - 2, { align: 'center' });
+        }
       },
       didDrawPage: data => {
         if (data.pageNumber <= 1) return;
