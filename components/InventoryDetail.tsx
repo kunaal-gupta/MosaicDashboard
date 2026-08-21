@@ -2197,6 +2197,18 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     return value || 'Unknown';
   };
 
+  // Match the three home-type colors used by the tile-view ribbons so list
+  // rows carry the same visual key without needing separate type sections.
+  const houseTypeBorderColor = (value: unknown): [number, number, number] => {
+    const normalized = String(value ?? '').trim().toLowerCase();
+
+    if (normalized.includes('duplex')) return [217, 119, 6];
+    if (normalized.includes('detached') || normalized.includes('single family')) return [99, 102, 241];
+    if (normalized.includes('town') || normalized.includes('attached')) return [14, 165, 233];
+
+    return [203, 213, 225];
+  };
+
   const addPageHeader = (reportTitle = 'Inventory Report') => {
     doc.setFillColor(15, 23, 42);
     doc.rect(0, 0, pageWidth, headerHeight, 'F');
@@ -3098,130 +3110,21 @@ details.forEach((detail, index) => {
     return doc;
   }
 
-  // The list report follows the same portfolio hierarchy as the tile report:
-  // executive summary, linked community index, then isolated community sections.
-  const listGroups = Array.from(reportItems.reduce((groups, item) => {
-    const communityName = String(item.community || community.name || 'Community not specified').trim();
-    if (!groups.has(communityName)) groups.set(communityName, []);
-    groups.get(communityName)!.push(item);
-    return groups;
-  }, new Map<string, InventoryItem[]>()));
-  const listIndexRowsPerPage = 23;
-  const listIndexPageCount = Math.max(1, Math.ceil(listGroups.length / listIndexRowsPerPage));
-  const listPrices = reportItems.map(item => Number(item.listPrice)).filter(price => Number.isFinite(price) && price > 0);
-  const listAveragePrice = listPrices.length
-    ? Math.round(listPrices.reduce((sum, price) => sum + price, 0) / listPrices.length)
-    : 0;
-
-  addPageHeader(reportBranding.title);
+  // List rows deliberately preserve the current report order. Community stays
+  // as a column rather than becoming a section, index, or forced page break.
+  addPageHeader(`${reportBranding.title} · List View`);
   addPageBackground();
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(23);
-  doc.setTextColor(15, 23, 42);
-  doc.text(`${reportBranding.title} at a glance`, margin, 48);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.setTextColor(71, 85, 105);
-  doc.text(
-    'A professional community-by-community inventory directory with detailed property specifications and direct navigation.',
-    margin,
-    57,
-    { maxWidth: pageWidth - margin * 2 },
-  );
-  const listMetricGap = 4;
-  const listMetricWidth = (pageWidth - margin * 2 - listMetricGap * 2) / 3;
-  drawMetric('Properties', numberText(reportItems.length), margin, 70, listMetricWidth, [5, 150, 105]);
-  drawMetric('Communities', numberText(listGroups.length), margin + listMetricWidth + listMetricGap, 70, listMetricWidth, [2, 132, 199]);
-  drawMetric('Average list price', money(listAveragePrice), margin + (listMetricWidth + listMetricGap) * 2, 70, listMetricWidth, [79, 70, 229]);
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.setTextColor(15, 23, 42);
-  doc.text('Community index', margin, 105);
-  doc.setFontSize(6.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text('SELECT A COMMUNITY TO JUMP TO ITS FIRST PAGE', margin, 111);
-
-  // Reserve any continuation index pages before laying out tables. Once every
-  // community table has rendered, their exact autoTable page ranges are known.
-  for (let page = 1; page < listIndexPageCount; page += 1) {
-    doc.addPage();
-    addPageHeader(`${reportBranding.title} · Community Index`);
-    addPageBackground();
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(17);
-    doc.setTextColor(15, 23, 42);
-    doc.text('Community index, continued', margin, 48);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    doc.text('Select a community to jump directly to its inventory.', margin, 56);
-  }
-
-  const listPageRanges: Array<{ name: string; count: number; firstPage: number; lastPage: number }> = [];
-
-  listGroups.forEach(([communityName, items]) => {
-    doc.addPage();
-    const firstPage = doc.getNumberOfPages();
-    addPageHeader(`${reportBranding.title} · List View`);
-    addPageBackground();
-
-    // const prices = items.map(item => Number(item.listPrice)).filter(price => Number.isFinite(price) && price > 0);
-    // const sizes = items.map(item => Number(item.size)).filter(size => Number.isFinite(size) && size > 0);
-    // const active = items.filter(item => normalizeStatus(item.status).toLowerCase() === 'active').length;
-    // const pending = items.filter(item => normalizeStatus(item.status).toLowerCase() === 'pending').length;
-    // const averagePrice = prices.length ? Math.round(prices.reduce((sum, price) => sum + price, 0) / prices.length) : 0;
-    // const averageSize = sizes.length ? Math.round(sizes.reduce((sum, size) => sum + size, 0) / sizes.length) : 0;
-    //
-    // doc.setFillColor(255, 255, 255);
-    // doc.setDrawColor(203, 213, 225);
-    // doc.roundedRect(margin, 35, pageWidth - margin * 2, 42, 2.5, 2.5, 'FD');
-    // doc.setFillColor(5, 150, 105);
-    // doc.roundedRect(margin, 35, 3, 42, 1.5, 1.5, 'F');
-    // doc.setFont('helvetica', 'normal');
-    // doc.setFontSize(6.5);
-    // doc.setTextColor(100, 116, 139);
-    // doc.text('COMMUNITY INVENTORY', margin + 9, 43);
-    // doc.setFont('helvetica', 'bold');
-    // doc.setFontSize(16);
-    // doc.setTextColor(15, 23, 42);
-    // doc.text(communityName, margin + 9, 53, { maxWidth: 100 });
-    //
-    // const summaryItems = [
-    //   { label: 'PROPERTIES', value: numberText(items.length), color: [5, 150, 105] as [number, number, number] },
-    //   { label: 'ACTIVE', value: numberText(active), color: [5, 150, 105] as [number, number, number] },
-    //   { label: 'PENDING', value: numberText(pending), color: [217, 119, 6] as [number, number, number] },
-    //   { label: 'AVG. PRICE', value: money(averagePrice), color: [2, 132, 199] as [number, number, number] },
-    //   { label: 'AVG. SIZE', value: averageSize ? `${numberText(averageSize)} sq ft` : '—', color: [79, 70, 229] as [number, number, number] },
-    // ];
-    // const summaryStartX = margin + 118;
-    // const summaryWidth = (pageWidth - margin - summaryStartX - 6 * 4) / 5;
-    // summaryItems.forEach((summary, index) => {
-    //   const x = summaryStartX + index * (summaryWidth + 6);
-    //   doc.setFillColor(248, 250, 252);
-    //   doc.setDrawColor(226, 232, 240);
-    //   doc.roundedRect(x, 43, summaryWidth, 25, 1.8, 1.8, 'FD');
-    //   doc.setFillColor(...summary.color);
-    //   doc.rect(x, 43, 1.6, 25, 'F');
-    //   doc.setFont('helvetica', 'bold');
-    //   doc.setFontSize(5.2);
-    //   doc.setTextColor(100, 116, 139);
-    //   doc.text(summary.label, x + 5, 51);
-    //   doc.setFontSize(8.5);
-    //   doc.setTextColor(15, 23, 42);
-    //   doc.text(summary.value, x + 5, 61, { maxWidth: summaryWidth - 8 });
-    // });
-
-    const tableRows = items.map((item, index) => [
+  const tableRows = reportItems.map((item, index) => [
       String(index + 1), normalizeStatus(item.status), safeText(item.address), safeText(item.community),
       safeText(item.propertyBuilder), safeText(item.model), safeText(item.buildingType), money(item.listPrice),
       safeText(item.beds), safeText(item.baths), numberText(item.size), normalizeGarageType(item.garageType) || '—',
       safeText(item.possession), safeText(item.interiors),
     ]);
 
-    autoTable(doc, {
-      startY: 84,
-      margin: { left: margin, right: margin, top: headerHeight + 15, bottom: footerHeight + 4 },
+  autoTable(doc, {
+      startY: headerHeight + 4,
+      margin: { left: margin, right: margin, top: headerHeight + 4, bottom: footerHeight + 4 },
       head: [[
         '#', 'Status', 'Address', 'Community', 'Builder', 'Model', 'Property Type', 'List Price',
         'Bed', 'Bath', 'Sq. Ft.', 'Garage', 'Possession', 'Interior',
@@ -3241,6 +3144,11 @@ details.forEach((detail, index) => {
         10: { cellWidth: 17, halign: 'center' }, 11: { cellWidth: 21 }, 12: { cellWidth: 33 }, 13: { cellWidth: 46.6 },
       },
       didParseCell: data => {
+        if (data.section === 'body') {
+          const rowColor = houseTypeBorderColor(reportItems[data.row.index]?.buildingType);
+          data.cell.styles.lineColor = rowColor;
+          data.cell.styles.lineWidth = 0.45;
+        }
         if (data.section === 'body' && data.column.index === 1) {
           const [r, g, b] = statusColor(String(data.cell.raw || ''));
           data.cell.styles.textColor = [r, g, b];
@@ -3249,56 +3157,21 @@ details.forEach((detail, index) => {
       },
       didDrawCell: data => {
         if (data.section !== 'body' || data.column.index !== 5) return;
-        const floorPlanUrl = items[data.row.index]?.floorPlanUrl?.trim();
+        const floorPlanUrl = reportItems[data.row.index]?.floorPlanUrl?.trim();
         if (floorPlanUrl) doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url: floorPlanUrl });
       },
       didDrawPage: data => {
         if (data.pageNumber <= 1) return;
         addPageHeader(`${reportBranding.title} · List View`);
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(9);
-        doc.setTextColor(15, 23, 42);
-        doc.text(communityName, margin, 36);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.5);
-        doc.setTextColor(100, 116, 139);
-        doc.text('COMMUNITY INVENTORY — CONTINUED', margin, 41);
       },
     });
-
-    listPageRanges.push({ name: communityName, count: items.length, firstPage, lastPage: doc.getNumberOfPages() });
-  });
-
-  // Now that autoTable has established exact pagination, populate the reserved
-  // index pages and make every community row a reliable internal PDF link.
-  listPageRanges.forEach((range, index) => {
-    const indexPage = Math.floor(index / listIndexRowsPerPage) + 1;
-    const indexRow = index % listIndexRowsPerPage;
-    doc.setPage(indexPage);
-    const rowY = (indexPage === 1 ? 119 : 65) + indexRow * 9;
-    const rowWidth = pageWidth - margin * 2;
-    doc.setFillColor(index % 2 === 0 ? 255 : 241, index % 2 === 0 ? 255 : 245, index % 2 === 0 ? 255 : 249);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(margin, rowY, rowWidth, 7, 1.2, 1.2, 'FD');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(15, 23, 42);
-    doc.text(range.name, margin + 3, rowY + 4.7, { maxWidth: rowWidth * 0.55 });
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(71, 85, 105);
-    doc.text(`${range.count} ${range.count === 1 ? 'property' : 'properties'}`, pageWidth - margin - 40, rowY + 4.7, { align: 'right' });
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(2, 132, 199);
-    doc.text(range.firstPage === range.lastPage ? `Page ${range.firstPage}` : `Pages ${range.firstPage}–${range.lastPage}`, pageWidth - margin - 3, rowY + 4.7, { align: 'right' });
-    doc.link(margin, rowY, rowWidth, 7, { pageNumber: range.firstPage });
-  });
 
   if (!reportItems.length) {
     doc.setPage(1);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
     doc.setTextColor(100, 116, 139);
-    doc.text('No properties match the selected filters.', margin, 123);
+    doc.text('No properties match the selected filters.', margin, headerHeight + 12);
   }
 
   drawFooter();
