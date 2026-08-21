@@ -2127,6 +2127,10 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
   };
 
   const userName = pdfHeaderText([currentUser?.name], 'Unknown User');
+  const userPhone = pdfHeaderText([currentUser?.phoneNumber], 'XXX-XXX-XXXX');
+  const userEmail = pdfHeaderText([currentUser?.email], 'No Email');
+
+
   const userTitle = pdfHeaderText(
     [
       currentUser?.jobTitle,
@@ -2228,12 +2232,12 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setFontSize(8);
     doc.setTextColor(203, 213, 225);
 
-    // doc.text(
-    //   `${community.name}  •  ${clusterName}`,
-    //   pageWidth / 2,
-    //   18,
-    //   { align: 'center' },
-    // );
+    doc.text(
+      `${userPhone}  •  ${userEmail}`,
+      pageWidth / 2,
+      18,
+      { align: 'center' },
+    );
 
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
