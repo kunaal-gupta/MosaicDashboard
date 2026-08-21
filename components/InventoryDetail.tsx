@@ -518,150 +518,6 @@ const PriceHistogram = ({ data }: { data: number[] }) => {
 };
 
 // --- Responsive Professional Scatter Plot Chart ---
-const ScatterPlot = ({ data }: { data: { x: number; y: number; label: string; status: string }[] }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
-  const [hovered, setHovered] = useState<{ x: number, y: number, data: any } | null>(null);
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const resizeObserver = new ResizeObserver((entries) => {
-        if (!entries || entries.length === 0) return;
-        const { width, height } = entries[0].contentRect;
-        setDimensions({ width, height });
-    });
-    resizeObserver.observe(containerRef.current);
-    return () => resizeObserver.disconnect();
-  }, []);
-
-  if (data.length === 0) return <div className="text-gray-400 text-xs text-center p-12 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800">No Data for Scatter Plot</div>;
-
-  // 1. Sort Data by X (SqFt) for line connection
-  const sortedData = [...data].sort((a, b) => a.x - b.x);
-
-  // 2. Data Analysis & Domain Calculation
-  const xValues = data.map(d => d.x);
-  const yValues = data.map(d => d.y);
-
-  const minX = Math.min(...xValues);
-  const maxX = Math.max(...xValues);
-  const minY = Math.min(...yValues);
-  const maxY = Math.max(...yValues);
-
-  // Padding
-  const xPaddingVal = (maxX - minX) * 0.1 || 100;
-  const yPaddingVal = (maxY - minY) * 0.1 || 50000;
-
-  const domainX = [Math.max(0, minX - xPaddingVal), maxX + xPaddingVal];
-  const domainY = [Math.max(0, minY - yPaddingVal), maxY + yPaddingVal];
-
-  const { width, height } = dimensions;
-  const padding = { top: 20, right: 40, bottom: 40, left: 60 };
-
-  // Wait for dimensions
-  if (width === 0 || height === 0) return <div ref={containerRef} className="w-full h-80 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800" />;
-
-  // 3. Scale Functions
-  const scaleX = (v: number) => padding.left + ((v - domainX[0]) / (domainX[1] - domainX[0])) * (width - padding.left - padding.right);
-  const scaleY = (v: number) => (height - padding.bottom) - ((v - domainY[0]) / (domainY[1] - domainY[0])) * (height - padding.bottom - padding.top);
-
-  // 4. Tick Generation
-  const generateTicks = (min: number, max: number, count: number) => {
-      const step = (max - min) / (count - 1);
-      return Array.from({ length: count }, (_, i) => min + step * i);
-  };
-  const xTickValues = generateTicks(domainX[0], domainX[1], 6);
-  const yTickValues = generateTicks(domainY[0], domainY[1], 5);
-
-  // 5. Generate Path
-  const linePath = sortedData.map((d, i) => `${i === 0 ? 'M' : 'L'} ${scaleX(d.x)} ${scaleY(d.y)}`).join(' ');
-
-  return (
-    <div ref={containerRef} className="w-full h-80 relative font-sans select-none bg-slate-50/50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800 overflow-hidden">
-       <svg width={width} height={height} className="w-full h-full">
-
-          {/* Background Grid */}
-          <g className="text-slate-200 dark:text-slate-700">
-             {/* Horizontal Lines & Y-Axis Labels */}
-             {yTickValues.map((val, i) => (
-                 <g key={`y-${i}`}>
-                     <line
-                        x1={padding.left} y1={scaleY(val)}
-                        x2={width - padding.right} y2={scaleY(val)}
-                        stroke="currentColor" strokeWidth="1" strokeDasharray="4 4"
-                        strokeOpacity={0.5}
-                     />
-                     <text x={padding.left - 10} y={scaleY(val)} dy="4" textAnchor="end" className="text-[10px] fill-slate-400 font-medium font-mono">
-                         ${(val / 1000).toFixed(0)}k
-                     </text>
-                 </g>
-             ))}
-             {/* Vertical Lines & X-Axis Labels */}
-             {xTickValues.map((val, i) => (
-                 <g key={`x-${i}`}>
-                     <line
-                        x1={scaleX(val)} y1={padding.top}
-                        x2={scaleX(val)} y2={height - padding.bottom}
-                        stroke="currentColor" strokeWidth="1" strokeDasharray="4 4"
-                        strokeOpacity={0.5}
-                     />
-                     <text x={scaleX(val)} y={height - padding.bottom + 15} textAnchor="middle" className="text-[10px] fill-slate-400 font-medium font-mono">
-                         {Math.round(val)} sqft
-                     </text>
-                 </g>
-             ))}
-          </g>
-
-          {/* Connection Line (Sorted by X) */}
-          <path
-            d={linePath}
-            fill="none"
-            stroke="var(--brand-primary)"
-            strokeWidth="2"
-            strokeOpacity="0.6"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-
-          {/* Axis Titles */}
-          <text x={width / 2} y={height - 5} textAnchor="middle" className="text-[10px] font-bold fill-slate-500 dark:fill-slate-400 uppercase tracking-widest">Square Footage</text>
-          <text x={15} y={height / 2} textAnchor="middle" transform={`rotate(-90, 15, ${height / 2})`} className="text-[10px] font-bold fill-slate-500 dark:fill-slate-400 uppercase tracking-widest">Price</text>
-
-          {/* Data Points */}
-          {sortedData.map((item, i) => (
-              <circle
-                key={i}
-                cx={scaleX(item.x)}
-                cy={scaleY(item.y)}
-                r="4"
-                className={`transition-all duration-300 cursor-pointer hover:r-6 ${
-                    item.status === 'Active' ? 'fill-emerald-500 stroke-white dark:stroke-slate-900 stroke-2' : 
-                    item.status === 'Pending' ? 'fill-amber-500 stroke-white dark:stroke-slate-900 stroke-2' : 
-                    'fill-slate-400 stroke-white dark:stroke-slate-900 stroke-2'
-                }`}
-                style={{ filter: 'drop-shadow(0px 2px 3px rgba(0,0,0,0.1))' }}
-                onMouseEnter={() => setHovered({ x: scaleX(item.x), y: scaleY(item.y), data: item })}
-                onMouseLeave={() => setHovered(null)}
-              />
-          ))}
-       </svg>
-
-       {/* Tooltip Overlay */}
-       {hovered && (
-           <div
-             className="absolute pointer-events-none z-50 bg-slate-900/95 dark:bg-black/95 backdrop-blur text-white text-xs rounded-lg p-3 shadow-2xl border border-slate-700 transform -translate-x-1/2 -translate-y-[130%]"
-             style={{ left: hovered.x, top: hovered.y }}
-           >
-               <div className="font-bold text-emerald-400 mb-1">{hovered.data.label}</div>
-               <div className="text-slate-300 font-mono text-[10px] whitespace-nowrap">
-                   {hovered.data.x} sqft <span className="mx-1 text-slate-600">|</span> ${hovered.data.y.toLocaleString()}
-               </div>
-               <div className="absolute bottom-[-6px] left-1/2 -translate-x-1/2 border-l-4 border-l-transparent border-r-4 border-r-transparent border-t-[6px] border-t-slate-900/95"></div>
-           </div>
-       )}
-    </div>
-  );
-};
 
 const ceilToHalf = (value: number) => Math.ceil(value * 2) / 2;
 const getEmbeddableFloorPlanUrl = (url?: string | null) => {
@@ -2213,11 +2069,15 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     return { sortKey: normalized || 'Other', fill: [248, 250, 252] as [number, number, number], text: [50, 50, 50] as [number, number, number] };
   };
 
-  const promotionDeltaText = (item?: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>) => {
-    if (community.id !== 'hotlist-price-drops' || !item) return null;
-    const savings = getListPriceSavings(item);
-    return savings === null ? null : `▼ ${money(savings)}`;
-  };
+    const promotionDeltaText = (
+      item?: Pick<InventoryItem, 'listPrice' | 'previousListPrice'>
+    ) => {
+      if (community.id !== 'hotlist-price-drops' || !item) return null;
+
+      const savings = getListPriceSavings(item);
+
+      return savings === null ? null : `▼ ${money(savings)}`;
+    };
 
   const addPageHeader = (reportTitle = 'Inventory Report') => {
     doc.setFillColor(15, 23, 42);
@@ -2608,13 +2468,47 @@ const drawInventoryTile = (
     }
   );
 
-  const promotionDelta = promotionDeltaText(item);
-  if (promotionDelta) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(4.8);
-    doc.setTextColor(220, 38, 38);
-    doc.text(promotionDelta, right, y + 17, { align: 'right' });
-  }
+const promotionDelta = promotionDeltaText(item);
+
+if (promotionDelta) {
+  const baselineY = y + 17;
+
+  // Remove unsupported Unicode triangle for PDF
+  const amountText = promotionDelta.replace(/^▼\s*/, '');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(4.8);
+  doc.setTextColor(220, 38, 38);
+  doc.setFillColor(220, 38, 38);
+
+  // Draw amount right-aligned
+  doc.text(amountText, right, baselineY, {
+    align: 'right',
+  });
+
+  // Calculate where the text starts
+  const textWidth = doc.getTextWidth(amountText);
+
+  const triangleWidth = 1.3;
+  const gap = 1.2;
+
+  const triangleRight =
+    right - textWidth - gap;
+
+  // Draw ▼ manually
+  doc.triangle(
+    triangleRight - triangleWidth,
+    baselineY - 1.8,
+
+    triangleRight,
+    baselineY - 1.8,
+
+    triangleRight - triangleWidth / 2,
+    baselineY - 0.5,
+
+    'F'
+  );
+}
 
   // ==============================
   // ADDRESS
@@ -3209,10 +3103,45 @@ details.forEach((detail, index) => {
         if (data.column.index === 7) {
           const delta = promotionDeltaText(item);
           if (!delta) return;
+
+          // jsPDF Helvetica doesn't reliably support "▼"
+          const amountText = delta.replace(/^▼\s*/, '');
+
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(5.2);
           doc.setTextColor(220, 38, 38);
-          doc.text(delta, data.cell.x + data.cell.width / 2, data.cell.y + data.cell.height - 2, { align: 'center' });
+          doc.setFillColor(220, 38, 38);
+
+          const centerX = data.cell.x + data.cell.width / 2;
+          const baselineY = data.cell.y + data.cell.height - 2;
+
+          const textWidth = doc.getTextWidth(amountText);
+
+          const triangleWidth = 1.2;
+          const triangleHeight = 1.1;
+          const gap = 0.8;
+
+          // Center triangle + text together
+          const totalWidth = triangleWidth + gap + textWidth;
+          const startX = centerX - totalWidth / 2;
+
+          // Draw downward triangle
+          doc.triangle(
+            startX,
+            baselineY - 1.5,
+            startX + triangleWidth,
+            baselineY - 1.5,
+            startX + triangleWidth / 2,
+            baselineY - 1.5 + triangleHeight,
+            'F'
+          );
+
+          // Draw savings amount
+          doc.text(
+            amountText,
+            startX + triangleWidth + gap,
+            baselineY
+          );
         }
       },
       didDrawPage: data => {
