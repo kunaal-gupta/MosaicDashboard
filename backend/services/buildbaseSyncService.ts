@@ -304,13 +304,34 @@ const normalizeGarageType = (listing: BuildbaseListing): string | null => {
   return toTitleCase(normalized.replace(/\bgarage\b/g, ' ').replace(/\s+/g, ' ').trim());
 };
 
+const buildbasePossessionDescriptions: Record<string, string> = {
+  'quick possessions homes ready immediately or within 6 months': 'Ready now or within 6 months',
+  'under construction homes ready within 6 12 months': 'Expected possession in 6–12 months',
+  'under construction homes ready within 12 months': 'Expected possession within 12 months'
+};
+
+const normalizePossessionDescription = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2010-\u2015-]+/g, ' ')
+    .replace(/\s+/g, ' ');
+
+const rewriteBuildbasePossessionDescription = (value: unknown): string | null => {
+  const description = String(value ?? '').trim();
+  if (!description) return null;
+
+  return buildbasePossessionDescriptions[normalizePossessionDescription(description)]
+    ?? description;
+};
+
 const getPossessionLabel = (group: BuildbaseGroup): string | null => {
   const title = String(group?.title ?? '').trim();
   const subtitle = String(group?.subtitle ?? '').trim();
   if (!title && !subtitle) return null;
-  if (!subtitle) return title;
-  if (!title) return subtitle;
-  return `${title} - ${subtitle}`;
+
+  const sourceDescription = [title, subtitle].filter(Boolean).join(' - ');
+  return rewriteBuildbasePossessionDescription(sourceDescription);
 };
 
 const getBlockLot = (listing: BuildbaseListing): string | null => {
@@ -755,7 +776,12 @@ const applyModelDefaultsForNewProperty = async (
 };
 
 const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
-  const propertyPayload = row.property;
+  // Normalize again at apply time so a previously generated/stale preview
+  // cannot restore one of BuildBase's old descriptions.
+  const propertyPayload = {
+    ...row.property,
+    possession: rewriteBuildbasePossessionDescription(row.property.possession)
+  };
   const transactionPayload = row.transaction;
 
   const previous = await fetchPreviousSnapshot(
@@ -956,6 +982,35 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    // Also migrate Rohit inventory saved by earlier BuildBase syncs, including
+    // homes that are no longer present in the current active inventory payload.
+    await client.query(
+      `
+        UPDATE properties
+        SET possession = CASE LOWER(TRIM(possession))
+          WHEN 'quick possessions - homes ready immediately or within 6 months'
+            THEN 'Ready now or within 6 months'
+          WHEN 'under construction - homes ready within 6-12 months'
+            THEN 'Expected possession in 6–12 months'
+          WHEN 'under construction - homes ready within 12 months'
+            THEN 'Expected possession within 12 months'
+          ELSE possession
+        END
+        WHERE LOWER(TRIM(property_builder)) = 'rohit homes'
+          AND LOWER(TRIM(possession)) IN (
+            'quick possessions - homes ready immediately or within 6 months',
+            'under construction - homes ready within 6-12 months',
+            'under construction - homes ready within 12 months'
+          )
+          AND EXISTS (
+            SELECT 1
+            FROM transactions
+            WHERE transactions.property_id = properties.property_id
+              AND LOWER(TRIM(transactions.mls_source)) = 'buildbase api'
+          )
+      `
+    );
 
     for (const row of rows) {
       if (
