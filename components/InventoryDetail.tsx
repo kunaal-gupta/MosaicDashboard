@@ -3166,51 +3166,51 @@ details.forEach((detail, index) => {
     addPageHeader(`${reportBranding.title} · List View`);
     addPageBackground();
 
-    const prices = items.map(item => Number(item.listPrice)).filter(price => Number.isFinite(price) && price > 0);
-    const sizes = items.map(item => Number(item.size)).filter(size => Number.isFinite(size) && size > 0);
-    const active = items.filter(item => normalizeStatus(item.status).toLowerCase() === 'active').length;
-    const pending = items.filter(item => normalizeStatus(item.status).toLowerCase() === 'pending').length;
-    const averagePrice = prices.length ? Math.round(prices.reduce((sum, price) => sum + price, 0) / prices.length) : 0;
-    const averageSize = sizes.length ? Math.round(sizes.reduce((sum, size) => sum + size, 0) / sizes.length) : 0;
-
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(203, 213, 225);
-    doc.roundedRect(margin, 35, pageWidth - margin * 2, 42, 2.5, 2.5, 'FD');
-    doc.setFillColor(5, 150, 105);
-    doc.roundedRect(margin, 35, 3, 42, 1.5, 1.5, 'F');
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(6.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text('COMMUNITY INVENTORY', margin + 9, 43);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.setTextColor(15, 23, 42);
-    doc.text(communityName, margin + 9, 53, { maxWidth: 100 });
-
-    const summaryItems = [
-      { label: 'PROPERTIES', value: numberText(items.length), color: [5, 150, 105] as [number, number, number] },
-      { label: 'ACTIVE', value: numberText(active), color: [5, 150, 105] as [number, number, number] },
-      { label: 'PENDING', value: numberText(pending), color: [217, 119, 6] as [number, number, number] },
-      { label: 'AVG. PRICE', value: money(averagePrice), color: [2, 132, 199] as [number, number, number] },
-      { label: 'AVG. SIZE', value: averageSize ? `${numberText(averageSize)} sq ft` : '—', color: [79, 70, 229] as [number, number, number] },
-    ];
-    const summaryStartX = margin + 118;
-    const summaryWidth = (pageWidth - margin - summaryStartX - 6 * 4) / 5;
-    summaryItems.forEach((summary, index) => {
-      const x = summaryStartX + index * (summaryWidth + 6);
-      doc.setFillColor(248, 250, 252);
-      doc.setDrawColor(226, 232, 240);
-      doc.roundedRect(x, 43, summaryWidth, 25, 1.8, 1.8, 'FD');
-      doc.setFillColor(...summary.color);
-      doc.rect(x, 43, 1.6, 25, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(5.2);
-      doc.setTextColor(100, 116, 139);
-      doc.text(summary.label, x + 5, 51);
-      doc.setFontSize(8.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text(summary.value, x + 5, 61, { maxWidth: summaryWidth - 8 });
-    });
+    // const prices = items.map(item => Number(item.listPrice)).filter(price => Number.isFinite(price) && price > 0);
+    // const sizes = items.map(item => Number(item.size)).filter(size => Number.isFinite(size) && size > 0);
+    // const active = items.filter(item => normalizeStatus(item.status).toLowerCase() === 'active').length;
+    // const pending = items.filter(item => normalizeStatus(item.status).toLowerCase() === 'pending').length;
+    // const averagePrice = prices.length ? Math.round(prices.reduce((sum, price) => sum + price, 0) / prices.length) : 0;
+    // const averageSize = sizes.length ? Math.round(sizes.reduce((sum, size) => sum + size, 0) / sizes.length) : 0;
+    //
+    // doc.setFillColor(255, 255, 255);
+    // doc.setDrawColor(203, 213, 225);
+    // doc.roundedRect(margin, 35, pageWidth - margin * 2, 42, 2.5, 2.5, 'FD');
+    // doc.setFillColor(5, 150, 105);
+    // doc.roundedRect(margin, 35, 3, 42, 1.5, 1.5, 'F');
+    // doc.setFont('helvetica', 'normal');
+    // doc.setFontSize(6.5);
+    // doc.setTextColor(100, 116, 139);
+    // doc.text('COMMUNITY INVENTORY', margin + 9, 43);
+    // doc.setFont('helvetica', 'bold');
+    // doc.setFontSize(16);
+    // doc.setTextColor(15, 23, 42);
+    // doc.text(communityName, margin + 9, 53, { maxWidth: 100 });
+    //
+    // const summaryItems = [
+    //   { label: 'PROPERTIES', value: numberText(items.length), color: [5, 150, 105] as [number, number, number] },
+    //   { label: 'ACTIVE', value: numberText(active), color: [5, 150, 105] as [number, number, number] },
+    //   { label: 'PENDING', value: numberText(pending), color: [217, 119, 6] as [number, number, number] },
+    //   { label: 'AVG. PRICE', value: money(averagePrice), color: [2, 132, 199] as [number, number, number] },
+    //   { label: 'AVG. SIZE', value: averageSize ? `${numberText(averageSize)} sq ft` : '—', color: [79, 70, 229] as [number, number, number] },
+    // ];
+    // const summaryStartX = margin + 118;
+    // const summaryWidth = (pageWidth - margin - summaryStartX - 6 * 4) / 5;
+    // summaryItems.forEach((summary, index) => {
+    //   const x = summaryStartX + index * (summaryWidth + 6);
+    //   doc.setFillColor(248, 250, 252);
+    //   doc.setDrawColor(226, 232, 240);
+    //   doc.roundedRect(x, 43, summaryWidth, 25, 1.8, 1.8, 'FD');
+    //   doc.setFillColor(...summary.color);
+    //   doc.rect(x, 43, 1.6, 25, 'F');
+    //   doc.setFont('helvetica', 'bold');
+    //   doc.setFontSize(5.2);
+    //   doc.setTextColor(100, 116, 139);
+    //   doc.text(summary.label, x + 5, 51);
+    //   doc.setFontSize(8.5);
+    //   doc.setTextColor(15, 23, 42);
+    //   doc.text(summary.value, x + 5, 61, { maxWidth: summaryWidth - 8 });
+    // });
 
     const tableRows = items.map((item, index) => [
       String(index + 1), normalizeStatus(item.status), safeText(item.address), safeText(item.community),
