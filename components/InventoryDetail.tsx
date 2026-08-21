@@ -2199,14 +2199,18 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
 
   // Match the three home-type colors used by the tile-view ribbons so list
   // rows carry the same visual key without needing separate type sections.
-  const houseTypeBorderColor = (value: unknown): [number, number, number] => {
+  const houseTypeRowStyle = (value: unknown) => {
     const normalized = String(value ?? '').trim().toLowerCase();
 
-    if (normalized.includes('duplex')) return [217, 119, 6];
-    if (normalized.includes('detached') || normalized.includes('single family')) return [99, 102, 241];
-    if (normalized.includes('town') || normalized.includes('attached')) return [14, 165, 233];
+    if (normalized.includes('duplex')) return { sortKey: 'Half Duplex', fill: [217, 119, 6] as [number, number, number], text: [255, 255, 255] as [number, number, number] };
+    if (normalized.includes('detached') || normalized.includes('single family')) {
+      return { sortKey: 'Single Family', fill: [99, 102, 241] as [number, number, number], text: [255, 255, 255] as [number, number, number] };
+    }
+    if (normalized.includes('town') || normalized.includes('attached')) {
+      return { sortKey: 'Townhouse', fill: [14, 165, 233] as [number, number, number], text: [255, 255, 255] as [number, number, number] };
+    }
 
-    return [203, 213, 225];
+    return { sortKey: normalized || 'Other', fill: [248, 250, 252] as [number, number, number], text: [50, 50, 50] as [number, number, number] };
   };
 
   const addPageHeader = (reportTitle = 'Inventory Report') => {
@@ -3110,12 +3114,33 @@ details.forEach((detail, index) => {
     return doc;
   }
 
-  // List rows deliberately preserve the current report order. Community stays
-  // as a column rather than becoming a section, index, or forced page break.
+  // Community stays as a column rather than becoming a section, index, or
+  // forced page break. Rows are ordered consistently within one table.
   addPageHeader(`${reportBranding.title} · List View`);
   addPageBackground();
 
-  const tableRows = reportItems.map((item, index) => [
+  const listItems = [...reportItems].sort((a, b) => {
+    const typeComparison = houseTypeRowStyle(a.buildingType).sortKey.localeCompare(
+      houseTypeRowStyle(b.buildingType).sortKey,
+      'en-CA',
+      { sensitivity: 'base' },
+    );
+    if (typeComparison !== 0) return typeComparison;
+
+    const communityComparison = String(a.community ?? '').localeCompare(
+      String(b.community ?? ''),
+      'en-CA',
+      { sensitivity: 'base' },
+    );
+    if (communityComparison !== 0) return communityComparison;
+
+    const aPrice = Number(a.listPrice);
+    const bPrice = Number(b.listPrice);
+    return (Number.isFinite(aPrice) ? aPrice : Number.POSITIVE_INFINITY)
+      - (Number.isFinite(bPrice) ? bPrice : Number.POSITIVE_INFINITY);
+  });
+
+  const tableRows = listItems.map((item, index) => [
       String(index + 1), normalizeStatus(item.status), safeText(item.address), safeText(item.community),
       safeText(item.propertyBuilder), safeText(item.model), safeText(item.buildingType), money(item.listPrice),
       safeText(item.beds), safeText(item.baths), numberText(item.size), normalizeGarageType(item.garageType) || '—',
@@ -3145,19 +3170,19 @@ details.forEach((detail, index) => {
       },
       didParseCell: data => {
         if (data.section === 'body') {
-          const rowColor = houseTypeBorderColor(reportItems[data.row.index]?.buildingType);
-          data.cell.styles.lineColor = rowColor;
-          data.cell.styles.lineWidth = 0.45;
+          const rowStyle = houseTypeRowStyle(listItems[data.row.index]?.buildingType);
+          data.cell.styles.fillColor = rowStyle.fill;
+          data.cell.styles.lineColor = [226, 232, 240];
+          data.cell.styles.lineWidth = 0.25;
+          data.cell.styles.textColor = rowStyle.text;
         }
         if (data.section === 'body' && data.column.index === 1) {
-          const [r, g, b] = statusColor(String(data.cell.raw || ''));
-          data.cell.styles.textColor = [r, g, b];
           data.cell.styles.fontStyle = 'bold';
         }
       },
       didDrawCell: data => {
         if (data.section !== 'body' || data.column.index !== 5) return;
-        const floorPlanUrl = reportItems[data.row.index]?.floorPlanUrl?.trim();
+        const floorPlanUrl = listItems[data.row.index]?.floorPlanUrl?.trim();
         if (floorPlanUrl) doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url: floorPlanUrl });
       },
       didDrawPage: data => {
