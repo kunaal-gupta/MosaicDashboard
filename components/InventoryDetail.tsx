@@ -2197,8 +2197,8 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     return value || 'Unknown';
   };
 
-  // Match the three home-type colors used by the tile-view ribbons so list
-  // rows carry the same visual key without needing separate type sections.
+  // Match the three home-type colors used by the tile-view ribbons so the
+  // property-type cell carries the same visual key in the list view.
   const houseTypeRowStyle = (value: unknown) => {
     const normalized = String(value ?? '').trim().toLowerCase();
 
@@ -3169,12 +3169,11 @@ details.forEach((detail, index) => {
         10: { cellWidth: 17, halign: 'center' }, 11: { cellWidth: 21 }, 12: { cellWidth: 33 }, 13: { cellWidth: 46.6 },
       },
       didParseCell: data => {
-        if (data.section === 'body') {
+        if (data.section === 'body' && data.column.index === 6) {
           const rowStyle = houseTypeRowStyle(listItems[data.row.index]?.buildingType);
           data.cell.styles.fillColor = rowStyle.fill;
-          data.cell.styles.lineColor = [226, 232, 240];
-          data.cell.styles.lineWidth = 0.25;
           data.cell.styles.textColor = rowStyle.text;
+          data.cell.styles.fontStyle = 'bold';
         }
         if (data.section === 'body' && data.column.index === 1) {
           data.cell.styles.fontStyle = 'bold';
