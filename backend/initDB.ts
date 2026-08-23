@@ -704,6 +704,26 @@ const initDb = async () => {
       ON public.inventory_inquiries(LOWER(email));
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.announcements (
+        announcement_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        title TEXT NOT NULL,
+        message TEXT NOT NULL,
+        display TEXT NOT NULL CHECK (display IN ('banner', 'ticker', 'popup')),
+        frequency TEXT NOT NULL CHECK (frequency IN ('always', 'once_per_session', 'once_per_day')),
+        starts_at TIMESTAMPTZ NOT NULL,
+        expires_at TIMESTAMPTZ,
+        pages TEXT[] NOT NULL DEFAULT ARRAY['all']::TEXT[],
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        created_by TEXT REFERENCES public.users(userid) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CHECK (expires_at IS NULL OR expires_at > starts_at)
+      );
+      CREATE INDEX IF NOT EXISTS idx_announcements_schedule
+      ON public.announcements(is_active, starts_at, expires_at);
+    `);
+
 
   } finally {
     client.release();

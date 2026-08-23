@@ -19,6 +19,7 @@ import clientInvitesRoutes from './routes/clientInvitesRoutes.js';
 import inquiryRoutes from './routes/inquiryRoutes.js';
 import propertyNotesRoutes from './routes/propertyNotesRoutes.js';
 import hotlistRoutes from './routes/hotlistRoutes.js';
+import announcementRoutes from './routes/announcementRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
 import { cleanupAuthenticationHistory } from './services/authRetention.js';
 import {
@@ -75,6 +76,7 @@ const startServer = async () => {
     app.use('/api/inquiries', inquiryRoutes);
     app.use('/api/property-notes', propertyNotesRoutes);
     app.use('/api/hotlist', hotlistRoutes);
+    app.use('/api/announcements', announcementRoutes);
 
 
     const PORT = Number(process.env.PORT || 3001);

@@ -160,3 +160,7 @@ textarea {
 .mozaic-app-theme.light textarea {
   accent-color: rgb(37 99 235);
 }
+@keyframes announcement-scroll { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+.announcement-ticker { display: inline-block; min-width: 100%; animation: announcement-scroll 22s linear infinite; }
+.announcement-ticker:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .announcement-ticker { animation: none; text-align: center; } }
