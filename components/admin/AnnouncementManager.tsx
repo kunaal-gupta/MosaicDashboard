@@ -12,11 +12,31 @@ export const AnnouncementManager: React.FC<{ showToast: (message: string, type: 
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [form, setForm] = useState(emptyForm());
   const [open, setOpen] = useState(false);
-  const load = () => fetchAnnouncements(true).then(setItems).catch(error => showToast(error.message, 'error'));
-  useEffect(load, []);
+  const load = async () => {
+    try {
+      setItems(await fetchAnnouncements(true));
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to load announcements', 'error');
+    }
+  };
+  useEffect(() => {
+    let isCurrent = true;
+
+    const fetchData = async () => {
+      try {
+        const announcements = await fetchAnnouncements(true);
+        if (isCurrent) setItems(announcements);
+      } catch (error) {
+        if (isCurrent) showToast(error instanceof Error ? error.message : 'Unable to load announcements', 'error');
+      }
+    };
+
+    void fetchData();
+    return () => { isCurrent = false; };
+  }, []);
   const begin = (item?: Announcement) => { setEditing(item || null); setForm(item ? { title: item.title, message: item.message, display: item.display, frequency: item.frequency, startsAt: toLocal(item.startsAt), expiresAt: toLocal(item.expiresAt), pages: item.pages, isActive: item.isActive } : emptyForm()); setOpen(true); };
-  const submit = async (event: React.FormEvent) => { event.preventDefault(); try { await saveAnnouncement({ ...form, id: editing?.id, startsAt: new Date(form.startsAt).toISOString(), expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null }); showToast(editing ? 'Announcement updated' : 'Announcement published', 'success'); setOpen(false); load(); } catch (error) { showToast(error instanceof Error ? error.message : 'Unable to save announcement', 'error'); } };
-  const remove = async (item: Announcement) => { if (!confirm(`Delete “${item.title}”?`)) return; try { await deleteAnnouncement(item.id); showToast('Announcement deleted', 'success'); load(); } catch (error) { showToast(error instanceof Error ? error.message : 'Unable to delete announcement', 'error'); } };
+  const submit = async (event: React.FormEvent) => { event.preventDefault(); try { await saveAnnouncement({ ...form, id: editing?.id, startsAt: new Date(form.startsAt).toISOString(), expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null }); showToast(editing ? 'Announcement updated' : 'Announcement published', 'success'); setOpen(false); await load(); } catch (error) { showToast(error instanceof Error ? error.message : 'Unable to save announcement', 'error'); } };
+  const remove = async (item: Announcement) => { if (!confirm(`Delete “${item.title}”?`)) return; try { await deleteAnnouncement(item.id); showToast('Announcement deleted', 'success'); await load(); } catch (error) { showToast(error instanceof Error ? error.message : 'Unable to delete announcement', 'error'); } };
   const status = (item: Announcement) => !item.isActive ? 'Inactive' : new Date(item.startsAt) > new Date() ? 'Scheduled' : item.expiresAt && new Date(item.expiresAt) <= new Date() ? 'Expired' : 'Live';
 
   return <div className="space-y-6">
