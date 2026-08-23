@@ -241,6 +241,23 @@ export interface User {
 
 }
 
+export type AnnouncementDisplay = 'banner' | 'ticker' | 'popup';
+export type AnnouncementFrequency = 'always' | 'once_per_session' | 'once_per_day';
+
+export interface Announcement {
+  id: string;
+  title: string;
+  message: string;
+  display: AnnouncementDisplay;
+  frequency: AnnouncementFrequency;
+  startsAt: string;
+  expiresAt: string | null;
+  pages: string[];
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Partner {
   id: string;
   slug: string;
