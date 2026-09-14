@@ -388,7 +388,8 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
       ORDER BY updated_on DESC, transaction_id DESC
       LIMIT 1
     ) t ON true
-    WHERE p.is_our_inventory IS TRUE;
+    WHERE p.is_our_inventory IS TRUE
+      AND LOWER(TRIM(p.property_builder)) = 'rohit homes';
   `);
 };
 
