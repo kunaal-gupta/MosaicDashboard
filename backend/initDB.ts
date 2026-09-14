@@ -665,23 +665,112 @@ const initDb = async () => {
       ON public.buildbase_inventory_export(status);
     `);
 
-    await client.query(`
-      TRUNCATE TABLE public.buildbase_inventory_export;
+ await client.query(`
+  TRUNCATE TABLE public.buildbase_inventory_export;
 
-      INSERT INTO public.buildbase_inventory_export
-      SELECT p.*, t.status, t.list_price, t.sold_price, t.sold_date,
-        t.updated_on, t.mls_source, now()
-      FROM public.properties p
-      JOIN LATERAL (
-        SELECT status, list_price, sold_price, sold_date, updated_on, mls_source
-        FROM public.transactions
-        WHERE property_id = p.property_id
-          AND LOWER(TRIM(mls_source)) = 'buildbase api'
-        ORDER BY updated_on DESC, transaction_id DESC
-        LIMIT 1
-      ) t ON true
-      WHERE p.is_our_inventory IS TRUE;
-    `);
+  INSERT INTO public.buildbase_inventory_export (
+    property_id,
+    property_builder,
+    year_built,
+    property_class,
+    building_type,
+    property_style,
+    model,
+    block_lot,
+    legal_plan,
+    community,
+    address,
+    occupancy,
+    condo_fees,
+    c_dom,
+    dom,
+    flooring,
+    interiors,
+    appliances_included,
+    jr_high_school,
+    sr_high_school,
+    garage_type,
+    beds,
+    baths,
+    size,
+    floors,
+    basement,
+    basement_dev,
+    separate_entrance,
+    possession,
+    landscaped,
+    den_level,
+    zero_lot_line,
+    floor_plan_url,
+    added_date,
+    is_our_inventory,
+    status,
+    list_price,
+    sold_price,
+    sold_date,
+    updated_on,
+    mls_source,
+    synced_at
+  )
+  SELECT
+    p.property_id,
+    p.property_builder,
+    p.year_built,
+    p.property_class,
+    p.building_type,
+    p.property_style,
+    p.model,
+    p.block_lot,
+    p.legal_plan,
+    p.community,
+    p.address,
+    p.occupancy,
+    p.condo_fees,
+    p.c_dom,
+    p.dom,
+    p.flooring,
+    p.interiors,
+    p.appliances_included,
+    p.jr_high_school,
+    p.sr_high_school,
+    p.garage_type,
+    p.beds,
+    p.baths,
+    p.size,
+    p.floors,
+    p.basement,
+    p.basement_dev,
+    p.separate_entrance,
+    p.possession,
+    p.landscaped,
+    p.den_level,
+    p.zero_lot_line,
+    p.floor_plan_url,
+    p.added_date,
+    p.is_our_inventory,
+    t.status,
+    t.list_price,
+    t.sold_price,
+    t.sold_date,
+    t.updated_on,
+    t.mls_source,
+    now()
+  FROM public.properties p
+  JOIN LATERAL (
+    SELECT
+      status,
+      list_price,
+      sold_price,
+      sold_date,
+      updated_on,
+      mls_source
+    FROM public.transactions
+    WHERE property_id = p.property_id
+      AND LOWER(TRIM(mls_source)) = 'buildbase api'
+    ORDER BY updated_on DESC, transaction_id DESC
+    LIMIT 1
+  ) t ON true;
+`);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.buildbase_sync_batches
