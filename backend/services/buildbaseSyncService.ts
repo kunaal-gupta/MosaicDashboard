@@ -372,6 +372,105 @@ const BUILDBASE_FETCH_ATTEMPTS = 3;
 const wait = (milliseconds: number) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+const sourceText = (value: unknown): string | null => {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  return text || null;
+};
+
+const flattenBuildbaseListings = (payload: BuildbasePayload) => {
+  const listings = [];
+
+  for (const community of payload.communityListings ?? []) {
+    for (const group of community.quickPossessionLists ?? []) {
+      for (const listing of group.listings ?? []) {
+        listings.push({
+          community_name: sourceText(community.communityName),
+          sub_area_name: sourceText(community.subAreaWithSubAreaImages?.subAreaDetails?.name),
+          possession_group_title: sourceText(group.title),
+          possession_group_subtitle: sourceText(group.subtitle),
+          unit_id: sourceText(listing.unitId),
+          external_id: sourceText(listing.externalID),
+          unit_no: sourceText(listing.unitNo),
+          block: sourceText(listing.block),
+          lot: sourceText(listing.lot),
+          address: sourceText(listing.address),
+          model: sourceText(listing.model),
+          house_type: sourceText(listing.houseType),
+          legal_condo_unit_no: sourceText(listing.legalCondoUnitNo),
+          sale_status: sourceText(listing.saleStatus),
+          lot_sale_status: sourceText(listing.lotSaleStatus),
+          job_status: sourceText(listing.jobStatus),
+          garage_type: sourceText(listing.lU_GarageType_GarageType),
+          parking: sourceText(listing.parking),
+          bedrooms: toNumber(listing.bedroom),
+          bathrooms: toNumber(listing.bathroom),
+          half_bathrooms: toNumber(listing.halfBathroom),
+          area: toNumber(listing.area),
+          list_price: toNumber(listing.listPrice),
+          price: toNumber(listing.price),
+          days_on_market: toNumber(listing.dom ?? listing.daysOnMarket),
+          colour_board: sourceText(listing.depColourBoard ?? listing.depColoredBoard),
+          source_data: listing
+        });
+      }
+    }
+  }
+
+  return listings;
+};
+
+const saveBuildbaseApiSnapshot = async (payload: BuildbasePayload) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const snapshot = await client.query(
+      `
+        INSERT INTO buildbase_api_snapshots (payload)
+        VALUES ($1::jsonb)
+        RETURNING snapshot_id, fetched_at
+      `,
+      [JSON.stringify(payload)]
+    );
+    const { snapshot_id: snapshotId, fetched_at: fetchedAt } = snapshot.rows[0];
+    const listings = flattenBuildbaseListings(payload);
+
+    if (listings.length) {
+      await client.query(
+        `
+          INSERT INTO buildbase_api_listings (
+            snapshot_id, fetched_at, community_name, sub_area_name,
+            possession_group_title, possession_group_subtitle, unit_id, external_id,
+            unit_no, block, lot, address, model, house_type, legal_condo_unit_no,
+            sale_status, lot_sale_status, job_status, garage_type, parking,
+            bedrooms, bathrooms, half_bathrooms, area, list_price, price,
+            days_on_market, colour_board, source_data
+          )
+          SELECT $1, $2, row.*
+          FROM jsonb_to_recordset($3::jsonb) AS row(
+            community_name TEXT, sub_area_name TEXT,
+            possession_group_title TEXT, possession_group_subtitle TEXT,
+            unit_id TEXT, external_id TEXT, unit_no TEXT, block TEXT, lot TEXT,
+            address TEXT, model TEXT, house_type TEXT, legal_condo_unit_no TEXT,
+            sale_status TEXT, lot_sale_status TEXT, job_status TEXT,
+            garage_type TEXT, parking TEXT, bedrooms NUMERIC, bathrooms NUMERIC,
+            half_bathrooms NUMERIC, area NUMERIC, list_price NUMERIC, price NUMERIC,
+            days_on_market NUMERIC, colour_board TEXT, source_data JSONB
+          )
+        `,
+        [snapshotId, fetchedAt, JSON.stringify(listings)]
+      );
+    }
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
   let lastError: Error | null = null;
 
@@ -396,12 +495,18 @@ const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
         // response.json(), which only produces "Unexpected end of JSON input".
         lastError = new Error(`BuildBase returned an empty response (HTTP ${response.status})`);
       } else {
+        let payload: BuildbasePayload | null = null;
         try {
-          return JSON.parse(responseBody) as BuildbasePayload;
+          payload = JSON.parse(responseBody) as BuildbasePayload;
         } catch {
           lastError = new Error(
             `BuildBase returned invalid JSON (HTTP ${response.status}): ${responseBody.slice(0, 500)}`
           );
+        }
+
+        if (payload) {
+          await saveBuildbaseApiSnapshot(payload);
+          return payload;
         }
       }
     } catch (error) {

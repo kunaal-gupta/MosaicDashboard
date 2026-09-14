@@ -606,6 +606,72 @@ const initDb = async () => {
       );
     `);
 
+    // Keep the source response separate from the application's normalized
+    // property and transaction data. External consumers can read this table
+    // without needing to understand (or join against) Mosaic's data model.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.buildbase_api_snapshots
+      (
+          snapshot_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          fetched_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          payload JSONB NOT NULL
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_buildbase_api_snapshots_fetched_at
+      ON public.buildbase_api_snapshots(fetched_at DESC);
+    `);
+
+    // Query-friendly mirror for external applications. It intentionally has
+    // no foreign keys to Mosaic tables; snapshot_id is only a fetch batch key.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.buildbase_api_listings
+      (
+          listing_snapshot_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          snapshot_id UUID NOT NULL,
+          fetched_at TIMESTAMPTZ NOT NULL,
+          community_name TEXT,
+          sub_area_name TEXT,
+          possession_group_title TEXT,
+          possession_group_subtitle TEXT,
+          unit_id TEXT,
+          external_id TEXT,
+          unit_no TEXT,
+          block TEXT,
+          lot TEXT,
+          address TEXT,
+          model TEXT,
+          house_type TEXT,
+          legal_condo_unit_no TEXT,
+          sale_status TEXT,
+          lot_sale_status TEXT,
+          job_status TEXT,
+          garage_type TEXT,
+          parking TEXT,
+          bedrooms NUMERIC,
+          bathrooms NUMERIC,
+          half_bathrooms NUMERIC,
+          area NUMERIC,
+          list_price NUMERIC,
+          price NUMERIC,
+          days_on_market NUMERIC,
+          colour_board TEXT,
+          source_data JSONB NOT NULL
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_buildbase_api_listings_snapshot
+      ON public.buildbase_api_listings(snapshot_id);
+
+      CREATE INDEX IF NOT EXISTS idx_buildbase_api_listings_fetched_at
+      ON public.buildbase_api_listings(fetched_at DESC);
+
+      CREATE INDEX IF NOT EXISTS idx_buildbase_api_listings_community
+      ON public.buildbase_api_listings(community_name);
+    `);
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.buildbase_sync_batches
       (
