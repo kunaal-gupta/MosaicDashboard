@@ -606,70 +606,80 @@ const initDb = async () => {
       );
     `);
 
-    // Keep the source response separate from the application's normalized
-    // property and transaction data. External consumers can read this table
-    // without needing to understand (or join against) Mosaic's data model.
+    // This is a standalone export table for external consumers. It deliberately
+    // has no foreign keys or other database relationships to Mosaic tables.
     await client.query(`
-      CREATE TABLE IF NOT EXISTS public.buildbase_api_snapshots
-      (
-          snapshot_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          fetched_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-          payload JSONB NOT NULL
-      );
-    `);
+      DROP TABLE IF EXISTS public.buildbase_api_listings;
+      DROP TABLE IF EXISTS public.buildbase_api_snapshots;
 
-    await client.query(`
-      CREATE INDEX IF NOT EXISTS idx_buildbase_api_snapshots_fetched_at
-      ON public.buildbase_api_snapshots(fetched_at DESC);
-    `);
-
-    // Query-friendly mirror for external applications. It intentionally has
-    // no foreign keys to Mosaic tables; snapshot_id is only a fetch batch key.
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS public.buildbase_api_listings
+      CREATE TABLE IF NOT EXISTS public.buildbase_inventory_export
       (
-          listing_snapshot_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          snapshot_id UUID NOT NULL,
-          fetched_at TIMESTAMPTZ NOT NULL,
-          community_name TEXT,
-          sub_area_name TEXT,
-          possession_group_title TEXT,
-          possession_group_subtitle TEXT,
-          unit_id TEXT,
-          external_id TEXT,
-          unit_no TEXT,
-          block TEXT,
-          lot TEXT,
-          address TEXT,
+          property_id UUID PRIMARY KEY,
+          property_builder TEXT,
+          year_built INT,
+          property_class TEXT,
+          building_type TEXT,
+          property_style TEXT,
           model TEXT,
-          house_type TEXT,
-          legal_condo_unit_no TEXT,
-          sale_status TEXT,
-          lot_sale_status TEXT,
-          job_status TEXT,
+          block_lot TEXT,
+          legal_plan TEXT,
+          community TEXT,
+          address TEXT,
+          occupancy TEXT,
+          condo_fees NUMERIC(10, 2),
+          c_dom INT,
+          dom INT,
+          flooring TEXT,
+          interiors TEXT,
+          appliances_included BOOLEAN,
+          jr_high_school TEXT,
+          sr_high_school TEXT,
           garage_type TEXT,
-          parking TEXT,
-          bedrooms NUMERIC,
-          bathrooms NUMERIC,
-          half_bathrooms NUMERIC,
-          area NUMERIC,
-          list_price NUMERIC,
-          price NUMERIC,
-          days_on_market NUMERIC,
-          colour_board TEXT,
-          source_data JSONB NOT NULL
+          beds INT,
+          baths NUMERIC(3, 1),
+          size NUMERIC(10, 2),
+          floors INT,
+          basement TEXT,
+          basement_dev TEXT,
+          separate_entrance BOOLEAN,
+          possession TEXT,
+          landscaped TEXT,
+          den_level TEXT,
+          zero_lot_line BOOLEAN,
+          floor_plan_url TEXT,
+          added_date TIMESTAMP,
+          is_our_inventory BOOLEAN,
+          status TEXT NOT NULL,
+          list_price NUMERIC(12, 2),
+          sold_price NUMERIC(12, 2),
+          sold_date TIMESTAMP,
+          updated_on TIMESTAMP,
+          mls_source TEXT,
+          synced_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
+
+      CREATE INDEX IF NOT EXISTS idx_buildbase_inventory_export_community
+      ON public.buildbase_inventory_export(community);
+
+      CREATE INDEX IF NOT EXISTS idx_buildbase_inventory_export_status
+      ON public.buildbase_inventory_export(status);
     `);
 
     await client.query(`
-      CREATE INDEX IF NOT EXISTS idx_buildbase_api_listings_snapshot
-      ON public.buildbase_api_listings(snapshot_id);
+      TRUNCATE TABLE public.buildbase_inventory_export;
 
-      CREATE INDEX IF NOT EXISTS idx_buildbase_api_listings_fetched_at
-      ON public.buildbase_api_listings(fetched_at DESC);
-
-      CREATE INDEX IF NOT EXISTS idx_buildbase_api_listings_community
-      ON public.buildbase_api_listings(community_name);
+      INSERT INTO public.buildbase_inventory_export
+      SELECT p.*, t.status, t.list_price, t.sold_price, t.sold_date,
+        t.updated_on, t.mls_source, now()
+      FROM public.properties p
+      JOIN LATERAL (
+        SELECT status, list_price, sold_price, sold_date, updated_on, mls_source
+        FROM public.transactions
+        WHERE property_id = p.property_id
+          AND LOWER(TRIM(mls_source)) = 'buildbase api'
+        ORDER BY updated_on DESC, transaction_id DESC
+        LIMIT 1
+      ) t ON true;
     `);
 
     await client.query(`
