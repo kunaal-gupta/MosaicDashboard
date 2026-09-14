@@ -372,6 +372,25 @@ const BUILDBASE_FETCH_ATTEMPTS = 3;
 const wait = (milliseconds: number) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+const refreshBuildbaseInventoryExport = async (client: any) => {
+  await client.query(`
+    TRUNCATE TABLE buildbase_inventory_export;
+
+    INSERT INTO buildbase_inventory_export
+    SELECT p.*, t.status, t.list_price, t.sold_price, t.sold_date,
+      t.updated_on, t.mls_source, now()
+    FROM properties p
+    JOIN LATERAL (
+      SELECT status, list_price, sold_price, sold_date, updated_on, mls_source
+      FROM transactions
+      WHERE property_id = p.property_id
+        AND LOWER(TRIM(mls_source)) = 'buildbase api'
+      ORDER BY updated_on DESC, transaction_id DESC
+      LIMIT 1
+    ) t ON true;
+  `);
+};
+
 const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
   let lastError: Error | null = null;
 
@@ -396,13 +415,16 @@ const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
         // response.json(), which only produces "Unexpected end of JSON input".
         lastError = new Error(`BuildBase returned an empty response (HTTP ${response.status})`);
       } else {
+        let payload: BuildbasePayload | null = null;
         try {
-          return JSON.parse(responseBody) as BuildbasePayload;
+          payload = JSON.parse(responseBody) as BuildbasePayload;
         } catch {
           lastError = new Error(
             `BuildBase returned invalid JSON (HTTP ${response.status}): ${responseBody.slice(0, 500)}`
           );
         }
+
+        if (payload) return payload;
       }
     } catch (error) {
       const caughtError =
@@ -991,6 +1013,8 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
       if (result.transactionInserted) summary.transactionsInserted += 1;
       if (result.transactionUpdated) summary.transactionsUpdated += 1;
     }
+
+    await refreshBuildbaseInventoryExport(client);
 
     const batchResult = await client.query(
       `
