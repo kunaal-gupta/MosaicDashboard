@@ -387,7 +387,8 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
         AND LOWER(TRIM(mls_source)) = 'buildbase api'
       ORDER BY updated_on DESC, transaction_id DESC
       LIMIT 1
-    ) t ON true;
+    ) t ON true
+    WHERE p.is_our_inventory IS TRUE;
   `);
 };
 
