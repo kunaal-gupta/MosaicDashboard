@@ -606,6 +606,23 @@ const initDb = async () => {
       );
     `);
 
+    // Keep the source response separate from the application's normalized
+    // property and transaction data. External consumers can read this table
+    // without needing to understand (or join against) Mosaic's data model.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.buildbase_api_snapshots
+      (
+          snapshot_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          fetched_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          payload JSONB NOT NULL
+      );
+    `);
+
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_buildbase_api_snapshots_fetched_at
+      ON public.buildbase_api_snapshots(fetched_at DESC);
+    `);
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.buildbase_sync_batches
       (
