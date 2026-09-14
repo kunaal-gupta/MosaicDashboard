@@ -26,6 +26,7 @@ import {
   cleanupBuildbaseSyncHistory,
   executeScheduledBuildbaseSync
 } from './services/buildbaseSyncService.js';
+import {pool} from "./db.js";
 
 const startServer = async () => {
   try {
@@ -33,6 +34,37 @@ const startServer = async () => {
     console.log('✅ DB initialized');
 
     const app = express();
+
+    app.get("/api/nhe/inventory", async (req, res) => {
+      try {
+        const apiKey = req.header("x-api-key");
+
+        if (!apiKey || apiKey !== process.env.BASE44_API_KEY) {
+          return res.status(401).json({
+            error: "Unauthorized"
+          });
+        }
+
+        const result = await pool.query(`
+          SELECT *
+          FROM buildbase_inventory_export
+        `);
+
+        return res.json({
+          success: true,
+          count: result.rows.length,
+          data: result.rows
+        });
+
+      } catch (error) {
+        console.error("NHE inventory API error:", error);
+
+        return res.status(500).json({
+          success: false,
+          error: "Failed to retrieve inventory"
+        });
+      }
+    });
 
     const allowedOrigins =
       process.env.NODE_ENV === 'production'
