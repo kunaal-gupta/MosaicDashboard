@@ -606,6 +606,84 @@ const initDb = async () => {
       );
     `);
 
+    // This is a standalone export table for external consumers. It deliberately
+    // has no foreign keys or other database relationships to Mosaic tables.
+    await client.query(`
+      DROP TABLE IF EXISTS public.buildbase_api_listings;
+      DROP TABLE IF EXISTS public.buildbase_api_snapshots;
+
+      CREATE TABLE IF NOT EXISTS public.buildbase_inventory_export
+      (
+          property_id UUID PRIMARY KEY,
+          property_builder TEXT,
+          year_built INT,
+          property_class TEXT,
+          building_type TEXT,
+          property_style TEXT,
+          model TEXT,
+          block_lot TEXT,
+          legal_plan TEXT,
+          community TEXT,
+          address TEXT,
+          occupancy TEXT,
+          condo_fees NUMERIC(10, 2),
+          c_dom INT,
+          dom INT,
+          flooring TEXT,
+          interiors TEXT,
+          appliances_included BOOLEAN,
+          jr_high_school TEXT,
+          sr_high_school TEXT,
+          garage_type TEXT,
+          beds INT,
+          baths NUMERIC(3, 1),
+          size NUMERIC(10, 2),
+          floors INT,
+          basement TEXT,
+          basement_dev TEXT,
+          separate_entrance BOOLEAN,
+          possession TEXT,
+          landscaped TEXT,
+          den_level TEXT,
+          zero_lot_line BOOLEAN,
+          floor_plan_url TEXT,
+          added_date TIMESTAMP,
+          is_our_inventory BOOLEAN,
+          status TEXT NOT NULL,
+          list_price NUMERIC(12, 2),
+          sold_price NUMERIC(12, 2),
+          sold_date TIMESTAMP,
+          updated_on TIMESTAMP,
+          mls_source TEXT,
+          synced_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_buildbase_inventory_export_community
+      ON public.buildbase_inventory_export(community);
+
+      CREATE INDEX IF NOT EXISTS idx_buildbase_inventory_export_status
+      ON public.buildbase_inventory_export(status);
+    `);
+
+    await client.query(`
+      TRUNCATE TABLE public.buildbase_inventory_export;
+
+      INSERT INTO public.buildbase_inventory_export
+      SELECT p.*, t.status, t.list_price, t.sold_price, t.sold_date,
+        t.updated_on, t.mls_source, now()
+      FROM public.properties p
+      JOIN LATERAL (
+        SELECT status, list_price, sold_price, sold_date, updated_on, mls_source
+        FROM public.transactions
+        WHERE property_id = p.property_id
+          AND LOWER(TRIM(mls_source)) = 'buildbase api'
+        ORDER BY updated_on DESC, transaction_id DESC
+        LIMIT 1
+      ) t ON true
+      WHERE p.is_our_inventory IS TRUE
+        AND LOWER(TRIM(p.property_builder)) = 'rohit homes';
+    `);
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.buildbase_sync_batches
       (
