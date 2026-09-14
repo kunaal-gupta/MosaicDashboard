@@ -372,6 +372,16 @@ const BUILDBASE_FETCH_ATTEMPTS = 3;
 const wait = (milliseconds: number) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+const saveBuildbaseApiSnapshot = async (payload: BuildbasePayload) => {
+  await pool.query(
+    `
+      INSERT INTO buildbase_api_snapshots (payload)
+      VALUES ($1::jsonb)
+    `,
+    [JSON.stringify(payload)]
+  );
+};
+
 const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
   let lastError: Error | null = null;
 
@@ -396,12 +406,18 @@ const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
         // response.json(), which only produces "Unexpected end of JSON input".
         lastError = new Error(`BuildBase returned an empty response (HTTP ${response.status})`);
       } else {
+        let payload: BuildbasePayload | null = null;
         try {
-          return JSON.parse(responseBody) as BuildbasePayload;
+          payload = JSON.parse(responseBody) as BuildbasePayload;
         } catch {
           lastError = new Error(
             `BuildBase returned invalid JSON (HTTP ${response.status}): ${responseBody.slice(0, 500)}`
           );
+        }
+
+        if (payload) {
+          await saveBuildbaseApiSnapshot(payload);
+          return payload;
         }
       }
     } catch (error) {
