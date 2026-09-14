@@ -668,6 +668,19 @@ const initDb = async () => {
     await client.query(`
       TRUNCATE TABLE public.buildbase_inventory_export;
 
+      ALTER TABLE public.buildbase_inventory_export
+        DROP CONSTRAINT IF EXISTS buildbase_inventory_export_builder_check,
+        DROP CONSTRAINT IF EXISTS buildbase_inventory_export_owned_check,
+        DROP CONSTRAINT IF EXISTS buildbase_inventory_export_source_check;
+
+      ALTER TABLE public.buildbase_inventory_export
+        ADD CONSTRAINT buildbase_inventory_export_builder_check
+          CHECK (property_builder IS NOT DISTINCT FROM 'Rohit Homes'),
+        ADD CONSTRAINT buildbase_inventory_export_owned_check
+          CHECK (is_our_inventory IS TRUE),
+        ADD CONSTRAINT buildbase_inventory_export_source_check
+          CHECK (mls_source IS NOT DISTINCT FROM 'Buildbase API');
+
       INSERT INTO public.buildbase_inventory_export
       SELECT p.*, t.status, t.list_price, t.sold_price, t.sold_date,
         t.updated_on, t.mls_source, now()
@@ -676,12 +689,12 @@ const initDb = async () => {
         SELECT status, list_price, sold_price, sold_date, updated_on, mls_source
         FROM public.transactions
         WHERE property_id = p.property_id
-          AND LOWER(TRIM(mls_source)) = 'buildbase api'
+          AND mls_source = 'Buildbase API'
         ORDER BY updated_on DESC, transaction_id DESC
         LIMIT 1
       ) t ON true
       WHERE p.is_our_inventory IS TRUE
-        AND LOWER(TRIM(p.property_builder)) = 'rohit homes';
+        AND p.property_builder = 'Rohit Homes';
     `);
 
     await client.query(`

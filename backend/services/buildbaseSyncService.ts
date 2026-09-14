@@ -384,12 +384,12 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
       SELECT status, list_price, sold_price, sold_date, updated_on, mls_source
       FROM transactions
       WHERE property_id = p.property_id
-        AND LOWER(TRIM(mls_source)) = 'buildbase api'
+        AND mls_source = 'Buildbase API'
       ORDER BY updated_on DESC, transaction_id DESC
       LIMIT 1
     ) t ON true
     WHERE p.is_our_inventory IS TRUE
-      AND LOWER(TRIM(p.property_builder)) = 'rohit homes';
+      AND p.property_builder = 'Rohit Homes';
   `);
 };
 
