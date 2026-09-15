@@ -376,12 +376,80 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
   await client.query(`
     TRUNCATE TABLE buildbase_inventory_export;
 
-    INSERT INTO buildbase_inventory_export
-    SELECT p.*, t.status, t.list_price, t.sold_price, t.sold_date,
-      t.updated_on, t.mls_source, now()
+    INSERT INTO buildbase_inventory_export (
+      property_id,
+      property_builder,
+      property_class,
+      building_type,
+      block_lot,
+      legal_plan,
+      community,
+      address,
+      garage_type,
+      beds,
+      baths,
+      size,
+      flooring,
+      interiors,
+      condo_fees,
+      possession,
+      property_style,
+      model,
+      den_level,
+      separate_entrance,
+      landscaped,
+      basement,
+      zero_lot_line,
+      floor_plan_url,
+      is_our_inventory,
+      status,
+      list_price,
+      sold_price,
+      sold_date,
+      updated_on,
+      mls_source
+    )
+    SELECT
+      p.property_id,
+      p.property_builder,
+      p.property_class,
+      p.building_type,
+      p.block_lot,
+      p.legal_plan,
+      p.community,
+      p.address,
+      p.garage_type,
+      p.beds,
+      p.baths,
+      p.size,
+      p.flooring,
+      p.interiors,
+      p.condo_fees,
+      p.possession,
+      p.property_style,
+      p.model,
+      p.den_level,
+      p.separate_entrance,
+      p.landscaped,
+      p.basement,
+      p.zero_lot_line,
+      p.floor_plan_url,
+      p.is_our_inventory,
+      t.status,
+      t.list_price,
+      t.sold_price,
+      t.sold_date,
+      t.updated_on,
+      t.mls_source
     FROM properties p
     JOIN LATERAL (
-      SELECT status, list_price, sold_price, sold_date, updated_on, mls_source
+      SELECT
+        status,
+        list_price,
+        sold_price,
+        sold_date,
+        updated_on,
+        mls_source
       FROM transactions
       WHERE property_id = p.property_id
         AND mls_source = 'Buildbase API'
