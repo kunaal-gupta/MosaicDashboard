@@ -93,7 +93,8 @@ export const fetchActiveInventory = async (
         string_agg(school_name, ', ' ORDER BY school_name) FILTER (WHERE school_type = 'jr_high') AS jr_high_school,
         string_agg(school_name, ', ' ORDER BY school_name) FILTER (WHERE school_type = 'sr_high') AS sr_high_school
       FROM community_schools
-      WHERE LOWER(TRIM(community)) = LOWER(TRIM(p.community))
+      WHERE LOWER(REGEXP_REPLACE(TRIM(community), '[^a-z0-9]+', '', 'g'))
+          = LOWER(REGEXP_REPLACE(TRIM(p.community), '[^a-z0-9]+', '', 'g'))
     ) schools ON true
     LEFT JOIN model_defaults md
       ON LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))

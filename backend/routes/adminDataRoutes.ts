@@ -613,7 +613,12 @@ router.put('/community-schools/:community', requireAuth, requireSuperAdmin, asyn
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query(`DELETE FROM community_schools WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))`, [community]);
+    await client.query(
+      `DELETE FROM community_schools
+       WHERE LOWER(REGEXP_REPLACE(TRIM(community), '[^a-z0-9]+', '', 'g'))
+           = LOWER(REGEXP_REPLACE(TRIM($1), '[^a-z0-9]+', '', 'g'))`,
+      [community]
+    );
     for (const schoolName of normalizedJr) {
       await client.query(
         `INSERT INTO community_schools (community, school_type, school_name) VALUES ($1, 'jr_high', $2)`,
