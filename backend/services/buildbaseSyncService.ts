@@ -456,8 +456,7 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
       ORDER BY updated_on DESC, transaction_id DESC
       LIMIT 1
     ) t ON true
-    WHERE p.is_our_inventory IS TRUE
-      AND p.property_builder = 'Rohit Homes';
+    WHERE p.is_our_inventory IS TRUE;
   `);
 };
 
