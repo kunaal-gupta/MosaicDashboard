@@ -452,7 +452,6 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
         mls_source
       FROM transactions
       WHERE property_id = p.property_id
-        AND mls_source = 'Buildbase API'
       ORDER BY updated_on DESC, transaction_id DESC
       LIMIT 1
     ) t ON true

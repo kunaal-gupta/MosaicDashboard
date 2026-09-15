@@ -779,7 +779,6 @@ JOIN LATERAL (
         mls_source
     FROM public.transactions
     WHERE property_id = p.property_id
-      AND mls_source = 'Buildbase API'
     ORDER BY updated_on DESC, transaction_id DESC
     LIMIT 1
 ) t ON true
