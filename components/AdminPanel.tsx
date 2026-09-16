@@ -6,7 +6,7 @@ import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCo
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { AccessRequestRecord, ModelDefaultsSyncRow, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchNheApiActivity, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, previewNheApiInventory, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { AgentInviteManager } from './admin/AgentInviteManager';
 import { deleteInventoryInquiry, fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
@@ -97,7 +97,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'SCHOOLS' | 'MY_SETTINGS';
+type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -2810,6 +2810,158 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     };
 
 
+const isNheQuickPossession = (possession: unknown, referenceDate: Date) => {
+    if (typeof possession !== 'string' || !possession.trim()) return false;
+    const value = possession.trim();
+    const normalized = value.toLowerCase();
+    if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/.test(normalized)) return true;
+
+    const relative = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(day|days|wk|wks|week|weeks|mo|mos|month|months)\b/);
+    if (relative) {
+        const amount = Number(relative[2] || relative[1]);
+        const unit = relative[3];
+        const days = unit.startsWith('d') ? amount : unit.startsWith('w') ? amount * 7 : amount * 30;
+        return days <= 90;
+    }
+
+    const date = new Date(value);
+    return !Number.isNaN(date.getTime()) && date.getTime() <= referenceDate.getTime() + 90 * 24 * 60 * 60 * 1000;
+};
+
+const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success' | 'error') => void }) => {
+    const [activity, setActivity] = useState<NheApiActivity | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [previewing, setPreviewing] = useState(false);
+    const [testPreview, setTestPreview] = useState<{ generatedAt: string; count: number; data: Record<string, any>[] } | null>(null);
+
+    const loadActivity = async () => {
+        setLoading(true);
+        try {
+            setActivity(await fetchNheApiActivity());
+        } catch (error: any) {
+            showToast(error?.message || 'Failed to load NHE API activity', 'error');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => { void loadActivity(); }, []);
+
+    const runTestPreview = async () => {
+        setPreviewing(true);
+        try {
+            const result = await previewNheApiInventory();
+            setTestPreview(result);
+            showToast(`Preview generated with ${result.count} units`, 'success');
+        } catch (error: any) {
+            showToast(error?.message || 'Failed to preview NHE API response', 'error');
+        } finally {
+            setPreviewing(false);
+        }
+    };
+
+    const snapshot = activity?.lastResponse;
+    const previewDateValue = testPreview?.generatedAt || snapshot?.requestedAt;
+    const snapshotDate = previewDateValue ? new Date(previewDateValue) : new Date();
+    const preview = testPreview?.data ?? (Array.isArray(snapshot?.data) ? snapshot.data : []);
+    const isPromotionalItem = (item: Record<string, any>) => typeof item.isPromotional === 'boolean' ? item.isPromotional : Number(item.promotion_price_delta) < 0;
+    const isQuickPossessionItem = (item: Record<string, any>) => typeof item.isQuickPossesion === 'boolean' ? item.isQuickPossesion : isNheQuickPossession(item.possession, snapshotDate);
+    const promotionCount = preview.filter(isPromotionalItem).length;
+    const quickCount = preview.filter(isQuickPossessionItem).length;
+    const bothCount = preview.filter(item => isPromotionalItem(item) && isQuickPossessionItem(item)).length;
+    const previewColumns = useMemo(() => {
+        const fields = new Set<string>();
+        preview.forEach(item => Object.keys(item).forEach(key => fields.add(key)));
+        return Array.from(fields);
+    }, [preview]);
+    const formatPreviewValue = (value: unknown) => {
+        if (value === null || value === undefined || value === '') return '—';
+        if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+        if (typeof value === 'object') return JSON.stringify(value);
+        return String(value);
+    };
+    const formatFieldLabel = (field: string) => field.replace(/_/g, ' ').replace(/\b\w/g, character => character.toUpperCase());
+
+    return (
+        <div className="space-y-6 animate-fade-in">
+            <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 md:flex-row md:items-center md:justify-between">
+                <div>
+                    <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-600">External inventory feed</p>
+                    <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">NHE API Monitor</h2>
+                    <p className="mt-1 text-sm text-slate-500">Request history and the exact inventory returned by the latest successful API call.</p>
+                    <code className="mt-3 inline-block rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">GET /api/nhe/inventory</code>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => void runTestPreview()} disabled={previewing} className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-600/20 transition hover:bg-violet-700 disabled:opacity-50">
+                        {previewing ? 'Running test…' : 'Preview test run'}
+                    </button>
+                    <button type="button" onClick={() => void loadActivity()} disabled={loading} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-50">
+                        {loading ? 'Refreshing…' : 'Refresh activity'}
+                    </button>
+                </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                    ['Returned units', preview.length, 'text-slate-950 dark:text-white'],
+                    ['Promotion', promotionCount, 'text-orange-600'],
+                    ['Quick possession', quickCount, 'text-sky-600'],
+                    ['Both', bothCount, 'text-violet-600']
+                ].map(([label, value, color]) => (
+                    <div key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</p>
+                        <p className={`mt-2 text-3xl font-black ${color}`}>{value}</p>
+                    </div>
+                ))}
+            </div>
+
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+                    <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-slate-950 dark:text-white">{testPreview ? 'Test-run preview' : 'Latest response preview'}</h3>{testPreview && <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Not sent or logged</span>}</div>
+                    <p className="mt-1 text-xs text-slate-500">{testPreview ? `${new Date(testPreview.generatedAt).toLocaleString()} · Current live calculation` : snapshot ? `${new Date(snapshot.requestedAt).toLocaleString()} · Call ${snapshot.callId}` : 'No successful API response has been recorded yet.'}</p>
+                    {testPreview && <button type="button" onClick={() => setTestPreview(null)} className="mt-2 text-xs font-bold text-violet-600 hover:underline">Return to last actual response</button>}
+                </div>
+                <div className="max-h-[34rem] overflow-auto">
+                    <table className="min-w-max text-left text-sm">
+                        <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-800">
+                            <tr><th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 dark:bg-slate-800">Classification</th>{previewColumns.map(field => <th key={field} className="whitespace-nowrap px-4 py-3">{formatFieldLabel(field)}</th>)}</tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {preview.map(item => {
+                                const promotion = isPromotionalItem(item);
+                                const quick = isQuickPossessionItem(item);
+                                return (
+                                    <tr key={String(item.property_id)} className={promotion && quick ? 'bg-violet-50/70 dark:bg-violet-950/20' : promotion ? 'bg-orange-50/60 dark:bg-orange-950/10' : 'bg-sky-50/50 dark:bg-sky-950/10'}>
+                                        <td className="sticky left-0 z-[1] px-4 py-3 backdrop-blur-sm"><div className="flex min-w-48 flex-wrap gap-1.5">{promotion && <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black uppercase text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">Promotion</span>}{quick && <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-black uppercase text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Quick possession</span>}{promotion && quick && <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Both</span>}</div></td>
+                                        {previewColumns.map(field => {
+                                            const value = formatPreviewValue(item[field]);
+                                            return <td key={field} className={`max-w-72 truncate whitespace-nowrap px-4 py-3 ${field === 'promotion_price_delta' && promotion ? 'font-bold text-orange-600' : 'text-slate-600 dark:text-slate-300'}`} title={value}>{value}</td>;
+                                        })}
+                                    </tr>
+                                );
+                            })}
+                            {!loading && preview.length === 0 && <tr><td colSpan={Math.max(previewColumns.length + 1, 1)} className="px-4 py-12 text-center text-slate-400">No response data available.</td></tr>}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-700"><h3 className="font-bold text-slate-950 dark:text-white">All API calls</h3><p className="mt-1 text-xs text-slate-500">Includes successful, unauthorized, and failed requests. API keys are never stored.</p></div>
+                <div className="max-h-96 overflow-auto">
+                    <table className="min-w-full text-left text-sm">
+                        <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-800"><tr><th className="px-4 py-3">Requested</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Units</th><th className="px-4 py-3">Duration</th><th className="px-4 py-3">Caller</th><th className="px-4 py-3">Client / error</th></tr></thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {(activity?.logs ?? []).map(log => <tr key={log.callId}><td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">{new Date(log.requestedAt).toLocaleString()}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${log.statusCode === 200 ? 'bg-emerald-100 text-emerald-700' : log.statusCode === 401 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{log.statusCode}</span></td><td className="px-4 py-3 font-bold text-slate-900 dark:text-white">{log.responseCount ?? '—'}</td><td className="px-4 py-3 text-slate-500">{log.durationMs} ms</td><td className="px-4 py-3 font-mono text-xs text-slate-500">{log.callerIp || '—'}</td><td className="max-w-xs truncate px-4 py-3 text-xs text-slate-500" title={log.errorMessage || log.userAgent || ''}>{log.errorMessage || log.userAgent || '—'}</td></tr>)}
+                            {!loading && !(activity?.logs?.length) && <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-400">No API calls recorded yet.</td></tr>}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    );
+};
+
 const BrandingView = ({ localConfig, handleUpdateLocal, handleApplyPreset }: any) => (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 h-full">
         {/* Editor */}
@@ -3384,10 +3536,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     const tabSlugs: Record<Tab, string> = {
         DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
         INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
-        DATA: 'data-manager', MODEL_DEFAULTS: 'model-defaults', BUILDBASE: 'buildbase', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
+        DATA: 'data-manager', MODEL_DEFAULTS: 'model-defaults', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
     const allowedTabs: Tab[] = isSuperAdmin
-        ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'SCHOOLS', 'MY_SETTINGS']
+        ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
         : isAgent ? ['INVITES', 'PROFILE'] : ['PROFILE'];
     const sectionTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
     const [activeTab, setActiveTab] = useState<Tab>(sectionTab || defaultTab);
@@ -4374,6 +4526,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
                                 <SidebarItem tab="MODEL_DEFAULTS" label="Model Defaults" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
                                 <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
+                                <SidebarItem tab="NHE_API" label="NHE API Monitor" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h8M8 15h8M5 5h14v14H5z" /></svg>} />
                                 <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
                                   </>
                                 )}
@@ -4540,6 +4693,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                     {activeTab === 'BUILDBASE' && isSuperAdmin && (
                         <BuildbaseSyncView showToast={showToast} onApplied={async () => { await Promise.all([refetchProperties(), refetchTransactions()]); }} />
                     )}
+                    {activeTab === 'NHE_API' && isSuperAdmin && <NheApiView showToast={showToast} />}
                     {activeTab === 'SCHOOLS' && isSuperAdmin && (
                         <div className="space-y-4 animate-fade-in">
                             <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-gradient-to-br from-white to-slate-50 dark:from-slate-900 dark:to-slate-800 p-4 shadow-md shadow-slate-200/50 dark:shadow-slate-900/30">
