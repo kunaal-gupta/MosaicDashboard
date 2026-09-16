@@ -26,6 +26,7 @@ export const NHE_INVENTORY_QUERY = `
     ORDER BY tx.updated_on ASC, tx.transaction_id ASC
     LIMIT 1
   ) previous_price ON true
+  WHERE LOWER(inventory.status) NOT IN ('sold', 'expired')
 `;
 
 const toPositiveNumber = (value: unknown): number | null => {

@@ -3,10 +3,15 @@ import test from 'node:test';
 
 import {
   filterNheInventory,
-  isPossessionWithinDays
+  isPossessionWithinDays,
+  NHE_INVENTORY_QUERY
 } from '../services/nheInventoryService.js';
 
 const referenceDate = new Date('2026-09-16T12:00:00Z');
+
+test('uses the same active inventory statuses as the app', () => {
+  assert.match(NHE_INVENTORY_QUERY, /LOWER\(inventory\.status\) NOT IN \('sold', 'expired'\)/);
+});
 
 test('recognizes possession timelines of 90 days or less', () => {
   assert.equal(isPossessionWithinDays('available now', 90, referenceDate), true);
