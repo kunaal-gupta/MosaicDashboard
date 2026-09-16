@@ -49,13 +49,17 @@ test('returns ready inventory and promotions with promotion deltas', () => {
       property_id: 'ready',
       possession: 'ready for possession',
       list_price: '500000',
-      promotion_price_delta: null
+      promotion_price_delta: null,
+      isPromotional: false,
+      isQuickPossesion: true
     },
     {
       property_id: 'promotion',
       possession: 'within 12 months',
       list_price: '490000',
-      promotion_price_delta: -20000
+      promotion_price_delta: -20000,
+      isPromotional: true,
+      isQuickPossesion: false
     }
   ]);
 });

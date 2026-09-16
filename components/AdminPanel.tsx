@@ -2864,9 +2864,11 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
     const previewDateValue = testPreview?.generatedAt || snapshot?.requestedAt;
     const snapshotDate = previewDateValue ? new Date(previewDateValue) : new Date();
     const preview = testPreview?.data ?? (Array.isArray(snapshot?.data) ? snapshot.data : []);
-    const promotionCount = preview.filter(item => Number(item.promotion_price_delta) < 0).length;
-    const quickCount = preview.filter(item => isNheQuickPossession(item.possession, snapshotDate)).length;
-    const bothCount = preview.filter(item => Number(item.promotion_price_delta) < 0 && isNheQuickPossession(item.possession, snapshotDate)).length;
+    const isPromotionalItem = (item: Record<string, any>) => typeof item.isPromotional === 'boolean' ? item.isPromotional : Number(item.promotion_price_delta) < 0;
+    const isQuickPossessionItem = (item: Record<string, any>) => typeof item.isQuickPossesion === 'boolean' ? item.isQuickPossesion : isNheQuickPossession(item.possession, snapshotDate);
+    const promotionCount = preview.filter(isPromotionalItem).length;
+    const quickCount = preview.filter(isQuickPossessionItem).length;
+    const bothCount = preview.filter(item => isPromotionalItem(item) && isQuickPossessionItem(item)).length;
     const previewColumns = useMemo(() => {
         const fields = new Set<string>();
         preview.forEach(item => Object.keys(item).forEach(key => fields.add(key)));
@@ -2926,8 +2928,8 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                             {preview.map(item => {
-                                const promotion = Number(item.promotion_price_delta) < 0;
-                                const quick = isNheQuickPossession(item.possession, snapshotDate);
+                                const promotion = isPromotionalItem(item);
+                                const quick = isQuickPossessionItem(item);
                                 return (
                                     <tr key={String(item.property_id)} className={promotion && quick ? 'bg-violet-50/70 dark:bg-violet-950/20' : promotion ? 'bg-orange-50/60 dark:bg-orange-950/10' : 'bg-sky-50/50 dark:bg-sky-950/10'}>
                                         <td className="sticky left-0 z-[1] px-4 py-3 backdrop-blur-sm"><div className="flex min-w-48 flex-wrap gap-1.5">{promotion && <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black uppercase text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">Promotion</span>}{quick && <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-black uppercase text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Quick possession</span>}{promotion && quick && <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Both</span>}</div></td>

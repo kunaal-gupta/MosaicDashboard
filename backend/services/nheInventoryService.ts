@@ -82,14 +82,17 @@ export const filterNheInventory = (
     ? listPrice - previousListPrice
     : null;
   const isPromotion = promotionPriceDelta !== null && promotionPriceDelta < 0;
+  const isQuickPossession = isPossessionWithinDays(row.possession, 90, referenceDate);
 
-  if (!isPromotion && !isPossessionWithinDays(row.possession, 90, referenceDate)) {
+  if (!isPromotion && !isQuickPossession) {
     return [];
   }
 
   const { previous_list_price: _previousListPrice, ...inventory } = row;
   return [{
     ...inventory,
-    promotion_price_delta: isPromotion ? promotionPriceDelta : null
+    promotion_price_delta: isPromotion ? promotionPriceDelta : null,
+    isPromotional: isPromotion,
+    isQuickPossesion: isQuickPossession
   }];
 });
