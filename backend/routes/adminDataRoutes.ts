@@ -596,6 +596,43 @@ router.get('/community-schools', requireAuth, requireSuperAdmin, async (_req, re
   }
 });
 
+router.get('/nhe-api/activity', requireAuth, requireSuperAdmin, async (_req, res) => {
+  try {
+    const [logsResult, snapshotResult] = await Promise.all([
+      pool.query(`
+        SELECT
+          call_id AS "callId",
+          requested_at AS "requestedAt",
+          status_code AS "statusCode",
+          response_count AS "responseCount",
+          duration_ms AS "durationMs",
+          caller_ip AS "callerIp",
+          user_agent AS "userAgent",
+          error_message AS "errorMessage"
+        FROM nhe_api_call_logs
+        ORDER BY requested_at DESC, call_id DESC
+      `),
+      pool.query(`
+        SELECT
+          call_id AS "callId",
+          requested_at AS "requestedAt",
+          response_count AS "responseCount",
+          response_data AS data
+        FROM nhe_api_last_response
+        WHERE snapshot_id = 1
+      `)
+    ]);
+
+    res.json({
+      success: true,
+      logs: logsResult.rows,
+      lastResponse: snapshotResult.rows[0] ?? null
+    });
+  } catch (err) {
+    res.status(500).json({ error: getErrorMessage(err) });
+  }
+});
+
 router.put('/community-schools/:community', requireAuth, requireSuperAdmin, async (req, res) => {
   const community = String(req.params.community ?? '').trim();
   const jrHighSchools = Array.isArray(req.body?.jrHighSchools) ? req.body.jrHighSchools : [];
