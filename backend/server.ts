@@ -27,6 +27,7 @@ import {
   executeScheduledBuildbaseSync
 } from './services/buildbaseSyncService.js';
 import {pool} from "./db.js";
+import { filterNheInventory } from './services/nheInventoryService.js';
 
 const startServer = async () => {
   try {
@@ -46,14 +47,32 @@ const startServer = async () => {
         }
 
         const result = await pool.query(`
-          SELECT *
-          FROM buildbase_inventory_export
+          SELECT
+            inventory.*,
+            previous_price.list_price AS previous_list_price
+          FROM buildbase_inventory_export inventory
+          LEFT JOIN LATERAL (
+            SELECT tx.list_price
+            FROM transactions tx
+            WHERE tx.property_id = inventory.property_id
+              AND tx.list_price IS NOT NULL
+              AND tx.transaction_id <> (
+                SELECT latest.transaction_id
+                FROM transactions latest
+                WHERE latest.property_id = inventory.property_id
+                ORDER BY latest.updated_on DESC, latest.transaction_id DESC
+                LIMIT 1
+              )
+            ORDER BY tx.updated_on ASC, tx.transaction_id ASC
+            LIMIT 1
+          ) previous_price ON true
         `);
+        const inventory = filterNheInventory(result.rows);
 
         return res.json({
           success: true,
-          count: result.rows.length,
-          data: result.rows
+          count: inventory.length,
+          data: inventory
         });
 
       } catch (error) {
