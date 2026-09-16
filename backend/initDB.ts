@@ -899,6 +899,30 @@ WHERE p.is_our_inventory IS TRUE;
       ON public.announcements(is_active, starts_at, expires_at);
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.nhe_api_call_logs (
+        call_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        status_code INTEGER NOT NULL,
+        response_count INTEGER,
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        caller_ip TEXT,
+        user_agent TEXT,
+        error_message TEXT
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_nhe_api_call_logs_requested_at
+      ON public.nhe_api_call_logs(requested_at DESC);
+
+      CREATE TABLE IF NOT EXISTS public.nhe_api_last_response (
+        snapshot_id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (snapshot_id = 1),
+        call_id UUID REFERENCES public.nhe_api_call_logs(call_id) ON DELETE SET NULL,
+        requested_at TIMESTAMPTZ NOT NULL,
+        response_count INTEGER NOT NULL,
+        response_data JSONB NOT NULL
+      );
+    `);
+
 
   } finally {
     client.release();
