@@ -116,6 +116,33 @@ export const updateBuildbaseSyncSchedule = (payload: {
   }).then(parseApiResponse);
 };
 
+export type NheApiCallLog = {
+  callId: string;
+  requestedAt: string;
+  statusCode: number;
+  responseCount: number | null;
+  durationMs: number;
+  callerIp: string | null;
+  userAgent: string | null;
+  errorMessage: string | null;
+};
+
+export type NheApiActivity = {
+  success: boolean;
+  logs: NheApiCallLog[];
+  lastResponse: {
+    callId: string;
+    requestedAt: string;
+    responseCount: number;
+    data: Record<string, any>[];
+  } | null;
+};
+
+export const fetchNheApiActivity = (): Promise<NheApiActivity> =>
+  fetch(`${BASE}/nhe-api/activity`, {
+    headers: { ...getAuthHeaders() }
+  }).then(parseApiResponse);
+
 
 
 export type ModelDefaultsSyncDifference = {
