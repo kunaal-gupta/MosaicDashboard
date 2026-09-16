@@ -2869,18 +2869,10 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
     const promotionCount = preview.filter(isPromotionalItem).length;
     const quickCount = preview.filter(isQuickPossessionItem).length;
     const bothCount = preview.filter(item => isPromotionalItem(item) && isQuickPossessionItem(item)).length;
-    const previewColumns = useMemo(() => {
-        const fields = new Set<string>();
-        preview.forEach(item => Object.keys(item).forEach(key => fields.add(key)));
-        return Array.from(fields);
-    }, [preview]);
-    const formatPreviewValue = (value: unknown) => {
-        if (value === null || value === undefined || value === '') return '—';
-        if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-        if (typeof value === 'object') return JSON.stringify(value);
-        return String(value);
+    const money = (value: unknown) => {
+        const amount = Number(value);
+        return Number.isFinite(amount) ? `$${amount.toLocaleString('en-CA')}` : '—';
     };
-    const formatFieldLabel = (field: string) => field.replace(/_/g, ' ').replace(/\b\w/g, character => character.toUpperCase());
 
     return (
         <div className="space-y-6 animate-fade-in">
@@ -2922,9 +2914,9 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
                     {testPreview && <button type="button" onClick={() => setTestPreview(null)} className="mt-2 text-xs font-bold text-violet-600 hover:underline">Return to last actual response</button>}
                 </div>
                 <div className="max-h-[34rem] overflow-auto">
-                    <table className="min-w-max text-left text-sm">
+                    <table className="min-w-full text-left text-sm">
                         <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-800">
-                            <tr><th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 dark:bg-slate-800">Classification</th>{previewColumns.map(field => <th key={field} className="whitespace-nowrap px-4 py-3">{formatFieldLabel(field)}</th>)}</tr>
+                            <tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Community</th><th className="px-4 py-3">Possession</th><th className="px-4 py-3">List price</th><th className="px-4 py-3">Promotion delta</th><th className="px-4 py-3">Classification</th></tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                             {preview.map(item => {
@@ -2932,15 +2924,16 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
                                 const quick = isQuickPossessionItem(item);
                                 return (
                                     <tr key={String(item.property_id)} className={promotion && quick ? 'bg-violet-50/70 dark:bg-violet-950/20' : promotion ? 'bg-orange-50/60 dark:bg-orange-950/10' : 'bg-sky-50/50 dark:bg-sky-950/10'}>
-                                        <td className="sticky left-0 z-[1] px-4 py-3 backdrop-blur-sm"><div className="flex min-w-48 flex-wrap gap-1.5">{promotion && <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black uppercase text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">Promotion</span>}{quick && <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-black uppercase text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Quick possession</span>}{promotion && quick && <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Both</span>}</div></td>
-                                        {previewColumns.map(field => {
-                                            const value = formatPreviewValue(item[field]);
-                                            return <td key={field} className={`max-w-72 truncate whitespace-nowrap px-4 py-3 ${field === 'promotion_price_delta' && promotion ? 'font-bold text-orange-600' : 'text-slate-600 dark:text-slate-300'}`} title={value}>{value}</td>;
-                                        })}
+                                        <td className="px-4 py-3"><p className="font-bold text-slate-900 dark:text-white">{item.address || item.block_lot || 'Unnamed unit'}</p><p className="text-xs text-slate-400">{item.model || item.property_id}</p></td>
+                                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.community || '—'}</td>
+                                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.possession || '—'}</td>
+                                        <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">{money(item.list_price)}</td>
+                                        <td className="px-4 py-3 font-bold text-orange-600">{promotion ? money(item.promotion_price_delta) : '—'}</td>
+                                        <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5">{promotion && <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black uppercase text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">Promotion</span>}{quick && <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-black uppercase text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Quick possession</span>}{promotion && quick && <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Both</span>}</div></td>
                                     </tr>
                                 );
                             })}
-                            {!loading && preview.length === 0 && <tr><td colSpan={Math.max(previewColumns.length + 1, 1)} className="px-4 py-12 text-center text-slate-400">No response data available.</td></tr>}
+                            {!loading && preview.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-400">No response data available.</td></tr>}
                         </tbody>
                     </table>
                 </div>
