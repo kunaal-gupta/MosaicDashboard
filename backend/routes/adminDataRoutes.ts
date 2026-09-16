@@ -16,6 +16,7 @@ import {
   syncBuildbaseInventory,
   updateBuildbaseSyncSchedule
 } from '../services/buildbaseSyncService.js';
+import { filterNheInventory, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
 
 const router = express.Router();
 
@@ -627,6 +628,21 @@ router.get('/nhe-api/activity', requireAuth, requireSuperAdmin, async (_req, res
       success: true,
       logs: logsResult.rows,
       lastResponse: snapshotResult.rows[0] ?? null
+    });
+  } catch (err) {
+    res.status(500).json({ error: getErrorMessage(err) });
+  }
+});
+
+router.post('/nhe-api/preview', requireAuth, requireSuperAdmin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query(NHE_INVENTORY_QUERY);
+    const inventory = filterNheInventory(rows);
+    res.json({
+      success: true,
+      generatedAt: new Date().toISOString(),
+      count: inventory.length,
+      data: inventory
     });
   } catch (err) {
     res.status(500).json({ error: getErrorMessage(err) });

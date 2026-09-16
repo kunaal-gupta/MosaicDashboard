@@ -143,6 +143,16 @@ export const fetchNheApiActivity = (): Promise<NheApiActivity> =>
     headers: { ...getAuthHeaders() }
   }).then(parseApiResponse);
 
+export const previewNheApiInventory = (): Promise<{
+  success: boolean;
+  generatedAt: string;
+  count: number;
+  data: Record<string, any>[];
+}> => fetch(`${BASE}/nhe-api/preview`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
+}).then(parseApiResponse);
+
 
 
 export type ModelDefaultsSyncDifference = {

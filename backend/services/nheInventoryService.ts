@@ -6,6 +6,28 @@ type NheInventoryRow = Record<string, unknown> & {
   previous_list_price?: unknown;
 };
 
+export const NHE_INVENTORY_QUERY = `
+  SELECT
+    inventory.*,
+    previous_price.list_price AS previous_list_price
+  FROM buildbase_inventory_export inventory
+  LEFT JOIN LATERAL (
+    SELECT tx.list_price
+    FROM transactions tx
+    WHERE tx.property_id = inventory.property_id
+      AND tx.list_price IS NOT NULL
+      AND tx.transaction_id <> (
+        SELECT latest.transaction_id
+        FROM transactions latest
+        WHERE latest.property_id = inventory.property_id
+        ORDER BY latest.updated_on DESC, latest.transaction_id DESC
+        LIMIT 1
+      )
+    ORDER BY tx.updated_on ASC, tx.transaction_id ASC
+    LIMIT 1
+  ) previous_price ON true
+`;
+
 const toPositiveNumber = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') return null;
 
