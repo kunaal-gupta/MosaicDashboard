@@ -49,6 +49,13 @@ export const deleteRow = (table: string, id: string) =>
     headers: { ...getAuthHeaders() }
   });
 
+export const setListingVisibility = (id: string, hidden: boolean) =>
+  fetch(`${BASE}/properties/${encodeURIComponent(id)}/visibility`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    body: JSON.stringify({ hidden })
+  }).then(parseApiResponse);
+
 
 export const bulkUploadPropertyTransactions = (
   rows: Record<string, any>[],

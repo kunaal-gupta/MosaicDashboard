@@ -114,6 +114,7 @@ export const PropertyRepo = {
         FROM community_schools
         WHERE LOWER(TRIM(community)) = LOWER(TRIM(p.community))
       ) schools ON true
+      WHERE p.is_hidden IS NOT TRUE
       ORDER BY p.added_date DESC NULLS LAST, p.property_id ASC;
     `);
 
@@ -270,7 +271,8 @@ export const PropertyRepo = {
         FROM community_schools
         WHERE LOWER(TRIM(community)) = LOWER(TRIM(p.community))
       ) schools ON true
-      WHERE p.property_id = $1;
+      WHERE p.property_id = $1
+        AND p.is_hidden IS NOT TRUE;
       `,
       [id]
     );

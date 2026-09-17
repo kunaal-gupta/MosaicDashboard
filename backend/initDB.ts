@@ -139,11 +139,19 @@ const initDb = async () => {
           floor_plan_url        TEXT,
           added_date            TIMESTAMP        DEFAULT now(),
           is_our_inventory      BOOLEAN,
+          is_hidden             BOOLEAN          NOT NULL DEFAULT TRUE,
+          visibility_override   BOOLEAN,
 
 
           unique (community, block_lot, legal_plan)
       )
 
+    `);
+
+    await client.query(`
+      ALTER TABLE public.properties
+      ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT TRUE,
+      ADD COLUMN IF NOT EXISTS visibility_override BOOLEAN;
     `);
 
     await client.query(`
@@ -444,6 +452,50 @@ const initDb = async () => {
         CREATE INDEX IF NOT EXISTS idx_transactions_sold_date
         ON public.transactions(sold_date);
 
+    `);
+
+    // Keep non-overridden listings on the safe default: no positive latest
+    // list price means hidden. An explicit admin choice is never overwritten.
+    await client.query(`
+      UPDATE public.properties p
+      SET is_hidden = COALESCE((
+        SELECT latest.list_price IS NULL OR latest.list_price <= 0
+        FROM public.transactions latest
+        WHERE latest.property_id = p.property_id
+        ORDER BY latest.updated_on DESC, latest.transaction_id DESC
+        LIMIT 1
+      ), TRUE)
+      WHERE p.visibility_override IS NULL;
+    `);
+
+    await client.query(`
+      CREATE OR REPLACE FUNCTION public.refresh_default_property_visibility()
+      RETURNS TRIGGER AS $$
+      DECLARE
+        new_property_id UUID;
+        old_property_id UUID;
+      BEGIN
+        IF TG_OP <> 'DELETE' THEN new_property_id := NEW.property_id; END IF;
+        IF TG_OP <> 'INSERT' THEN old_property_id := OLD.property_id; END IF;
+        UPDATE public.properties p
+        SET is_hidden = COALESCE((
+          SELECT latest.list_price IS NULL OR latest.list_price <= 0
+          FROM public.transactions latest
+          WHERE latest.property_id = p.property_id
+          ORDER BY latest.updated_on DESC, latest.transaction_id DESC
+          LIMIT 1
+        ), TRUE)
+        WHERE p.property_id IN (new_property_id, old_property_id)
+          AND p.visibility_override IS NULL;
+        RETURN NULL;
+      END;
+      $$ LANGUAGE plpgsql;
+
+      DROP TRIGGER IF EXISTS transactions_refresh_property_visibility
+        ON public.transactions;
+      CREATE TRIGGER transactions_refresh_property_visibility
+      AFTER INSERT OR UPDATE OR DELETE ON public.transactions
+      FOR EACH ROW EXECUTE FUNCTION public.refresh_default_property_visibility();
     `);
 
     // Rewrite properties saved by earlier BuildBase syncs during startup. This
