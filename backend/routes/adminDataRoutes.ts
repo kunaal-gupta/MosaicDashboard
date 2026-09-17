@@ -17,6 +17,7 @@ import {
   updateBuildbaseSyncSchedule
 } from '../services/buildbaseSyncService.js';
 import { filterNheInventory, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
+import { PropertyRepo } from '../repos/propertyRepo.js';
 
 const router = express.Router();
 
@@ -697,23 +698,13 @@ router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
     return res.status(400).json({ error: 'Invalid table' });
   }
 
-  const result = table === 'properties'
-    ? await pool.query(`
-        SELECT p.*,
-          latest.list_price AS latest_list_price
-        FROM public.properties p
-        LEFT JOIN LATERAL (
-          SELECT t.list_price
-          FROM public.transactions t
-          WHERE t.property_id = p.property_id
-          ORDER BY t.updated_on DESC, t.transaction_id DESC
-          LIMIT 1
-        ) latest ON TRUE
-        ORDER BY p.is_hidden DESC, p.added_date DESC NULLS LAST
-      `)
-    : await pool.query(
-        `SELECT * FROM public.${table} ORDER BY created_at DESC NULLS LAST`
-      );
+  if (table === 'properties') {
+    return res.json(await PropertyRepo.getAllWithLastTransaction(true));
+  }
+
+  const result = await pool.query(
+    `SELECT * FROM public.${table} ORDER BY created_at DESC NULLS LAST`
+  );
 
   res.json(result.rows);
 });

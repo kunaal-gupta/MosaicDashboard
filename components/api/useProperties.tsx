@@ -40,6 +40,7 @@ export type PropertyPayload = {
 
 export type PropertyRecord = PropertyPayload & {
   id: string;
+  isHidden?: boolean;
   lastTransactionId?: string | null;
   lastTransactionStatus?: string | null;
   lastTransactionUpdate?: string | null;
@@ -47,7 +48,7 @@ export type PropertyRecord = PropertyPayload & {
 
 const BASE_URL = '/api/properties';
 
-export const useProperties = () => {
+export const useProperties = (includeHiddenForAdmin = false) => {
   const [properties, setProperties] = useState<PropertyRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,10 @@ export const useProperties = () => {
   const fetchProperties = async () => {
     try {
       setLoading(true);
-      const res = await fetch(BASE_URL);
+      const token = localStorage.getItem('mozaic_token');
+      const res = await fetch(includeHiddenForAdmin ? '/api/admin-data/properties' : BASE_URL, {
+        headers: includeHiddenForAdmin && token ? { Authorization: `Bearer ${token}` } : {}
+      });
       if (!res.ok) throw new Error('Failed to fetch properties');
       const data = await res.json();
       setProperties(data);
@@ -70,7 +74,7 @@ export const useProperties = () => {
   useEffect(() => {
       console.log('hiii1')
     fetchProperties();
-  }, []);
+  }, [includeHiddenForAdmin]);
 
   const createProperty = async (payload: PropertyPayload) => {
     const res = await fetch(BASE_URL, {

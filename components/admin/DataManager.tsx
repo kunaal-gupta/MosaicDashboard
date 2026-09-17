@@ -32,7 +32,7 @@ export default function DataManager({ table }: { table: string }) {
       <BulkUpload table={table} refresh={load} />
       {table === 'properties' && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          <strong>{rows.filter(row => row.is_hidden === true).length}</strong> hidden listing{rows.filter(row => row.is_hidden === true).length === 1 ? '' : 's'}.
+          <strong>{rows.filter(row => row.isHidden === true).length}</strong> hidden listing{rows.filter(row => row.isHidden === true).length === 1 ? '' : 's'}.
           Hidden listings are excluded from the frontend, totals, and public APIs.
         </div>
       )}

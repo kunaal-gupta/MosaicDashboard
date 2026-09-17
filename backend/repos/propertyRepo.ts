@@ -39,7 +39,7 @@ export type DBProperty = {
 };
 
 export const PropertyRepo = {
-  async getAllWithLastTransaction() {
+  async getAllWithLastTransaction(includeHidden = false) {
     const { rows } = await pool.query(`
       SELECT
         p.property_id AS "id",
@@ -77,6 +77,7 @@ export const PropertyRepo = {
         p.floor_plan_url AS "floorPlanUrl",
         p.added_date AS "addedDate",
         p.is_our_inventory AS "isOurInventory",
+        p.is_hidden AS "isHidden",
         t.transaction_id AS "lastTransactionId",
         t.status AS "lastTransactionStatus",
         t.updated_on AS "lastTransactionUpdate",
@@ -114,7 +115,7 @@ export const PropertyRepo = {
         FROM community_schools
         WHERE LOWER(TRIM(community)) = LOWER(TRIM(p.community))
       ) schools ON true
-      WHERE p.is_hidden IS NOT TRUE
+      WHERE (${includeHidden} OR p.is_hidden IS NOT TRUE)
       ORDER BY p.added_date DESC NULLS LAST, p.property_id ASC;
     `);
 
@@ -234,6 +235,7 @@ export const PropertyRepo = {
         p.floor_plan_url AS "floorPlanUrl",
         p.added_date AS "addedDate",
         p.is_our_inventory AS "isOurInventory",
+        p.is_hidden AS "isHidden",
         t.transaction_id AS "lastTransactionId",
         t.status AS "lastTransactionStatus",
         t.updated_on AS "lastTransactionUpdate",
