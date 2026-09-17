@@ -31,7 +31,7 @@ test('recognizes possession timelines of 90 days or less', () => {
   assert.equal(isPossessionWithinDays('2026-12-16T13:00:00Z', 90, referenceDate), false);
 });
 
-test('uses six months for Rohit and 90 days for other builders', () => {
+test('returns all promotions plus builder-specific quick possessions', () => {
   const inventory = filterNheInventory([
     {
       property_id: 'rohit-ready',
@@ -59,6 +59,13 @@ test('uses six months for Rohit and 90 days for other builders', () => {
       property_builder: 'Other Builder',
       possession: 'within 6 months',
       list_price: '470000',
+      previous_list_price: '500000'
+    },
+    {
+      property_id: 'not-promotion-or-quick',
+      property_builder: 'Other Builder',
+      possession: 'within 6 months',
+      list_price: '500000',
       previous_list_price: '500000'
     }
   ], referenceDate);
@@ -90,6 +97,15 @@ test('uses six months for Rohit and 90 days for other builders', () => {
       promotion_price_delta: -20000,
       isPromotional: true,
       isQuickPossesion: true
+    },
+    {
+      property_id: 'other-six-months',
+      property_builder: 'Other Builder',
+      possession: 'within 6 months',
+      list_price: '470000',
+      promotion_price_delta: -30000,
+      isPromotional: true,
+      isQuickPossesion: false
     }
   ]);
 });

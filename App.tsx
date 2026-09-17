@@ -38,7 +38,7 @@ const getSeasonStartDate = (value: string): Date | null => {
   return new Date(year, monthBySeason[match[1].toLowerCase()], 1);
 };
 
-const isQuickPossession = (possession?: string | null, referenceDate = new Date()): boolean => {
+const isRohitQuickPossession = (possession?: string | null, referenceDate = new Date()): boolean => {
   const value = possession?.trim();
   if (!value) return false;
 
@@ -82,6 +82,35 @@ const isQuickPossession = (possession?: string | null, referenceDate = new Date(
   // it remains part of the quick-possession inventory.
   return possessionDate <= sixMonthsFromReference;
 };
+
+const isPossessionWithin90Days = (possession?: string | null, referenceDate = new Date()): boolean => {
+  const value = possession?.trim();
+  if (!value) return false;
+
+  const normalized = value.toLowerCase();
+  const relativeDays = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:day|days)\b/);
+  if (relativeDays) return Number(relativeDays[2] || relativeDays[1]) <= 90;
+
+  const relativeWeeks = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:wk|wks|week|weeks)\b/);
+  if (relativeWeeks) return Number(relativeWeeks[2] || relativeWeeks[1]) * 7 <= 90;
+
+  const relativeMonths = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)\b/);
+  if (relativeMonths) return Number(relativeMonths[2] || relativeMonths[1]) * 30 <= 90;
+
+  if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/.test(normalized)) return true;
+
+  const possessionDate = getSeasonStartDate(value) ?? new Date(value);
+  if (Number.isNaN(possessionDate.getTime())) return false;
+  return possessionDate.getTime() <= referenceDate.getTime() + 90 * 24 * 60 * 60 * 1000;
+};
+
+const isQuickPossession = (
+  possession?: string | null,
+  propertyBuilder?: string | null,
+  referenceDate = new Date()
+): boolean => String(propertyBuilder ?? '').trim().toLowerCase().includes('rohit')
+  ? isRohitQuickPossession(possession, referenceDate)
+  : isPossessionWithin90Days(possession, referenceDate);
 
 const Dashboard: React.FC = () => {
 
@@ -524,7 +553,7 @@ const handleSearchByCommunity = () => {
     const allInventoryProperties = useMemo<InventoryItem[]>(() => Object.values(inventoryData).flat(), [inventoryData]);
 
     const quickPossessionInventoryProperties = useMemo<InventoryItem[]>(() => (
-      allInventoryProperties.filter((property) => isQuickPossession(property.possession))
+      allInventoryProperties.filter((property) => isQuickPossession(property.possession, property.propertyBuilder))
     ), [allInventoryProperties]);
 
     const hotlistInventoryProperties = useMemo<InventoryItem[]>(() => (

@@ -132,7 +132,9 @@ export const filterNheInventory = (
     ? isQuickPossession(row.possession, referenceDate)
     : isPossessionWithinDays(row.possession, 90, referenceDate);
 
-  if (!isQuickPossessionUnit) {
+  // The feed is the union of all promotions and builder-specific
+  // quick-possession inventory. A unit only needs to satisfy one category.
+  if (!isPromotion && !isQuickPossessionUnit) {
     return [];
   }
 
