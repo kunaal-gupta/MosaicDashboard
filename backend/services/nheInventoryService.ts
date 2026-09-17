@@ -36,6 +36,20 @@ const toPositiveNumber = (value: unknown): number | null => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
+const getSeasonStartDate = (value: string): Date | null => {
+  const match = value.match(/\b(spring|summer|fall|autumn|winter)\s+(20\d{2})\b/i);
+  if (!match) return null;
+
+  const monthBySeason: Record<string, number> = {
+    spring: 2,
+    summer: 5,
+    fall: 8,
+    autumn: 8,
+    winter: 11
+  };
+  return new Date(Number(match[2]), monthBySeason[match[1].toLowerCase()], 1);
+};
+
 export const isPossessionWithinDays = (
   possession: unknown,
   maximumDays = 90,
@@ -45,10 +59,6 @@ export const isPossessionWithinDays = (
 
   const value = possession.trim();
   const normalized = value.toLowerCase();
-
-  if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/.test(normalized)) {
-    return true;
-  }
 
   const relativeDays = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:day|days)\b/);
   if (relativeDays) {
@@ -65,11 +75,46 @@ export const isPossessionWithinDays = (
     return Number(relativeMonths[2] || relativeMonths[1]) * 30 <= maximumDays;
   }
 
-  const possessionDate = new Date(value);
+  if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/.test(normalized)) {
+    return true;
+  }
+
+  const possessionDate = getSeasonStartDate(value) ?? new Date(value);
   if (Number.isNaN(possessionDate.getTime())) return false;
 
   const endDate = new Date(referenceDate.getTime() + maximumDays * DAY_IN_MILLISECONDS);
   return possessionDate <= endDate;
+};
+
+export const isQuickPossession = (
+  possession: unknown,
+  referenceDate = new Date()
+): boolean => {
+  if (typeof possession !== 'string' || !possession.trim()) return false;
+
+  const value = possession.trim();
+  const normalized = value.toLowerCase();
+
+  if (/quick\s+possessions?[^a-z0-9]+homes?\s+ready\s+immediately\s+or\s+within\s+6\s+months/.test(normalized)) return true;
+  if (/(?:<|less than|under)\s*6\s*(?:mo|mos|month|months)\b/.test(normalized)) return true;
+
+  const relativeMonths = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)\b/);
+  if (relativeMonths) return Number(relativeMonths[2] || relativeMonths[1]) <= 6;
+
+  const relativeWeeks = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:wk|wks|week|weeks)\b/);
+  if (relativeWeeks) return Number(relativeWeeks[2] || relativeWeeks[1]) <= 26;
+
+  const relativeDays = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:day|days)\b/);
+  if (relativeDays) return Number(relativeDays[2] || relativeDays[1]) <= 183;
+
+  if (normalized === 'ready' || /\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|now)\b/.test(normalized)) return true;
+
+  const possessionDate = getSeasonStartDate(value) ?? new Date(value);
+  if (Number.isNaN(possessionDate.getTime())) return false;
+
+  const sixMonthsFromReference = new Date(referenceDate);
+  sixMonthsFromReference.setMonth(sixMonthsFromReference.getMonth() + 6);
+  return possessionDate <= sixMonthsFromReference;
 };
 
 export const filterNheInventory = (
@@ -82,9 +127,12 @@ export const filterNheInventory = (
     ? listPrice - previousListPrice
     : null;
   const isPromotion = promotionPriceDelta !== null && promotionPriceDelta < 0;
-  const isQuickPossession = isPossessionWithinDays(row.possession, 90, referenceDate);
+  const isRohitProperty = String(row.property_builder ?? '').trim().toLowerCase().includes('rohit');
+  const isQuickPossessionUnit = isRohitProperty
+    ? isQuickPossession(row.possession, referenceDate)
+    : isPossessionWithinDays(row.possession, 90, referenceDate);
 
-  if (!isPromotion && !isQuickPossession) {
+  if (!isQuickPossessionUnit) {
     return [];
   }
 
@@ -93,6 +141,6 @@ export const filterNheInventory = (
     ...inventory,
     promotion_price_delta: isPromotion ? promotionPriceDelta : null,
     isPromotional: isPromotion,
-    isQuickPossesion: isQuickPossession
+    isQuickPossesion: isQuickPossessionUnit
   }];
 });

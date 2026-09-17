@@ -2865,7 +2865,19 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
     const snapshotDate = previewDateValue ? new Date(previewDateValue) : new Date();
     const preview = testPreview?.data ?? (Array.isArray(snapshot?.data) ? snapshot.data : []);
     const isPromotionalItem = (item: Record<string, any>) => typeof item.isPromotional === 'boolean' ? item.isPromotional : Number(item.promotion_price_delta) < 0;
-    const isQuickPossessionItem = (item: Record<string, any>) => typeof item.isQuickPossesion === 'boolean' ? item.isQuickPossesion : isNheQuickPossession(item.possession, snapshotDate);
+    const isQuickPossessionItem = (item: Record<string, any>) => {
+        if (typeof item.isQuickPossesion === 'boolean') return item.isQuickPossesion;
+        const isRohit = String(item.property_builder ?? '').trim().toLowerCase().includes('rohit');
+        if (isRohit) return isNheQuickPossession(item.possession, snapshotDate);
+
+        const possession = String(item.possession ?? '').trim();
+        if (!possession) return false;
+        if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/i.test(possession)) return true;
+        const relativeDays = possession.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*days?\b/i);
+        if (relativeDays) return Number(relativeDays[2] || relativeDays[1]) <= 90;
+        const date = new Date(possession);
+        return !Number.isNaN(date.getTime()) && date.getTime() <= snapshotDate.getTime() + 90 * 24 * 60 * 60 * 1000;
+    };
     const promotionCount = preview.filter(isPromotionalItem).length;
     const quickCount = preview.filter(isQuickPossessionItem).length;
     const bothCount = preview.filter(item => isPromotionalItem(item) && isQuickPossessionItem(item)).length;
