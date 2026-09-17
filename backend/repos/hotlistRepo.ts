@@ -79,6 +79,7 @@ export const HotlistRepo = {
       FROM public.user_hotlist_properties h
       JOIN public.properties p ON p.property_id = h.property_id
       WHERE h.user_id = $1
+        AND p.is_hidden IS NOT TRUE
       ORDER BY h.created_at DESC;
       `,
       [userId]

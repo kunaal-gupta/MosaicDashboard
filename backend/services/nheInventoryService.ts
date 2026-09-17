@@ -11,6 +11,8 @@ export const NHE_INVENTORY_QUERY = `
     inventory.*,
     previous_price.list_price AS previous_list_price
   FROM buildbase_inventory_export inventory
+  JOIN properties visible_property
+    ON visible_property.property_id = inventory.property_id
   LEFT JOIN LATERAL (
     SELECT tx.list_price
     FROM transactions tx
@@ -27,6 +29,7 @@ export const NHE_INVENTORY_QUERY = `
     LIMIT 1
   ) previous_price ON true
   WHERE LOWER(inventory.status) NOT IN ('sold', 'expired')
+    AND visible_property.is_hidden IS NOT TRUE
 `;
 
 const toPositiveNumber = (value: unknown): number | null => {

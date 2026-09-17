@@ -86,6 +86,7 @@ export const FavoriteRepo = {
         LIMIT 1
       ) t ON TRUE
       WHERE f.user_id = $1
+        AND p.is_hidden IS NOT TRUE
       ORDER BY f.created_at DESC;
       `,
       [userId]
@@ -110,6 +111,7 @@ export const FavoriteRepo = {
       FROM public.user_favorites f
       JOIN public.users u ON u.userid = f.user_id
       JOIN public.properties p ON p.property_id = f.property_id
+      WHERE p.is_hidden IS NOT TRUE
       ORDER BY u.full_name ASC, f.created_at DESC;
       `
     );

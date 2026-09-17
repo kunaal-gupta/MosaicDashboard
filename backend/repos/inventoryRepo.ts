@@ -99,7 +99,8 @@ export const fetchActiveInventory = async (
       ON LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
 
     WHERE
-      (t.sold_date IS NULL
+      p.is_hidden IS NOT TRUE
+      AND (t.sold_date IS NULL
       OR t.sold_date >= CURRENT_DATE - INTERVAL '90 days')
       ${sectionFilter}
   `);

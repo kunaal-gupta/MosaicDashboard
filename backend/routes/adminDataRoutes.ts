@@ -697,11 +697,41 @@ router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
     return res.status(400).json({ error: 'Invalid table' });
   }
 
-  const result = await pool.query(
-    `SELECT * FROM public.${table} ORDER BY created_at DESC NULLS LAST`
-  );
+  const result = table === 'properties'
+    ? await pool.query(`
+        SELECT p.*,
+          latest.list_price AS latest_list_price
+        FROM public.properties p
+        LEFT JOIN LATERAL (
+          SELECT t.list_price
+          FROM public.transactions t
+          WHERE t.property_id = p.property_id
+          ORDER BY t.updated_on DESC, t.transaction_id DESC
+          LIMIT 1
+        ) latest ON TRUE
+        ORDER BY p.is_hidden DESC, p.added_date DESC NULLS LAST
+      `)
+    : await pool.query(
+        `SELECT * FROM public.${table} ORDER BY created_at DESC NULLS LAST`
+      );
 
   res.json(result.rows);
+});
+
+router.put('/properties/:id/visibility', requireAuth, requireSuperAdmin, async (req, res) => {
+  if (typeof req.body?.hidden !== 'boolean') {
+    return res.status(400).json({ error: 'hidden must be a boolean' });
+  }
+
+  const { rows } = await pool.query(
+    `UPDATE public.properties
+     SET is_hidden = $2, visibility_override = $2
+     WHERE property_id = $1
+     RETURNING property_id, is_hidden`,
+    [req.params.id, req.body.hidden]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'Listing not found' });
+  res.json(rows[0]);
 });
 
 /* ---------- INSERT ONE ---------- */
