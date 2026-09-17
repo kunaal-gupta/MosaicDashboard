@@ -17,6 +17,7 @@ import {
   updateBuildbaseSyncSchedule
 } from '../services/buildbaseSyncService.js';
 import { filterNheInventory, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
+import { PropertyRepo } from '../repos/propertyRepo.js';
 
 const router = express.Router();
 
@@ -697,11 +698,31 @@ router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
     return res.status(400).json({ error: 'Invalid table' });
   }
 
+  if (table === 'properties') {
+    return res.json(await PropertyRepo.getAllWithLastTransaction(true));
+  }
+
   const result = await pool.query(
     `SELECT * FROM public.${table} ORDER BY created_at DESC NULLS LAST`
   );
 
   res.json(result.rows);
+});
+
+router.put('/properties/:id/visibility', requireAuth, requireSuperAdmin, async (req, res) => {
+  if (typeof req.body?.hidden !== 'boolean') {
+    return res.status(400).json({ error: 'hidden must be a boolean' });
+  }
+
+  const { rows } = await pool.query(
+    `UPDATE public.properties
+     SET is_hidden = $2, visibility_override = $2
+     WHERE property_id = $1
+     RETURNING property_id, is_hidden`,
+    [req.params.id, req.body.hidden]
+  );
+  if (!rows[0]) return res.status(404).json({ error: 'Listing not found' });
+  res.json(rows[0]);
 });
 
 /* ---------- INSERT ONE ---------- */

@@ -6,7 +6,7 @@ import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCo
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchNheApiActivity, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, previewNheApiInventory, rejectAccessRequest, rollbackLatestBuildbaseSync, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchNheApiActivity, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, previewNheApiInventory, rejectAccessRequest, rollbackLatestBuildbaseSync, setListingVisibility, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { AgentInviteManager } from './admin/AgentInviteManager';
 import { deleteInventoryInquiry, fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
@@ -1099,6 +1099,7 @@ const DataManagerView = ({
     onCreateRow,
     onUpdateRow,
     onDeleteRow,
+    onSetListingVisibility,
     onBulkUpload,
     showToast,
     onModelDefaultsApplied
@@ -1107,6 +1108,7 @@ const DataManagerView = ({
     onCreateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onUpdateRow: (tableId: string, row: Record<string, any>) => Promise<void>;
     onDeleteRow: (tableId: string, row: Record<string, any>) => Promise<void>;
+    onSetListingVisibility: (row: Record<string, any>, hidden: boolean) => Promise<void>;
     onBulkUpload: (tableId: string, rows: Record<string, any>[]) => Promise<{ added: number; skipped: number }>;
     showToast: (msg: string, type: 'success' | 'error') => void;
     onModelDefaultsApplied?: () => Promise<void>;
@@ -1134,8 +1136,26 @@ const DataManagerView = ({
     const [transactionModal, setTransactionModal] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
     const [modelSyncPreview, setModelSyncPreview] = useState<ModelDefaultsSyncRow[] | null>(null);
     const [isModelSyncing, setIsModelSyncing] = useState(false);
+    const [visibilityPendingId, setVisibilityPendingId] = useState<string | null>(null);
 
     const activeTable = useMemo(() => tables.find(table => table.id === activeTableId) ?? tables[0], [activeTableId, tables]);
+    const isPropertyTable = activeTable?.id.startsWith('properties-') ?? false;
+    const hiddenListingCount = isPropertyTable
+        ? activeTable.rows.filter(row => row.isHidden === true).length
+        : 0;
+
+    const handleVisibilityChange = async (row: Record<string, any>) => {
+        const hidden = row.isHidden !== true;
+        try {
+            setVisibilityPendingId(String(row.id));
+            await onSetListingVisibility(row, hidden);
+            showToast(`Listing ${hidden ? 'hidden' : 'unhidden'} successfully`, 'success');
+        } catch (err: any) {
+            showToast(err?.message || `Failed to ${hidden ? 'hide' : 'unhide'} listing`, 'error');
+        } finally {
+            setVisibilityPendingId(null);
+        }
+    };
 
     const normalizeKey = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
     const propertyIdPattern = /^(P\d{7}|[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
@@ -1688,8 +1708,12 @@ const DataManagerView = ({
                             <p className="text-2xl font-bold text-slate-900 dark:text-white">{filteredRows.length}</p>
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-4">
-                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">Bulk Import</p>
-                            <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields. IDs are auto-generated.</p>
+                            <p className="text-xs text-slate-500 uppercase tracking-widest font-bold">{isPropertyTable ? 'Hidden Listings' : 'Bulk Import'}</p>
+                            {isPropertyTable ? (
+                                <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">{hiddenListingCount}</p>
+                            ) : (
+                                <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields. IDs are auto-generated.</p>
+                            )}
                         </div>
                     </div>
 
@@ -1871,6 +1895,21 @@ const DataManagerView = ({
                                                 >
                                                     Edit
                                                 </button>
+                                                {isPropertyTable && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={visibilityPendingId === String(row.id)}
+                                                        onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            void handleVisibilityChange(row);
+                                                        }}
+                                                        className={`px-3 py-1.5 text-xs font-bold rounded-lg disabled:cursor-wait disabled:opacity-60 ${row.isHidden === true ? 'text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-900/20' : 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-900/20'}`}
+                                                    >
+                                                        {visibilityPendingId === String(row.id)
+                                                            ? 'Saving…'
+                                                            : row.isHidden === true ? 'Unhide' : 'Hide'}
+                                                    </button>
+                                                )}
                                                 <button
                                                     onClick={(event) => {
                                                         event.stopPropagation();
@@ -3508,7 +3547,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         createProperty,
         updateProperty,
         deleteProperty
-    } = useProperties();
+    } = useProperties(true);
     const {
         transactions,
         loading: transactionsLoading,
@@ -4679,6 +4718,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                             onCreateRow={handleDataCreate}
                             onUpdateRow={handleDataUpdate}
                             onDeleteRow={handleDataDelete}
+                            onSetListingVisibility={async (row, hidden) => {
+                                await setListingVisibility(String(row.id), hidden);
+                                await refetchProperties();
+                            }}
                             onBulkUpload={handleBulkUpload}
                             showToast={showToast}
                             onModelDefaultsApplied={async () => { await Promise.all([refetchProperties(), loadModelDefaults()]); }}
@@ -4690,6 +4733,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                             onCreateRow={handleDataCreate}
                             onUpdateRow={handleDataUpdate}
                             onDeleteRow={handleDataDelete}
+                            onSetListingVisibility={async (row, hidden) => {
+                                await setListingVisibility(String(row.id), hidden);
+                                await refetchProperties();
+                            }}
                             onBulkUpload={handleBulkUpload}
                             showToast={showToast}
                             onModelDefaultsApplied={async () => { await Promise.all([refetchProperties(), loadModelDefaults()]); }}

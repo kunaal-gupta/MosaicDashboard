@@ -1,4 +1,4 @@
-import { deleteRow, updateRow } from '../api/adminData';
+import { deleteRow, setListingVisibility, updateRow } from '../api/adminData';
 
 export default function DataTable({ table, rows, refresh }: any) {
   return (
@@ -17,13 +17,25 @@ export default function DataTable({ table, rows, refresh }: any) {
           <tr key={Object.values(r)[0]}>
             {Object.entries(r).map(([k, v]) => (
               <td key={k} data-label={k}>
-                <input
+                {table === 'properties' && k === 'isHidden' ? (
+                  <label className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
+                    <input
+                      type="checkbox"
+                      checked={v === true}
+                      onChange={e => setListingVisibility(r.id, e.target.checked).then(refresh)}
+                    />
+                    {v === true ? 'Hidden' : 'Visible'}
+                  </label>
+                ) : (
+                  <input
                   defaultValue={v ?? ''}
+                  disabled={table === 'properties' && k === 'listPrice'}
                   onBlur={e =>
                     updateRow(table, r[Object.keys(r)[0]], { [k]: e.target.value })
                       .then(refresh)
                   }
-                />
+                  />
+                )}
               </td>
             ))}
             <td data-label="Actions">

@@ -38,18 +38,20 @@ export const TransactionRepo = {
   async getAll() {
     const { rows } = await pool.query(`
       SELECT
-        transaction_id AS "id",
-        property_id AS "propertyId",
-        status AS "status",
-        dom AS "dom",
-        mls_number AS "mlsNumber",
-        mls_source AS "mlsSource",
-        list_price AS "listPrice",
-        sold_price AS "soldPrice",
-        sold_date AS "soldDate",
-        updated_on AS "updatedOn"
-      FROM transactions
-      ORDER BY updated_on DESC;
+        t.transaction_id AS "id",
+        t.property_id AS "propertyId",
+        t.status AS "status",
+        t.dom AS "dom",
+        t.mls_number AS "mlsNumber",
+        t.mls_source AS "mlsSource",
+        t.list_price AS "listPrice",
+        t.sold_price AS "soldPrice",
+        t.sold_date AS "soldDate",
+        t.updated_on AS "updatedOn"
+      FROM transactions t
+      JOIN properties p ON p.property_id = t.property_id
+      WHERE p.is_hidden IS NOT TRUE
+      ORDER BY t.updated_on DESC;
     `);
     return rows;
   },
