@@ -16,6 +16,7 @@ import {
   syncBuildbaseInventory,
   updateBuildbaseSyncSchedule
 } from '../services/buildbaseSyncService.js';
+import { filterNheInventory, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
 
 const router = express.Router();
 
@@ -591,6 +592,58 @@ router.get('/community-schools', requireAuth, requireSuperAdmin, async (_req, re
        ORDER BY community ASC, school_type ASC, school_name ASC`
     );
     res.json({ success: true, rows });
+  } catch (err) {
+    res.status(500).json({ error: getErrorMessage(err) });
+  }
+});
+
+router.get('/nhe-api/activity', requireAuth, requireSuperAdmin, async (_req, res) => {
+  try {
+    const [logsResult, snapshotResult] = await Promise.all([
+      pool.query(`
+        SELECT
+          call_id AS "callId",
+          requested_at AS "requestedAt",
+          status_code AS "statusCode",
+          response_count AS "responseCount",
+          duration_ms AS "durationMs",
+          caller_ip AS "callerIp",
+          user_agent AS "userAgent",
+          error_message AS "errorMessage"
+        FROM nhe_api_call_logs
+        ORDER BY requested_at DESC, call_id DESC
+      `),
+      pool.query(`
+        SELECT
+          call_id AS "callId",
+          requested_at AS "requestedAt",
+          response_count AS "responseCount",
+          response_data AS data
+        FROM nhe_api_last_response
+        WHERE snapshot_id = 1
+      `)
+    ]);
+
+    res.json({
+      success: true,
+      logs: logsResult.rows,
+      lastResponse: snapshotResult.rows[0] ?? null
+    });
+  } catch (err) {
+    res.status(500).json({ error: getErrorMessage(err) });
+  }
+});
+
+router.post('/nhe-api/preview', requireAuth, requireSuperAdmin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query(NHE_INVENTORY_QUERY);
+    const inventory = filterNheInventory(rows);
+    res.json({
+      success: true,
+      generatedAt: new Date().toISOString(),
+      count: inventory.length,
+      data: inventory
+    });
   } catch (err) {
     res.status(500).json({ error: getErrorMessage(err) });
   }
