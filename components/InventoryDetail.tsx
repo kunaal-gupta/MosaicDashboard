@@ -222,7 +222,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, Layers3, Sofa, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, Layers3, Sofa, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText, TrendingUp } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 import autoTable from "jspdf-autotable";
 
@@ -264,6 +264,98 @@ const PriceDeltaBadge = ({
     <span className="inline-flex items-center rounded-md border border-red-600 bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
       ▼ ${savings.toLocaleString()}
     </span>
+  );
+};
+
+const formatTrackerDate = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? 'Date unavailable'
+    : new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+};
+
+const formatTrackerTimestamp = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? 'Timestamp unavailable'
+    : new Intl.DateTimeFormat('en-CA', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+      }).format(date);
+};
+
+const PriceTracker = ({ item }: { item: InventoryItem }) => {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [open]);
+  const points = useMemo(() => {
+    const raw = (item.priceHistory?.length
+      ? item.priceHistory
+      : [
+          ...(item.previousListPrice ? [{ price: Number(item.previousListPrice), date: item.addedDate || item.lastTransactionUpdate || '', status: null }] : []),
+          ...(item.listPrice ? [{ price: Number(item.listPrice), date: item.lastTransactionUpdate || item.addedDate || '', status: item.status }] : []),
+        ])
+      .filter((point) => Number.isFinite(Number(point.price)) && Number(point.price) > 0)
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    return raw.filter((point, index) => index === 0 || Number(point.price) !== Number(raw[index - 1].price));
+  }, [item]);
+
+  const first = points[0];
+  const latest = points[points.length - 1];
+  const change = first && latest ? Number(latest.price) - Number(first.price) : 0;
+  const min = Math.min(...points.map((point) => Number(point.price)));
+  const max = Math.max(...points.map((point) => Number(point.price)));
+  const chartPoints = points.map((point, index) => {
+    const x = points.length === 1 ? 50 : 6 + (index / (points.length - 1)) * 88;
+    const y = max === min ? 50 : 82 - ((Number(point.price) - min) / (max - min)) * 64;
+    return `${x},${y}`;
+  }).join(' ');
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={(event) => { event.stopPropagation(); setOpen(true); }}
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-100 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+        title="View price history"
+        aria-label={`View price history for ${item.address}`}
+      >
+        <TrendingUp className="h-4 w-4" aria-hidden="true" />
+      </button>
+      {open && createPortal(
+        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby={`price-tracker-${item.id}`} onClick={(event) => event.stopPropagation()} onMouseDown={(event) => event.target === event.currentTarget && setOpen(false)}>
+          <div className="max-h-[88vh] w-full overflow-hidden rounded-t-3xl border border-white/10 bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl dark:bg-slate-900">
+            <div className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-emerald-950 to-slate-900 px-5 py-4 text-white">
+              <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-emerald-400/10 blur-2xl" />
+              <button type="button" onClick={() => setOpen(false)} className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-slate-300 transition hover:bg-white/20 hover:text-white" aria-label="Close price tracker"><X className="h-4 w-4" /></button>
+              <div className="flex items-center gap-3 pr-9"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 ring-1 ring-emerald-300/20"><TrendingUp className="h-4 w-4 text-emerald-300" /></span><div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-[0.24em] text-emerald-300">Price tracker</p><h2 id={`price-tracker-${item.id}`} className="truncate text-base font-black">{item.address}</h2><p className="truncate text-[11px] text-slate-400">{item.community}{item.model ? ` • ${item.model}` : ''}</p></div></div>
+            </div>
+            <div className="max-h-[calc(88vh-76px)] space-y-3 overflow-y-auto p-4">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Current</p><p className="mt-0.5 text-sm font-black text-slate-950 dark:text-white">${Number(latest?.price || item.listPrice || 0).toLocaleString()}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Original</p><p className="mt-0.5 text-sm font-black text-slate-950 dark:text-white">${Number(first?.price || item.listPrice || 0).toLocaleString()}</p></div>
+                <div className={`rounded-xl p-3 ${change < 0 ? 'bg-rose-50 dark:bg-rose-500/10' : 'bg-emerald-50 dark:bg-emerald-500/10'}`}><p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Net change</p><p className={`mt-0.5 text-sm font-black ${change < 0 ? 'text-rose-600 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{change === 0 ? 'No change' : `${change > 0 ? '+' : '−'}$${Math.abs(change).toLocaleString()}`}</p></div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-950/40">
+                <div className="flex items-center justify-between"><p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Pricing over time</p><span className="text-[10px] font-bold text-slate-400">{points.length} recorded</span></div>
+                <div className="mt-2 flex items-center gap-4 text-[10px] font-semibold text-slate-500" aria-label="Chart legend"><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-slate-400" />Original price</span><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" />Latest price</span><span className="ml-auto text-slate-400">Range ${min === Infinity ? '—' : min.toLocaleString()}–${max === -Infinity ? '—' : max.toLocaleString()}</span></div>
+                {points.length ? <><svg viewBox="0 0 100 100" className="mt-1 h-28 w-full overflow-visible" preserveAspectRatio="none" aria-label="Price history chart"><defs><linearGradient id={`price-fill-${item.id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity=".24"/><stop offset="100%" stopColor="#10b981" stopOpacity="0"/></linearGradient></defs><path d={`M ${chartPoints} L 94,94 L 6,94 Z`} fill={`url(#price-fill-${item.id})`} /><polyline points={chartPoints} fill="none" stroke="#10b981" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />{chartPoints.split(' ').map((coords, index) => { const [cx, cy] = coords.split(','); return <circle key={index} cx={cx} cy={cy} r="2" fill={index === points.length - 1 ? '#10b981' : '#fff'} stroke={index === 0 ? '#64748b' : '#10b981'} strokeWidth="1.2" vectorEffect="non-scaling-stroke" />; })}</svg><div className="flex justify-between text-[9px] font-semibold text-slate-400"><span>{formatTrackerDate(first.date)}</span><span>{formatTrackerDate(latest.date)}</span></div></> : <div className="flex h-28 items-center justify-center text-xs text-slate-500">No pricing history is available yet.</div>}
+              </div>
+              <div><div className="mb-2 flex items-center justify-between"><p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Price events</p>{points.length > 3 && <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Scroll for all</span>}</div><div className="max-h-48 space-y-1.5 overflow-y-auto overscroll-contain pr-1">{[...points].reverse().map((point, index) => { const previous = points[points.length - index - 2]; const delta = previous ? Number(point.price) - Number(previous.price) : null; return <div key={`${point.date}-${index}`} className="flex items-center gap-2.5 rounded-lg border border-slate-100 px-3 py-2 dark:border-slate-800"><span className={`h-2 w-2 shrink-0 rounded-full ${index === 0 ? 'bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-500/20' : 'bg-slate-300 dark:bg-slate-600'}`} /><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="text-xs font-black text-slate-900 dark:text-white">${Number(point.price).toLocaleString()}</p>{point.status && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">{point.status}</span>}</div><p className="truncate text-[10px] text-slate-400">{formatTrackerTimestamp(point.date)}</p></div>{delta !== null && delta !== 0 && <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${delta < 0 ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'}`}>{delta > 0 ? '+' : '−'}${Math.abs(delta).toLocaleString()}</span>}</div>; })}</div></div>
+              <p className="text-center text-[9px] text-slate-400">Recorded listing updates • Times shown in your local timezone</p>
+            </div>
+          </div>
+        </div>, document.body)}
+    </>
   );
 };
 
@@ -743,10 +835,13 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
             {/*<td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.interiors ?? "—"}</td>*/}
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
-              <div className="flex flex-col items-start gap-1">
-                <span>${item.listPrice?.toLocaleString()}</span>
-                {item.condoFees ? <span className="text-[10px] font-bold text-slate-400">+ Condo: ${Number(item.condoFees).toLocaleString()}</span> : null}
-                <PriceDeltaBadge item={item} />
+              <div className="flex items-start gap-2">
+                <div className="flex flex-col items-start gap-1">
+                  <span>${item.listPrice?.toLocaleString()}</span>
+                  {item.condoFees ? <span className="text-[10px] font-bold text-slate-400">+ Condo: ${Number(item.condoFees).toLocaleString()}</span> : null}
+                  <PriceDeltaBadge item={item} />
+                </div>
+                <PriceTracker item={item} />
               </div>
             </td>
             <td className="p-1">
@@ -1327,6 +1422,8 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                         )}
                       </div>
                     </div>
+
+                    <PriceTracker item={item} />
 
                     <InventoryActionsMenu
                       isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
