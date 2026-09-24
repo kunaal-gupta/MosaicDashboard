@@ -61,6 +61,22 @@ export const fetchActiveInventory = async (
       t.status                      AS "status",
       t.list_price                  AS "listPrice",
       t.previous_list_price         AS "previousListPrice",
+      (
+        SELECT COALESCE(
+          json_agg(
+            json_build_object(
+              'price', history.list_price,
+              'date', history.updated_on,
+              'status', history.status
+            ) ORDER BY history.updated_on ASC, history.transaction_id ASC
+          ),
+          '[]'::json
+        )
+        FROM transactions history
+        WHERE history.property_id = p.property_id
+          AND history.list_price IS NOT NULL
+          AND history.list_price > 0
+      )                             AS "priceHistory",
       t.sold_price                  AS "soldPrice",
       t.updated_on                  AS "lastTransactionUpdate",
       t.sold_date                   AS "soldDate"
