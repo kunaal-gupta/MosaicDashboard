@@ -26,6 +26,7 @@ interface InventoryDetailProps {
   hotlistKeySet?: Set<string>;
   onToggleHotlist?: (propertyId: string) => void;
   onPropertyLink?: (propertyId: string) => void;
+  onCloseProperty?: () => void;
   initialResultsLayout?: 'list' | 'tiles' | 'map';
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
   highlightQuery?: string;
@@ -1524,6 +1525,84 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
   );
 };
 
+const PropertyShowcase: React.FC<{
+  item: InventoryItem;
+  currentUser?: User | null;
+  isFavorite: boolean;
+  isHotlisted: boolean;
+  onBack: () => void;
+  onToggleFavorite?: () => void;
+  onToggleHotlist?: () => void;
+}> = ({ item, currentUser, isFavorite, isHotlisted, onBack, onToggleFavorite, onToggleHotlist }) => {
+  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
+  const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}`)}`;
+  const detailItems = [
+    ['Home type', [item.buildingType, item.propertyStyle].filter(Boolean).join(' • ') || 'Not specified'],
+    ['Model', item.model || 'Not specified'],
+    ['Garage', normalizeGarageType(item.garageType)],
+    ['Possession', item.possession || 'To be determined'],
+    ['Basement', [item.basement, item.basementDevelopment].filter(Boolean).join(' • ') || 'Not specified'],
+    ['Interior', item.interiors || 'Not specified'],
+    ['Flooring', item.flooring || 'Not specified'],
+    ['Landscaping', formatBooleanLike(item.landscaped)],
+    ['Side entrance', formatBooleanLike(item.separateEntrance)],
+    ['Year built', item.yearBuilt || 'Not specified'],
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-100 pb-14 dark:bg-slate-950">
+      <div className="relative overflow-hidden bg-slate-950 text-white">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(16,185,129,0.22),transparent_32%),radial-gradient(circle_at_85%_5%,rgba(14,165,233,0.18),transparent_30%)]" />
+        <div className="relative mx-auto max-w-7xl px-5 pb-10 pt-5 sm:px-8 lg:px-10">
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white backdrop-blur transition hover:bg-white/20">
+            <span aria-hidden="true">←</span> Back to listings
+          </button>
+          <div className="mt-9 grid items-end gap-8 lg:grid-cols-[1fr_340px]">
+            <div>
+              <div className="flex flex-wrap items-center gap-2"><span className={propertyStatusBadgeClass(item.status, 'px-3 py-1 text-[10px]')}>{formatPropertyStatusLabel(item.status)}</span><PropertyClassBadge propertyClass={item.propertyClass} /><span className="text-xs font-semibold text-slate-400">Property #{item.id}</span></div>
+              <p className="mt-5 text-xs font-black uppercase tracking-[0.24em] text-emerald-300">{item.community}</p>
+              <h1 className="mt-2 max-w-4xl text-3xl font-black tracking-tight sm:text-5xl">{item.address}</h1>
+              <p className="mt-3 text-sm text-slate-300 sm:text-base">{[item.propertyBuilder, item.model, item.buildingType].filter(Boolean).join(' • ')}</p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                {[['Beds', item.beds ?? '—'], ['Baths', item.baths ?? '—'], ['Sq. ft.', item.size ? Number(item.size).toLocaleString() : '—'], ['Garage', normalizeGarageType(item.garageType)]].map(([label, value]) => <div key={label} className="min-w-24 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur"><p className="text-[9px] font-black uppercase tracking-widest text-slate-400">{label}</p><p className="mt-1 text-sm font-black">{value}</p></div>)}
+              </div>
+            </div>
+            <div className="rounded-3xl border border-white/10 bg-white/10 p-5 shadow-2xl backdrop-blur-xl">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">Current list price</p>
+              <p className="mt-2 text-4xl font-black">${Number(item.listPrice || 0).toLocaleString()}</p>
+              <div className="mt-3 flex items-center gap-2"><PriceDeltaBadge item={item} /><PriceTracker item={item} /></div>
+              {item.condoFees ? <p className="mt-3 text-xs text-slate-300">Condo fees: ${Number(item.condoFees).toLocaleString()} / month</p> : null}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <main className="mx-auto grid max-w-7xl gap-6 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-10">
+        <div className="space-y-6">
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+            <div className="flex items-center justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Property overview</p><h2 className="mt-1 text-2xl font-black text-slate-950 dark:text-white">Designed for everyday living</h2></div><Building2 className="h-7 w-7 text-emerald-500" /></div>
+            <div className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">{detailItems.map(([label, value]) => <div key={String(label)} className="border-b border-slate-100 pb-3 dark:border-slate-800"><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">{value}</p></div>)}</div>
+          </section>
+          <section className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><GraduationCap className="h-6 w-6 text-sky-500" /><h2 className="mt-4 text-lg font-black text-slate-950 dark:text-white">Nearby schools</h2><div className="mt-4 space-y-3 text-sm"><div><p className="text-xs text-slate-400">Junior high</p><p className="font-bold text-slate-700 dark:text-slate-200">{item.jrHighSchool || 'Contact us for school information'}</p></div><div><p className="text-xs text-slate-400">Senior high</p><p className="font-bold text-slate-700 dark:text-slate-200">{item.srHighSchool || 'Contact us for school information'}</p></div></div></div>
+            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><MapPin className="h-6 w-6 text-emerald-500" /><h2 className="mt-4 text-lg font-black text-slate-950 dark:text-white">Location</h2><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Explore the home and surrounding community on Google Maps.</p><a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-black text-emerald-700 hover:text-emerald-600 dark:text-emerald-300">Open in Google Maps <span>↗</span></a></div>
+          </section>
+        </div>
+        <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Interested in this home?</p><h2 className="mt-2 text-xl font-black text-slate-950 dark:text-white">Let's talk about your next move.</h2><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Request details, availability, or a private viewing from your real estate professional.</p>
+            <button type="button" onClick={() => setIsInquiryOpen(true)} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700"><MessageCircle className="h-4 w-4" /> Request information</button>
+            <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={onToggleFavorite} className={`rounded-xl border px-3 py-2.5 text-xs font-black transition ${isFavorite ? 'border-rose-200 bg-rose-50 text-rose-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'}`}><Heart className={`mr-1.5 inline h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`} />{isFavorite ? 'Saved' : 'Save'}</button><button type="button" onClick={onToggleHotlist} className={`rounded-xl border px-3 py-2.5 text-xs font-black transition ${isHotlisted ? 'border-orange-200 bg-orange-50 text-orange-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'}`}>{isHotlisted ? '★ Hotlisted' : '☆ Hotlist'}</button></div>
+            {floorPlanUrl && <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><FileText className="h-4 w-4" /> View floor plan</a>}
+          </div>
+        </aside>
+      </main>
+      {isInquiryOpen && <InventoryInquiryModal item={item} toEmail={currentUser?.email || ''} initialValues={getInventoryInquiryDefaults(item, currentUser)} onClose={() => setIsInquiryOpen(false)} />}
+    </div>
+  );
+};
+
 const possessionOptions = ['<6 months', '6-12 months', '12months +'];
 
 const getMonthsToPossession = (possession?: string | null): number | null => {
@@ -1584,7 +1663,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
   const [shareStatus, setShareStatus] = useState('');
   const [showHotlistShare, setShowHotlistShare] = useState(false);
   const [showHotlistActions, setShowHotlistActions] = useState(false);
@@ -3356,6 +3435,24 @@ details.forEach((detail, index) => {
       />
     </button>
   );
+
+  const selectedProperty = initialExpandedPropertyId
+    ? inventoryData.find((item) => item.id === initialExpandedPropertyId)
+    : undefined;
+
+  if (selectedProperty) {
+    return (
+      <PropertyShowcase
+        item={selectedProperty}
+        currentUser={currentUser}
+        isFavorite={favoriteKeySet?.has(`INVENTORY:${selectedProperty.id}`) ?? false}
+        isHotlisted={hotlistKeySet?.has(selectedProperty.id) ?? false}
+        onBack={onCloseProperty || onBack}
+        onToggleFavorite={() => onToggleFavorite?.(selectedProperty.id, 'INVENTORY')}
+        onToggleHotlist={() => onToggleHotlist?.(selectedProperty.id)}
+      />
+    );
+  }
 
   return (
     <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
