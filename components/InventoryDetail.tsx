@@ -1537,66 +1537,97 @@ const PropertyShowcase: React.FC<{
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}`)}`;
-  const detailItems = [
-    ['Home type', [item.buildingType, item.propertyStyle].filter(Boolean).join(' • ') || 'Not specified'],
-    ['Model', item.model || 'Not specified'],
-    ['Garage', normalizeGarageType(item.garageType)],
-    ['Possession', item.possession || 'To be determined'],
-    ['Basement', [item.basement, item.basementDevelopment].filter(Boolean).join(' • ') || 'Not specified'],
-    ['Interior', item.interiors || 'Not specified'],
-    ['Flooring', item.flooring || 'Not specified'],
-    ['Landscaping', formatBooleanLike(item.landscaped)],
-    ['Side entrance', formatBooleanLike(item.separateEntrance)],
-    ['Year built', item.yearBuilt || 'Not specified'],
+  const pricePerSqft = item.listPrice && item.size ? Math.round(Number(item.listPrice) / Number(item.size)) : null;
+  const facts: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
+    { label: 'Bedrooms', value: item.beds ?? '—', icon: BedDouble },
+    { label: 'Bathrooms', value: item.baths ?? '—', icon: Bath },
+    { label: 'Interior', value: item.size ? `${Number(item.size).toLocaleString()} sq. ft.` : '—', icon: Ruler },
+    { label: 'Garage', value: normalizeGarageType(item.garageType), icon: Home },
+  ];
+  const detailItems: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
+    { label: 'Property type', value: [item.buildingType, item.propertyStyle].filter(Boolean).join(' • ') || 'Not specified', icon: Building2 },
+    { label: 'Model', value: item.model || 'Not specified', icon: Home },
+    { label: 'Possession', value: item.possession || 'To be determined', icon: Calendar },
+    { label: 'Year built', value: item.yearBuilt || 'Not specified', icon: Hammer },
+    { label: 'Basement', value: [item.basement, item.basementDevelopment].filter(Boolean).join(' • ') || 'Not specified', icon: Layers3 },
+    { label: 'Interior package', value: item.interiors || 'Not specified', icon: Sofa },
+    { label: 'Flooring', value: item.flooring || 'Not specified', icon: Layers },
+    { label: 'Landscaping', value: formatBooleanLike(item.landscaped), icon: Trees },
+    { label: 'Side entrance', value: formatBooleanLike(item.separateEntrance), icon: DoorOpen },
+    { label: 'Zero lot line', value: formatBooleanLike(item.zeroLotLine), icon: Building2 },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-14 dark:bg-slate-950">
-      <div className="relative overflow-hidden bg-slate-950 text-white">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(16,185,129,0.22),transparent_32%),radial-gradient(circle_at_85%_5%,rgba(14,165,233,0.18),transparent_30%)]" />
-        <div className="relative mx-auto max-w-7xl px-5 pb-10 pt-5 sm:px-8 lg:px-10">
-          <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white backdrop-blur transition hover:bg-white/20">
-            <span aria-hidden="true">←</span> Back to listings
+    <div className="min-h-screen bg-[#f6f7f9] pb-16 text-slate-950 dark:bg-slate-950 dark:text-white">
+      <div className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-8 lg:px-10">
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-xs font-black text-slate-600 transition hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-base shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-hidden="true">←</span>
+            Back to listings
           </button>
-          <div className="mt-9 grid items-end gap-8 lg:grid-cols-[1fr_340px]">
-            <div>
-              <div className="flex flex-wrap items-center gap-2"><span className={propertyStatusBadgeClass(item.status, 'px-3 py-1 text-[10px]')}>{formatPropertyStatusLabel(item.status)}</span><PropertyClassBadge propertyClass={item.propertyClass} /><span className="text-xs font-semibold text-slate-400">Property #{item.id}</span></div>
-              <p className="mt-5 text-xs font-black uppercase tracking-[0.24em] text-emerald-300">{item.community}</p>
-              <h1 className="mt-2 max-w-4xl text-3xl font-black tracking-tight sm:text-5xl">{item.address}</h1>
-              <p className="mt-3 text-sm text-slate-300 sm:text-base">{[item.propertyBuilder, item.model, item.buildingType].filter(Boolean).join(' • ')}</p>
-              <div className="mt-7 flex flex-wrap gap-3">
-                {[['Beds', item.beds ?? '—'], ['Baths', item.baths ?? '—'], ['Sq. ft.', item.size ? Number(item.size).toLocaleString() : '—'], ['Garage', normalizeGarageType(item.garageType)]].map(([label, value]) => <div key={label} className="min-w-24 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 backdrop-blur"><p className="text-[9px] font-black uppercase tracking-widest text-slate-400">{label}</p><p className="mt-1 text-sm font-black">{value}</p></div>)}
-              </div>
-            </div>
-            <div className="rounded-3xl border border-white/10 bg-white/10 p-5 shadow-2xl backdrop-blur-xl">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-300">Current list price</p>
-              <p className="mt-2 text-4xl font-black">${Number(item.listPrice || 0).toLocaleString()}</p>
-              <div className="mt-3 flex items-center gap-2"><PriceDeltaBadge item={item} /><PriceTracker item={item} /></div>
-              {item.condoFees ? <p className="mt-3 text-xs text-slate-300">Condo fees: ${Number(item.condoFees).toLocaleString()} / month</p> : null}
-            </div>
+          <div className="hidden items-center gap-2 text-[11px] font-bold text-slate-400 sm:flex">
+            <span>Inventory</span><span>›</span><span>{item.community}</span><span>›</span><span className="max-w-48 truncate text-slate-700 dark:text-slate-200">{item.address}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={onToggleFavorite} aria-label={isFavorite ? 'Remove from saved properties' : 'Save property'} className={`flex h-9 w-9 items-center justify-center rounded-full border shadow-sm transition hover:-translate-y-0.5 ${isFavorite ? 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/10' : 'border-slate-200 bg-white text-slate-500 hover:text-rose-500 dark:border-slate-700 dark:bg-slate-800'}`}><Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} /></button>
+            <button type="button" onClick={onToggleHotlist} className={`rounded-full border px-3 py-2 text-[10px] font-black uppercase tracking-wider shadow-sm transition ${isHotlisted ? 'border-orange-200 bg-orange-50 text-orange-600 dark:border-orange-500/30 dark:bg-orange-500/10' : 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-800'}`}>{isHotlisted ? '★ In hotlist' : '☆ Add to hotlist'}</button>
           </div>
         </div>
       </div>
 
-      <main className="mx-auto grid max-w-7xl gap-6 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-10">
-        <div className="space-y-6">
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
-            <div className="flex items-center justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Property overview</p><h2 className="mt-1 text-2xl font-black text-slate-950 dark:text-white">Designed for everyday living</h2></div><Building2 className="h-7 w-7 text-emerald-500" /></div>
-            <div className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">{detailItems.map(([label, value]) => <div key={String(label)} className="border-b border-slate-100 pb-3 dark:border-slate-800"><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">{value}</p></div>)}</div>
-          </section>
-          <section className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><GraduationCap className="h-6 w-6 text-sky-500" /><h2 className="mt-4 text-lg font-black text-slate-950 dark:text-white">Nearby schools</h2><div className="mt-4 space-y-3 text-sm"><div><p className="text-xs text-slate-400">Junior high</p><p className="font-bold text-slate-700 dark:text-slate-200">{item.jrHighSchool || 'Contact us for school information'}</p></div><div><p className="text-xs text-slate-400">Senior high</p><p className="font-bold text-slate-700 dark:text-slate-200">{item.srHighSchool || 'Contact us for school information'}</p></div></div></div>
-            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><MapPin className="h-6 w-6 text-emerald-500" /><h2 className="mt-4 text-lg font-black text-slate-950 dark:text-white">Location</h2><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Explore the home and surrounding community on Google Maps.</p><a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-black text-emerald-700 hover:text-emerald-600 dark:text-emerald-300">Open in Google Maps <span>↗</span></a></div>
-          </section>
-        </div>
-        <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Interested in this home?</p><h2 className="mt-2 text-xl font-black text-slate-950 dark:text-white">Let's talk about your next move.</h2><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Request details, availability, or a private viewing from your real estate professional.</p>
-            <button type="button" onClick={() => setIsInquiryOpen(true)} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700"><MessageCircle className="h-4 w-4" /> Request information</button>
-            <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={onToggleFavorite} className={`rounded-xl border px-3 py-2.5 text-xs font-black transition ${isFavorite ? 'border-rose-200 bg-rose-50 text-rose-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'}`}><Heart className={`mr-1.5 inline h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`} />{isFavorite ? 'Saved' : 'Save'}</button><button type="button" onClick={onToggleHotlist} className={`rounded-xl border px-3 py-2.5 text-xs font-black transition ${isHotlisted ? 'border-orange-200 bg-orange-50 text-orange-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'}`}>{isHotlisted ? '★ Hotlisted' : '☆ Hotlist'}</button></div>
-            {floorPlanUrl && <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><FileText className="h-4 w-4" /> View floor plan</a>}
+      <main className="mx-auto max-w-7xl px-5 py-6 sm:px-8 lg:px-10">
+        <section className="grid overflow-hidden rounded-[2rem] bg-slate-950 shadow-[0_24px_70px_rgba(15,23,42,0.18)] lg:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
+          <div className="relative flex min-h-[390px] flex-col justify-between overflow-hidden p-6 text-white sm:p-9">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(16,185,129,0.35),transparent_35%),radial-gradient(circle_at_90%_80%,rgba(14,165,233,0.20),transparent_38%),linear-gradient(145deg,#020617,#0f2f2d_55%,#0f172a)]" />
+            <div className="absolute -bottom-28 right-4 h-80 w-80 rounded-t-[5rem] border-[28px] border-white/[0.035]" />
+            <Home className="absolute bottom-12 right-10 h-44 w-44 text-white/[0.035]" strokeWidth={1} />
+            <div className="relative flex flex-wrap items-center gap-2">
+              <span className={propertyStatusBadgeClass(item.status, 'px-3 py-1.5 text-[10px] shadow-lg')}>{formatPropertyStatusLabel(item.status)}</span>
+              <PropertyClassBadge propertyClass={item.propertyClass} />
+              {item.propertyBuilder && <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-200 backdrop-blur">{item.propertyBuilder}</span>}
+            </div>
+            <div className="relative max-w-3xl">
+              <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.22em] text-emerald-300"><MapPin className="h-3.5 w-3.5" /> {item.community}</p>
+              <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-5xl">{item.address}</h1>
+              <p className="mt-3 text-sm font-medium text-slate-300 sm:text-base">{[item.model, item.buildingType, item.propertyStyle].filter(Boolean).join(' • ')}</p>
+              <div className="mt-7 grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">{facts.map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.08] p-3 backdrop-blur"><Icon className="h-4 w-4 text-emerald-300" /><p className="mt-2 text-[9px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-0.5 truncate text-sm font-black">{value}</p></div>)}</div>
+            </div>
           </div>
-        </aside>
+
+          <div className="flex flex-col justify-between border-t border-white/10 bg-white p-6 dark:bg-slate-900 lg:border-l lg:border-t-0 sm:p-8">
+            <div>
+              <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Offered at</p><p className="mt-2 text-4xl font-black tracking-tight text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p></div><PriceTracker item={item} /></div>
+              <div className="mt-3 flex flex-wrap items-center gap-2"><PriceDeltaBadge item={item} />{pricePerSqft && <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-500 dark:bg-slate-800 dark:text-slate-300">${pricePerSqft.toLocaleString()} / sq. ft.</span>}</div>
+              <div className="my-6 h-px bg-slate-100 dark:bg-slate-800" />
+              <div className="space-y-3 text-sm"><div className="flex justify-between gap-4"><span className="text-slate-400">Property ID</span><span className="font-bold">{item.id}</span></div><div className="flex justify-between gap-4"><span className="text-slate-400">Availability</span><span className="font-bold">{formatPropertyStatusLabel(item.status)}</span></div><div className="flex justify-between gap-4"><span className="text-slate-400">Possession</span><span className="text-right font-bold">{item.possession || 'Contact for details'}</span></div>{item.condoFees ? <div className="flex justify-between gap-4"><span className="text-slate-400">Condo fees</span><span className="font-bold">${Number(item.condoFees).toLocaleString()} / mo.</span></div> : null}</div>
+            </div>
+            <button type="button" onClick={() => setIsInquiryOpen(true)} className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-black text-white shadow-lg shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-700"><MessageCircle className="h-4 w-4" /> Schedule a private viewing</button>
+          </div>
+        </section>
+
+        <div className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="space-y-6">
+            <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+              <div className="flex items-center justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">At a glance</p><h2 className="mt-1 text-2xl font-black">Property details</h2></div><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><Building2 className="h-5 w-5" /></span></div>
+              <div className="mt-7 grid gap-3 sm:grid-cols-2">{detailItems.map(({ label, value, icon: Icon }) => <div key={label} className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-sm ring-1 ring-slate-100 dark:bg-slate-800 dark:text-emerald-300 dark:ring-slate-700"><Icon className="h-4 w-4" /></span><div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">{value}</p></div></div>)}</div>
+            </section>
+
+            <section className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300"><GraduationCap className="h-5 w-5" /></span><h2 className="mt-5 text-lg font-black">Schools nearby</h2><div className="mt-4 space-y-3"><div><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Junior high</p><p className="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">{item.jrHighSchool || 'Contact us for school information'}</p></div><div><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Senior high</p><p className="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">{item.srHighSchool || 'Contact us for school information'}</p></div></div></div>
+              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><MapPin className="h-5 w-5" /></span><h2 className="mt-5 text-lg font-black">Explore the location</h2><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">View the property and discover its surrounding community.</p><a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-black text-emerald-700 transition hover:gap-3 dark:text-emerald-300">Open in Google Maps <span aria-hidden="true">↗</span></a></div>
+            </section>
+          </div>
+
+          <aside className="space-y-4 lg:sticky lg:top-6">
+            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 dark:border-slate-800 dark:bg-slate-900">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/20"><MessageCircle className="h-5 w-5" /></span>
+              <p className="mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Your next move</p><h2 className="mt-1 text-xl font-black">Interested in this home?</h2><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Ask about availability, incentives, or arrange a private tour with a real estate professional.</p>
+              <button type="button" onClick={() => setIsInquiryOpen(true)} className="mt-5 w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200">Request property details</button>
+              {floorPlanUrl && <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-xs font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><FileText className="h-4 w-4" /> View floor plan</a>}
+            </div>
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10"><div className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-300" /><div><p className="text-xs font-black text-emerald-900 dark:text-emerald-100">Listing information</p><p className="mt-1 text-[11px] leading-5 text-emerald-800/70 dark:text-emerald-200/70">Details are based on the latest recorded inventory update. Confirm availability and specifications before purchase.</p></div></div></div>
+          </aside>
+        </div>
       </main>
       {isInquiryOpen && <InventoryInquiryModal item={item} toEmail={currentUser?.email || ''} initialValues={getInventoryInquiryDefaults(item, currentUser)} onClose={() => setIsInquiryOpen(false)} />}
     </div>
