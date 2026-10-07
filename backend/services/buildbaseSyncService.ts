@@ -211,7 +211,6 @@ const hasTransactionSnapshotChange = (
 
   return (
     normalizeComparableStatus(previous.status) !== normalizeComparableStatus(next.status) ||
-    normalizeComparableNumber(previous.dom) !== normalizeComparableNumber(next.dom) ||
     normalizeComparableNumber(previous.list_price) !== normalizeComparableNumber(next.list_price) ||
     normalizeComparableNumber(previous.sold_price) !== normalizeComparableNumber(next.sold_price) ||
     normalizeComparableDate(previous.sold_date) !== normalizeComparableDate(next.sold_date)
@@ -420,7 +419,7 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         const sourceStatusForMapping =
           sourceStatuses.find((sourceStatus) => statusMap[sourceStatus]) ?? sourceStatuses[0];
         const status = normalizeStatus(sourceStatusForMapping);
-        if (status !== 'Active' && status !== 'Pending') continue;
+        if (!status) continue;
         const listPrice = toNumber(listing?.listPrice ?? listing?.price);
         const soldPrice = null;
         const dom = toNumber(listing?.dom ?? listing?.daysOnMarket);
@@ -853,10 +852,10 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     await client.query(
       `
         UPDATE transactions
-        SET updated_on = now()
+        SET dom = $2, updated_on = now()
         WHERE transaction_id = $1
       `,
-      [latestTransaction.transaction_id]
+      [latestTransaction.transaction_id, normalizeComparableNumber(effectiveTransactionPayload.dom)]
     );
 
     return {
@@ -1205,3 +1204,4 @@ export const executeScheduledBuildbaseSync = async () => {
     }
   }
 };
+

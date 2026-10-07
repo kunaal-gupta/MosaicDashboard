@@ -829,13 +829,17 @@ router.post(
             FROM properties
             WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
               AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
-              AND LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($3))
+              AND ($3 = '' OR LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM($3)))
               AND is_our_inventory IS NOT TRUE
             ORDER BY added_date DESC NULLS LAST
-            LIMIT 1;
+            LIMIT 2;
           `,
           [community, blockLot, legalPlan]
         );
+
+        if (!legalPlan && existingPropertyResult.rows.length > 1) {
+          throw new Error('Multiple analytics properties match Community and Block/Lot. Include Legal Plan to identify the property.');
+        }
 
         let propertyId = existingPropertyResult.rows[0]?.property_id as
           | string
@@ -1188,3 +1192,4 @@ router.put('/community-schools/:community', requireAuth, requireSuperAdmin, asyn
 });
 
 export default router;
+
