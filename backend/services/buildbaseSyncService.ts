@@ -657,51 +657,50 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
 
   const rows = [...rowsByProperty.values()];
 
-  const keys = rows.map((row) => [row.property.community, row.property.block_lot]);
-  if (!keys.length) return rows;
-
-  const { rows: existingRows } = await pool.query(
-    `
-      SELECT DISTINCT ON (
-        LOWER(TRIM(p.community)),
-        LOWER(TRIM(p.block_lot))
-      )
-        p.*, t.transaction_id, t.status AS last_status, t.dom AS last_dom,
-        t.list_price AS last_list_price, t.sold_price AS last_sold_price,
-        t.sold_date AS last_sold_date
-      FROM properties p
-      LEFT JOIN LATERAL (
-        SELECT transaction_id, status, dom, list_price, sold_price, sold_date
-        FROM transactions
-        WHERE property_id = p.property_id
-        ORDER BY updated_on DESC
-        LIMIT 1
-      ) t ON true
-      WHERE EXISTS (
-        SELECT 1
-        FROM jsonb_array_elements($1::jsonb) AS incoming(value)
-        WHERE LOWER(TRIM(p.community)) =
-              LOWER(TRIM(incoming.value ->> 'community'))
-          AND LOWER(TRIM(p.block_lot)) =
-              LOWER(TRIM(incoming.value ->> 'blockLot'))
-      )
-        AND p.is_our_inventory IS TRUE
-      ORDER BY
-        LOWER(TRIM(p.community)),
-        LOWER(TRIM(p.block_lot)),
-        p.added_date DESC NULLS LAST
-    `,
-    [
-      JSON.stringify(
-        keys.map(([community, blockLot]) => ({ community, blockLot }))
-      )
-    ]
-  );
+  if (!rows.length) return rows;
 
   const identityKey = (community: unknown, blockLot: unknown) =>
     [community, blockLot]
       .map((value) => String(value ?? '').trim().toLowerCase())
       .join('__');
+  const wantedKeys = new Set(
+    rows.map((row) => identityKey(row.property.community, row.property.block_lot))
+  );
+
+  // Fetch inventory properties without binding the incoming key list into SQL.
+  // BuildBase preview used to pass the list of community/block-lot keys through
+  // parameterized array/JSON SQL. In some deployed Postgres/proxy combinations
+  // that path repeatedly failed with protocol-level bind-count mismatches before
+  // the endpoint could return a preview. Pulling the inventory working set and
+  // applying the same normalized identity filter in JavaScript keeps preview
+  // comparison deterministic while avoiding that fragile bind path entirely.
+  const { rows: allInventoryRows } = await pool.query(`
+    SELECT DISTINCT ON (
+      LOWER(TRIM(p.community)),
+      LOWER(TRIM(p.block_lot))
+    )
+      p.*, t.transaction_id, t.status AS last_status, t.dom AS last_dom,
+      t.list_price AS last_list_price, t.sold_price AS last_sold_price,
+      t.sold_date AS last_sold_date
+    FROM properties p
+    LEFT JOIN LATERAL (
+      SELECT transaction_id, status, dom, list_price, sold_price, sold_date
+      FROM transactions
+      WHERE property_id = p.property_id
+      ORDER BY updated_on DESC
+      LIMIT 1
+    ) t ON true
+    WHERE p.is_our_inventory IS TRUE
+    ORDER BY
+      LOWER(TRIM(p.community)),
+      LOWER(TRIM(p.block_lot)),
+      p.added_date DESC NULLS LAST
+  `);
+
+  const existingRows = allInventoryRows.filter((existingRow) =>
+    wantedKeys.has(identityKey(existingRow.community, existingRow.block_lot))
+  );
+
   const existingMap = new Map<string, any>();
   for (const existingRow of existingRows) {
     existingMap.set(
