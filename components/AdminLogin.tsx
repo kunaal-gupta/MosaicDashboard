@@ -131,7 +131,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
         const payload = await res.json().catch(() => null);
         setError(
           res.status === 401
-            ? 'That code is invalid or expired. Request a new code and use the most recent email.'
+            ? payload?.message || 'That code could not be verified. Request a new code and try again.'
             : payload?.message || 'Unable to verify the code right now. Please try again.'
         );
         return;

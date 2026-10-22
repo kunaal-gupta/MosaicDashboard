@@ -123,7 +123,7 @@ router.post('/request-otp', async (req, res) => {
     SELECT 1
     FROM users
     WHERE LOWER(email) = LOWER($1)
-      AND status = 'Active'
+      AND LOWER(TRIM(status)) = 'active'
     `,
     [normalizedEmail]
   );
@@ -181,18 +181,21 @@ router.post('/request-otp', async (req, res) => {
 /* VERIFY OTP */
 router.post('/verify-otp', async (req, res) => {
   const { email, otp } = req.body;
-  if (typeof email !== 'string' || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) {
+  const normalizedOtp = typeof otp === 'string' ? otp.replace(/\D/g, '') : '';
+  if (typeof email !== 'string' || !/^\d{6}$/.test(normalizedOtp)) {
     return res.status(400).json({ message: 'Email and a 6-digit code are required' });
   }
   const normalizedEmail = email.trim().toLowerCase();
 
-  const otpHash = hashOTP(otp);
+  const otpHash = hashOTP(normalizedOtp);
 
   // Match and consume the code atomically. This prevents two concurrent
   // verification requests from successfully reusing the same one-time code.
   const { rows } = await pool.query(
     `
-    WITH matching_otp AS (
+    UPDATE login_otps
+    SET used = true
+    WHERE id = (
       SELECT id
       FROM login_otps
       WHERE email = $1
@@ -201,19 +204,39 @@ router.post('/verify-otp', async (req, res) => {
         AND expires_at > now()
       ORDER BY created_at DESC
       LIMIT 1
-      FOR UPDATE SKIP LOCKED
     )
-    UPDATE login_otps otp_record
-    SET used = true
-    FROM matching_otp
-    WHERE otp_record.id = matching_otp.id
-    RETURNING otp_record.id
+      AND used = false
+    RETURNING id
     `,
     [normalizedEmail, otpHash]
   );
 
   if (!rows.length) {
-    return res.status(401).json({ message: 'Invalid or expired OTP' });
+    const diagnostic = await pool.query(
+      `
+      SELECT
+        COUNT(*) > 0 AS "codeExists",
+        COUNT(*) FILTER (WHERE used = false) > 0 AS "hasUnusedCode",
+        COUNT(*) FILTER (WHERE used = false AND expires_at > now()) > 0 AS "hasUnexpiredCode"
+      FROM login_otps
+      WHERE email = $1 AND otp_hash = $2
+      `,
+      [normalizedEmail, otpHash]
+    );
+    const state = diagnostic.rows[0] ?? {};
+    const failureCode = !state.codeExists
+      ? 'OTP_INVALID'
+      : !state.hasUnusedCode
+        ? 'OTP_ALREADY_USED'
+        : 'OTP_EXPIRED';
+    const message = failureCode === 'OTP_ALREADY_USED'
+      ? 'This verification code has already been used. Request a new code.'
+      : failureCode === 'OTP_EXPIRED'
+        ? 'This verification code has expired. Request a new code.'
+        : 'The verification code does not match. Use a code from one of the three most recent emails.';
+
+    console.warn('OTP verification rejected', { email: normalizedEmail, failureCode });
+    return res.status(401).json({ message, code: failureCode });
   }
 
   // A successful sign-in also consumes every other outstanding code for this address.
