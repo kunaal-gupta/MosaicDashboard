@@ -278,10 +278,31 @@ const initDb = async () => {
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         email TEXT NOT NULL,
         otp_hash TEXT NOT NULL,
-        expires_at TIMESTAMP NOT NULL,
+        expires_at TIMESTAMPTZ NOT NULL,
         used BOOLEAN DEFAULT FALSE,
-        created_at TIMESTAMP DEFAULT now()
+        created_at TIMESTAMPTZ DEFAULT now()
       );
+    `);
+
+    // OTP timestamps were originally stored without a timezone even though
+    // Node supplied UTC Date values. Normalize existing installations so OTP
+    // expiry always uses the database clock and is independent of host timezone.
+    await client.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'login_otps'
+            AND column_name = 'expires_at'
+            AND data_type = 'timestamp without time zone'
+        ) THEN
+          ALTER TABLE login_otps
+            ALTER COLUMN expires_at TYPE TIMESTAMPTZ USING expires_at AT TIME ZONE 'UTC',
+            ALTER COLUMN created_at TYPE TIMESTAMPTZ USING created_at AT TIME ZONE 'UTC';
+        END IF;
+      END $$;
     `);
 
     await client.query(`
