@@ -147,14 +147,12 @@ router.post('/request-otp', async (req, res) => {
   // ✅ Generate new OTP
   const otp = generateOTP();
   const otpHash = hashOTP(otp);
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-
   await pool.query(
     `
     INSERT INTO login_otps (email, otp_hash, expires_at)
-    VALUES ($1, $2, $3)
+    VALUES ($1, $2, now() + INTERVAL '10 minutes')
     `,
-    [normalizedEmail, otpHash, expiresAt]
+    [normalizedEmail, otpHash]
   );
 
   // Bound the number of simultaneously valid codes while still tolerating
@@ -190,16 +188,26 @@ router.post('/verify-otp', async (req, res) => {
 
   const otpHash = hashOTP(otp);
 
+  // Match and consume the code atomically. This prevents two concurrent
+  // verification requests from successfully reusing the same one-time code.
   const { rows } = await pool.query(
     `
-    SELECT *
-    FROM login_otps
-    WHERE email = $1
-      AND otp_hash = $2
-      AND used = false
-      AND expires_at > now()
-    ORDER BY created_at DESC
-    LIMIT 1
+    WITH matching_otp AS (
+      SELECT id
+      FROM login_otps
+      WHERE email = $1
+        AND otp_hash = $2
+        AND used = false
+        AND expires_at > now()
+      ORDER BY created_at DESC
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+    )
+    UPDATE login_otps otp_record
+    SET used = true
+    FROM matching_otp
+    WHERE otp_record.id = matching_otp.id
+    RETURNING otp_record.id
     `,
     [normalizedEmail, otpHash]
   );
@@ -208,7 +216,7 @@ router.post('/verify-otp', async (req, res) => {
     return res.status(401).json({ message: 'Invalid or expired OTP' });
   }
 
-  // A successful sign-in consumes every outstanding code for this address.
+  // A successful sign-in also consumes every other outstanding code for this address.
   await pool.query(
     `UPDATE login_otps SET used = true WHERE email = $1 AND used = false`,
     [normalizedEmail]
