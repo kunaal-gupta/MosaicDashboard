@@ -28,6 +28,7 @@ interface InventoryDetailProps {
   onPropertyLink?: (propertyId: string) => void;
   onCloseProperty?: () => void;
   initialResultsLayout?: 'list' | 'tiles' | 'map';
+  initialStatusFilter?: InventoryItem['status'][];
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
   highlightQuery?: string;
   onShareHotlist?: (regenerate?: boolean) => Promise<string>;
@@ -1694,7 +1695,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
   const [shareStatus, setShareStatus] = useState('');
   const [showHotlistShare, setShowHotlistShare] = useState(false);
   const [showHotlistActions, setShowHotlistActions] = useState(false);
@@ -1730,7 +1731,11 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [searchTerm, setSearchTerm] = useState('');
   const [communityFilter, setCommunityFilter] = useState<string[]>([]);
   const [builderFilter, setBuilderFilter] = useState<string[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => initialStatusFilter ?? []);
+  const initialStatusFilterKey = initialStatusFilter?.join('|') ?? '';
+  useEffect(() => {
+    setStatusFilter(initialStatusFilterKey ? initialStatusFilterKey.split('|') : []);
+  }, [initialStatusFilterKey]);
   const [typeFilter, setTypeFilter] = useState<string[]>([]);
   const [modelFilter, setModelFilter] = useState<string[]>([]);
   const [styleFilter, setStyleFilter] = useState<string[]>([]);
