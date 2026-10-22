@@ -1,14 +1,10 @@
 import { pool } from '../db.js';
+import { getInventorySectionFilters, InventorySection } from './inventoryQueryFilters.js';
 
-export const fetchActiveInventory = async (
-  section?: 'inventory' | 'analytics'
-) => {
-  const sectionFilter = section === 'inventory'
-    ? 'AND p.is_our_inventory IS TRUE'
-    : section === 'analytics'
-      ? 'AND p.is_our_inventory IS NOT TRUE'
-      : '';
-  const { rows } = await pool.query(`
+export const buildInventoryQuery = (section?: InventorySection) => {
+  const { sectionFilter, recencyFilter } = getInventorySectionFilters(section);
+
+  return `
     SELECT
       p.property_id                 AS "id",
 
@@ -61,6 +57,22 @@ export const fetchActiveInventory = async (
       t.status                      AS "status",
       t.list_price                  AS "listPrice",
       t.previous_list_price         AS "previousListPrice",
+      (
+        SELECT COALESCE(
+          json_agg(
+            json_build_object(
+              'price', history.list_price,
+              'date', history.updated_on,
+              'status', history.status
+            ) ORDER BY history.updated_on ASC, history.transaction_id ASC
+          ),
+          '[]'::json
+        )
+        FROM transactions history
+        WHERE history.property_id = p.property_id
+          AND history.list_price IS NOT NULL
+          AND history.list_price > 0
+      )                             AS "priceHistory",
       t.sold_price                  AS "soldPrice",
       t.updated_on                  AS "lastTransactionUpdate",
       t.sold_date                   AS "soldDate"
@@ -100,10 +112,15 @@ export const fetchActiveInventory = async (
 
     WHERE
       p.is_hidden IS NOT TRUE
-      AND (t.sold_date IS NULL
-      OR t.sold_date >= CURRENT_DATE - INTERVAL '90 days')
+      ${recencyFilter}
       ${sectionFilter}
-  `);
+  `;
+};
+
+export const fetchActiveInventory = async (
+  section?: InventorySection
+) => {
+  const { rows } = await pool.query(buildInventoryQuery(section));
 
   return rows;
 };

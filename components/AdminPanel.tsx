@@ -10,7 +10,7 @@ import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildba
 import { fetchReportDownloads } from './api/reportDownloads';
 import { AgentInviteManager } from './admin/AgentInviteManager';
 import { deleteInventoryInquiry, fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
-import {Trash2} from "lucide-react";
+import { ChevronDown, Search, Trash2 } from "lucide-react";
 import { AnnouncementManager } from './admin/AnnouncementManager';
 
 interface AdminPanelProps {
@@ -2872,6 +2872,11 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
     const [loading, setLoading] = useState(true);
     const [previewing, setPreviewing] = useState(false);
     const [testPreview, setTestPreview] = useState<{ generatedAt: string; count: number; data: Record<string, any>[] } | null>(null);
+    const [search, setSearch] = useState('');
+    const [communityFilters, setCommunityFilters] = useState<string[]>([]);
+    const [possessionFilters, setPossessionFilters] = useState<string[]>([]);
+    const [statusFilters, setStatusFilters] = useState<string[]>([]);
+    const [builderFilters, setBuilderFilters] = useState<string[]>([]);
 
     const loadActivity = async () => {
         setLoading(true);
@@ -2917,9 +2922,31 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
         const date = new Date(possession);
         return !Number.isNaN(date.getTime()) && date.getTime() <= snapshotDate.getTime() + 90 * 24 * 60 * 60 * 1000;
     };
-    const promotionCount = preview.filter(isPromotionalItem).length;
-    const quickCount = preview.filter(isQuickPossessionItem).length;
-    const bothCount = preview.filter(item => isPromotionalItem(item) && isQuickPossessionItem(item)).length;
+    const activeCount = preview.filter(item => String(item.status).trim().toLowerCase() === 'active').length;
+    const pendingCount = preview.filter(item => String(item.status).trim().toLowerCase() === 'pending').length;
+    const uniqueValues = (field: string): string[] => Array.from(new Set<string>(preview.map(item => String(item[field] ?? '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+    const communityOptions = uniqueValues('community');
+    const possessionOptions = uniqueValues('possession');
+    const statusOptions = uniqueValues('status');
+    const builderOptions = uniqueValues('property_builder');
+    const filteredPreview = useMemo(() => {
+        const query = search.trim().toLowerCase();
+        return preview.filter(item => {
+            if (query && ![item.address, item.block_lot, item.model, item.property_id, item.community, item.property_builder].some(value => String(value ?? '').toLowerCase().includes(query))) return false;
+            if (communityFilters.length && !communityFilters.includes(String(item.community ?? '').trim())) return false;
+            if (possessionFilters.length && !possessionFilters.includes(String(item.possession ?? '').trim())) return false;
+            if (statusFilters.length && !statusFilters.includes(String(item.status ?? '').trim())) return false;
+            if (builderFilters.length && !builderFilters.includes(String(item.property_builder ?? '').trim())) return false;
+            return true;
+        });
+    }, [preview, search, communityFilters, possessionFilters, statusFilters, builderFilters]);
+    const toggleFilter = (value: string, values: string[], setter: React.Dispatch<React.SetStateAction<string[]>>) => setter(values.includes(value) ? values.filter(item => item !== value) : [...values, value]);
+    const filterDropdown = (label: string, options: string[], values: string[], setter: React.Dispatch<React.SetStateAction<string[]>>) => (
+        <details className="group relative">
+            <summary className="flex min-w-36 cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><span>{label}{values.length ? ` (${values.length})` : ''}</span><ChevronDown size={15} className="text-slate-400 transition group-open:rotate-180" /></summary>
+            <div className="absolute left-0 top-full z-30 mt-2 max-h-64 w-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-700 dark:bg-slate-900">{options.map(option => <label key={option} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"><input type="checkbox" checked={values.includes(option)} onChange={() => toggleFilter(option, values, setter)} className="h-4 w-4 rounded accent-emerald-600"/><span className="truncate">{option}</span></label>)}{!options.length && <p className="px-2 py-3 text-xs text-slate-400">No options</p>}</div>
+        </details>
+    );
     const money = (value: unknown) => {
         const amount = Number(value);
         return Number.isFinite(amount) ? `$${amount.toLocaleString('en-CA')}` : '—';
@@ -2947,9 +2974,9 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                     ['Returned units', preview.length, 'text-slate-950 dark:text-white'],
-                    ['Promotion', promotionCount, 'text-orange-600'],
-                    ['Quick possession', quickCount, 'text-sky-600'],
-                    ['Both', bothCount, 'text-violet-600']
+                    ['Active', activeCount, 'text-emerald-600'],
+                    ['Pending', pendingCount, 'text-amber-600'],
+                    ['Builders', builderOptions.length, 'text-violet-600']
                 ].map(([label, value, color]) => (
                     <div key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</p>
@@ -2963,28 +2990,35 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
                     <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-slate-950 dark:text-white">{testPreview ? 'Test-run preview' : 'Latest response preview'}</h3>{testPreview && <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Not sent or logged</span>}</div>
                     <p className="mt-1 text-xs text-slate-500">{testPreview ? `${new Date(testPreview.generatedAt).toLocaleString()} · Current live calculation` : snapshot ? `${new Date(snapshot.requestedAt).toLocaleString()} · Call ${snapshot.callId}` : 'No successful API response has been recorded yet.'}</p>
                     {testPreview && <button type="button" onClick={() => setTestPreview(null)} className="mt-2 text-xs font-bold text-violet-600 hover:underline">Return to last actual response</button>}
+                    <div className="mt-4 flex flex-col gap-2 xl:flex-row xl:items-center">
+                        <div className="relative min-w-0 flex-1"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search address, model, community, builder…" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></div>
+                        <div className="flex flex-wrap gap-2">{filterDropdown('Community', communityOptions, communityFilters, setCommunityFilters)}{filterDropdown('Possession', possessionOptions, possessionFilters, setPossessionFilters)}{filterDropdown('Status', statusOptions, statusFilters, setStatusFilters)}{filterDropdown('Builder', builderOptions, builderFilters, setBuilderFilters)}</div>
+                        {(search || communityFilters.length || possessionFilters.length || statusFilters.length || builderFilters.length) && <button type="button" onClick={() => { setSearch(''); setCommunityFilters([]); setPossessionFilters([]); setStatusFilters([]); setBuilderFilters([]); }} className="px-3 py-2 text-xs font-bold text-rose-600 hover:underline">Clear filters</button>}
+                    </div>
+                    <p className="mt-2 text-[11px] font-semibold text-slate-400">Showing {filteredPreview.length.toLocaleString()} of {preview.length.toLocaleString()} units</p>
                 </div>
                 <div className="max-h-[34rem] overflow-auto">
                     <table className="min-w-full text-left text-sm">
                         <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-800">
-                            <tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Community</th><th className="px-4 py-3">Possession</th><th className="px-4 py-3">List price</th><th className="px-4 py-3">Promotion delta</th><th className="px-4 py-3">Classification</th></tr>
+                            <tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Builder</th><th className="px-4 py-3">Community</th><th className="px-4 py-3">Possession</th><th className="px-4 py-3">List price</th><th className="px-4 py-3">Promotion delta</th><th className="px-4 py-3">Classification</th></tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {preview.map(item => {
+                            {filteredPreview.map(item => {
                                 const promotion = isPromotionalItem(item);
                                 const quick = isQuickPossessionItem(item);
                                 return (
                                     <tr key={String(item.property_id)} className={promotion && quick ? 'bg-violet-50/70 dark:bg-violet-950/20' : promotion ? 'bg-orange-50/60 dark:bg-orange-950/10' : 'bg-sky-50/50 dark:bg-sky-950/10'}>
                                         <td className="px-4 py-3"><p className="font-bold text-slate-900 dark:text-white">{item.address || item.block_lot || 'Unnamed unit'}</p><p className="text-xs text-slate-400">{item.model || item.property_id}</p></td>
+                                        <td className="px-4 py-3 font-semibold text-slate-700 dark:text-slate-200">{item.property_builder || '—'}</td>
                                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.community || '—'}</td>
                                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.possession || '—'}</td>
                                         <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">{money(item.list_price)}</td>
                                         <td className="px-4 py-3 font-bold text-orange-600">{promotion ? money(item.promotion_price_delta) : '—'}</td>
-                                        <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5">{promotion && <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black uppercase text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">Promotion</span>}{quick && <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-black uppercase text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Quick possession</span>}{promotion && quick && <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Both</span>}</div></td>
+                                        <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5"><span className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase ${String(item.status).toLowerCase() === 'pending' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}`}>{item.status || 'Unknown'}</span>{promotion && <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black uppercase text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">Promotion</span>}{quick && <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-black uppercase text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Quick possession</span>}</div></td>
                                     </tr>
                                 );
                             })}
-                            {!loading && preview.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-400">No response data available.</td></tr>}
+                            {!loading && filteredPreview.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-400">{preview.length ? 'No units match the selected filters.' : 'No response data available.'}</td></tr>}
                         </tbody>
                     </table>
                 </div>
