@@ -988,6 +988,29 @@ interface SortConfig {
   direction: 'asc' | 'desc';
 }
 
+const inventoryFilterParam = (name: string) => `filter.${name}`;
+
+const readInventoryFilterValues = (name: string): string[] => {
+  if (typeof window === 'undefined') return [];
+  return new URLSearchParams(window.location.search)
+    .getAll(inventoryFilterParam(name))
+    .map((value) => value.trim())
+    .filter(Boolean);
+};
+
+const readInventoryFilterValue = (name: string): string => readInventoryFilterValues(name)[0] ?? '';
+
+const readNumberFilterValues = (name: string): number[] => readInventoryFilterValues(name)
+  .map(Number)
+  .filter(Number.isFinite);
+
+const readInventorySort = (): SortConfig | null => {
+  const key = readInventoryFilterValue('sort') as SortKey;
+  const direction = readInventoryFilterValue('direction');
+  const validKeys: SortKey[] = ['status', 'address', 'propertyStyle', 'type', 'garageType', 'price', 'size', 'beds', 'baths'];
+  return validKeys.includes(key) && (direction === 'asc' || direction === 'desc') ? { key, direction } : null;
+};
+
 
 type InquiryFormValues = {
   fullName: string;
@@ -1728,24 +1751,30 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [currentPage, setCurrentPage] = useState(1);
 
     // State for Filters
-  const [searchTerm, setSearchTerm] = useState('');
-  const [communityFilter, setCommunityFilter] = useState<string[]>([]);
-  const [builderFilter, setBuilderFilter] = useState<string[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string[]>(() => initialStatusFilter ?? []);
+  const [searchTerm, setSearchTerm] = useState(() => readInventoryFilterValue('search'));
+  const [communityFilter, setCommunityFilter] = useState<string[]>(() => readInventoryFilterValues('community'));
+  const [builderFilter, setBuilderFilter] = useState<string[]>(() => readInventoryFilterValues('builder'));
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => readInventoryFilterValues('status').length ? readInventoryFilterValues('status') : initialStatusFilter ?? []);
   const initialStatusFilterKey = initialStatusFilter?.join('|') ?? '';
   useEffect(() => {
-    setStatusFilter(initialStatusFilterKey ? initialStatusFilterKey.split('|') : []);
+    if (!readInventoryFilterValues('status').length) {
+      setStatusFilter(initialStatusFilterKey ? initialStatusFilterKey.split('|') : []);
+    }
   }, [initialStatusFilterKey]);
-  const [typeFilter, setTypeFilter] = useState<string[]>([]);
-  const [modelFilter, setModelFilter] = useState<string[]>([]);
-  const [styleFilter, setStyleFilter] = useState<string[]>([]);
-  const [garageFilter, setGarageFilter] = useState<string[]>([]);
-  const [possessionFilter, setPossessionFilter] = useState<string[]>([]);
-  const [bedFilter, setBedFilter] = useState<number[]>([]);
-  const [bathFilter, setBathFilter] = useState<number[]>([]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 5000]); // Added Sqft Slider Range
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
+  const [typeFilter, setTypeFilter] = useState<string[]>(() => readInventoryFilterValues('type'));
+  const [modelFilter, setModelFilter] = useState<string[]>(() => readInventoryFilterValues('model'));
+  const [styleFilter, setStyleFilter] = useState<string[]>(() => readInventoryFilterValues('style'));
+  const [garageFilter, setGarageFilter] = useState<string[]>(() => readInventoryFilterValues('garage'));
+  const [possessionFilter, setPossessionFilter] = useState<string[]>(() => readInventoryFilterValues('possession'));
+  const [bedFilter, setBedFilter] = useState<number[]>(() => readNumberFilterValues('beds'));
+  const [bathFilter, setBathFilter] = useState<number[]>(() => readNumberFilterValues('baths'));
+  const [sqftRange, setSqftRange] = useState<[number, number]>(() => {
+    const minimum = Number(readInventoryFilterValue('minSqft'));
+    const maximum = Number(readInventoryFilterValue('maxSqft'));
+    return [Number.isFinite(minimum) && minimum >= 0 ? minimum : 0, Number.isFinite(maximum) && maximum > 0 ? maximum : 5000];
+  });
+  const [minPrice, setMinPrice] = useState(() => readInventoryFilterValue('minPrice'));
+  const [maxPrice, setMaxPrice] = useState(() => readInventoryFilterValue('maxPrice'));
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
@@ -1771,7 +1800,67 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
 
   // State for Sorting
-  const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
+  const [sortConfig, setSortConfig] = useState<SortConfig | null>(() => readInventorySort());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const filterNames = ['search', 'community', 'builder', 'status', 'type', 'model', 'style', 'garage', 'possession', 'beds', 'baths', 'minSqft', 'maxSqft', 'minPrice', 'maxPrice', 'sort', 'direction'];
+    filterNames.forEach((name) => params.delete(inventoryFilterParam(name)));
+
+    const appendValues = (name: string, values: Array<string | number>) => values.forEach((value) => params.append(inventoryFilterParam(name), String(value)));
+    if (searchTerm.trim()) params.set(inventoryFilterParam('search'), searchTerm.trim());
+    appendValues('community', communityFilter);
+    appendValues('builder', builderFilter);
+    appendValues('status', statusFilter);
+    appendValues('type', typeFilter);
+    appendValues('model', modelFilter);
+    appendValues('style', styleFilter);
+    appendValues('garage', garageFilter);
+    appendValues('possession', possessionFilter);
+    appendValues('beds', bedFilter);
+    appendValues('baths', bathFilter);
+    if (sqftRange[0] !== 0) params.set(inventoryFilterParam('minSqft'), String(sqftRange[0]));
+    if (sqftRange[1] !== 5000) params.set(inventoryFilterParam('maxSqft'), String(sqftRange[1]));
+    if (minPrice !== '') params.set(inventoryFilterParam('minPrice'), minPrice);
+    if (maxPrice !== '') params.set(inventoryFilterParam('maxPrice'), maxPrice);
+    if (sortConfig) {
+      params.set(inventoryFilterParam('sort'), sortConfig.key);
+      params.set(inventoryFilterParam('direction'), sortConfig.direction);
+    }
+
+    const query = params.toString();
+    const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) window.history.replaceState(window.history.state, '', nextUrl);
+  }, [searchTerm, communityFilter, builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, resultsLayout, initialExpandedPropertyId]);
+
+  useEffect(() => {
+    const restoreFiltersFromUrl = () => {
+      setSearchTerm(readInventoryFilterValue('search'));
+      setCommunityFilter(readInventoryFilterValues('community'));
+      setBuilderFilter(readInventoryFilterValues('builder'));
+      setStatusFilter(readInventoryFilterValues('status'));
+      setTypeFilter(readInventoryFilterValues('type'));
+      setModelFilter(readInventoryFilterValues('model'));
+      setStyleFilter(readInventoryFilterValues('style'));
+      setGarageFilter(readInventoryFilterValues('garage'));
+      setPossessionFilter(readInventoryFilterValues('possession'));
+      setBedFilter(readNumberFilterValues('beds'));
+      setBathFilter(readNumberFilterValues('baths'));
+      const minimumSqft = Number(readInventoryFilterValue('minSqft'));
+      const maximumSqft = Number(readInventoryFilterValue('maxSqft'));
+      setSqftRange([
+        Number.isFinite(minimumSqft) && minimumSqft >= 0 ? minimumSqft : 0,
+        Number.isFinite(maximumSqft) && maximumSqft > 0 ? maximumSqft : 5000,
+      ]);
+      setMinPrice(readInventoryFilterValue('minPrice'));
+      setMaxPrice(readInventoryFilterValue('maxPrice'));
+      setSortConfig(readInventorySort());
+    };
+    window.addEventListener('popstate', restoreFiltersFromUrl);
+    return () => window.removeEventListener('popstate', restoreFiltersFromUrl);
+  }, []);
 
   const builderOptions = useMemo(
     () => [...new Set(inventoryData.map((item) => item.propertyBuilder).filter((builder): builder is string => Boolean(builder)))].sort((a, b) => a.localeCompare(b)),
