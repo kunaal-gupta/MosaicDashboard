@@ -1314,6 +1314,12 @@ const handleSearchByCommunity = () => {
                     initialResultsLayout={route.view}
                     onResultsLayoutChange={handleDetailResultsLayoutChange}
                     highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
+                    onCloseProperty={() => {
+                      setSelectedPropertyId(undefined);
+                      const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
+                      if (!isVirtualDetailList) navigateTo(buildDashboardPath('INVENTORY', selectedCommunity.name, undefined, route.view || 'list'));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
                     onPropertyLink={handlePropertyLink} /> :
                 <SalesDetail community={selectedCommunity}
                      onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
