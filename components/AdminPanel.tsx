@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { FloorPlanPreview } from './FloorPlanPreview';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
 import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCommunityIdByName } from '../constants';
@@ -97,7 +98,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
+type Tab = 'FLOOR_PLANS' | 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -3646,10 +3647,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     const tabSlugs: Record<Tab, string> = {
         DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
         INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
-        DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
+        FLOOR_PLANS: 'base44-floor-plans', DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
     const allowedTabs: Tab[] = isSuperAdmin
-        ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
+        ? ['FLOOR_PLANS', 'DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
         : isAgent ? ['INVITES', 'PROFILE'] : ['PROFILE'];
     const sectionTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
     const [activeTab, setActiveTab] = useState<Tab>(sectionTab || defaultTab);
@@ -4667,6 +4668,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 <SidebarItem tab="INQUIRY_EMAILS" label="Inquiry Emails" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
+                                <SidebarItem tab="FLOOR_PLANS" label="Base44 Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<span className="text-lg" aria-hidden="true">▤</span>} />
                                 <SidebarItem tab="MODEL_DEFAULTS" label="Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
                                 <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
                                 <SidebarItem tab="NHE_API" label="NHE API Monitor" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h8M8 15h8M5 5h14v14H5z" /></svg>} />
@@ -4776,6 +4778,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                     )}
 
                     {/* Public Views (Only for SuperAdmin in this setup) */}
+                    {isSuperAdmin && activeTab === 'FLOOR_PLANS' && <FloorPlanPreview />}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
                     {isSuperAdmin && activeTab === 'ANNOUNCEMENTS' && <AnnouncementManager showToast={showToast} />}

@@ -18,8 +18,11 @@ import {
 } from '../services/buildbaseSyncService.js';
 import { filterNheInventory, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
 import { PropertyRepo } from '../repos/propertyRepo.js';
+import { createBase44PreviewHandler } from '../services/base44Preview.js';
 
 const router = express.Router();
+
+router.get('/base44/floor-plans', requireAuth, requireSuperAdmin, createBase44PreviewHandler());
 
 const floorPlanPhotoDirectory = path.join(process.cwd(), 'uploads', 'floor-plans');
 fs.mkdirSync(floorPlanPhotoDirectory, { recursive: true });
