@@ -205,6 +205,22 @@ const initDb = async () => {
           ) THEN
           ALTER TABLE public.floor_plans RENAME COLUMN model_default_id TO floor_plan_id;
         END IF;
+
+        IF to_regclass('public.floor_plans') IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'floor_plans'
+              AND column_name = 'photo_urls'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'floor_plans'
+              AND column_name = 'photo_paths'
+          ) THEN
+          ALTER TABLE public.floor_plans RENAME COLUMN photo_urls TO photo_paths;
+        END IF;
       END $$;
     `);
 
@@ -229,7 +245,7 @@ const initDb = async () => {
         floor_plan_url TEXT,
         starting_price NUMERIC(12, 2),
         tour_3d_url TEXT,
-        photo_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
+        photo_paths JSONB NOT NULL DEFAULT '[]'::jsonb,
         floor_plan_pdf_path TEXT,
         floor_plan_pdf_name TEXT,
         created_at TIMESTAMP DEFAULT now(),
@@ -248,7 +264,7 @@ const initDb = async () => {
       ADD COLUMN IF NOT EXISTS floor_plan_url TEXT,
       ADD COLUMN IF NOT EXISTS starting_price NUMERIC(12, 2),
       ADD COLUMN IF NOT EXISTS tour_3d_url TEXT,
-      ADD COLUMN IF NOT EXISTS photo_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS photo_paths JSONB NOT NULL DEFAULT '[]'::jsonb,
       ADD COLUMN IF NOT EXISTS floor_plan_pdf_path TEXT,
       ADD COLUMN IF NOT EXISTS floor_plan_pdf_name TEXT;
 

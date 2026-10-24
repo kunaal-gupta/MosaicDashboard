@@ -6,7 +6,7 @@ import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCo
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchNheApiActivity, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, previewNheApiInventory, rejectAccessRequest, rollbackLatestBuildbaseSync, setListingVisibility, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchNheApiActivity, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, previewNheApiInventory, rejectAccessRequest, rollbackLatestBuildbaseSync, setListingVisibility, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow, uploadFloorPlanPhotos } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { AgentInviteManager } from './admin/AgentInviteManager';
 import { deleteInventoryInquiry, fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
@@ -110,6 +110,7 @@ type DataField = {
     placeholder?: string;
     defaultValue?: string | number;
     accept?: string;
+    multiple?: boolean;
 };
 
 type DataTable = {
@@ -283,7 +284,7 @@ const FLOOR_PLAN_TABLE_FIELDS: DataField[] = [
     { key: 'startingPrice', label: 'Starting Price', type: 'number', placeholder: '450000' },
     { key: 'floorPlanUrl', label: 'Floor Plan URL', placeholder: 'https://drive.google.com/file/d/...' },
     { key: 'tour3dUrl', label: '3D Tour URL', placeholder: 'https://my.matterport.com/show/...' },
-    { key: 'photoUrls', label: 'Floor Plan Photos', type: 'textarea', placeholder: 'Enter one image URL per line' }
+    { key: 'photos', label: 'Floor Plan Photos', type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true }
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
@@ -1015,7 +1016,29 @@ const DataRowModal = ({
                                 </div>
                             ) : field.type === 'file' ? (
                                 <div className="space-y-2">
-                                    {typeof formData[field.key] === 'string' && formData[field.key] && (
+                                    {field.multiple && Array.isArray(formData[field.key]) ? (
+                                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                            {formData[field.key].map((photo: string | File, index: number) => {
+                                                const source = photo instanceof File ? URL.createObjectURL(photo) : photo;
+                                                return (
+                                                    <div key={`${photo instanceof File ? photo.name : photo}-${index}`} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+                                                        <img src={source} alt={`Floor plan photo ${index + 1}`} className="h-24 w-full object-cover" />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setFormData(prev => ({
+                                                                ...prev,
+                                                                [field.key]: (prev[field.key] ?? []).filter((_: unknown, itemIndex: number) => itemIndex !== index)
+                                                            }))}
+                                                            className="absolute right-1.5 top-1.5 rounded-full bg-slate-950/75 px-2 py-1 text-[10px] font-bold text-white opacity-90 transition hover:bg-red-600"
+                                                            aria-label={`Remove floor plan photo ${index + 1}`}
+                                                        >
+                                                            Remove
+                                                        </button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : typeof formData[field.key] === 'string' && formData[field.key] && (
                                         <div className="flex items-center gap-3 text-[11px] text-slate-500">
                                             {field.accept?.includes('pdf') ? (
                                                 <a
@@ -1041,14 +1064,20 @@ const DataRowModal = ({
                                     <input
                                         type="file"
                                         accept={field.accept}
-                                        onChange={(e) =>
+                                        multiple={field.multiple}
+                                        onChange={(e) => {
+                                            const selectedFiles = Array.from(e.target.files ?? []);
                                             setFormData(prev => ({
                                                 ...prev,
-                                                [field.key]: e.target.files?.[0] ?? prev[field.key]
-                                            }))
-                                        }
+                                                [field.key]: field.multiple
+                                                    ? [...(Array.isArray(prev[field.key]) ? prev[field.key] : []), ...selectedFiles]
+                                                    : selectedFiles[0] ?? prev[field.key]
+                                            }));
+                                            e.target.value = '';
+                                        }}
                                         className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                                     />
+                                    {field.multiple && <p className="text-[10px] text-slate-500">Upload up to 20 JPG, PNG, WebP, or GIF images. Maximum 10 MB each.</p>}
                                 </div>
                             ) : field.type === 'select' ? (
                                 <select
@@ -3978,7 +4007,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
 
 
 
-    const normalizePhotoUrls = (value: unknown): string[] => {
+    const normalizeStoredPhotos = (value: unknown): string[] => {
         if (Array.isArray(value)) {
             return value.map(item => String(item).trim()).filter(Boolean);
         }
@@ -3991,7 +4020,16 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         } catch {
             // The editor accepts a friendly newline/comma-separated list as well as JSON.
         }
-        return value.split(/[\n,]+/).map(item => item.trim()).filter(Boolean);
+        return [];
+    };
+
+    const uploadPendingFloorPlanPhotos = async (row: Record<string, any>) => {
+        const photos = Array.isArray(row.photos) ? row.photos : [];
+        const storedPhotos = photos.filter((photo): photo is string => typeof photo === 'string');
+        const pendingPhotos = photos.filter((photo): photo is File => photo instanceof File);
+        if (!pendingPhotos.length) return { ...row, photos: storedPhotos };
+        const uploaded = await uploadFloorPlanPhotos(pendingPhotos);
+        return { ...row, photos: [...storedPhotos, ...uploaded.photos] };
     };
 
     const mapModelDefaultRow = (row: Record<string, any>) => ({
@@ -4014,7 +4052,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         floorPlanUrl: row.floor_plan_url ?? row.floorPlanUrl ?? '',
         startingPrice: row.starting_price ?? row.startingPrice ?? '',
         tour3dUrl: row.tour_3d_url ?? row.tour3dUrl ?? '',
-        photoUrls: normalizePhotoUrls(row.photo_urls ?? row.photoUrls).join('\n')
+        photos: normalizeStoredPhotos(row.photo_paths)
     });
 
     const buildModelDefaultPayload = (row: Record<string, any>) => ({
@@ -4036,7 +4074,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         floor_plan_url: row.floorPlanUrl || null,
         starting_price: normalizeNumber(row.startingPrice),
         tour_3d_url: row.tour3dUrl || null,
-        photo_urls: JSON.stringify(normalizePhotoUrls(row.photoUrls))
+        photo_paths: JSON.stringify(normalizeStoredPhotos(row.photos))
     });
 
 
@@ -4281,7 +4319,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         }
 
         if (tableId === 'floor-plans') {
-            const created = assertAdminResponse(await insertRow('floor_plans', buildModelDefaultPayload(row)));
+            const rowWithPhotos = await uploadPendingFloorPlanPhotos(row);
+            const created = assertAdminResponse(await insertRow('floor_plans', buildModelDefaultPayload(rowWithPhotos)));
             const normalized = mapModelDefaultRow(created);
             setModelDefaults(prev => [normalized, ...prev]);
             return;
@@ -4353,7 +4392,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         }
 
         if (tableId === 'floor-plans') {
-            const updated = assertAdminResponse(await updateAdminRow('floor_plans', row.id, buildModelDefaultPayload(row)));
+            const rowWithPhotos = await uploadPendingFloorPlanPhotos(row);
+            const updated = assertAdminResponse(await updateAdminRow('floor_plans', row.id, buildModelDefaultPayload(rowWithPhotos)));
             const normalized = mapModelDefaultRow(updated);
             setModelDefaults(prev => prev.map(item => item.id === normalized.id ? normalized : item));
             return;

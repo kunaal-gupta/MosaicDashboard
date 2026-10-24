@@ -49,6 +49,16 @@ export const deleteRow = (table: string, id: string) =>
     headers: { ...getAuthHeaders() }
   });
 
+export const uploadFloorPlanPhotos = (photos: File[]): Promise<{ photos: string[] }> => {
+  const body = new FormData();
+  photos.forEach(photo => body.append('photos', photo));
+  return fetch(`${BASE}/floor-plans/photos`, {
+    method: 'POST',
+    headers: { ...getAuthHeaders() },
+    body
+  }).then(parseApiResponse);
+};
+
 export const setListingVisibility = (id: string, hidden: boolean) =>
   fetch(`${BASE}/properties/${encodeURIComponent(id)}/visibility`, {
     method: 'PUT',
