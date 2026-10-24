@@ -829,7 +829,7 @@ const applyModelDefaultsForNewProperty = async (
       SELECT beds, baths, size, flooring, condo_fees, garage_type,
         property_class, building_type, property_style, den_level, side_entry,
         landscaped, basement, zero_lot_line, floor_plan_url
-      FROM model_defaults
+      FROM floor_plans
       WHERE LOWER(TRIM(model_type)) = LOWER(TRIM($1))
       LIMIT 1
     `,

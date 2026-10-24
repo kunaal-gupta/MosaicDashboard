@@ -107,7 +107,7 @@ export const buildInventoryQuery = (section?: InventorySection) => {
       FROM community_schools
       WHERE LOWER(TRIM(community)) = LOWER(TRIM(p.community))
     ) schools ON true
-    LEFT JOIN model_defaults md
+    LEFT JOIN floor_plans md
       ON LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
 
     WHERE
