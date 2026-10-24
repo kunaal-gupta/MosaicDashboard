@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { FloorPlanPreview } from './FloorPlanPreview';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile, CommunitySchoolConfig, InventoryItem, SalesItem, ModelPropertyDefault, ModelSyncIssue } from '../types';
 import { AGENT_DATA, TERMS_TEXT, COMMUNITIES } from '../constants';
@@ -90,7 +91,7 @@ interface AdminPanelProps {
     onExit: () => void;
 }
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'MODEL_DEFAULTS' | 'ACCESS' | 'PARTNERS' | 'MY_SETTINGS';
+type Tab = 'FLOOR_PLANS' | 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'MODEL_DEFAULTS' | 'ACCESS' | 'PARTNERS' | 'MY_SETTINGS';
 
 // --- Shared Components ---
 
@@ -1104,6 +1105,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                                 <SidebarItem tab="BRANDING" label="Visual Style" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" /></svg>} />
                                 <SidebarItem tab="PROFILE" label="Agent Profile (Site)" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
                                 <SidebarItem tab="CONTENT" label="Site Content" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
+                                <SidebarItem tab="FLOOR_PLANS" label="Base44 Floor Plans" activeTab={activeTab} onClick={setActiveTab} icon={<span className="text-lg" aria-hidden="true">▤</span>} />
                                 <SidebarItem tab="MODEL_DEFAULTS" label="Model Defaults" activeTab={activeTab} onClick={setActiveTab} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M3 14h18M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z" /></svg>} />
                                 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
@@ -1181,6 +1183,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, users
                     )}
                     
                     {/* Public Views (Only for SuperAdmin in this setup) */}
+                    {isSuperAdmin && activeTab === 'FLOOR_PLANS' && <FloorPlanPreview />}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} communitySchools={communitySchools} setCommunitySchools={setCommunitySchools} />}
                     {isSuperAdmin && activeTab === 'MODEL_DEFAULTS' && <ModelDefaultsView modelDefaults={modelDefaults} setModelDefaults={setModelDefaults} inventoryData={inventoryData} setInventoryData={setInventoryData} salesData={salesData} setSalesData={setSalesData} onSynced={() => { setShowToast(true); setTimeout(() => setShowToast(false), 3000); }} />}
