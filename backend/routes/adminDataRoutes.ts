@@ -29,7 +29,7 @@ type AdminTable =
   | 'properties'
   | 'transactions'
   | 'community_schools'
-  | 'model_defaults';
+  | 'floor_plans';
 
 const ALLOWED_TABLES: AdminTable[] = [
   'users',
@@ -37,7 +37,7 @@ const ALLOWED_TABLES: AdminTable[] = [
   'properties',
   'transactions',
   'community_schools',
-  'model_defaults'
+  'floor_plans'
 ];
 
 const pkMap: Record<AdminTable, string> = {
@@ -46,7 +46,7 @@ const pkMap: Record<AdminTable, string> = {
   properties: 'property_id',
   transactions: 'transaction_id',
   community_schools: 'school_id',
-  model_defaults: 'model_default_id'
+  floor_plans: 'floor_plan_id'
 };
 
 const getErrorMessage = (err: unknown) =>
@@ -497,7 +497,7 @@ const getModelDefaultsSyncRows = async (client: Pool | PoolClient = pool) => {
       p.basement AS current_basement,
       md.basement AS default_basement
     FROM public.properties p
-    JOIN public.model_defaults md
+    JOIN public.floor_plans md
       ON LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
     WHERE NULLIF(TRIM(COALESCE(p.model, '')), '') IS NOT NULL
       AND (
@@ -522,7 +522,7 @@ const getModelDefaultsSyncRows = async (client: Pool | PoolClient = pool) => {
   return rows.map(mapModelSyncRow);
 };
 
-router.post('/model-defaults/sync-preview', requireAuth, requireSuperAdmin, async (_req, res) => {
+router.post('/floor-plans/sync-preview', requireAuth, requireSuperAdmin, async (_req, res) => {
   try {
     const rows = await getModelDefaultsSyncRows();
     res.json({ success: true, rows, total: rows.length });
@@ -531,7 +531,7 @@ router.post('/model-defaults/sync-preview', requireAuth, requireSuperAdmin, asyn
   }
 });
 
-router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async (_req, res) => {
+router.post('/floor-plans/sync-apply', requireAuth, requireSuperAdmin, async (_req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -553,7 +553,7 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
         landscaped = COALESCE(md.landscaped::text, p.landscaped),
         zero_lot_line = COALESCE(md.zero_lot_line, p.zero_lot_line),
         basement = COALESCE(md.basement, p.basement)
-      FROM public.model_defaults md
+      FROM public.floor_plans md
       WHERE LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
         AND NULLIF(TRIM(COALESCE(p.model, '')), '') IS NOT NULL
         AND (

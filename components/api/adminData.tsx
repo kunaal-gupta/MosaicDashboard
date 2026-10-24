@@ -180,14 +180,14 @@ export type ModelDefaultsSyncRow = {
 };
 
 export const previewModelDefaultsSync = (): Promise<{ success: boolean; total: number; rows: ModelDefaultsSyncRow[] }> => {
-  return fetch(`${BASE}/model-defaults/sync-preview`, {
+  return fetch(`${BASE}/floor-plans/sync-preview`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
   }).then(parseApiResponse);
 };
 
 export const applyModelDefaultsSync = (): Promise<{ success: boolean; updated: number; rows: ModelDefaultsSyncRow[] }> => {
-  return fetch(`${BASE}/model-defaults/sync-apply`, {
+  return fetch(`${BASE}/floor-plans/sync-apply`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
   }).then(parseApiResponse);

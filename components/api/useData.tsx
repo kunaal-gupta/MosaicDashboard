@@ -117,6 +117,15 @@ export const useInventoryData = (analyticsToken?: string | null) => {
 
         listPrice: parseNullableNumber(r.listPrice),
         previousListPrice: parseNullableNumber(r.previousListPrice),
+        priceHistory: Array.isArray(r.priceHistory)
+          ? r.priceHistory
+              .map((entry: any) => ({
+                price: Number(entry.price),
+                date: String(entry.date ?? ''),
+                status: entry.status ?? null,
+              }))
+              .filter((entry: { price: number; date: string }) => Number.isFinite(entry.price) && entry.price > 0 && Boolean(entry.date))
+          : [],
         soldPrice: parseNullableNumber(r.soldPrice),
         soldDate: r.soldDate ?? null,
         soldDateLabel: formatDate(r.soldDate) ?? null,

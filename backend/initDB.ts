@@ -185,9 +185,32 @@ const initDb = async () => {
     //   UNIQUE (community, block_lot, legal_plan);
     // `);
 
+    // Migrate the former model_defaults table in place so existing floor-plan
+    // configuration and document links are preserved during the rename.
     await client.query(`
-      CREATE TABLE IF NOT EXISTS public.model_defaults (
-        model_default_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      DO $$
+      BEGIN
+        IF to_regclass('public.floor_plans') IS NULL
+          AND to_regclass('public.model_defaults') IS NOT NULL THEN
+          ALTER TABLE public.model_defaults RENAME TO floor_plans;
+        END IF;
+
+        IF to_regclass('public.floor_plans') IS NOT NULL
+          AND EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'floor_plans'
+              AND column_name = 'model_default_id'
+          ) THEN
+          ALTER TABLE public.floor_plans RENAME COLUMN model_default_id TO floor_plan_id;
+        END IF;
+      END $$;
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.floor_plans (
+        floor_plan_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         model_type TEXT NOT NULL UNIQUE,
         beds INT,
         baths NUMERIC(3, 1),
@@ -204,6 +227,9 @@ const initDb = async () => {
         basement TEXT,
         zero_lot_line BOOLEAN,
         floor_plan_url TEXT,
+        starting_price NUMERIC(12, 2),
+        tour_3d_url TEXT,
+        photo_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
         floor_plan_pdf_path TEXT,
         floor_plan_pdf_name TEXT,
         created_at TIMESTAMP DEFAULT now(),
@@ -212,7 +238,7 @@ const initDb = async () => {
     `);
 
     await client.query(`
-      ALTER TABLE public.model_defaults
+      ALTER TABLE public.floor_plans
       ADD COLUMN IF NOT EXISTS property_class TEXT,
       ADD COLUMN IF NOT EXISTS building_type TEXT,
       ADD COLUMN IF NOT EXISTS property_style TEXT,
@@ -220,13 +246,16 @@ const initDb = async () => {
       ADD COLUMN IF NOT EXISTS condo_fees NUMERIC(10, 2),
       ADD COLUMN IF NOT EXISTS zero_lot_line BOOLEAN,
       ADD COLUMN IF NOT EXISTS floor_plan_url TEXT,
+      ADD COLUMN IF NOT EXISTS starting_price NUMERIC(12, 2),
+      ADD COLUMN IF NOT EXISTS tour_3d_url TEXT,
+      ADD COLUMN IF NOT EXISTS photo_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
       ADD COLUMN IF NOT EXISTS floor_plan_pdf_path TEXT,
       ADD COLUMN IF NOT EXISTS floor_plan_pdf_name TEXT;
 
-      ALTER TABLE public.model_defaults
+      ALTER TABLE public.floor_plans
       DROP COLUMN IF EXISTS property_type;
 
-      ALTER TABLE public.model_defaults
+      ALTER TABLE public.floor_plans
       ALTER COLUMN landscaped TYPE BOOLEAN
       USING CASE
         WHEN landscaped IS NULL THEN NULL
@@ -237,8 +266,8 @@ const initDb = async () => {
     `);
 
     await client.query(`
-      CREATE INDEX IF NOT EXISTS idx_model_defaults_model_type
-      ON public.model_defaults(LOWER(TRIM(model_type)));
+      CREATE INDEX IF NOT EXISTS idx_floor_plans_model_type
+      ON public.floor_plans(LOWER(TRIM(model_type)));
     `);
 
     await client.query(`
@@ -278,10 +307,31 @@ const initDb = async () => {
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         email TEXT NOT NULL,
         otp_hash TEXT NOT NULL,
-        expires_at TIMESTAMP NOT NULL,
+        expires_at TIMESTAMPTZ NOT NULL,
         used BOOLEAN DEFAULT FALSE,
-        created_at TIMESTAMP DEFAULT now()
+        created_at TIMESTAMPTZ DEFAULT now()
       );
+    `);
+
+    // OTP timestamps were originally stored without a timezone even though
+    // Node supplied UTC Date values. Normalize existing installations so OTP
+    // expiry always uses the database clock and is independent of host timezone.
+    await client.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'login_otps'
+            AND column_name = 'expires_at'
+            AND data_type = 'timestamp without time zone'
+        ) THEN
+          ALTER TABLE login_otps
+            ALTER COLUMN expires_at TYPE TIMESTAMPTZ USING expires_at AT TIME ZONE 'UTC',
+            ALTER COLUMN created_at TYPE TIMESTAMPTZ USING created_at AT TIME ZONE 'UTC';
+        END IF;
+      END $$;
     `);
 
     await client.query(`

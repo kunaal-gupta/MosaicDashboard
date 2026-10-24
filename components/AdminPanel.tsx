@@ -10,7 +10,7 @@ import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildba
 import { fetchReportDownloads } from './api/reportDownloads';
 import { AgentInviteManager } from './admin/AgentInviteManager';
 import { deleteInventoryInquiry, fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
-import {Trash2} from "lucide-react";
+import { ChevronDown, Search, Trash2 } from "lucide-react";
 import { AnnouncementManager } from './admin/AnnouncementManager';
 
 interface AdminPanelProps {
@@ -263,7 +263,7 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
 ];
 
 
-const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
+const FLOOR_PLAN_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'ID', readOnly: true },
     { key: 'modelType', label: 'Model Type', type: 'select', options: MODEL_TYPE_OPTIONS, required: true, placeholder: 'Fen' },
     { key: 'beds', label: 'Beds', type: 'number' },
@@ -280,7 +280,10 @@ const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
     { key: 'landscaped', label: 'Landscaped', type: 'select', options: BOOLEAN_OPTIONS },
     { key: 'zeroLotLine', label: 'Zero Lot Line', type: 'select', options: BOOLEAN_OPTIONS },
     { key: 'basement', label: 'Basement', type: 'select', options: BASEMENT_OPTIONS },
-    { key: 'floorPlanUrl', label: 'Floor Plan & Photos Google Drive Link', placeholder: 'https://drive.google.com/file/d/...' }
+    { key: 'startingPrice', label: 'Starting Price', type: 'number', placeholder: '450000' },
+    { key: 'floorPlanUrl', label: 'Floor Plan URL', placeholder: 'https://drive.google.com/file/d/...' },
+    { key: 'tour3dUrl', label: '3D Tour URL', placeholder: 'https://my.matterport.com/show/...' },
+    { key: 'photoUrls', label: 'Floor Plan Photos', type: 'textarea', placeholder: 'Enter one image URL per line' }
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
@@ -1313,7 +1316,7 @@ const DataManagerView = ({
             }
         }
 
-        if (table.id === 'model-defaults' && !String(row.modelType ?? '').trim()) {
+        if (table.id === 'floor-plans' && !String(row.modelType ?? '').trim()) {
             errors.modelType = 'Model Type is required';
         }
 
@@ -1612,9 +1615,9 @@ const DataManagerView = ({
         try {
             const payload = await previewModelDefaultsSync();
             setModelSyncPreview(payload.rows ?? []);
-            showToast(`Found ${payload.total ?? 0} properties to sync from model defaults`, 'success');
+            showToast(`Found ${payload.total ?? 0} properties to sync from floor plan defaults`, 'success');
         } catch (err: any) {
-            showToast(err?.message || 'Failed to preview model defaults sync', 'error');
+            showToast(err?.message || 'Failed to preview floor plan defaults sync', 'error');
         } finally {
             setIsModelSyncing(false);
         }
@@ -1622,16 +1625,16 @@ const DataManagerView = ({
 
     const handleApplyModelDefaultsSync = async () => {
         if (!modelSyncPreview?.length) return;
-        const confirmed = window.confirm(`Apply model defaults to ${modelSyncPreview.length} properties? This updates the shared property records used by both analytics and inventory.`);
+        const confirmed = window.confirm(`Apply floor plan defaults to ${modelSyncPreview.length} properties? This updates the shared property records used by both analytics and inventory.`);
         if (!confirmed) return;
         setIsModelSyncing(true);
         try {
             const payload = await applyModelDefaultsSync();
-            showToast(`Updated ${payload.updated ?? 0} properties from model defaults`, 'success');
+            showToast(`Updated ${payload.updated ?? 0} properties from floor plan defaults`, 'success');
             setModelSyncPreview(null);
             await onModelDefaultsApplied?.();
         } catch (err: any) {
-            showToast(err?.message || 'Failed to apply model defaults sync', 'error');
+            showToast(err?.message || 'Failed to apply floor plan defaults sync', 'error');
         } finally {
             setIsModelSyncing(false);
         }
@@ -1671,7 +1674,7 @@ const DataManagerView = ({
                             )}
                         </div>
                         <div className="flex flex-wrap gap-2">
-                            {activeTable.id === 'model-defaults' && (
+                            {activeTable.id === 'floor-plans' && (
                                 <button
                                     onClick={handlePreviewModelDefaultsSync}
                                     disabled={isModelSyncing}
@@ -1981,14 +1984,14 @@ const DataManagerView = ({
                     <div className="w-full max-w-6xl max-h-[85vh] bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
                         <div className="flex flex-col gap-4 border-b border-slate-200 p-4 dark:border-slate-800 sm:flex-row sm:items-start sm:justify-between sm:p-6">
                             <div>
-                                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Model Defaults Sync Preview</h3>
+                                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Floor Plans Sync Preview</h3>
                                 <p className="text-sm text-slate-500">Properties below have missing or different model-controlled fields. Approving updates the shared property records used by both analytics and inventory views.</p>
                             </div>
                             <button onClick={() => setModelSyncPreview(null)} className="text-slate-400 hover:text-slate-600">✕</button>
                         </div>
                         <div className="responsive-table-shell overflow-auto p-4 custom-scrollbar sm:p-6">
                             {modelSyncPreview.length === 0 ? (
-                                <div className="text-center py-12 text-slate-500">All properties already match their configured model defaults.</div>
+                                <div className="text-center py-12 text-slate-500">All properties already match their configured floor plan defaults.</div>
                             ) : (
                                 <table className="min-w-[720px] w-full text-left text-xs">
                                     <thead className="text-[10px] uppercase tracking-widest text-slate-400 bg-slate-50 dark:bg-slate-900 sticky top-0">
@@ -2872,6 +2875,11 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
     const [loading, setLoading] = useState(true);
     const [previewing, setPreviewing] = useState(false);
     const [testPreview, setTestPreview] = useState<{ generatedAt: string; count: number; data: Record<string, any>[] } | null>(null);
+    const [search, setSearch] = useState('');
+    const [communityFilters, setCommunityFilters] = useState<string[]>([]);
+    const [possessionFilters, setPossessionFilters] = useState<string[]>([]);
+    const [statusFilters, setStatusFilters] = useState<string[]>([]);
+    const [builderFilters, setBuilderFilters] = useState<string[]>([]);
 
     const loadActivity = async () => {
         setLoading(true);
@@ -2917,9 +2925,31 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
         const date = new Date(possession);
         return !Number.isNaN(date.getTime()) && date.getTime() <= snapshotDate.getTime() + 90 * 24 * 60 * 60 * 1000;
     };
-    const promotionCount = preview.filter(isPromotionalItem).length;
-    const quickCount = preview.filter(isQuickPossessionItem).length;
-    const bothCount = preview.filter(item => isPromotionalItem(item) && isQuickPossessionItem(item)).length;
+    const activeCount = preview.filter(item => String(item.status).trim().toLowerCase() === 'active').length;
+    const pendingCount = preview.filter(item => String(item.status).trim().toLowerCase() === 'pending').length;
+    const uniqueValues = (field: string): string[] => Array.from(new Set<string>(preview.map(item => String(item[field] ?? '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+    const communityOptions = uniqueValues('community');
+    const possessionOptions = uniqueValues('possession');
+    const statusOptions = uniqueValues('status');
+    const builderOptions = uniqueValues('property_builder');
+    const filteredPreview = useMemo(() => {
+        const query = search.trim().toLowerCase();
+        return preview.filter(item => {
+            if (query && ![item.address, item.block_lot, item.model, item.property_id, item.community, item.property_builder].some(value => String(value ?? '').toLowerCase().includes(query))) return false;
+            if (communityFilters.length && !communityFilters.includes(String(item.community ?? '').trim())) return false;
+            if (possessionFilters.length && !possessionFilters.includes(String(item.possession ?? '').trim())) return false;
+            if (statusFilters.length && !statusFilters.includes(String(item.status ?? '').trim())) return false;
+            if (builderFilters.length && !builderFilters.includes(String(item.property_builder ?? '').trim())) return false;
+            return true;
+        });
+    }, [preview, search, communityFilters, possessionFilters, statusFilters, builderFilters]);
+    const toggleFilter = (value: string, values: string[], setter: React.Dispatch<React.SetStateAction<string[]>>) => setter(values.includes(value) ? values.filter(item => item !== value) : [...values, value]);
+    const filterDropdown = (label: string, options: string[], values: string[], setter: React.Dispatch<React.SetStateAction<string[]>>) => (
+        <details className="group relative">
+            <summary className="flex min-w-36 cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-600 shadow-sm transition hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><span>{label}{values.length ? ` (${values.length})` : ''}</span><ChevronDown size={15} className="text-slate-400 transition group-open:rotate-180" /></summary>
+            <div className="absolute left-0 top-full z-30 mt-2 max-h-64 w-64 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-700 dark:bg-slate-900">{options.map(option => <label key={option} className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"><input type="checkbox" checked={values.includes(option)} onChange={() => toggleFilter(option, values, setter)} className="h-4 w-4 rounded accent-emerald-600"/><span className="truncate">{option}</span></label>)}{!options.length && <p className="px-2 py-3 text-xs text-slate-400">No options</p>}</div>
+        </details>
+    );
     const money = (value: unknown) => {
         const amount = Number(value);
         return Number.isFinite(amount) ? `$${amount.toLocaleString('en-CA')}` : '—';
@@ -2947,9 +2977,9 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                     ['Returned units', preview.length, 'text-slate-950 dark:text-white'],
-                    ['Promotion', promotionCount, 'text-orange-600'],
-                    ['Quick possession', quickCount, 'text-sky-600'],
-                    ['Both', bothCount, 'text-violet-600']
+                    ['Active', activeCount, 'text-emerald-600'],
+                    ['Pending', pendingCount, 'text-amber-600'],
+                    ['Builders', builderOptions.length, 'text-violet-600']
                 ].map(([label, value, color]) => (
                     <div key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</p>
@@ -2963,28 +2993,35 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
                     <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-slate-950 dark:text-white">{testPreview ? 'Test-run preview' : 'Latest response preview'}</h3>{testPreview && <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Not sent or logged</span>}</div>
                     <p className="mt-1 text-xs text-slate-500">{testPreview ? `${new Date(testPreview.generatedAt).toLocaleString()} · Current live calculation` : snapshot ? `${new Date(snapshot.requestedAt).toLocaleString()} · Call ${snapshot.callId}` : 'No successful API response has been recorded yet.'}</p>
                     {testPreview && <button type="button" onClick={() => setTestPreview(null)} className="mt-2 text-xs font-bold text-violet-600 hover:underline">Return to last actual response</button>}
+                    <div className="mt-4 flex flex-col gap-2 xl:flex-row xl:items-center">
+                        <div className="relative min-w-0 flex-1"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search address, model, community, builder…" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></div>
+                        <div className="flex flex-wrap gap-2">{filterDropdown('Community', communityOptions, communityFilters, setCommunityFilters)}{filterDropdown('Possession', possessionOptions, possessionFilters, setPossessionFilters)}{filterDropdown('Status', statusOptions, statusFilters, setStatusFilters)}{filterDropdown('Builder', builderOptions, builderFilters, setBuilderFilters)}</div>
+                        {(search || communityFilters.length || possessionFilters.length || statusFilters.length || builderFilters.length) && <button type="button" onClick={() => { setSearch(''); setCommunityFilters([]); setPossessionFilters([]); setStatusFilters([]); setBuilderFilters([]); }} className="px-3 py-2 text-xs font-bold text-rose-600 hover:underline">Clear filters</button>}
+                    </div>
+                    <p className="mt-2 text-[11px] font-semibold text-slate-400">Showing {filteredPreview.length.toLocaleString()} of {preview.length.toLocaleString()} units</p>
                 </div>
                 <div className="max-h-[34rem] overflow-auto">
                     <table className="min-w-full text-left text-sm">
                         <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-800">
-                            <tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Community</th><th className="px-4 py-3">Possession</th><th className="px-4 py-3">List price</th><th className="px-4 py-3">Promotion delta</th><th className="px-4 py-3">Classification</th></tr>
+                            <tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Builder</th><th className="px-4 py-3">Community</th><th className="px-4 py-3">Possession</th><th className="px-4 py-3">List price</th><th className="px-4 py-3">Promotion delta</th><th className="px-4 py-3">Classification</th></tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {preview.map(item => {
+                            {filteredPreview.map(item => {
                                 const promotion = isPromotionalItem(item);
                                 const quick = isQuickPossessionItem(item);
                                 return (
                                     <tr key={String(item.property_id)} className={promotion && quick ? 'bg-violet-50/70 dark:bg-violet-950/20' : promotion ? 'bg-orange-50/60 dark:bg-orange-950/10' : 'bg-sky-50/50 dark:bg-sky-950/10'}>
                                         <td className="px-4 py-3"><p className="font-bold text-slate-900 dark:text-white">{item.address || item.block_lot || 'Unnamed unit'}</p><p className="text-xs text-slate-400">{item.model || item.property_id}</p></td>
+                                        <td className="px-4 py-3 font-semibold text-slate-700 dark:text-slate-200">{item.property_builder || '—'}</td>
                                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.community || '—'}</td>
                                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.possession || '—'}</td>
                                         <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">{money(item.list_price)}</td>
                                         <td className="px-4 py-3 font-bold text-orange-600">{promotion ? money(item.promotion_price_delta) : '—'}</td>
-                                        <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5">{promotion && <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black uppercase text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">Promotion</span>}{quick && <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-black uppercase text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Quick possession</span>}{promotion && quick && <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-black uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Both</span>}</div></td>
+                                        <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5"><span className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase ${String(item.status).toLowerCase() === 'pending' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}`}>{item.status || 'Unknown'}</span>{promotion && <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[10px] font-black uppercase text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">Promotion</span>}{quick && <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-black uppercase text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">Quick possession</span>}</div></td>
                                     </tr>
                                 );
                             })}
-                            {!loading && preview.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-400">No response data available.</td></tr>}
+                            {!loading && filteredPreview.length === 0 && <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-400">{preview.length ? 'No units match the selected filters.' : 'No response data available.'}</td></tr>}
                         </tbody>
                     </table>
                 </div>
@@ -3580,7 +3617,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     const tabSlugs: Record<Tab, string> = {
         DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
         INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
-        DATA: 'data-manager', MODEL_DEFAULTS: 'model-defaults', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
+        DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
     const allowedTabs: Tab[] = isSuperAdmin
         ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
@@ -3810,10 +3847,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             allowBulkUpload: true
         },
         {
-            id: 'model-defaults',
-            name: 'Model Defaults',
-            description: 'Default property attributes by model used to sync analytics and inventory property records.',
-            fields: MODEL_DEFAULT_TABLE_FIELDS,
+            id: 'floor-plans',
+            name: 'Floor Plans',
+            description: 'Floor plan specifications, starting prices, 3D tours, photos, and property defaults by model.',
+            fields: FLOOR_PLAN_TABLE_FIELDS,
             rows: modelDefaults,
             allowBulkUpload: false,
             hiddenFromTabs: true
@@ -3841,10 +3878,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
 
     const modelDefaultsTables = useMemo<DataTable[]>(() => ([
         {
-            id: 'model-defaults',
-            name: 'Model Defaults',
-            description: 'Enter default fields for each home model, then preview and sync mismatched properties.',
-            fields: MODEL_DEFAULT_TABLE_FIELDS,
+            id: 'floor-plans',
+            name: 'Floor Plans',
+            description: 'Manage floor plan specifications, pricing, tours, and photos, then sync matching property defaults.',
+            fields: FLOOR_PLAN_TABLE_FIELDS,
             rows: modelDefaults,
             allowBulkUpload: false
         }
@@ -3941,8 +3978,24 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
 
 
 
+    const normalizePhotoUrls = (value: unknown): string[] => {
+        if (Array.isArray(value)) {
+            return value.map(item => String(item).trim()).filter(Boolean);
+        }
+        if (typeof value !== 'string' || !value.trim()) return [];
+        try {
+            const parsed = JSON.parse(value);
+            if (Array.isArray(parsed)) {
+                return parsed.map(item => String(item).trim()).filter(Boolean);
+            }
+        } catch {
+            // The editor accepts a friendly newline/comma-separated list as well as JSON.
+        }
+        return value.split(/[\n,]+/).map(item => item.trim()).filter(Boolean);
+    };
+
     const mapModelDefaultRow = (row: Record<string, any>) => ({
-        id: row.model_default_id ?? row.id,
+        id: row.floor_plan_id ?? row.id,
         modelType: row.model_type ?? row.modelType ?? '',
         beds: row.beds ?? '',
         baths: row.baths ?? '',
@@ -3958,7 +4011,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         landscaped: row.landscaped === null || row.landscaped === undefined ? '' : (row.landscaped ? 'True' : 'False'),
         zeroLotLine: row.zero_lot_line === null || row.zero_lot_line === undefined ? '' : (row.zero_lot_line ? 'True' : 'False'),
         basement: row.basement ?? '',
-        floorPlanUrl: row.floor_plan_url ?? row.floorPlanUrl ?? ''
+        floorPlanUrl: row.floor_plan_url ?? row.floorPlanUrl ?? '',
+        startingPrice: row.starting_price ?? row.startingPrice ?? '',
+        tour3dUrl: row.tour_3d_url ?? row.tour3dUrl ?? '',
+        photoUrls: normalizePhotoUrls(row.photo_urls ?? row.photoUrls).join('\n')
     });
 
     const buildModelDefaultPayload = (row: Record<string, any>) => ({
@@ -3977,16 +4033,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         landscaped: normalizeBoolean(row.landscaped),
         zero_lot_line: normalizeBoolean(row.zeroLotLine),
         basement: row.basement || null,
-        floor_plan_url: row.floorPlanUrl || null
+        floor_plan_url: row.floorPlanUrl || null,
+        starting_price: normalizeNumber(row.startingPrice),
+        tour_3d_url: row.tour3dUrl || null,
+        photo_urls: JSON.stringify(normalizePhotoUrls(row.photoUrls))
     });
 
 
     const loadModelDefaults = async () => {
         try {
-            const data = assertAdminResponse(await fetchTable('model_defaults'));
+            const data = assertAdminResponse(await fetchTable('floor_plans'));
             setModelDefaults(Array.isArray(data) ? data.map(mapModelDefaultRow) : []);
         } catch (err: any) {
-            showToast(err?.message || 'Failed to load model defaults', 'error');
+            showToast(err?.message || 'Failed to load floor plans', 'error');
         }
     };
 
@@ -4221,8 +4280,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             return;
         }
 
-        if (tableId === 'model-defaults') {
-            const created = assertAdminResponse(await insertRow('model_defaults', buildModelDefaultPayload(row)));
+        if (tableId === 'floor-plans') {
+            const created = assertAdminResponse(await insertRow('floor_plans', buildModelDefaultPayload(row)));
             const normalized = mapModelDefaultRow(created);
             setModelDefaults(prev => [normalized, ...prev]);
             return;
@@ -4293,8 +4352,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             return;
         }
 
-        if (tableId === 'model-defaults') {
-            const updated = assertAdminResponse(await updateAdminRow('model_defaults', row.id, buildModelDefaultPayload(row)));
+        if (tableId === 'floor-plans') {
+            const updated = assertAdminResponse(await updateAdminRow('floor_plans', row.id, buildModelDefaultPayload(row)));
             const normalized = mapModelDefaultRow(updated);
             setModelDefaults(prev => prev.map(item => item.id === normalized.id ? normalized : item));
             return;
@@ -4343,12 +4402,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             return;
         }
 
-        if (tableId === 'model-defaults') {
-            if (!row.id) throw new Error('Missing model default id');
-            const response = await deleteAdminRow('model_defaults', row.id);
+        if (tableId === 'floor-plans') {
+            if (!row.id) throw new Error('Missing floor plan id');
+            const response = await deleteAdminRow('floor_plans', row.id);
             if (!response.ok) {
                 const payload = await response.json().catch(() => ({}));
-                throw new Error(payload?.error || 'Failed to delete model default');
+                throw new Error(payload?.error || 'Failed to delete floor plan');
             }
             setModelDefaults(prev => prev.filter(item => item.id !== row.id));
             return;
@@ -4568,7 +4627,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 <SidebarItem tab="INQUIRY_EMAILS" label="Inquiry Emails" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
-                                <SidebarItem tab="MODEL_DEFAULTS" label="Model Defaults" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
+                                <SidebarItem tab="MODEL_DEFAULTS" label="Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
                                 <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
                                 <SidebarItem tab="NHE_API" label="NHE API Monitor" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h8M8 15h8M5 5h14v14H5z" /></svg>} />
                                 <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
