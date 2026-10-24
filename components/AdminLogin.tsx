@@ -128,7 +128,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({
       });
 
       if (!res.ok) {
-        setError('Invalid or expired verification code.');
+        const payload = await res.json().catch(() => null);
+        setError(
+          res.status === 401
+            ? payload?.message || 'That code could not be verified. Request a new code and try again.'
+            : payload?.message || 'Unable to verify the code right now. Please try again.'
+        );
         return;
       }
 

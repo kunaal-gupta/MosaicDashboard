@@ -234,8 +234,13 @@ const Dashboard: React.FC = () => {
   }, [route.page, route.token]);
 
 
-  const buildDashboardPath = useCallback((type: 'INVENTORY' | 'ANALYTICS', community?: string, propertyId?: string, view?: 'list' | 'tiles' | 'map') => {
+  const buildDashboardPath = useCallback((type: 'INVENTORY' | 'ANALYTICS', community?: string, propertyId?: string, view?: 'list' | 'tiles' | 'map', preserveFilters = false) => {
     const params = new URLSearchParams();
+    if (preserveFilters && typeof window !== 'undefined') {
+      new URLSearchParams(window.location.search).forEach((value, key) => {
+        if (key.startsWith('filter.')) params.append(key, value);
+      });
+    }
     if (community) params.set('community', community);
     if (propertyId) params.set('property', propertyId);
     if (view) params.set('view', view);
@@ -862,14 +867,14 @@ const handleSearchByCommunity = () => {
     const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
     if (isVirtualDetailList) return;
 
-    navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId, route.view || 'list'));
+    navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId, route.view || 'list', true));
   }, [buildDashboardPath, dashboardType, navigateTo, route.view, selectedCommunity]);
 
   const handleDetailResultsLayoutChange = (layout: 'list' | 'tiles' | 'map') => {
     if (!selectedCommunity) return;
     const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
     if (isVirtualDetailList) return;
-    navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, selectedPropertyId, layout), { replace: true });
+    navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, selectedPropertyId, layout, true), { replace: true });
   };
 
 
@@ -1014,9 +1019,10 @@ const handleSearchByCommunity = () => {
     if (route.page === 'ACTIVE_HOMES') {
       setNavigationMode('HOME');
       setDashboardType('INVENTORY');
-      const properties = Object.values(inventoryData).flat().filter((property) => property.status === 'Active');
+      const properties = Object.values(inventoryData).flat().filter((property) => property.status === 'Active' || property.status === 'Pending');
+      const activeCount = properties.filter((property) => property.status === 'Active').length;
       handleOpenFilteredInventoryList(properties);
-      setSelectedCommunity((community) => community ? { ...community, id: 'filtered-active-inventory', name: `Available Inventory (${properties.length.toLocaleString()})` } : community);
+      setSelectedCommunity((community) => community ? { ...community, id: 'filtered-active-inventory', name: `Available Inventory (${activeCount.toLocaleString()} active)` } : community);
       return;
     }
 
@@ -1312,8 +1318,15 @@ const handleSearchByCommunity = () => {
                     onToggleHotlist={toggleHotlistProperty}
                     onToggleFavorite={handleToggleFavorite}
                     initialResultsLayout={route.view}
+                    initialStatusFilter={route.page === 'ACTIVE_HOMES' ? ['Active'] : undefined}
                     onResultsLayoutChange={handleDetailResultsLayoutChange}
                     highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
+                    onCloseProperty={() => {
+                      setSelectedPropertyId(undefined);
+                      const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
+                      if (!isVirtualDetailList) navigateTo(buildDashboardPath('INVENTORY', selectedCommunity.name, undefined, route.view || 'list', true));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
                     onPropertyLink={handlePropertyLink} /> :
                 <SalesDetail community={selectedCommunity}
                      onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
