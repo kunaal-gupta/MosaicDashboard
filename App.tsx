@@ -869,7 +869,7 @@ const handleSearchByCommunity = () => {
     const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
     if (isVirtualDetailList) return;
 
-    navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId, route.view || 'tiles', true));
+    navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId, route.view || 'list', true));
   }, [buildDashboardPath, dashboardType, navigateTo, route.view, selectedCommunity]);
 
   const handleDetailResultsLayoutChange = (layout: 'list' | 'tiles' | 'map') => {
@@ -1341,7 +1341,7 @@ const handleSearchByCommunity = () => {
                     onCloseProperty={() => {
                       setSelectedPropertyId(undefined);
                       const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
-                      if (!isVirtualDetailList) navigateTo(buildDashboardPath('INVENTORY', selectedCommunity.name, undefined, route.view || 'tiles', true));
+                      if (!isVirtualDetailList) navigateTo(buildDashboardPath('INVENTORY', selectedCommunity.name, undefined, route.view || 'list', true));
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     onPropertyLink={handlePropertyLink} /> :
