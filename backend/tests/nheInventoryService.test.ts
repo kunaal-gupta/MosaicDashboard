@@ -11,7 +11,7 @@ import {
 const referenceDate = new Date('2026-09-16T12:00:00Z');
 
 test('uses the same active inventory statuses as the app', () => {
-  assert.match(NHE_INVENTORY_QUERY, /LOWER\(inventory\.status\) NOT IN \('sold', 'expired'\)/);
+  assert.match(NHE_INVENTORY_QUERY, /LOWER\(TRIM\(inventory\.status\)\) IN \('active', 'pending'\)/);
 });
 
 test('only treats ready through six-month possession as quick possession', () => {
@@ -31,11 +31,12 @@ test('recognizes possession timelines of 90 days or less', () => {
   assert.equal(isPossessionWithinDays('2026-12-16T13:00:00Z', 90, referenceDate), false);
 });
 
-test('returns all promotions plus builder-specific quick possessions', () => {
+test('returns all active and pending inventory while retaining promotional and quick-possession flags', () => {
   const inventory = filterNheInventory([
     {
       property_id: 'rohit-ready',
       property_builder: 'Rohit Homes',
+      status: 'Active',
       possession: 'ready for possession',
       list_price: '500000',
       previous_list_price: null
@@ -43,6 +44,7 @@ test('returns all promotions plus builder-specific quick possessions', () => {
     {
       property_id: 'rohit-six-months',
       property_builder: 'Rohit Homes',
+      status: 'Active',
       possession: 'within 6 months',
       list_price: '490000',
       previous_list_price: '510000'
@@ -50,6 +52,7 @@ test('returns all promotions plus builder-specific quick possessions', () => {
     {
       property_id: 'other-90-days',
       property_builder: 'Other Builder',
+      status: 'Active',
       possession: 'within 90 days',
       list_price: '480000',
       previous_list_price: '500000'
@@ -57,6 +60,7 @@ test('returns all promotions plus builder-specific quick possessions', () => {
     {
       property_id: 'other-six-months',
       property_builder: 'Other Builder',
+      status: 'Active',
       possession: 'within 6 months',
       list_price: '470000',
       previous_list_price: '500000'
@@ -64,9 +68,26 @@ test('returns all promotions plus builder-specific quick possessions', () => {
     {
       property_id: 'not-promotion-or-quick',
       property_builder: 'Other Builder',
+      status: 'Active',
       possession: 'within 6 months',
       list_price: '500000',
       previous_list_price: '500000'
+    },
+    {
+      property_id: 'pending-hph-listing',
+      property_builder: 'Happy Planet Homes',
+      status: 'Pending',
+      possession: 'within 12 months',
+      list_price: '610000',
+      previous_list_price: null
+    },
+    {
+      property_id: 'sold-listing',
+      property_builder: 'Happy Planet Homes',
+      status: 'Sold',
+      possession: 'ready now',
+      list_price: '600000',
+      previous_list_price: '620000'
     }
   ], referenceDate);
 
@@ -74,6 +95,7 @@ test('returns all promotions plus builder-specific quick possessions', () => {
     {
       property_id: 'rohit-ready',
       property_builder: 'Rohit Homes',
+      status: 'Active',
       possession: 'ready for possession',
       list_price: '500000',
       promotion_price_delta: null,
@@ -83,6 +105,7 @@ test('returns all promotions plus builder-specific quick possessions', () => {
     {
       property_id: 'rohit-six-months',
       property_builder: 'Rohit Homes',
+      status: 'Active',
       possession: 'within 6 months',
       list_price: '490000',
       promotion_price_delta: -20000,
@@ -92,6 +115,7 @@ test('returns all promotions plus builder-specific quick possessions', () => {
     {
       property_id: 'other-90-days',
       property_builder: 'Other Builder',
+      status: 'Active',
       possession: 'within 90 days',
       list_price: '480000',
       promotion_price_delta: -20000,
@@ -101,10 +125,31 @@ test('returns all promotions plus builder-specific quick possessions', () => {
     {
       property_id: 'other-six-months',
       property_builder: 'Other Builder',
+      status: 'Active',
       possession: 'within 6 months',
       list_price: '470000',
       promotion_price_delta: -30000,
       isPromotional: true,
+      isQuickPossesion: false
+    },
+    {
+      property_id: 'not-promotion-or-quick',
+      property_builder: 'Other Builder',
+      status: 'Active',
+      possession: 'within 6 months',
+      list_price: '500000',
+      promotion_price_delta: null,
+      isPromotional: false,
+      isQuickPossesion: false
+    },
+    {
+      property_id: 'pending-hph-listing',
+      property_builder: 'Happy Planet Homes',
+      status: 'Pending',
+      possession: 'within 12 months',
+      list_price: '610000',
+      promotion_price_delta: null,
+      isPromotional: false,
       isQuickPossesion: false
     }
   ]);
