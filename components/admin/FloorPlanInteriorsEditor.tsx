@@ -29,7 +29,7 @@ export const FloorPlanInteriorsEditor = ({ value = [], onChange, disabled = fals
                 </label>
                 <button type="button" onClick={() => onChange(value.filter(item => item.id !== interior.id))} className="text-sm text-red-600 p-2" aria-label={`Remove interior ${index + 1}`}>Remove interior</button>
             </div>
-            <p className="text-xs text-slate-500">{interior.photos.length} / 20 photos</p>
+            <p className="text-xs text-slate-500">{interior.photos.length} / 500 photos</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{interior.photos.map((photo, photoIndex) => <div key={`${typeof photo === 'string' ? photo : photo.name}-${photoIndex}`} className="space-y-1">
                 <Photo photo={photo} name={`${interior.name || `Interior ${index + 1}`} photo ${photoIndex + 1}`} />
                 <button type="button" onClick={() => update(interior.id, { photos: interior.photos.filter((_, position) => position !== photoIndex) })} aria-label={`Remove photo ${photoIndex + 1} from interior ${index + 1}`} className="text-xs text-red-600">Remove photo</button>
@@ -38,7 +38,7 @@ export const FloorPlanInteriorsEditor = ({ value = [], onChange, disabled = fals
                 <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" aria-label={`Photos for interior ${index + 1}`} className="block mt-2 w-full text-sm" onChange={event => {
                     const files = Array.from(event.target.files || []);
                     event.target.value = '';
-                    if (interior.photos.length + files.length > 20) { setError('Each interior supports up to 20 photos.'); return; }
+                    if (interior.photos.length + files.length > 500) { setError('Each interior supports up to 500 photos.'); return; }
                     if (files.some(file => !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || file.size > 10 * 1024 * 1024)) { setError('Choose JPG, PNG, WebP, or GIF photos up to 10 MB each.'); return; }
                     setError('');
                     update(interior.id, { photos: [...interior.photos, ...files] });

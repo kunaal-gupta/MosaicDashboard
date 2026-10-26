@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Base44RadarSync } from './admin/Base44RadarSync';
 
 type FloorPlan = { id: string; name: string; [field: string]: unknown };
 const fields = ['type', 'beds', 'baths', 'size_sqft', 'price', 'builder_id', 'portal', 'sort_order', 'status', 'auto_synced', 'created_date', 'updated_date', 'created_by_id'];
@@ -47,6 +48,7 @@ export const FloorPlanPreview: React.FC = () => {
             <div><h2 className="text-2xl font-bold text-slate-900 dark:text-white">Base44 Floor Plans</h2><p className="text-sm text-slate-500 mt-2">Fetch and preview floor plans. Previewing does not change your dashboard data.</p></div>
             <button onClick={fetchRecords} disabled={loading} className="px-6 py-3 bg-emerald-600 text-white font-bold rounded-xl disabled:opacity-50 disabled:cursor-wait">{loading ? 'Fetching…' : 'Fetch Floor Plans'}</button>
         </div>
+        <Base44RadarSync />
         {error && <div role="alert" className="p-4 rounded-xl bg-red-50 text-red-700 border border-red-200">{error}{records && <p className="mt-1 text-sm">The previous preview is still shown below.</p>}</div>}
         <p role="status" className="text-sm text-slate-500">{loading ? 'Loading floor plans from Base44…' : records ? `${records.length} floor plans · Last fetched ${fetchedAt}` : 'Click Fetch Floor Plans to load a preview.'}</p>
         {records?.length === 0 && <div className="p-10 text-center bg-white dark:bg-slate-900 rounded-2xl text-slate-500">No floor plans were returned.</div>}

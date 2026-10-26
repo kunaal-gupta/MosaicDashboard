@@ -23,7 +23,7 @@ export function normalizeFloorPlanInteriors(value: unknown): FloorPlanInterior[]
     const name = item.name.trim();
     if (names.has(name.toLowerCase())) throw new Error('Interior names must be unique within a model.');
     names.add(name.toLowerCase());
-    if (!Array.isArray(item.photo_paths) || item.photo_paths.length > 20 || item.photo_paths.some((photo: unknown) => typeof photo !== 'string' || !photoPattern.test(photo))) throw new Error('Each interior supports up to 20 uploaded photos.');
+    if (!Array.isArray(item.photo_paths) || item.photo_paths.length > 500 || item.photo_paths.some((photo: unknown) => typeof photo !== 'string' || !photoPattern.test(photo))) throw new Error('Each interior supports up to 500 uploaded photos.');
     return { id: item.id, name, photo_paths: [...new Set<string>(item.photo_paths)] };
   });
 }
