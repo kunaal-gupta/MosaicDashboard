@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Camera, Expand, Home, X } from 'lucide-react';
+import type { ListingMedia } from './api/useListingGallery';
 import { normalizeMediaName, useListingGallery } from './api/useListingGallery';
 
 export const listingThumbnail = (url: string, width: 480 | 960 | 1600 = 960) =>
@@ -45,15 +46,19 @@ export function ListingGallery({
   interior,
   address = 'Property',
   compact = false,
-  onPhotoClick
+  onPhotoClick,
+  media: suppliedMedia
 }: {
   model?: string | null;
   interior?: string | null;
   address?: string;
   compact?: boolean;
   onPhotoClick?: () => void;
+  media?: ListingMedia;
 }) {
-  const { data, loading, error, reload } = useListingGallery(model);
+  const remote = useListingGallery(suppliedMedia ? null : model, interior);
+  const data = suppliedMedia || remote.data;
+  const { loading, error, reload } = remote;
   const [filter, setFilter] = useState('all');
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState(false);
@@ -201,7 +206,11 @@ export function ListingGallery({
               A closer look
             </p>
             <h2 className="mt-1 text-lg font-semibold">
-              {model ? `${model} model gallery` : 'Home gallery'}
+              {model
+                ? !suppliedMedia && interior
+                  ? `${model} · ${interior} interior`
+                  : `${model} model gallery`
+                : 'Home gallery'}
             </h2>
           </div>
           {!!photos.length && (
@@ -217,7 +226,7 @@ export function ListingGallery({
         {!photos.length ? (
           <div
             onClick={(event) => {
-              if (compact && onPhotoClick && !(event.target as HTMLElement).closest('button'))
+              if (compact && onPhotoClick && !(event.target as HTMLElement).closest('button,a'))
                 onPhotoClick();
             }}
             className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_top_right,#164e45,transparent_60%),linear-gradient(135deg,#0f172a,#172d31)] px-6 text-center"
@@ -230,14 +239,26 @@ export function ListingGallery({
                 ? 'Loading the gallery…'
                 : error
                   ? 'Photos temporarily unavailable'
-                  : 'Photography coming soon'}
+                  : suppliedMedia
+                    ? 'Photography coming soon'
+                    : !interior
+                      ? 'Interior package not specified'
+                      : 'Matching interior photos coming soon'}
             </p>
             {!compact && (
               <p className="max-w-sm text-xs leading-5 text-slate-400">
                 {loading
                   ? 'Finding available model and interior photos.'
-                  : 'Explore the home details below, or request photos of this property.'}
+                  : 'Property photos are shown only for the matching model and interior package. Ask us to confirm the package for this home.'}
               </p>
+            )}
+            {!loading && !error && !suppliedMedia && model && (
+              <a
+                href={`/models?${new URLSearchParams({ model })}`}
+                className="rounded-full border border-white/20 px-4 py-2 text-xs font-bold text-white"
+              >
+                Browse model interiors
+              </a>
             )}
             {error && (
               <button
@@ -333,7 +354,7 @@ export function ListingGallery({
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/65 to-transparent" />
             <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-2 text-white sm:inset-x-5 sm:bottom-5">
               <span className="max-w-[70%] truncate rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-[10px] font-semibold backdrop-blur">
-                {current?.label} · Model photos
+                {current?.label === 'Model photos' ? 'Model photos' : `${current?.label} · Model photos`}
               </span>
               <span
                 aria-live="polite"
@@ -380,19 +401,24 @@ export function ListingGallery({
       </div>
       {!compact && !!photos.length && (
         <div className="space-y-3 px-4 py-4 sm:px-6">
-          <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Filter gallery by interior">
-            {[{ id: 'all', title: 'All photos' }, ...galleries].map((group) => (
-              <button
-                key={group.id}
-                type="button"
-                aria-pressed={filter === group.id}
-                onClick={() => selectFilter(group.id)}
-                className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${filter === group.id ? 'bg-white text-slate-950' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
-              >
-                {group.title}
-              </button>
-            ))}
-          </div>
+          {suppliedMedia && (
+            <div
+              className="flex gap-2 overflow-x-auto pb-1"
+              aria-label="Filter gallery by interior"
+            >
+              {[{ id: 'all', title: 'All photos' }, ...galleries].map((group) => (
+                <button
+                  key={group.id}
+                  type="button"
+                  aria-pressed={filter === group.id}
+                  onClick={() => selectFilter(group.id)}
+                  className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${filter === group.id ? 'bg-white text-slate-950' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                >
+                  {group.title}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Choose a gallery photo">
             {photos.map((photo, position) => (
               <button

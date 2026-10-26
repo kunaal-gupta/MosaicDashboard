@@ -5,7 +5,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Base44ImageStore, downloadImage } from './base44ImageStore.js';
 import { normalizeFloorPlanInteriors } from './floorPlanInteriors.js';
-import { buildComparison, fingerprint, normalizeName, planVersion } from './base44SyncModel.js';
+import {
+  buildComparison,
+  fingerprint,
+  normalizeName,
+  planVersion,
+  modelDetailsFromBase44
+} from './base44SyncModel.js';
 import type {
   SourcePlan,
   RadarPlan,
@@ -49,6 +55,7 @@ const emptyReport = (total: number): SyncReport => ({
   processed: 0,
   current: 'Preparing synchronization',
   createdPlans: 0,
+  updatedModels: 0,
   createdInteriors: 0,
   imported: 0,
   skipped: 0,
@@ -156,7 +163,7 @@ export class Base44SyncService {
   }
   private async radar(client: Pool | PoolClient = this.pool): Promise<RadarPlan[]> {
     const { rows } = await client.query(
-      'SELECT floor_plan_id, model_type, interiors, photo_paths, updated_at FROM public.floor_plans ORDER BY model_type, floor_plan_id'
+      'SELECT floor_plan_id, model_type, interiors, photo_paths, starting_price, tour_3d_url, floor_plan_url, updated_at FROM public.floor_plans ORDER BY model_type, floor_plan_id'
     );
     return rows.map((row) => ({ ...row, interiors: normalizeFloorPlanInteriors(row.interiors) }));
   }
@@ -380,7 +387,10 @@ export class Base44SyncService {
         throw new SyncError(`Resolve review warnings for ${plan.sourceName} before syncing.`, 400);
       if (!plan.targetId && !plan.create)
         throw new SyncError(`Choose Create or Skip for ${plan.sourceName}.`, 400);
-      if (!plan.interiors.some((interior) => interior.selected))
+      if (
+        !plan.interiors.some((interior) => interior.selected) &&
+        !Object.keys(plan.details?.incoming || {}).length
+      )
         throw new SyncError(`Select an interior for ${plan.sourceName}.`, 400);
     }
     const latest = await this.fetchSources();
@@ -501,6 +511,7 @@ export class Base44SyncService {
   }
   private event(report: SyncReport, event: SyncEvent) {
     report.events.push(event);
+    if (event.outcome === 'updated-model') report.updatedModels = (report.updatedModels || 0) + 1;
     if (event.outcome === 'created-plan') report.createdPlans++;
     if (event.outcome === 'created-interior') report.createdInteriors++;
     if (event.outcome === 'imported') report.imported++;
@@ -562,15 +573,7 @@ export class Base44SyncService {
               ? number
               : null;
           };
-          const publicUrl = (value: unknown) => {
-            if (typeof value !== 'string') return null;
-            try {
-              const url = new URL(value);
-              return url.protocol === 'https:' || url.protocol === 'http:' ? value : null;
-            } catch {
-              return null;
-            }
-          };
+          const newModelDetails = modelDetailsFromBase44(source);
           const created = (
             await client.query(
               `INSERT INTO public.floor_plans(model_type,beds,baths,size,starting_price,floor_plan_url,tour_3d_url)
@@ -580,9 +583,9 @@ export class Base44SyncService {
                 numeric(source.beds, true),
                 numeric(source.baths),
                 numeric(source.size_sqft),
-                numeric(source.price),
-                publicUrl(source.pdf_url),
-                publicUrl(source.tour_url)
+                newModelDetails.startingPrice ?? null,
+                newModelDetails.floorPlanUrl ?? null,
+                newModelDetails.tourUrl ?? null
               ]
             )
           ).rows[0];
@@ -704,10 +707,38 @@ export class Base44SyncService {
           }
         }
         normalizeFloorPlanInteriors(interiors);
+        const sourceDetails = modelDetailsFromBase44(
+          row.payload.sources.find((source: SourcePlan) => source.id === plan.sourceId)
+        );
+        const detailsChanged =
+          plan.targetId &&
+          Object.keys(sourceDetails).some((key) => {
+            const field = {
+              startingPrice: 'starting_price',
+              floorPlanUrl: 'floor_plan_url',
+              tourUrl: 'tour_3d_url'
+            }[key as 'startingPrice' | 'floorPlanUrl' | 'tourUrl']!;
+            return key === 'startingPrice'
+              ? Number((target as any)[field]) !== sourceDetails.startingPrice
+              : (target as any)[field] !== (sourceDetails as any)[key];
+          });
+        if (detailsChanged)
+          this.event(report, {
+            ...base,
+            outcome: 'updated-model',
+            message:
+              'Updated starting price and available floor-plan/virtual-tour links from Base44.'
+          });
         const updated = (
           await client.query(
-            'UPDATE public.floor_plans SET interiors = $2::jsonb, updated_at = now() WHERE floor_plan_id = $1 RETURNING floor_plan_id, model_type, interiors, updated_at',
-            [targetId, JSON.stringify(interiors)]
+            'UPDATE public.floor_plans SET interiors = $2::jsonb, starting_price = COALESCE($3, starting_price), floor_plan_url = COALESCE($4, floor_plan_url), tour_3d_url = COALESCE($5, tour_3d_url), updated_at = now() WHERE floor_plan_id = $1 RETURNING floor_plan_id, model_type, interiors, starting_price, floor_plan_url, tour_3d_url, updated_at',
+            [
+              targetId,
+              JSON.stringify(interiors),
+              sourceDetails.startingPrice ?? null,
+              sourceDetails.floorPlanUrl ?? null,
+              sourceDetails.tourUrl ?? null
+            ]
           )
         ).rows[0];
         await client.query(

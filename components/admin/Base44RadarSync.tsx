@@ -336,6 +336,44 @@ function PlanCard({
               {warning}
             </p>
           ))}
+          {plan.details && (
+            <section className="rounded-xl border border-cyan-200 bg-cyan-50/40 p-4 dark:border-cyan-900 dark:bg-cyan-950/20">
+              <h4 className="text-sm font-bold">Model pricing & plans</h4>
+              <p className="mt-1 text-xs text-slate-500">
+                Valid Base44 values update on confirmation. Missing values keep existing Radar data.
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                {(['startingPrice', 'floorPlanUrl', 'tourUrl'] as const).map((key) => (
+                  <div key={key} className="min-w-0 text-xs">
+                    <p className="font-semibold">
+                      {
+                        {
+                          startingPrice: 'Starting price',
+                          floorPlanUrl: 'Floor plan PDF',
+                          tourUrl: 'Virtual tour'
+                        }[key]
+                      }
+                    </p>
+                    <p className="mt-2 break-all text-slate-500">
+                      Radar:{' '}
+                      {key === 'startingPrice' && plan.details!.current[key]
+                        ? `$${Number(plan.details!.current[key]).toLocaleString()}`
+                        : plan.details!.current[key] || 'Not set'}
+                    </p>
+                    <p className="mt-1 break-all text-cyan-800 dark:text-cyan-200">
+                      Base44:{' '}
+                      {key === 'startingPrice' && plan.details!.incoming[key]
+                        ? `$${Number(plan.details!.incoming[key]).toLocaleString()}`
+                        : plan.details!.incoming[key] || 'Not provided'}
+                    </p>
+                    <p className="mt-2 font-bold">
+                      {plan.details!.changes.includes(key) ? 'Will update' : 'Keep unchanged'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           {plan.interiors.map((interior) => (
             <InteriorCard
               key={interior.key}
@@ -649,6 +687,7 @@ export function Base44RadarSync() {
           </p>
           <div className="flex flex-wrap gap-4 text-sm">
             <span>{job.report.createdPlans} floor plans created</span>
+            <span>{job.report.updatedModels || 0} model details updated</span>
             <span>{job.report.createdInteriors} interiors created</span>
             <span>{job.report.imported} images imported</span>
             <span>{job.report.skipped} items skipped</span>
@@ -723,7 +762,7 @@ export function Base44RadarSync() {
             <p>
               {selected.length} floor plans selected, including{' '}
               {selected.filter((choice) => !choice.targetId && choice.create).length} new floor
-              plans. Only selected interiors will sync.
+              plans. Reviewed starting prices, floor plans and virtual-tour links will sync for selected models. Only selected interiors will import photos.
             </p>
             <p className="text-sm text-slate-500">
               Existing photos remain intact. Changed images are appended. Failed downloads will be

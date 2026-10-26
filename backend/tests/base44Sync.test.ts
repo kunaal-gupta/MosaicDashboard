@@ -16,7 +16,12 @@ import {
   imageExtension
 } from '../services/base44ImageStore.js';
 import { BASE44_SYNC_SCHEMA } from '../services/base44SyncSchema.js';
-import { buildComparison, parseGalleries, normalizeName } from '../services/base44SyncModel.js';
+import {
+  buildComparison,
+  parseGalleries,
+  normalizeName,
+  modelDetailsFromBase44
+} from '../services/base44SyncModel.js';
 import type { SourcePlan, SyncPreview, SyncChoice } from '../services/base44SyncModel.js';
 const png = (tag: string) =>
   Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.from(tag)]);
@@ -97,6 +102,32 @@ test('image checks reject SSRF, credentials, unsupported protocols and unsafe da
     assert.equal(isPublicAddress(ip), false, ip);
   assert.equal(isPublicAddress('8.8.8.8'), true);
   assert.throws(() => imageExtension(Buffer.from('<svg/>')));
+});
+test('Base44 starting prices and plan links are parsed without unsafe or empty replacements', () => {
+  assert.deepEqual(
+    modelDetailsFromBase44({
+      id: 'a',
+      name: 'Fen',
+      price: '$474,900',
+      pdf_url: 'https://example.com/plan.pdf',
+      tour_url: 'https://my.matterport.com/show/?m=example'
+    }),
+    {
+      startingPrice: 474900,
+      floorPlanUrl: 'https://example.com/plan.pdf',
+      tourUrl: 'https://my.matterport.com/show/?m=example'
+    }
+  );
+  assert.deepEqual(
+    modelDetailsFromBase44({
+      id: 'a',
+      name: 'Fen',
+      price: 'unavailable',
+      pdf_url: 'javascript:alert(1)',
+      tour_url: 'https://user:secret@example.com/tour'
+    }),
+    {}
+  );
 });
 test('PostgreSQL sync workflow', { skip: !process.env.RADAR_SYNC_TEST_DATABASE_URL }, async (t) => {
   const connectionString = process.env.RADAR_SYNC_TEST_DATABASE_URL!;
@@ -334,6 +365,60 @@ test('PostgreSQL sync workflow', { skip: !process.env.RADAR_SYNC_TEST_DATABASE_U
         } finally {
           await limited.dispose();
         }
+      }
+    );
+    await t.test(
+      'existing model price and plans update only after review and explicit confirmation',
+      async () => {
+        await reset();
+        const target = await insert();
+        await pool.query(
+          'UPDATE floor_plans SET starting_price=600000,tour_3d_url=$2 WHERE floor_plan_id=$1',
+          [target.floor_plan_id, 'https://example.com/old-tour']
+        );
+        sources = [
+          {
+            id: 'source-1',
+            name: 'Fen',
+            price: '$474,900',
+            pdf_url: 'https://example.com/new-plan.pdf',
+            tour_url: 'https://my.matterport.com/show/?m=new',
+            galleries: []
+          }
+        ];
+        const preview = await prepare();
+        assert.equal(preview.plans[0].details?.incoming.startingPrice, 474900);
+        assert.equal(preview.plans[0].details?.changes.length, 3);
+        assert.equal(
+          Number(
+            (await pool.query('SELECT starting_price FROM floor_plans')).rows[0].starting_price
+          ),
+          600000
+        );
+        const result = await wait((await service.confirm('admin', preview.id)).id);
+        assert.equal(result.report.updatedModels, 1);
+        assert.equal(result.report.imported, 0);
+        const saved = (await pool.query('SELECT * FROM floor_plans')).rows[0];
+        assert.equal(Number(saved.starting_price), 474900);
+        assert.equal(saved.floor_plan_url, 'https://example.com/new-plan.pdf');
+        assert.equal(saved.tour_3d_url, 'https://my.matterport.com/show/?m=new');
+        sources = [source()];
+        const without = await prepare();
+        await wait((await service.confirm('admin', without.id)).id);
+        const retained = (await pool.query('SELECT * FROM floor_plans')).rows[0];
+        assert.equal(Number(retained.starting_price), 474900);
+        assert.equal(retained.tour_3d_url, saved.tour_3d_url);
+      }
+    );
+    await t.test(
+      'price changes after preview are rejected even without a timestamp change',
+      async () => {
+        await reset();
+        await insert();
+        sources[0].price = '$400,000';
+        const preview = await prepare();
+        await pool.query('UPDATE floor_plans SET starting_price=450000');
+        await assert.rejects(service.confirm('admin', preview.id), /changed after preview/);
       }
     );
     await t.test('source and target changes invalidate confirmation', async () => {

@@ -26,7 +26,7 @@ const publicLink = (value: unknown): string | undefined => {
     /* No public link. */
   }
 };
-export function resolveListingMedia(rows: any[], model: string): ListingMedia {
+export function resolveModelMedia(rows: any[], model: string): ListingMedia {
   const matches = rows.filter((row) => normalizeName(row.model_type) === normalizeName(model));
   if (matches.length !== 1) return { model, galleries: [] };
   const row = matches[0];
@@ -49,11 +49,27 @@ export function resolveListingMedia(rows: any[], model: string): ListingMedia {
     floorPlanUrl: publicLink(row.floor_plan_url || row.floor_plan_pdf_path)
   };
 }
-export async function fetchListingMedia(pool: Pool, model: string) {
+export function resolveListingMedia(rows: any[], model: string, interior = ''): ListingMedia {
+  const media = resolveModelMedia(rows, model);
+  const name = normalizeName(interior);
+  const modelRows = rows.filter((row) => normalizeName(row.model_type) === normalizeName(model));
+  const namedInteriors = modelRows.length === 1 && Array.isArray(modelRows[0].interiors)
+    ? modelRows[0].interiors.filter((item: any) => typeof item?.name === 'string' && normalizeName(item.name) === name)
+    : [];
+  const matches = name
+    ? media.galleries.filter(
+        (group) => group.kind === 'interior' && normalizeName(group.title) === name
+      )
+    : [];
+  // A property's images must match both identifiers. Never fall back to model
+  // photos or a different design when the listing's package is unspecified.
+  return { ...media, galleries: namedInteriors.length === 1 && matches.length === 1 ? matches : [] };
+}
+export async function fetchListingMedia(pool: Pool, model: string, interior = '') {
   const { rows } = await pool.query(
     'SELECT model_type, photo_paths, interiors, tour_3d_url, floor_plan_url, floor_plan_pdf_path FROM public.floor_plans'
   );
-  return resolveListingMedia(rows, model);
+  return resolveListingMedia(rows, model, interior);
 }
 
 export class ListingThumbnails {
