@@ -1,8 +1,4 @@
 import express from 'express';
-import base44SyncRoutes from './base44SyncRoutes.js';
-import multer from 'multer';
-import fs from 'fs';
-import path from 'path';
 import type { Pool, PoolClient } from 'pg';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
@@ -19,8 +15,11 @@ import {
 } from '../services/buildbaseSyncService.js';
 import { filterNheInventory, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
 import { PropertyRepo } from '../repos/propertyRepo.js';
-import { saveFloorPlan, deleteFloorPlan } from '../services/floorPlanMutation.js';
-import { createBase44PreviewHandler } from '../services/base44Preview.js';
+import {
+  deleteFloorPlanPhotoFiles,
+  floorPlanPhotoUpload,
+  parseFloorPlanPhotos
+} from '../services/floorPlanPhotoService.js';
 
 const router = express.Router();
 router.use('/base44/sync', base44SyncRoutes);
