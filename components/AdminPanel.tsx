@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { FloorPlanInteriorsEditor } from './admin/FloorPlanInteriorsEditor';
 import { FloorPlanPreview } from './FloorPlanPreview';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
@@ -103,7 +104,7 @@ type Tab = 'FLOOR_PLANS' | 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'A
 type DataField = {
     key: string;
     label: string;
-    type?: 'text' | 'email' | 'select' | 'number' | 'date' | 'textarea' | 'file';
+    type?: 'text' | 'email' | 'select' | 'number' | 'date' | 'textarea' | 'file' | 'interiors';
     options?: string[];
     required?: boolean;
     readOnly?: boolean;
@@ -285,7 +286,8 @@ const FLOOR_PLAN_TABLE_FIELDS: DataField[] = [
     { key: 'startingPrice', label: 'Starting Price', type: 'number', placeholder: '450000' },
     { key: 'floorPlanUrl', label: 'Floor Plan URL', placeholder: 'https://drive.google.com/file/d/...' },
     { key: 'tour3dUrl', label: '3D Tour URL', placeholder: 'https://my.matterport.com/show/...' },
-    { key: 'photos', label: 'Floor Plan Photos', type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true }
+    { key: 'interiors', label: 'Interiors', type: 'interiors' },
+    { key: 'photos', label: 'Model Photos', type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true }
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
@@ -962,6 +964,11 @@ const DataRowModal = ({
             if (field.required && !String(formData[field.key] ?? '').trim()) {
                 nextErrors[field.key] = `${field.label} is required`;
             }
+            if (field.type === 'interiors') {
+                const interiors = formData[field.key] || [];
+                const names = interiors.map((item: any) => String(item.name || '').trim().toLowerCase());
+                if (names.some((name: string) => !name) || new Set(names).size !== names.length) nextErrors[field.key] = 'Give every interior a unique name.';
+            }
             if (field.type === 'number' && formData[field.key]) {
                 const numericValue = Number(formData[field.key]);
                 if (Number.isNaN(numericValue)) {
@@ -1006,7 +1013,7 @@ const DataRowModal = ({
                             ? [...new Set([...(field.options ?? []), ...(currentSelectValue ? [currentSelectValue] : [])])]
                             : [];
                         return (
-                        <div key={field.key} className={field.type === 'textarea' ? 'md:col-span-2' : ''}>
+                        <div key={field.key} className={field.type === 'textarea' || field.type === 'interiors' ? 'md:col-span-2' : ''}>
                             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors[field.key] ? 'text-red-500' : 'text-slate-500'}`}>
                                 {field.label}
                                 {field.required && <span className="ml-1 text-red-500" aria-label="required">*</span>}
@@ -1015,6 +1022,8 @@ const DataRowModal = ({
                                 <div className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-500">
                                     {formData[field.key] || 'System generated'}
                                 </div>
+                            ) : field.type === 'interiors' ? (
+                                <div className="space-y-2">{errors[field.key] && <p role="alert" className="text-sm text-red-600">{errors[field.key]}</p>}<FloorPlanInteriorsEditor value={formData[field.key] || []} disabled={isSaving} onChange={value => setFormData(prev => ({ ...prev, [field.key]: value }))} /></div>
                             ) : field.type === 'file' ? (
                                 <div className="space-y-2">
                                     {field.multiple && Array.isArray(formData[field.key]) ? (
@@ -1914,7 +1923,7 @@ const DataManagerView = ({
                                     >
                                         {activeTable.fields.map(field => (
                                             <td key={field.key} data-label={field.label} className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
-                                                {String(row[field.key] ?? '-')}
+                                                {field.type === 'interiors' ? (row[field.key] || []).map((item: any) => `${item.name} (${item.photos?.length || 0} photos)`).join(', ') || 'No interiors' : String(row[field.key] ?? '-')}
                                             </td>
                                         ))}
                                         <td data-label="Actions" className="px-4 py-3 text-right">
@@ -4025,12 +4034,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     };
 
     const uploadPendingFloorPlanPhotos = async (row: Record<string, any>) => {
-        const photos = Array.isArray(row.photos) ? row.photos : [];
-        const storedPhotos = photos.filter((photo): photo is string => typeof photo === 'string');
-        const pendingPhotos = photos.filter((photo): photo is File => photo instanceof File);
-        if (!pendingPhotos.length) return { ...row, photos: storedPhotos };
-        const uploaded = await uploadFloorPlanPhotos(pendingPhotos);
-        return { ...row, photos: [...storedPhotos, ...uploaded.photos] };
+        const upload = async (photos: (string | File)[] = []) => {
+            const stored = photos.filter((photo): photo is string => typeof photo === 'string');
+            const pending = photos.filter((photo): photo is File => photo instanceof File);
+            if (photos.length > 20) throw new Error('Each photo collection supports up to 20 photos.');
+            return pending.length ? [...stored, ...(await uploadFloorPlanPhotos(pending)).photos] : stored;
+        };
+        const interiors = [];
+        for (const interior of row.interiors || []) {
+            interiors.push({ ...interior, photos: await upload(interior.photos) });
+        }
+        return { ...row, photos: await upload(row.photos), interiors };
     };
 
     const mapModelDefaultRow = (row: Record<string, any>) => ({
@@ -4053,6 +4067,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         floorPlanUrl: row.floor_plan_url ?? row.floorPlanUrl ?? '',
         startingPrice: row.starting_price ?? row.startingPrice ?? '',
         tour3dUrl: row.tour_3d_url ?? row.tour3dUrl ?? '',
+        interiors: (Array.isArray(row.interiors) ? row.interiors : []).map((interior: any) => ({ id: interior.id, name: interior.name, photos: normalizeStoredPhotos(interior.photo_paths) })),
         photos: normalizeStoredPhotos(row.photo_paths)
     });
 
@@ -4075,6 +4090,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         floor_plan_url: row.floorPlanUrl || null,
         starting_price: normalizeNumber(row.startingPrice),
         tour_3d_url: row.tour3dUrl || null,
+        interiors: JSON.stringify((row.interiors || []).map((interior: any) => ({ id: interior.id, name: interior.name, photo_paths: normalizeStoredPhotos(interior.photos) }))),
         photo_paths: JSON.stringify(normalizeStoredPhotos(row.photos))
     });
 
