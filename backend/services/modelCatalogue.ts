@@ -1,0 +1,40 @@
+import type { Pool } from 'pg';
+import { resolveModelMedia, type ListingMedia } from './listingMedia.js';
+export interface PublicModel {
+  id: string;
+  name: string;
+  beds: number | null;
+  baths: number | null;
+  size: number | null;
+  startingPrice: number | null;
+  garage: string | null;
+  buildingType: string | null;
+  propertyStyle: string | null;
+  flooring: string | null;
+  basement: string | null;
+  media: ListingMedia;
+}
+export function publicModel(row: any): PublicModel {
+  const numeric = (value: unknown) =>
+    value == null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value);
+  return {
+    id: row.floor_plan_id,
+    name: row.model_type,
+    beds: numeric(row.beds),
+    baths: numeric(row.baths),
+    size: numeric(row.size),
+    startingPrice: numeric(row.starting_price),
+    garage: row.garage_type || null,
+    buildingType: row.building_type || null,
+    propertyStyle: row.property_style || null,
+    flooring: row.flooring || null,
+    basement: row.basement || null,
+    media: resolveModelMedia([row], row.model_type)
+  };
+}
+export async function fetchPublicModels(pool: Pool): Promise<PublicModel[]> {
+  const { rows } = await pool.query(
+    `SELECT floor_plan_id,model_type,beds,baths,size,starting_price,garage_type,building_type,property_style,flooring,basement,photo_paths,interiors,tour_3d_url,floor_plan_url,floor_plan_pdf_path FROM public.floor_plans ORDER BY model_type, floor_plan_id`
+  );
+  return rows.map(publicModel);
+}

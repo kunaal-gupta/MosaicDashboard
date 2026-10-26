@@ -61,7 +61,7 @@ export function ListingShowcase({
   onToggleFavorite?: () => void;
   onToggleHotlist?: () => void;
 }) {
-  const { data: media } = useListingGallery(item.model);
+  const { data: media } = useListingGallery(item.model, item.interiors);
   const [shareStatus, setShareStatus] = useState('');
   const [footerVisible, setFooterVisible] = useState(false);
   useEffect(() => {
@@ -207,7 +207,7 @@ export function ListingShowcase({
             <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">
               <MapPin size={14} /> {item.community}, Alberta
             </p>
-            <h1 className="mt-2 text-[1.8rem] font-bold leading-tight tracking-tight sm:text-4xl">
+            <h1 className="mt-2 text-[1.8rem] font-serif font-bold leading-tight tracking-tight sm:text-4xl">
               {item.address}
             </h1>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
@@ -220,7 +220,7 @@ export function ListingShowcase({
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
               Offered at
             </p>
-            <p className="mt-1.5 text-3xl font-bold tracking-tight">{price}</p>
+            <p className="mt-1.5 text-3xl font-bold font-serif tracking-tight">{price}</p>
             {perFoot && (
               <p className="mt-1 text-xs text-slate-400">${perFoot.toLocaleString()} / sq. ft.</p>
             )}
@@ -252,7 +252,7 @@ export function ListingShowcase({
                   />
                   <div className="min-w-0">
                     <p className="text-[10px] text-slate-500">{label}</p>
-                    <p className="mt-1 text-sm font-semibold leading-5">{value}</p>
+                    <p className="mt-1 text-sm font-bold leading-5">{value}</p>
                   </div>
                 </div>
               ))}
@@ -277,9 +277,9 @@ export function ListingShowcase({
               className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-7"
             >
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
-                Make yourself at home
+                Property overview
               </p>
-              <h2 className="mt-2 text-xl font-semibold tracking-tight">
+              <h2 className="mt-2 text-xl font-bold font-serif tracking-tight">
                 Discover {item.model || 'this home'} in {item.community}
               </h2>
               <p className="mt-4 text-sm leading-7 text-slate-500 dark:text-slate-400">
@@ -289,9 +289,8 @@ export function ListingShowcase({
                 {item.beds ? ` with ${item.beds} bedrooms` : ''}
                 {item.baths ? ` and ${item.baths} bathrooms` : ''}.
                 {item.garageType ? ` Parking includes a ${garage.toLowerCase()} garage.` : ''}
-                {item.possession ? ` Possession is listed as ${item.possession}.` : ''} Browse the
-                model photography above, then connect with a real estate professional to confirm the
-                finishes and availability of this specific property.
+                {item.possession ? ` Possession is listed as ${item.possession}.` : ''} Contact us
+                to confirm availability, included finishes and viewing times.
               </p>
               {!!features.length && (
                 <div className="mt-5 flex flex-wrap gap-2">
@@ -312,7 +311,7 @@ export function ListingShowcase({
               className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:p-7"
             >
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xl font-semibold tracking-tight">The details that matter</h2>
+                <h2 className="text-xl font-bold font-serif tracking-tight">Home details</h2>
                 <Building2 size={22} className="text-emerald-600" />
               </div>
               <dl className="mt-5 grid gap-x-8 sm:grid-cols-2">
@@ -321,8 +320,8 @@ export function ListingShowcase({
                     key={String(label)}
                     className="flex items-start justify-between gap-4 border-b border-slate-100 py-3.5 last:border-0 dark:border-slate-800"
                   >
-                    <dt className="shrink-0 text-xs leading-5 text-slate-500">{label}</dt>
-                    <dd className="max-w-[65%] text-right text-xs font-semibold leading-5">
+                    <dt className="shrink-0 text-sm leading-6 text-slate-500">{label}</dt>
+                    <dd className="max-w-[65%] text-right text-sm font-semibold leading-6">
                       {value == null || value === '' ? 'Not specified' : value}
                     </dd>
                   </div>
@@ -334,7 +333,7 @@ export function ListingShowcase({
                 <span className="inline-flex rounded-xl bg-sky-50 p-2.5 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">
                   <GraduationCap size={22} />
                 </span>
-                <h2 className="mt-4 text-lg font-semibold">Schools nearby</h2>
+                <h2 className="mt-4 text-lg font-bold font-serif">Schools nearby</h2>
                 <dl className="mt-4 space-y-4">
                   {[
                     ['Junior high', item.jrHighSchool],
@@ -355,7 +354,7 @@ export function ListingShowcase({
                 <span className="inline-flex rounded-xl bg-white/10 p-2.5 text-emerald-300">
                   <MapPin size={22} />
                 </span>
-                <h2 className="mt-4 text-lg font-semibold">Around {item.community}</h2>
+                <h2 className="mt-4 text-lg font-bold font-serif">Around {item.community}</h2>
                 <p className="mt-3 flex-1 text-xs leading-6 text-emerald-100/70">
                   Take a closer look at the address, nearby amenities and the surrounding
                   neighbourhood before your visit.
@@ -411,7 +410,7 @@ export function ListingShowcase({
                   <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
                     Offered at
                   </p>
-                  <p className="mt-2 text-3xl font-bold tracking-tight">{price}</p>
+                  <p className="mt-2 text-3xl font-bold font-serif tracking-tight">{price}</p>
                 </div>
                 {priceHistory}
               </div>
@@ -457,7 +456,7 @@ export function ListingShowcase({
                   rel="noopener noreferrer"
                   className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-xs font-semibold transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
                 >
-                  <Play size={15} /> Explore the 3D tour <ArrowUpRight size={13} />
+                  <Play size={15} /> View model virtual tour <ArrowUpRight size={13} />
                 </a>
               )}
               <p className="mt-4 text-center text-[10px] leading-5 text-slate-400">

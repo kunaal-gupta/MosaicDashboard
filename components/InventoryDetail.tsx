@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { AnalyticsLayout } from './AnalyticsLayout';
 import { createPortal } from 'react-dom';
 import { Community, InventoryItem, User } from '../types';
 import { jsPDF } from "jspdf";
@@ -1783,7 +1784,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || 'tiles');
   const changeResultsLayout = (layout: 'list' | 'tiles' | 'map') => {
     setResultsLayout(layout);
     onResultsLayoutChange?.(layout);
@@ -4297,8 +4298,8 @@ details.forEach((detail, index) => {
           </div>
         )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,20fr)_minmax(0,80fr)]">
-          <aside className="lg:sticky lg:top-40 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2 [scrollbar-width:thin] [scrollbar-color:rgb(148_163_184)_transparent]">
+        <AnalyticsLayout title="Charts & market analytics" sidebar={<>
+
         {readOnlyShared && showSharedHotlistProfessionalCard && (
           <CollapsibleChartCard title="Your real estate professional" defaultOpen={true} className="mb-5">
             <AgentCard />
@@ -4365,7 +4366,8 @@ details.forEach((detail, index) => {
         </CollapsibleChartCard>
 
         {/* Results */}
-          </aside>
+        </>}>
+
           <section className="min-w-0" aria-label="Property results">
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
           {renderPaginationControls()}
@@ -4472,7 +4474,7 @@ details.forEach((detail, index) => {
 
         </div>
           </section>
-        </div>
+        </AnalyticsLayout>
 
       </div>
     </div>

@@ -7,6 +7,9 @@ export type RadarPlan = {
   model_type: string;
   interiors: RadarInterior[];
   photo_paths?: string[];
+  starting_price?: number | string | null;
+  tour_3d_url?: string | null;
+  floor_plan_url?: string | null;
   updated_at?: unknown;
 };
 export type IncomingImage = {
@@ -49,6 +52,11 @@ export type PreviewPlan = {
   create: boolean;
   warnings: string[];
   interiors: PreviewInterior[];
+  details?: {
+    current: SyncedModelDetails;
+    incoming: SyncedModelDetails;
+    changes: (keyof SyncedModelDetails)[];
+  };
 };
 export type SyncPreview = {
   id: string;
@@ -62,7 +70,14 @@ export type SyncEvent = {
   plan: string;
   interior?: string;
   image?: string;
-  outcome: 'created-plan' | 'created-interior' | 'imported' | 'skipped' | 'failed' | 'conflict';
+  outcome:
+    | 'updated-model'
+    | 'created-plan'
+    | 'created-interior'
+    | 'imported'
+    | 'skipped'
+    | 'failed'
+    | 'conflict';
   message: string;
 };
 export type SyncReport = {
@@ -70,6 +85,7 @@ export type SyncReport = {
   total: number;
   processed: number;
   current: string;
+  updatedModels?: number;
   createdPlans: number;
   createdInteriors: number;
   imported: number;
@@ -82,6 +98,41 @@ export type SyncJob = {
   report: SyncReport;
   retryOf?: string;
 };
+
+export type SyncedModelDetails = {
+  startingPrice?: number;
+  floorPlanUrl?: string;
+  tourUrl?: string;
+};
+export function modelDetailsFromBase44(source: SourcePlan): SyncedModelDetails {
+  const details: SyncedModelDetails = {};
+  const amount = Number(String(source.price ?? '').replace(/[$,\s]/g, ''));
+  if (Number.isFinite(amount) && amount > 0 && amount < 10000000000)
+    details.startingPrice = Math.round(amount * 100) / 100;
+  const url = (value: unknown): string | undefined => {
+    if (typeof value !== 'string' || !value.trim()) return;
+    try {
+      const parsed = new URL(value);
+      if (['https:', 'http:'].includes(parsed.protocol) && !parsed.username && !parsed.password)
+        return parsed.href;
+    } catch {
+      /* Keep Radar when Base44 has no valid plan URL. */
+    }
+  };
+  details.floorPlanUrl = url(source.pdf_url);
+  details.tourUrl = url(source.tour_url);
+  return Object.fromEntries(Object.entries(details).filter(([, value]) => value !== undefined));
+}
+export function currentModelDetails(plan?: RadarPlan): SyncedModelDetails {
+  return {
+    startingPrice:
+      plan?.starting_price != null && Number(plan.starting_price) > 0
+        ? Number(plan.starting_price)
+        : undefined,
+    floorPlanUrl: plan?.floor_plan_url || undefined,
+    tourUrl: plan?.tour_3d_url || undefined
+  };
+}
 
 export const normalizeName = (name: string) =>
   name
@@ -111,6 +162,9 @@ export const planVersion = (plan: RadarPlan) =>
     id: plan.floor_plan_id,
     name: plan.model_type,
     interiors: plan.interiors,
+    startingPrice: plan.starting_price,
+    tour: plan.tour_3d_url,
+    floorPlan: plan.floor_plan_url,
     updated: plan.updated_at
   });
 
@@ -227,7 +281,13 @@ export function buildComparison(
       warnings.push(
         'Selected galleries resolve to duplicate interior names. Give each a unique name.'
       );
-    if (!interiors.length) warnings.push('No interior galleries were returned.');
+    const incoming = modelDetailsFromBase44(source);
+    const current = currentModelDetails(target);
+    const changes = (Object.keys(incoming) as (keyof SyncedModelDetails)[]).filter(
+      (key) => incoming[key] !== current[key]
+    );
+    if (!interiors.length && !Object.keys(incoming).length)
+      warnings.push('No interior galleries or valid model details were returned.');
     const review = warnings.length > 0 || interiors.some((item) => item.warnings.length > 0);
     return {
       sourceId: source.id,
@@ -240,6 +300,7 @@ export function buildComparison(
       selected: choice?.selected ?? !!target,
       create: choice?.create ?? false,
       warnings,
+      details: { current, incoming, changes },
       interiors
     };
   });

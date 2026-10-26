@@ -10,9 +10,15 @@ router.get('/model-gallery', async (req, res) => {
   const model = typeof req.query.model === 'string' ? req.query.model.trim() : '';
   if (!model || model.length > 200)
     return res.status(400).json({ error: 'A model name is required.' });
+  const interior = typeof req.query.interior === 'string' ? req.query.interior.trim() : '';
+  if (
+    interior.length > 100 ||
+    (req.query.interior !== undefined && typeof req.query.interior !== 'string')
+  )
+    return res.status(400).json({ error: 'Invalid interior name.' });
   try {
     res.setHeader('Cache-Control', 'no-cache');
-    res.json(await fetchListingMedia(pool, model));
+    res.json(await fetchListingMedia(pool, model, interior));
   } catch {
     res.status(500).json({ error: 'Listing photos are temporarily unavailable.' });
   }

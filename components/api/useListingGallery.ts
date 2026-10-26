@@ -9,11 +9,13 @@ export const normalizeMediaName = (value: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 const cache = new Map<string, { expires: number; promise: Promise<ListingMedia> }>();
-function load(model: string) {
-  const key = normalizeMediaName(model);
+function load(model: string, interior?: string | null) {
+  const key = JSON.stringify([normalizeMediaName(model), normalizeMediaName(interior || '')]);
   const previous = cache.get(key);
   if (previous && previous.expires > Date.now()) return previous.promise;
-  const promise = fetch(`/api/inventory/model-gallery?${new URLSearchParams({ model })}`)
+  const promise = fetch(
+    `/api/inventory/model-gallery?${new URLSearchParams({ model, interior: interior || '' })}`
+  )
     .then(async (response) => {
       if (!response.ok) throw new Error('Photos are temporarily unavailable.');
       const data = await response.json();
@@ -27,37 +29,41 @@ function load(model: string) {
   cache.set(key, { promise, expires: Date.now() + 120000 });
   return promise;
 }
-export function useListingGallery(model?: string | null) {
+export function useListingGallery(model?: string | null, interior?: string | null) {
+  const requestedKey = JSON.stringify([model || '', interior || '']);
   const [state, setState] = useState<{
     forModel?: string | null;
     data: ListingMedia | null;
     loading: boolean;
     error: string;
-  }>({ forModel: model, data: null, loading: !!model, error: '' });
+  }>({ forModel: requestedKey, data: null, loading: !!model, error: '' });
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
-    setState({ forModel: model, data: null, loading: !!model, error: '' });
+    setState({ forModel: requestedKey, data: null, loading: !!model, error: '' });
     if (model)
-      load(model)
+      load(model, interior)
         .then((data) => {
-          if (active) setState({ forModel: model, data, loading: false, error: '' });
+          if (active) setState({ forModel: requestedKey, data, loading: false, error: '' });
         })
         .catch((error) => {
           if (active)
-            setState({ forModel: model, data: null, loading: false, error: error.message });
+            setState({ forModel: requestedKey, data: null, loading: false, error: error.message });
         });
     return () => {
       active = false;
     };
-  }, [model, revision]);
+  }, [model, interior, revision]);
   return {
     ...state,
-    data: state.forModel === model ? state.data : null,
-    loading: state.forModel === model ? state.loading : !!model,
-    error: state.forModel === model ? state.error : '',
+    data: state.forModel === requestedKey ? state.data : null,
+    loading: state.forModel === requestedKey ? state.loading : !!model,
+    error: state.forModel === requestedKey ? state.error : '',
     reload: () => {
-      if (model) cache.delete(normalizeMediaName(model));
+      if (model)
+        cache.delete(
+          JSON.stringify([normalizeMediaName(model), normalizeMediaName(interior || '')])
+        );
       setRevision((value) => value + 1);
     }
   };

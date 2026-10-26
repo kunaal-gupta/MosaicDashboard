@@ -5,7 +5,11 @@ import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { resolveListingMedia, ListingThumbnails } from '../services/listingMedia.js';
+import {
+  resolveListingMedia,
+  resolveModelMedia,
+  ListingThumbnails
+} from '../services/listingMedia.js';
 
 test('listing galleries match normalized model names, preserve interior order and omit unsafe paths', () => {
   const rows = [
@@ -28,14 +32,17 @@ test('listing galleries match normalized model names, preserve interior order an
       floor_plan_url: '/uploads/model-defaults/plan.pdf'
     }
   ];
-  const result = resolveListingMedia(rows, ' FLÓRENCE ');
-  assert.equal(result.galleries.length, 2);
-  assert.deepEqual(result.galleries[0].photos, ['/uploads/floor-plans/model.jpg']);
-  assert.equal(result.galleries[1].title, 'Modern');
-  assert.deepEqual(result.galleries[1].photos, [
+  const result = resolveListingMedia(rows, ' FLÓRENCE ', ' modern ');
+  assert.equal(result.galleries.length, 1);
+  assert.equal(result.galleries[0].title, 'Modern');
+  assert.deepEqual(result.galleries[0].photos, [
     '/uploads/floor-plans/one.jpg',
     '/uploads/floor-plans/two.png'
   ]);
+  assert.equal(resolveModelMedia(rows, 'Florence').galleries.length, 2);
+  assert.deepEqual(resolveListingMedia(rows, 'Florence').galleries, []);
+  assert.deepEqual(resolveListingMedia(rows, 'Florence', 'Unknown').galleries, []);
+  assert.deepEqual(resolveListingMedia(rows, 'Wrong model', 'Modern').galleries, []);
   assert.equal(result.floorPlanUrl, '/uploads/model-defaults/plan.pdf');
   assert.match(result.tourUrl!, /^https:/);
 });
@@ -92,4 +99,30 @@ test('thumbnails are resized WebP derivatives, cached once, and never alter orig
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('properties never receive other interiors or unassigned model photos', () => {
+  const rows = [
+    {
+      model_type: 'Fen',
+      photo_paths: ['/uploads/floor-plans/model.jpg'],
+      interiors: [
+        { id: 'a', name: 'Modern', photo_paths: ['/uploads/floor-plans/modern.jpg'] },
+        { id: 'b', name: 'Classic', photo_paths: ['/uploads/floor-plans/classic.jpg'] }
+      ]
+    }
+  ];
+  assert.deepEqual(
+    resolveListingMedia(rows, 'fen', 'CLASSIC').galleries.flatMap((group) => group.photos),
+    ['/uploads/floor-plans/classic.jpg']
+  );
+  assert.deepEqual(resolveListingMedia(rows, 'fen', '').galleries, []);
+  rows[0].interiors.push({
+    id: 'c',
+    name: ' modern ',
+    photo_paths: ['/uploads/floor-plans/ambiguous.jpg']
+  });
+  assert.deepEqual(resolveListingMedia(rows, 'fen', 'Modern').galleries, []);
+  rows[0].interiors[2].photo_paths = [];
+  assert.deepEqual(resolveListingMedia(rows, 'fen', 'Modern').galleries, []);
 });
