@@ -1,5 +1,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { FloorPlanInteriorsEditor } from './admin/FloorPlanInteriorsEditor';
+import { FloorPlanPreview } from './FloorPlanPreview';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
 import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCommunityIdByName } from '../constants';
@@ -97,12 +99,12 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
+type Tab = 'FLOOR_PLANS' | 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
     label: string;
-    type?: 'text' | 'email' | 'select' | 'number' | 'date' | 'textarea' | 'file';
+    type?: 'text' | 'email' | 'select' | 'number' | 'date' | 'textarea' | 'file' | 'interiors';
     options?: string[];
     required?: boolean;
     readOnly?: boolean;
@@ -961,6 +963,11 @@ const DataRowModal = ({
             if (field.required && !String(formData[field.key] ?? '').trim()) {
                 nextErrors[field.key] = `${field.label} is required`;
             }
+            if (field.type === 'interiors') {
+                const interiors = formData[field.key] || [];
+                const names = interiors.map((item: any) => String(item.name || '').trim().toLowerCase());
+                if (names.some((name: string) => !name) || new Set(names).size !== names.length) nextErrors[field.key] = 'Give every interior a unique name.';
+            }
             if (field.type === 'number' && formData[field.key]) {
                 const numericValue = Number(formData[field.key]);
                 if (Number.isNaN(numericValue)) {
@@ -1005,7 +1012,7 @@ const DataRowModal = ({
                             ? [...new Set([...(field.options ?? []), ...(currentSelectValue ? [currentSelectValue] : [])])]
                             : [];
                         return (
-                        <div key={field.key} className={field.type === 'textarea' ? 'md:col-span-2' : ''}>
+                        <div key={field.key} className={field.type === 'textarea' || field.type === 'interiors' ? 'md:col-span-2' : ''}>
                             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors[field.key] ? 'text-red-500' : 'text-slate-500'}`}>
                                 {field.label}
                                 {field.required && <span className="ml-1 text-red-500" aria-label="required">*</span>}
@@ -1014,6 +1021,8 @@ const DataRowModal = ({
                                 <div className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-500">
                                     {formData[field.key] || 'System generated'}
                                 </div>
+                            ) : field.type === 'interiors' ? (
+                                <div className="space-y-2">{errors[field.key] && <p role="alert" className="text-sm text-red-600">{errors[field.key]}</p>}<FloorPlanInteriorsEditor value={formData[field.key] || []} disabled={isSaving} onChange={value => setFormData(prev => ({ ...prev, [field.key]: value }))} /></div>
                             ) : field.type === 'file' ? (
                                 <div className="space-y-2">
                                     {field.multiple && Array.isArray(formData[field.key]) ? (
@@ -1935,7 +1944,7 @@ const DataManagerView = ({
                                     >
                                         {activeTable.fields.map(field => (
                                             <td key={field.key} data-label={field.label} className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
-                                                {String(row[field.key] ?? '-')}
+                                                {field.type === 'interiors' ? (row[field.key] || []).map((item: any) => `${item.name} (${item.photos?.length || 0} photos)`).join(', ') || 'No interiors' : String(row[field.key] ?? '-')}
                                             </td>
                                         ))}
                                         <td data-label="Actions" className="px-4 py-3 text-right">
@@ -3671,7 +3680,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
     const allowedTabs: Tab[] = isSuperAdmin
-        ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
+        ? ['FLOOR_PLANS', 'DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
         : isAgent ? ['INVITES', 'PROFILE'] : ['PROFILE'];
     const sectionTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
     const [activeTab, setActiveTab] = useState<Tab>(sectionTab || defaultTab);
@@ -4813,6 +4822,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                     )}
 
                     {/* Public Views (Only for SuperAdmin in this setup) */}
+                    {isSuperAdmin && activeTab === 'FLOOR_PLANS' && <FloorPlanPreview />}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
                     {isSuperAdmin && activeTab === 'ANNOUNCEMENTS' && <AnnouncementManager showToast={showToast} />}
