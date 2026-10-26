@@ -1,0 +1,513 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, ArrowRight, Camera, Expand, Home, X } from 'lucide-react';
+import { normalizeMediaName, useListingGallery } from './api/useListingGallery';
+
+export const listingThumbnail = (url: string, width: 480 | 960 | 1600 = 960) =>
+  `/api/inventory/photo?${new URLSearchParams({ file: url, width: String(width) })}`;
+function GalleryImage({
+  src,
+  width,
+  alt,
+  eager = false,
+  className = ''
+}: {
+  src: string;
+  width: 480 | 960 | 1600;
+  alt: string;
+  eager?: boolean;
+  className?: string;
+}) {
+  const [fallback, setFallback] = useState(0);
+  useEffect(() => setFallback(0), [src, width]);
+  if (fallback > 1)
+    return (
+      <div className={`flex items-center justify-center bg-slate-800 text-slate-300 ${className}`}>
+        <span className="flex items-center gap-2 text-sm">
+          <Camera size={18} /> Photo unavailable
+        </span>
+      </div>
+    );
+  return (
+    <img
+      src={fallback ? src : listingThumbnail(src, width)}
+      alt={alt}
+      draggable={false}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      onError={() => setFallback((value) => value + 1)}
+      className={className}
+    />
+  );
+}
+export function ListingGallery({
+  model,
+  interior,
+  address = 'Property',
+  compact = false,
+  onPhotoClick
+}: {
+  model?: string | null;
+  interior?: string | null;
+  address?: string;
+  compact?: boolean;
+  onPhotoClick?: () => void;
+}) {
+  const { data, loading, error, reload } = useListingGallery(model);
+  const [filter, setFilter] = useState('all');
+  const [index, setIndex] = useState(0);
+  const [viewer, setViewer] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const drag = useRef<{ x: number; start: number; moved: boolean } | null>(null);
+  const trigger = useRef<HTMLElement | null>(null);
+  const suppressClick = useRef(false);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  const targetRef = useRef<number | null>(null);
+  const galleries = data?.galleries || [];
+  const photos = useMemo(() => {
+    const groups = filter === 'all' ? galleries : galleries.filter((group) => group.id === filter);
+    const seen = new Set<string>();
+    return groups.flatMap((group) =>
+      group.photos
+        .filter((url) => {
+          if (seen.has(url)) return false;
+          seen.add(url);
+          return true;
+        })
+        .map((url) => ({ url, label: group.title }))
+    );
+  }, [data, filter]);
+  useEffect(() => {
+    const matching = data?.galleries.find(
+      (group) => interior && normalizeMediaName(group.title) === normalizeMediaName(interior)
+    );
+    targetRef.current = null;
+    setFilter(matching?.id || 'all');
+    setIndex(0);
+    if (scroller.current) scroller.current.scrollLeft = 0;
+  }, [data, interior]);
+  const go = (position: number) => {
+    if (!photos.length) return;
+    const next = (position + photos.length) % photos.length;
+    targetRef.current = next;
+    setIndex(next);
+    scroller.current?.scrollTo({
+      left: next * scroller.current.clientWidth,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    });
+  };
+  const current = photos[index] || photos[0];
+  const navigate = useRef(go);
+  navigate.current = go;
+  useEffect(() => {
+    if (!viewer) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeButton.current?.focus();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setViewer(false);
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        navigate.current(indexRef.current + 1);
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        navigate.current(indexRef.current - 1);
+      }
+      if (event.key === 'Tab') {
+        const controls = [
+          ...(document
+            .querySelector('[data-listing-viewer]')
+            ?.querySelectorAll<HTMLElement>('button:not([disabled]),a[href]') || [])
+        ];
+        const first = controls[0],
+          last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', key);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', key);
+      trigger.current?.focus();
+    };
+  }, [viewer]);
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || !photos.length) return;
+    const observer = new ResizeObserver(() => {
+      element.scrollTo({ left: indexRef.current * element.clientWidth, behavior: 'auto' });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [photos.length]);
+  const finishDrag = (element: HTMLDivElement) => {
+    if (drag.current?.moved) {
+      element.style.scrollSnapType = '';
+      suppressClick.current = true;
+      go(Math.round(element.scrollLeft / Math.max(1, element.clientWidth)));
+    }
+    drag.current = null;
+  };
+  const open = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
+    if (compact && onPhotoClick) onPhotoClick();
+    else {
+      trigger.current = event.currentTarget;
+      setViewer(true);
+    }
+  };
+  const selectFilter = (id: string) => {
+    targetRef.current = null;
+    setFilter(id);
+    setIndex(0);
+    scroller.current?.scrollTo({ left: 0, behavior: 'auto' });
+  };
+  return (
+    <section
+      aria-label={`${address} model gallery`}
+      aria-roledescription="carousel"
+      className={
+        compact
+          ? 'relative -mx-4 -mt-4 mb-4 overflow-hidden rounded-t-2xl bg-slate-900'
+          : 'overflow-hidden rounded-[1.75rem] bg-slate-950 shadow-xl shadow-slate-900/10'
+      }
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (viewer) return;
+        event.stopPropagation();
+        if (!viewer && photos.length > 1 && ['ArrowRight', 'ArrowLeft'].includes(event.key)) {
+          event.preventDefault();
+          go(index + (event.key === 'ArrowRight' ? 1 : -1));
+        }
+      }}
+    >
+      {!compact && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4 sm:px-6">
+          <div className="text-white">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300">
+              A closer look
+            </p>
+            <h2 className="mt-1 text-lg font-semibold">
+              {model ? `${model} model gallery` : 'Home gallery'}
+            </h2>
+          </div>
+          {!!photos.length && (
+            <span className="inline-flex items-center gap-2 text-xs text-slate-300">
+              <Camera size={14} /> {photos.length} photos
+            </span>
+          )}
+        </div>
+      )}
+      <div
+        className={`relative w-full overflow-hidden ${compact ? 'aspect-[16/10]' : 'aspect-[4/3] sm:aspect-[16/7] sm:max-h-[440px]'}`}
+      >
+        {!photos.length ? (
+          <div
+            onClick={(event) => {
+              if (compact && onPhotoClick && !(event.target as HTMLElement).closest('button'))
+                onPhotoClick();
+            }}
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_top_right,#164e45,transparent_60%),linear-gradient(135deg,#0f172a,#172d31)] px-6 text-center"
+          >
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/5">
+              <Home className="h-8 w-8 text-emerald-200/70" strokeWidth={1.25} />
+            </div>
+            <p className="font-medium text-slate-200">
+              {loading
+                ? 'Loading the gallery…'
+                : error
+                  ? 'Photos temporarily unavailable'
+                  : 'Photography coming soon'}
+            </p>
+            {!compact && (
+              <p className="max-w-sm text-xs leading-5 text-slate-400">
+                {loading
+                  ? 'Finding available model and interior photos.'
+                  : 'Explore the home details below, or request photos of this property.'}
+              </p>
+            )}
+            {error && (
+              <button
+                type="button"
+                onClick={reload}
+                className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white"
+              >
+                Retry photos
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            <div
+              ref={scroller}
+              className="flex h-full w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              tabIndex={0}
+              aria-label="Photo slides. Use left and right arrow keys to browse."
+              onScroll={(event) => {
+                const element = event.currentTarget;
+                if (element.clientWidth) {
+                  const position = Math.min(
+                    photos.length - 1,
+                    Math.round(element.scrollLeft / element.clientWidth)
+                  );
+                  if (targetRef.current === null || position === targetRef.current)
+                    setIndex(position);
+                  if (position === targetRef.current) targetRef.current = null;
+                }
+              }}
+              onPointerDown={(event) => {
+                targetRef.current = null;
+                suppressClick.current = false;
+                if (event.pointerType === 'mouse') {
+                  drag.current = {
+                    x: event.clientX,
+                    start: event.currentTarget.scrollLeft,
+                    moved: false
+                  };
+                  event.currentTarget.style.scrollSnapType = 'none';
+                }
+              }}
+              onPointerMove={(event) => {
+                const state = drag.current;
+                if (!state || event.pointerType !== 'mouse' || event.buttons !== 1) return;
+                const distance = event.clientX - state.x;
+                if (Math.abs(distance) > 6) {
+                  state.moved = true;
+                  event.currentTarget.scrollLeft = state.start - distance;
+                  event.preventDefault();
+                }
+              }}
+              onPointerUp={(event) => {
+                event.currentTarget.style.scrollSnapType = '';
+                finishDrag(event.currentTarget);
+              }}
+              onPointerLeave={(event) => {
+                event.currentTarget.style.scrollSnapType = '';
+                if (drag.current) finishDrag(event.currentTarget);
+              }}
+              onPointerCancel={(event) => {
+                event.currentTarget.style.scrollSnapType = '';
+                drag.current = null;
+              }}
+            >
+              {photos.map((photo, position) => (
+                <button
+                  key={photo.url}
+                  type="button"
+                  tabIndex={position === index ? 0 : -1}
+                  onClick={open}
+                  aria-label={
+                    compact
+                      ? `View ${address}`
+                      : `Open ${photo.label} photo ${position + 1} full size`
+                  }
+                  className="relative h-full w-full shrink-0 snap-center cursor-grab overflow-hidden active:cursor-grabbing"
+                >
+                  {Math.abs(position - index) <= 1 ? (
+                    <GalleryImage
+                      src={photo.url}
+                      width={compact ? 480 : 1600}
+                      alt={`${model || address} · ${photo.label} · photo ${position + 1}`}
+                      eager={!compact && position === 0}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="h-full w-full bg-slate-900" />
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/65 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-2 text-white sm:inset-x-5 sm:bottom-5">
+              <span className="max-w-[70%] truncate rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-[10px] font-semibold backdrop-blur">
+                {current?.label} · Model photos
+              </span>
+              <span
+                aria-live="polite"
+                className="rounded-full bg-black/45 px-3 py-1.5 text-[10px] font-semibold tabular-nums backdrop-blur"
+              >
+                {index + 1} / {photos.length}
+              </span>
+            </div>
+            {photos.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => go(index - 1)}
+                  aria-label="Previous photo"
+                  className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-white/90 text-slate-900 shadow transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+                >
+                  <ArrowLeft size={17} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => go(index + 1)}
+                  aria-label="Next photo"
+                  className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-white/90 text-slate-900 shadow transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+                >
+                  <ArrowRight size={17} />
+                </button>
+              </>
+            )}
+            {!compact && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  trigger.current = event.currentTarget;
+                  setViewer(true);
+                }}
+                aria-label="Open full-screen gallery"
+                className="absolute right-4 top-4 flex items-center gap-2 rounded-full bg-white/95 px-4 py-2.5 text-xs font-bold text-slate-900 shadow"
+              >
+                <Expand size={15} /> View gallery
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {!compact && !!photos.length && (
+        <div className="space-y-3 px-4 py-4 sm:px-6">
+          <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Filter gallery by interior">
+            {[{ id: 'all', title: 'All photos' }, ...galleries].map((group) => (
+              <button
+                key={group.id}
+                type="button"
+                aria-pressed={filter === group.id}
+                onClick={() => selectFilter(group.id)}
+                className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${filter === group.id ? 'bg-white text-slate-950' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+              >
+                {group.title}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Choose a gallery photo">
+            {photos.map((photo, position) => (
+              <button
+                key={photo.url}
+                type="button"
+                onClick={() => go(position)}
+                aria-label={`Go to photo ${position + 1}`}
+                aria-current={position === index ? 'true' : undefined}
+                className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition ${position === index ? 'border-emerald-400 opacity-100' : 'border-transparent opacity-50 hover:opacity-100'}`}
+              >
+                <GalleryImage
+                  src={photo.url}
+                  width={480}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] leading-5 text-slate-400">
+            Model and interior inspiration. Layout, finishes and features may vary from this
+            specific property.
+          </p>
+        </div>
+      )}
+      {viewer &&
+        current &&
+        createPortal(
+          <div
+            data-listing-viewer
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${model || address} photo gallery`}
+            className="fixed inset-0 z-[15000] flex flex-col bg-slate-950 text-white"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4">
+              <div>
+                <h2 className="text-sm font-semibold">{address}</h2>
+                <p className="mt-1 text-xs text-slate-400">
+                  {current.label} · {index + 1} of {photos.length}
+                </p>
+              </div>
+              <button
+                ref={closeButton}
+                type="button"
+                onClick={() => setViewer(false)}
+                aria-label="Close gallery"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div
+              onTouchStart={(event) => {
+                touch.current =
+                  event.touches.length === 1
+                    ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
+                    : null;
+              }}
+              onTouchEnd={(event) => {
+                if (!touch.current || event.touches.length) return;
+                const point = event.changedTouches[0];
+                const dx = point.clientX - touch.current.x;
+                const dy = point.clientY - touch.current.y;
+                touch.current = null;
+                if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4)
+                  go(index + (dx < 0 ? 1 : -1));
+              }}
+              className="relative flex min-h-0 flex-1 items-center justify-center px-12 py-4 sm:px-20"
+            >
+              <GalleryImage
+                src={current.url}
+                width={1600}
+                alt={`${model || address} ${current.label} photo ${index + 1}`}
+                eager
+                className="max-h-full max-w-full object-contain"
+              />
+              {photos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous full-size photo"
+                    onClick={() => go(index - 1)}
+                    className="absolute left-3 rounded-full bg-white/10 p-3 hover:bg-white/20"
+                  >
+                    <ArrowLeft size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next full-size photo"
+                    onClick={() => go(index + 1)}
+                    className="absolute right-3 rounded-full bg-white/10 p-3 hover:bg-white/20"
+                  >
+                    <ArrowRight size={20} />
+                  </button>
+                </>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-5 py-4">
+              <p className="text-xs text-slate-400">
+                Model photography · finishes may vary. Use ← → to browse, Esc to close.
+              </p>
+              <a
+                href={current.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-semibold text-emerald-300"
+              >
+                Open original image ↗
+              </a>
+            </div>
+          </div>,
+          document.body
+        )}
+    </section>
+  );
+}

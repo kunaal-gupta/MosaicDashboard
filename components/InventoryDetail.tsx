@@ -15,6 +15,8 @@ import { CommunityPropertyMap } from './CommunityPropertyMap';
 import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
 import { AgentCard } from './AgentCard';
+import { ListingGallery } from './ListingGallery';
+import { ListingShowcase } from './ListingShowcase';
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
@@ -1360,7 +1362,7 @@ const formatBooleanLike = (value?: string | boolean | null) => {
   return String(value);
 };
 
-const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hotlistKeySet?: Set<string>; onToggleHotlist?: (propertyId: string) => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
+export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hotlistKeySet?: Set<string>; onToggleHotlist?: (propertyId: string) => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(false);
@@ -1385,6 +1387,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
       tabIndex={0}
       onClick={() => { onPropertyLink?.(item.id); setIsFlipped((flipped) => !flipped); }}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           onPropertyLink?.(item.id);
@@ -1397,6 +1400,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
     >
       {!isFlipped ? (
         <>
+          <ListingGallery compact model={item.model} interior={item.interiors} address={item.address} onPhotoClick={() => { if (onPropertyLink) onPropertyLink(item.id); else setIsFlipped(true); }} />
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
