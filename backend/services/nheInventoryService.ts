@@ -28,7 +28,7 @@ export const NHE_INVENTORY_QUERY = `
     ORDER BY tx.updated_on ASC, tx.transaction_id ASC
     LIMIT 1
   ) previous_price ON true
-  WHERE LOWER(inventory.status) NOT IN ('sold', 'expired')
+  WHERE LOWER(TRIM(inventory.status)) IN ('active', 'pending')
     AND visible_property.is_hidden IS NOT TRUE
 `;
 
@@ -124,6 +124,9 @@ export const filterNheInventory = (
   rows: NheInventoryRow[],
   referenceDate = new Date()
 ) => rows.flatMap((row) => {
+  const status = String(row.status ?? '').trim().toLowerCase();
+  if (status !== 'active' && status !== 'pending') return [];
+
   const listPrice = toPositiveNumber(row.list_price);
   const previousListPrice = toPositiveNumber(row.previous_list_price);
   const promotionPriceDelta = listPrice !== null && previousListPrice !== null
@@ -134,12 +137,6 @@ export const filterNheInventory = (
   const isQuickPossessionUnit = isRohitProperty
     ? isQuickPossession(row.possession, referenceDate)
     : isPossessionWithinDays(row.possession, 90, referenceDate);
-
-  // The feed is the union of all promotions and builder-specific
-  // quick-possession inventory. A unit only needs to satisfy one category.
-  if (!isPromotion && !isQuickPossessionUnit) {
-    return [];
-  }
 
   const { previous_list_price: _previousListPrice, ...inventory } = row;
   return [{

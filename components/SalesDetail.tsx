@@ -32,6 +32,34 @@ interface SalesSortConfig {
   direction: 'asc' | 'desc';
 }
 
+const analyticsFilterParam = (name: string) => `filter.${name}`;
+
+const readAnalyticsFilterValues = (name: string): string[] => {
+  if (typeof window === 'undefined') return [];
+  return new URLSearchParams(window.location.search)
+    .getAll(analyticsFilterParam(name))
+    .map((value) => value.trim())
+    .filter(Boolean);
+};
+
+const readAnalyticsFilterValue = (name: string): string => readAnalyticsFilterValues(name)[0] ?? '';
+const readAnalyticsNumberFilters = (name: string): number[] => readAnalyticsFilterValues(name).map(Number).filter(Number.isFinite);
+const readAnalyticsDate = (name: string): Date | undefined => {
+  const value = readAnalyticsFilterValue(name);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+};
+const formatAnalyticsDate = (date?: Date): string => date
+  ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  : '';
+const readAnalyticsSort = (): SalesSortConfig => {
+  const key = readAnalyticsFilterValue('sort') as SalesSortKey;
+  const direction = readAnalyticsFilterValue('direction');
+  const keys: SalesSortKey[] = ['status', 'address', 'dom', 'type', 'garageType', 'soldDate', 'soldPrice', 'size', 'beds', 'baths'];
+  return keys.includes(key) && (direction === 'asc' || direction === 'desc') ? { key, direction } : { key: 'soldPrice', direction: 'desc' };
+};
+
 // --- Icons ---
 import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, RotateCw } from 'lucide-react';
 import {DateRangePicker} from "@/components/DateRangePicker.tsx";
@@ -956,18 +984,25 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
 
 
 export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery }) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [communityFilter, setCommunityFilter] = useState<string[]>([]);
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
-  const [propertyTypeFilter, setPropertyTypeFilter] = useState<string[]>([]);
-  const [garageTypeFilter, setGarageTypeFilter] = useState<string[]>([]);
-  const [bedFilter, setBedFilter] = useState<number[]>([]);
-  const [bathFilter, setBathFilter] = useState<number[]>([]);
-  const [sideEntryFilter, setSideEntryFilter] = useState<'Any' | 'Yes' | 'No'>('Any');
-  const [areaRange, setAreaRange] = useState<[number, number]>([0, 5000]);
-  const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>({});
+  const [searchTerm, setSearchTerm] = useState(() => readAnalyticsFilterValue('search'));
+  const [communityFilter, setCommunityFilter] = useState<string[]>(() => readAnalyticsFilterValues('community'));
+  const [minPrice, setMinPrice] = useState(() => readAnalyticsFilterValue('minPrice'));
+  const [maxPrice, setMaxPrice] = useState(() => readAnalyticsFilterValue('maxPrice'));
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => readAnalyticsFilterValues('status'));
+  const [propertyTypeFilter, setPropertyTypeFilter] = useState<string[]>(() => readAnalyticsFilterValues('type'));
+  const [garageTypeFilter, setGarageTypeFilter] = useState<string[]>(() => readAnalyticsFilterValues('garage'));
+  const [bedFilter, setBedFilter] = useState<number[]>(() => readAnalyticsNumberFilters('beds'));
+  const [bathFilter, setBathFilter] = useState<number[]>(() => readAnalyticsNumberFilters('baths'));
+  const [sideEntryFilter, setSideEntryFilter] = useState<'Any' | 'Yes' | 'No'>(() => {
+    const value = readAnalyticsFilterValue('sideEntry');
+    return value === 'Yes' || value === 'No' ? value : 'Any';
+  });
+  const [areaRange, setAreaRange] = useState<[number, number]>(() => {
+    const minimum = Number(readAnalyticsFilterValue('minArea'));
+    const maximum = Number(readAnalyticsFilterValue('maxArea'));
+    return [Number.isFinite(minimum) && minimum >= 0 ? minimum : 0, Number.isFinite(maximum) && maximum > 0 ? maximum : 5000];
+  });
+  const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>(() => ({ from: readAnalyticsDate('soldFrom'), to: readAnalyticsDate('soldTo') }));
 
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -997,7 +1032,57 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
     if (initialResultsLayout) setResultsLayout(initialResultsLayout === 'tiles' ? 'tiles' : 'list');
   }, [initialResultsLayout]);
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
-  const [sortConfig, setSortConfig] = useState<SalesSortConfig>({ key: 'soldPrice', direction: 'desc' });
+  const [sortConfig, setSortConfig] = useState<SalesSortConfig>(() => readAnalyticsSort());
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const names = ['search', 'community', 'minPrice', 'maxPrice', 'status', 'type', 'garage', 'beds', 'baths', 'sideEntry', 'minArea', 'maxArea', 'soldFrom', 'soldTo', 'sort', 'direction'];
+    names.forEach((name) => params.delete(analyticsFilterParam(name)));
+    const appendValues = (name: string, values: Array<string | number>) => values.forEach((value) => params.append(analyticsFilterParam(name), String(value)));
+    if (searchTerm.trim()) params.set(analyticsFilterParam('search'), searchTerm.trim());
+    appendValues('community', communityFilter);
+    if (minPrice !== '') params.set(analyticsFilterParam('minPrice'), minPrice);
+    if (maxPrice !== '') params.set(analyticsFilterParam('maxPrice'), maxPrice);
+    appendValues('status', statusFilter);
+    appendValues('type', propertyTypeFilter);
+    appendValues('garage', garageTypeFilter);
+    appendValues('beds', bedFilter);
+    appendValues('baths', bathFilter);
+    if (sideEntryFilter !== 'Any') params.set(analyticsFilterParam('sideEntry'), sideEntryFilter);
+    if (areaRange[0] !== 0) params.set(analyticsFilterParam('minArea'), String(areaRange[0]));
+    if (areaRange[1] !== 5000) params.set(analyticsFilterParam('maxArea'), String(areaRange[1]));
+    if (dateRange.from) params.set(analyticsFilterParam('soldFrom'), formatAnalyticsDate(dateRange.from));
+    if (dateRange.to) params.set(analyticsFilterParam('soldTo'), formatAnalyticsDate(dateRange.to));
+    params.set(analyticsFilterParam('sort'), sortConfig.key);
+    params.set(analyticsFilterParam('direction'), sortConfig.direction);
+    const query = params.toString();
+    const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) window.history.replaceState(window.history.state, '', nextUrl);
+  }, [searchTerm, communityFilter, minPrice, maxPrice, statusFilter, propertyTypeFilter, garageTypeFilter, bedFilter, bathFilter, sideEntryFilter, areaRange, dateRange, sortConfig, resultsLayout]);
+
+  useEffect(() => {
+    const restoreFiltersFromUrl = () => {
+      setSearchTerm(readAnalyticsFilterValue('search'));
+      setCommunityFilter(readAnalyticsFilterValues('community'));
+      setMinPrice(readAnalyticsFilterValue('minPrice'));
+      setMaxPrice(readAnalyticsFilterValue('maxPrice'));
+      setStatusFilter(readAnalyticsFilterValues('status'));
+      setPropertyTypeFilter(readAnalyticsFilterValues('type'));
+      setGarageTypeFilter(readAnalyticsFilterValues('garage'));
+      setBedFilter(readAnalyticsNumberFilters('beds'));
+      setBathFilter(readAnalyticsNumberFilters('baths'));
+      const sideEntry = readAnalyticsFilterValue('sideEntry');
+      setSideEntryFilter(sideEntry === 'Yes' || sideEntry === 'No' ? sideEntry : 'Any');
+      const minimumArea = Number(readAnalyticsFilterValue('minArea'));
+      const maximumArea = Number(readAnalyticsFilterValue('maxArea'));
+      setAreaRange([Number.isFinite(minimumArea) && minimumArea >= 0 ? minimumArea : 0, Number.isFinite(maximumArea) && maximumArea > 0 ? maximumArea : 5000]);
+      setDateRange({ from: readAnalyticsDate('soldFrom'), to: readAnalyticsDate('soldTo') });
+      setSortConfig(readAnalyticsSort());
+    };
+    window.addEventListener('popstate', restoreFiltersFromUrl);
+    return () => window.removeEventListener('popstate', restoreFiltersFromUrl);
+  }, []);
 
   const toggleArrayFilter = <T,>(setter: React.Dispatch<React.SetStateAction<T[]>>, value: T) => {
     setter((current) => current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
