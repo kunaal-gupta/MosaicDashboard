@@ -1,4 +1,5 @@
 import express from 'express';
+import base44SyncRoutes from './base44SyncRoutes.js';
 import multer from 'multer';
 import fs from 'fs';
 import path from 'path';
@@ -18,8 +19,43 @@ import {
 } from '../services/buildbaseSyncService.js';
 import { filterNheInventory, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
 import { PropertyRepo } from '../repos/propertyRepo.js';
+import { saveFloorPlan, deleteFloorPlan } from '../services/floorPlanMutation.js';
+import { createBase44PreviewHandler } from '../services/base44Preview.js';
 
 const router = express.Router();
+router.use('/base44/sync', base44SyncRoutes);
+
+router.get('/base44/floor-plans', requireAuth, requireSuperAdmin, createBase44PreviewHandler());
+
+const floorPlanPhotoDirectory = path.join(process.cwd(), 'uploads', 'floor-plans');
+fs.mkdirSync(floorPlanPhotoDirectory, { recursive: true });
+
+const floorPlanPhotoUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, callback) => callback(null, floorPlanPhotoDirectory),
+    filename: (_req, file, callback) => {
+      const extensionsByMimeType: Record<string, string> = {
+        'image/jpeg': '.jpg',
+        'image/png': '.png',
+        'image/webp': '.webp',
+        'image/gif': '.gif'
+      };
+      const extension = extensionsByMimeType[file.mimetype];
+      callback(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`);
+    }
+  }),
+  limits: { fileSize: 10 * 1024 * 1024, files: 20 },
+  fileFilter: (_req, file, callback) => {
+    callback(null, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.mimetype));
+  }
+});
+
+const deleteFloorPlanPhotoFiles = (photos: string[]) => {
+  photos.forEach(photo => {
+    const filePath = path.join(floorPlanPhotoDirectory, path.basename(photo));
+    fs.rm(filePath, { force: true }, () => undefined);
+  });
+};
 
 const floorPlanPhotoDirectory = path.join(process.cwd(), 'uploads', 'floor-plans');
 fs.mkdirSync(floorPlanPhotoDirectory, { recursive: true });
