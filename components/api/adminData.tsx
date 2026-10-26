@@ -49,6 +49,16 @@ export const deleteRow = (table: string, id: string) =>
     headers: { ...getAuthHeaders() }
   });
 
+export const uploadFloorPlanPhotos = (photos: File[]): Promise<{ photos: string[] }> => {
+  const body = new FormData();
+  photos.forEach(photo => body.append('photos', photo));
+  return fetch(`${BASE}/floor-plans/photos`, {
+    method: 'POST',
+    headers: { ...getAuthHeaders() },
+    body
+  }).then(parseApiResponse);
+};
+
 export const setListingVisibility = (id: string, hidden: boolean) =>
   fetch(`${BASE}/properties/${encodeURIComponent(id)}/visibility`, {
     method: 'PUT',
@@ -180,14 +190,14 @@ export type ModelDefaultsSyncRow = {
 };
 
 export const previewModelDefaultsSync = (): Promise<{ success: boolean; total: number; rows: ModelDefaultsSyncRow[] }> => {
-  return fetch(`${BASE}/model-defaults/sync-preview`, {
+  return fetch(`${BASE}/floor-plans/sync-preview`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
   }).then(parseApiResponse);
 };
 
 export const applyModelDefaultsSync = (): Promise<{ success: boolean; updated: number; rows: ModelDefaultsSyncRow[] }> => {
-  return fetch(`${BASE}/model-defaults/sync-apply`, {
+  return fetch(`${BASE}/floor-plans/sync-apply`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
   }).then(parseApiResponse);
