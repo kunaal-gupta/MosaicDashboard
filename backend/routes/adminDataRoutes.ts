@@ -57,6 +57,51 @@ const deleteFloorPlanPhotoFiles = (photos: string[]) => {
   });
 };
 
+const floorPlanPhotoDirectory = path.join(process.cwd(), 'uploads', 'floor-plans');
+fs.mkdirSync(floorPlanPhotoDirectory, { recursive: true });
+
+const floorPlanPhotoUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, callback) => callback(null, floorPlanPhotoDirectory),
+    filename: (_req, file, callback) => {
+      const extensionsByMimeType: Record<string, string> = {
+        'image/jpeg': '.jpg',
+        'image/png': '.png',
+        'image/webp': '.webp',
+        'image/gif': '.gif'
+      };
+      const extension = extensionsByMimeType[file.mimetype];
+      callback(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${extension}`);
+    }
+  }),
+  limits: { fileSize: 10 * 1024 * 1024, files: 20 },
+  fileFilter: (_req, file, callback) => {
+    callback(null, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.mimetype));
+  }
+});
+
+const parseFloorPlanPhotos = (value: unknown): string[] => {
+  let photos = value;
+  if (typeof photos === 'string') {
+    try {
+      photos = JSON.parse(photos);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(photos)) return [];
+  return [...new Set(photos
+    .map(photo => String(photo).trim())
+    .filter(photo => /^\/uploads\/floor-plans\/[a-zA-Z0-9._-]+$/.test(photo)))];
+};
+
+const deleteFloorPlanPhotoFiles = (photos: string[]) => {
+  photos.forEach(photo => {
+    const filePath = path.join(floorPlanPhotoDirectory, path.basename(photo));
+    fs.rm(filePath, { force: true }, () => undefined);
+  });
+};
+
 
 
 type AdminTable =
@@ -813,8 +858,7 @@ router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
       }
     }
     if (table === 'floor_plans') {
-      const { row } = await saveFloorPlan(pool, req.body);
-      return res.json(row);
+      req.body.photo_paths = JSON.stringify(parseFloorPlanPhotos(req.body?.photo_paths));
     }
     const { query, values } = buildInsertQuery(table, req.body);
     const result = await pool.query(query, values);
@@ -878,13 +922,20 @@ const id = Array.isArray(req.params.id)
         });
       }
     }
+    let removedFloorPlanPhotos: string[] = [];
     if (table === 'floor_plans') {
-      const { row, removed } = await saveFloorPlan(pool, req.body, id);
-      deleteFloorPlanPhotoFiles(removed);
-      return res.json(row);
+      const current = await pool.query(
+        'SELECT photo_paths FROM public.floor_plans WHERE floor_plan_id = $1',
+        [id]
+      );
+      const currentPhotos = parseFloorPlanPhotos(current.rows[0]?.photo_paths);
+      const nextPhotos = parseFloorPlanPhotos(req.body?.photo_paths);
+      removedFloorPlanPhotos = currentPhotos.filter(photo => !nextPhotos.includes(photo));
+      req.body.photo_paths = JSON.stringify(nextPhotos);
     }
     const { query, values } = buildUpdateQuery(table, id, req.body);
     const result = await pool.query(query, values);
+    deleteFloorPlanPhotoFiles(removedFloorPlanPhotos);
     res.json(result.rows[0]);
   } catch (err) {
     res.status(400).json({ error: getErrorMessage(err) });
@@ -901,12 +952,16 @@ router.delete('/:table/:id', requireAuth, requireSuperAdmin, async (req, res) =>
   }
 
   const pk = pkMap[table];
+  let floorPlanPhotos: string[] = [];
   if (table === 'floor_plans') {
-    const removed = await deleteFloorPlan(pool, String(id));
-    deleteFloorPlanPhotoFiles(removed);
-  } else {
-    await pool.query(`DELETE FROM public.${table} WHERE ${pk} = $1`, [id]);
+    const current = await pool.query(
+      'SELECT photo_paths FROM public.floor_plans WHERE floor_plan_id = $1',
+      [id]
+    );
+    floorPlanPhotos = parseFloorPlanPhotos(current.rows[0]?.photo_paths);
   }
+  await pool.query(`DELETE FROM public.${table} WHERE ${pk} = $1`, [id]);
+  deleteFloorPlanPhotoFiles(floorPlanPhotos);
 
   res.json({ success: true });
 });

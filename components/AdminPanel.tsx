@@ -286,8 +286,7 @@ const FLOOR_PLAN_TABLE_FIELDS: DataField[] = [
     { key: 'startingPrice', label: 'Starting Price', type: 'number', placeholder: '450000' },
     { key: 'floorPlanUrl', label: 'Floor Plan URL', placeholder: 'https://drive.google.com/file/d/...' },
     { key: 'tour3dUrl', label: '3D Tour URL', placeholder: 'https://my.matterport.com/show/...' },
-    { key: 'interiors', label: 'Interiors', type: 'interiors' },
-    { key: 'photos', label: 'Model Photos', type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true }
+    { key: 'photos', label: 'Floor Plan Photos', type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true }
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
@@ -1518,6 +1517,25 @@ const DataManagerView = ({
             addAlias('transactionid', 'id');
             addAlias('property_id', 'propertyId');
         }
+        if (tableId === 'floor-plans') {
+            addAlias('model', 'modelType');
+            addAlias('model_type', 'modelType');
+            addAlias('size_sqft', 'size');
+            addAlias('condo_fees', 'condoFees');
+            addAlias('garage_type', 'garageType');
+            addAlias('property_class', 'propertyClass');
+            addAlias('building_type', 'buildingType');
+            addAlias('property_style', 'propertyStyle');
+            addAlias('den_level', 'denLevel');
+            addAlias('side_entry', 'sideEntry');
+            addAlias('zero_lot_line', 'zeroLotLine');
+            addAlias('starting_price', 'startingPrice');
+            addAlias('price', 'startingPrice');
+            addAlias('floor_plan_url', 'floorPlanUrl');
+            addAlias('pdf_url', 'floorPlanUrl');
+            addAlias('tour_3d_url', 'tour3dUrl');
+            addAlias('tour_url', 'tour3dUrl');
+        }
         return map;
     };
 
@@ -1609,7 +1627,10 @@ const DataManagerView = ({
 
     const handleDownloadTemplate = () => {
         if (!activeTable) return;
-        const headers = activeTable.fields.map(field => `"${field.label}"`);
+        const templateFields = activeTable.id === 'floor-plans'
+            ? activeTable.fields.filter(field => !field.readOnly && field.key !== 'photos')
+            : activeTable.fields;
+        const headers = templateFields.map(field => `"${field.label}"`);
         const csvContent = `${headers.join(',')}\n`;
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -1727,7 +1748,7 @@ const DataManagerView = ({
                             </button>
                             {activeTable.allowBulkUpload && (
                                 <label className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-all ${isUploading ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-white dark:bg-slate-900 text-slate-600 border-slate-200 dark:border-slate-700 hover:border-emerald-400'}`}>
-                                    {isUploading ? 'Uploading...' : 'Bulk Upload Combined CSV/XLSX'}
+                                    {isUploading ? 'Reading file...' : activeTable.id === 'floor-plans' ? 'Bulk Upload Floor Plans' : 'Bulk Upload Combined CSV/XLSX'}
                                     <input type="file" className="hidden" accept=".csv,.xlsx,.xls" onChange={handleBulkFile} />
                                 </label>
                             )}
@@ -1754,7 +1775,7 @@ const DataManagerView = ({
                             {isPropertyTable ? (
                                 <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">{hiddenListingCount}</p>
                             ) : (
-                                <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields. IDs are auto-generated.</p>
+                                <p className="text-sm text-slate-500">{activeTable.id === 'floor-plans' ? 'Upload CSV/Excel floor-plan data. IDs are generated automatically; add image files after import.' : 'Upload one CSV/Excel file containing both property and transaction fields. IDs are auto-generated.'}</p>
                             )}
                         </div>
                     </div>
@@ -3656,7 +3677,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     const tabSlugs: Record<Tab, string> = {
         DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
         INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
-        FLOOR_PLANS: 'base44-floor-plans', DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
+        DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
     const allowedTabs: Tab[] = isSuperAdmin
         ? ['FLOOR_PLANS', 'DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
@@ -3922,7 +3943,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             description: 'Manage floor plan specifications, pricing, tours, and photos, then sync matching property defaults.',
             fields: FLOOR_PLAN_TABLE_FIELDS,
             rows: modelDefaults,
-            allowBulkUpload: false
+            allowBulkUpload: true
         }
     ]), [modelDefaults]);
 
@@ -4034,19 +4055,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     };
 
     const uploadPendingFloorPlanPhotos = async (row: Record<string, any>) => {
-        const upload = async (photos: (string | File)[] = [], limit = 500) => {
-            const stored = photos.filter((photo): photo is string => typeof photo === 'string');
-            const pending = photos.filter((photo): photo is File => photo instanceof File);
-            if (photos.length > limit) throw new Error(`This photo collection supports up to ${limit} photos.`);
-            const uploaded: string[] = [];
-            for (let offset = 0; offset < pending.length; offset += 20) uploaded.push(...(await uploadFloorPlanPhotos(pending.slice(offset, offset + 20))).photos);
-            return [...stored, ...uploaded];
-        };
-        const interiors = [];
-        for (const interior of row.interiors || []) {
-            interiors.push({ ...interior, photos: await upload(interior.photos) });
-        }
-        return { ...row, photos: await upload(row.photos, 20), interiors };
+        const photos = Array.isArray(row.photos) ? row.photos : [];
+        const storedPhotos = photos.filter((photo): photo is string => typeof photo === 'string');
+        const pendingPhotos = photos.filter((photo): photo is File => photo instanceof File);
+        if (!pendingPhotos.length) return { ...row, photos: storedPhotos };
+        const uploaded = await uploadFloorPlanPhotos(pendingPhotos);
+        return { ...row, photos: [...storedPhotos, ...uploaded.photos] };
     };
 
     const mapModelDefaultRow = (row: Record<string, any>) => ({
@@ -4069,7 +4083,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         floorPlanUrl: row.floor_plan_url ?? row.floorPlanUrl ?? '',
         startingPrice: row.starting_price ?? row.startingPrice ?? '',
         tour3dUrl: row.tour_3d_url ?? row.tour3dUrl ?? '',
-        interiors: (Array.isArray(row.interiors) ? row.interiors : []).map((interior: any) => ({ id: interior.id, name: interior.name, photos: normalizeStoredPhotos(interior.photo_paths) })),
         photos: normalizeStoredPhotos(row.photo_paths)
     });
 
@@ -4092,7 +4105,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         floor_plan_url: row.floorPlanUrl || null,
         starting_price: normalizeNumber(row.startingPrice),
         tour_3d_url: row.tour3dUrl || null,
-        interiors: JSON.stringify((row.interiors || []).map((interior: any) => ({ id: interior.id, name: interior.name, photo_paths: normalizeStoredPhotos(interior.photos) }))),
         photo_paths: JSON.stringify(normalizeStoredPhotos(row.photos))
     });
 
@@ -4627,6 +4639,21 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             }
         }
 
+        if (tableId === 'floor-plans') {
+            const validRows = rows.filter(row => String(row.modelType ?? '').trim());
+            const results = await processInBatches(
+                validRows,
+                10,
+                async row => {
+                    const created = assertAdminResponse(await insertRow('floor_plans', buildModelDefaultPayload(row)));
+                    const normalized = mapModelDefaultRow(created);
+                    setModelDefaults(previous => [normalized, ...previous]);
+                }
+            );
+            added += results.addedCount;
+            skipped += results.skippedCount + (rows.length - validRows.length);
+        }
+
         return { added, skipped };
     };
 
@@ -4686,7 +4713,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 <SidebarItem tab="INQUIRY_EMAILS" label="Inquiry Emails" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
-                                <SidebarItem tab="FLOOR_PLANS" label="Base44 Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<span className="text-lg" aria-hidden="true">▤</span>} />
                                 <SidebarItem tab="MODEL_DEFAULTS" label="Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
                                 <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
                                 <SidebarItem tab="NHE_API" label="NHE API Monitor" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h8M8 15h8M5 5h14v14H5z" /></svg>} />
