@@ -4034,17 +4034,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     };
 
     const uploadPendingFloorPlanPhotos = async (row: Record<string, any>) => {
-        const upload = async (photos: (string | File)[] = []) => {
+        const upload = async (photos: (string | File)[] = [], limit = 500) => {
             const stored = photos.filter((photo): photo is string => typeof photo === 'string');
             const pending = photos.filter((photo): photo is File => photo instanceof File);
-            if (photos.length > 20) throw new Error('Each photo collection supports up to 20 photos.');
-            return pending.length ? [...stored, ...(await uploadFloorPlanPhotos(pending)).photos] : stored;
+            if (photos.length > limit) throw new Error(`This photo collection supports up to ${limit} photos.`);
+            const uploaded: string[] = [];
+            for (let offset = 0; offset < pending.length; offset += 20) uploaded.push(...(await uploadFloorPlanPhotos(pending.slice(offset, offset + 20))).photos);
+            return [...stored, ...uploaded];
         };
         const interiors = [];
         for (const interior of row.interiors || []) {
             interiors.push({ ...interior, photos: await upload(interior.photos) });
         }
-        return { ...row, photos: await upload(row.photos), interiors };
+        return { ...row, photos: await upload(row.photos, 20), interiors };
     };
 
     const mapModelDefaultRow = (row: Record<string, any>) => ({

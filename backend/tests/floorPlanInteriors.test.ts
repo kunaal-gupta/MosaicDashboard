@@ -31,7 +31,7 @@ test('rejects external URLs, traversal and non-photo values', () => {
   }
 });
 test('enforces per-interior photo limits and deduplicates stored paths', () => {
-  assert.throws(() => normalizeFloorPlanInteriors([{ id: 'a', name: 'Modern', photo_paths: Array(21).fill(photo('a')) }]));
+  assert.throws(() => normalizeFloorPlanInteriors([{ id: 'a', name: 'Modern', photo_paths: Array(501).fill(photo('a')) }]));
   assert.deepEqual(normalizeFloorPlanInteriors([{ id: 'a', name: 'Modern', photo_paths: [photo('a'), photo('a')] }])[0].photo_paths, [photo('a')]);
 });
 test('removing one interior leaves the other photo collection unchanged', () => {
