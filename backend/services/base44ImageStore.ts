@@ -3,10 +3,24 @@ import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
 import type { LookupFunction } from 'node:net';
 import { mkdir, readFile, writeFile, lstat, copyFile, unlink } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import type { ReadableStream } from 'node:stream/web';
 import path from 'node:path';
 import { Agent, ProxyAgent, fetch } from 'undici';
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const MB = 1024 * 1024;
+const MAX_STORED_BYTES = 100 * MB;
+export function imageByteLimit(raw = process.env.BASE44_IMAGE_MAX_MB): number {
+  const limit = raw?.trim() ? Number(raw) : 50;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new Error('BASE44_IMAGE_MAX_MB must be a whole number between 1 and 100.');
+  }
+  return limit * MB;
+}
+const sizeError = (limit: number) =>
+  new Error(
+    `Image exceeds ${limit / MB} MB. Increase backend BASE44_IMAGE_MAX_MB if needed (maximum 100 MB).`
+  );
 const blocked = new BlockList();
 for (const [network, prefix] of [
   ['0.0.0.0', 8],
@@ -109,9 +123,36 @@ export function pinnedImageLookup(
   };
 }
 
+export async function readImageBytes(
+  body: Pick<ReadableStream<Uint8Array>, 'getReader'>,
+  maxBytes = imageByteLimit()
+): Promise<Buffer> {
+  const reader = body.getReader();
+  const chunks: Buffer[] = [];
+  let length = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      length += result.value.byteLength;
+      if (length > maxBytes) {
+        await reader.cancel();
+        throw sizeError(maxBytes);
+      }
+      chunks.push(Buffer.from(result.value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = Buffer.concat(chunks);
+  imageExtension(bytes);
+  return bytes;
+}
+
 export async function downloadImage(raw: string): Promise<Buffer> {
   let url = validateImageUrl(raw);
-  const signal = AbortSignal.timeout(20000);
+  const maxBytes = imageByteLimit();
+  const signal = AbortSignal.timeout(60000);
   for (let redirect = 0; redirect < 4; redirect++) {
     const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
     let addresses: { address: string; family: number }[] = [];
@@ -149,31 +190,12 @@ export async function downloadImage(raw: string): Promise<Buffer> {
         await response.body?.cancel();
         throw new Error(`Image download returned HTTP ${response.status}.`);
       }
-      if (Number(response.headers.get('content-length') || 0) > MAX_BYTES) {
+      if (Number(response.headers.get('content-length') || 0) > maxBytes) {
         await response.body?.cancel();
-        throw new Error('Image exceeds 10 MB.');
+        throw sizeError(maxBytes);
       }
       if (!response.body) throw new Error('Image response is empty.');
-      const reader = response.body.getReader();
-      const chunks: Buffer[] = [];
-      let length = 0;
-      try {
-        while (true) {
-          const result = await reader.read();
-          if (result.done) break;
-          length += result.value.byteLength;
-          if (length > MAX_BYTES) {
-            await reader.cancel();
-            throw new Error('Image exceeds 10 MB.');
-          }
-          chunks.push(Buffer.from(result.value));
-        }
-      } finally {
-        reader.releaseLock();
-      }
-      const bytes = Buffer.concat(chunks);
-      imageExtension(bytes);
-      return bytes;
+      return await readImageBytes(response.body, maxBytes);
     } catch (error) {
       if (error instanceof TypeError && error.message === 'fetch failed') {
         const code = (error.cause as { code?: unknown } | undefined)?.code;
@@ -203,8 +225,17 @@ export class Base44ImageStore {
     try {
       const file = this.file(photoPath);
       const stat = await lstat(file);
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_BYTES) return;
-      return imageHash(await readFile(file));
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_STORED_BYTES) return;
+      // Hash all supported stored sizes even if the configured download limit
+      // is subsequently reduced. Stream the file to keep hashing memory bounded.
+      const hash = createHash('sha256');
+      let length = 0;
+      for await (const chunk of createReadStream(file)) {
+        length += chunk.length;
+        if (length > MAX_STORED_BYTES) return;
+        hash.update(chunk);
+      }
+      return hash.digest('hex');
     } catch {
       return undefined;
     }
