@@ -18,6 +18,7 @@ import {
 } from '../services/buildbaseSyncService.js';
 import { filterNheInventory, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
 import { PropertyRepo } from '../repos/propertyRepo.js';
+import { normalizeFloorPlanInteriors, interiorPhotoPaths, removedFloorPlanPhotos as findRemovedFloorPlanPhotos } from '../services/floorPlanInteriors.js';
 import { createBase44PreviewHandler } from '../services/base44Preview.js';
 
 const router = express.Router();
@@ -826,6 +827,7 @@ router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
     }
     if (table === 'floor_plans') {
       req.body.photo_paths = JSON.stringify(parseFloorPlanPhotos(req.body?.photo_paths));
+      req.body.interiors = JSON.stringify(normalizeFloorPlanInteriors(req.body?.interiors));
     }
     const { query, values } = buildInsertQuery(table, req.body);
     const result = await pool.query(query, values);
@@ -892,13 +894,19 @@ const id = Array.isArray(req.params.id)
     let removedFloorPlanPhotos: string[] = [];
     if (table === 'floor_plans') {
       const current = await pool.query(
-        'SELECT photo_paths FROM public.floor_plans WHERE floor_plan_id = $1',
+        'SELECT photo_paths, interiors FROM public.floor_plans WHERE floor_plan_id = $1',
         [id]
       );
-      const currentPhotos = parseFloorPlanPhotos(current.rows[0]?.photo_paths);
-      const nextPhotos = parseFloorPlanPhotos(req.body?.photo_paths);
-      removedFloorPlanPhotos = currentPhotos.filter(photo => !nextPhotos.includes(photo));
+      if (!current.rows.length) return res.status(404).json({ error: 'Floor plan not found' });
+      const existing = current.rows[0];
+      const nextPhotos = req.body.photo_paths === undefined ? parseFloorPlanPhotos(existing.photo_paths) : parseFloorPlanPhotos(req.body.photo_paths);
+      const nextInteriors = normalizeFloorPlanInteriors(req.body.interiors === undefined ? existing.interiors : req.body.interiors);
+      removedFloorPlanPhotos = findRemovedFloorPlanPhotos(
+        { photos: parseFloorPlanPhotos(existing.photo_paths), interiors: existing.interiors },
+        { photos: nextPhotos, interiors: nextInteriors }
+      );
       req.body.photo_paths = JSON.stringify(nextPhotos);
+      req.body.interiors = JSON.stringify(nextInteriors);
     }
     const { query, values } = buildUpdateQuery(table, id, req.body);
     const result = await pool.query(query, values);
@@ -922,10 +930,10 @@ router.delete('/:table/:id', requireAuth, requireSuperAdmin, async (req, res) =>
   let floorPlanPhotos: string[] = [];
   if (table === 'floor_plans') {
     const current = await pool.query(
-      'SELECT photo_paths FROM public.floor_plans WHERE floor_plan_id = $1',
+      'SELECT photo_paths, interiors FROM public.floor_plans WHERE floor_plan_id = $1',
       [id]
     );
-    floorPlanPhotos = parseFloorPlanPhotos(current.rows[0]?.photo_paths);
+    floorPlanPhotos = [...new Set([...parseFloorPlanPhotos(current.rows[0]?.photo_paths), ...interiorPhotoPaths(current.rows[0]?.interiors)])];
   }
   await pool.query(`DELETE FROM public.${table} WHERE ${pk} = $1`, [id]);
   deleteFloorPlanPhotoFiles(floorPlanPhotos);

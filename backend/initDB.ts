@@ -246,6 +246,7 @@ const initDb = async () => {
         starting_price NUMERIC(12, 2),
         tour_3d_url TEXT,
         photo_paths JSONB NOT NULL DEFAULT '[]'::jsonb,
+        interiors JSONB NOT NULL DEFAULT '[]'::jsonb,
         floor_plan_pdf_path TEXT,
         floor_plan_pdf_name TEXT,
         created_at TIMESTAMP DEFAULT now(),
@@ -265,6 +266,7 @@ const initDb = async () => {
       ADD COLUMN IF NOT EXISTS starting_price NUMERIC(12, 2),
       ADD COLUMN IF NOT EXISTS tour_3d_url TEXT,
       ADD COLUMN IF NOT EXISTS photo_paths JSONB NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS interiors JSONB NOT NULL DEFAULT '[]'::jsonb,
       ADD COLUMN IF NOT EXISTS floor_plan_pdf_path TEXT,
       ADD COLUMN IF NOT EXISTS floor_plan_pdf_name TEXT;
 

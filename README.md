@@ -19,6 +19,14 @@ View your app in AI Studio: https://ai.studio/apps/drive/1e8yiN_8RFpRZsrbBXW4Dsa
 3. Run the app:
    `npm run dev`
 
+## Model interiors and photos
+
+In **Admin → Floor Plans**, create or edit a model and use **Add interior** to add named interior options. Each interior has a separate collection of up to 20 JPG, PNG, WebP, or GIF photos (10 MB per photo). You can rename interiors, add or remove photos, or remove an interior before saving. Interior names must be unique within the model. Model-level photos remain separate.
+
+Restart the backend after updating: database initialization adds the `floor_plans.interiors` JSONB column automatically. Existing models and their photos are preserved and start with no interior options. Saving uploads interior photos to the existing floor-plan upload storage. Removed photos are cleaned up after saving, while photos still referenced by the model or another interior on that model are retained. Interior options do not change the model-level property-default sync.
+
+Run `cd backend && npx tsx --test tests/floorPlanInteriors.test.ts` to validate interior data and photo cleanup.
+
 ## Base44 floor-plan preview
 
 Install frontend dependencies with `npm install --package-lock=false` and backend dependencies with `cd backend && npm ci`. The existing frontend lockfile is incomplete for npm 11 clean installs.
