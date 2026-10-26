@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
+import type { LookupFunction } from 'node:net';
 import { mkdir, readFile, writeFile, lstat, copyFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { Agent, ProxyAgent, fetch } from 'undici';
@@ -84,6 +85,30 @@ export function imageExtension(bytes: Buffer): string {
 }
 export const imageHash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
+// Node's family-autoselection requests all addresses. The callback shape must
+// match options.all; returning a string in that mode yields ERR_INVALID_IP_ADDRESS.
+export function pinnedImageLookup(
+  addresses: { address: string; family: number }[]
+): LookupFunction {
+  return (_hostname, options, callback) => {
+    const family = Number(options.family) || 0;
+    const candidates = addresses.filter(
+      (item) => (!family || item.family === family) && isPublicAddress(item.address)
+    );
+    if (!candidates.length) {
+      callback(
+        Object.assign(new Error('No validated public address is available for the image host.'), {
+          code: 'ENOTFOUND'
+        }),
+        []
+      );
+      return;
+    }
+    if (options.all) callback(null, candidates);
+    else callback(null, candidates[0].address, candidates[0].family);
+  };
+}
+
 export async function downloadImage(raw: string): Promise<Buffer> {
   let url = validateImageUrl(raw);
   const signal = AbortSignal.timeout(20000);
@@ -103,8 +128,7 @@ export async function downloadImage(raw: string): Promise<Buffer> {
       ? new ProxyAgent(proxy)
       : new Agent({
           connect: {
-            lookup: (_host, _options, callback) =>
-              callback(null, addresses[0].address, addresses[0].family)
+            lookup: pinnedImageLookup(addresses)
           }
         });
     try {
@@ -151,10 +175,15 @@ export async function downloadImage(raw: string): Promise<Buffer> {
       imageExtension(bytes);
       return bytes;
     } catch (error) {
-      if (error instanceof TypeError && error.message === 'fetch failed')
+      if (error instanceof TypeError && error.message === 'fetch failed') {
+        const code = (error.cause as { code?: unknown } | undefined)?.code;
+        // Include only a diagnostic code, never request options or signed URLs.
+        const diagnostic =
+          typeof code === 'string' && /^[A-Z0-9_]+$/.test(code) ? ` (${code})` : '';
         throw new Error(
-          `Unable to download from ${url.hostname}. Check image-host network access and retry.`
+          `Unable to download from ${url.hostname}${diagnostic}. Check backend connectivity, TLS trust, or proxy settings and retry.`
         );
+      }
       throw error;
     } finally {
       await dispatcher.close();
