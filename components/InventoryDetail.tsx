@@ -26,7 +26,9 @@ interface InventoryDetailProps {
   hotlistKeySet?: Set<string>;
   onToggleHotlist?: (propertyId: string) => void;
   onPropertyLink?: (propertyId: string) => void;
+  onCloseProperty?: () => void;
   initialResultsLayout?: 'list' | 'tiles' | 'map';
+  initialStatusFilter?: InventoryItem['status'][];
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
   highlightQuery?: string;
   onShareHotlist?: (regenerate?: boolean) => Promise<string>;
@@ -222,7 +224,7 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, Layers3, Sofa, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText } from 'lucide-react';
+import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, Layers3, Sofa, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText, TrendingUp, ChevronLeft, ChevronRight, Play, ExternalLink, Utensils, Hash } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 import autoTable from "jspdf-autotable";
 
@@ -264,6 +266,98 @@ const PriceDeltaBadge = ({
     <span className="inline-flex items-center rounded-md border border-red-600 bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white shadow-sm">
       ▼ ${savings.toLocaleString()}
     </span>
+  );
+};
+
+const formatTrackerDate = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? 'Date unavailable'
+    : new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+};
+
+const formatTrackerTimestamp = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? 'Timestamp unavailable'
+    : new Intl.DateTimeFormat('en-CA', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+      }).format(date);
+};
+
+const PriceTracker = ({ item }: { item: InventoryItem }) => {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [open]);
+  const points = useMemo(() => {
+    const raw = (item.priceHistory?.length
+      ? item.priceHistory
+      : [
+          ...(item.previousListPrice ? [{ price: Number(item.previousListPrice), date: item.addedDate || item.lastTransactionUpdate || '', status: null }] : []),
+          ...(item.listPrice ? [{ price: Number(item.listPrice), date: item.lastTransactionUpdate || item.addedDate || '', status: item.status }] : []),
+        ])
+      .filter((point) => Number.isFinite(Number(point.price)) && Number(point.price) > 0)
+      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    return raw.filter((point, index) => index === 0 || Number(point.price) !== Number(raw[index - 1].price));
+  }, [item]);
+
+  const first = points[0];
+  const latest = points[points.length - 1];
+  const change = first && latest ? Number(latest.price) - Number(first.price) : 0;
+  const min = Math.min(...points.map((point) => Number(point.price)));
+  const max = Math.max(...points.map((point) => Number(point.price)));
+  const chartPoints = points.map((point, index) => {
+    const x = points.length === 1 ? 50 : 6 + (index / (points.length - 1)) * 88;
+    const y = max === min ? 50 : 82 - ((Number(point.price) - min) / (max - min)) * 64;
+    return `${x},${y}`;
+  }).join(' ');
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={(event) => { event.stopPropagation(); setOpen(true); }}
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-100 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+        title="View price history"
+        aria-label={`View price history for ${item.address}`}
+      >
+        <TrendingUp className="h-4 w-4" aria-hidden="true" />
+      </button>
+      {open && createPortal(
+        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby={`price-tracker-${item.id}`} onClick={(event) => event.stopPropagation()} onMouseDown={(event) => event.target === event.currentTarget && setOpen(false)}>
+          <div className="max-h-[88vh] w-full overflow-hidden rounded-t-3xl border border-white/10 bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl dark:bg-slate-900">
+            <div className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-emerald-950 to-slate-900 px-5 py-4 text-white">
+              <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-emerald-400/10 blur-2xl" />
+              <button type="button" onClick={() => setOpen(false)} className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-slate-300 transition hover:bg-white/20 hover:text-white" aria-label="Close price tracker"><X className="h-4 w-4" /></button>
+              <div className="flex items-center gap-3 pr-9"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 ring-1 ring-emerald-300/20"><TrendingUp className="h-4 w-4 text-emerald-300" /></span><div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-[0.24em] text-emerald-300">Price tracker</p><h2 id={`price-tracker-${item.id}`} className="truncate text-base font-black">{item.address}</h2><p className="truncate text-[11px] text-slate-400">{item.community}{item.model ? ` • ${item.model}` : ''}</p></div></div>
+            </div>
+            <div className="max-h-[calc(88vh-76px)] space-y-3 overflow-y-auto p-4">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Current</p><p className="mt-0.5 text-sm font-black text-slate-950 dark:text-white">${Number(latest?.price || item.listPrice || 0).toLocaleString()}</p></div>
+                <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Original</p><p className="mt-0.5 text-sm font-black text-slate-950 dark:text-white">${Number(first?.price || item.listPrice || 0).toLocaleString()}</p></div>
+                <div className={`rounded-xl p-3 ${change < 0 ? 'bg-rose-50 dark:bg-rose-500/10' : 'bg-emerald-50 dark:bg-emerald-500/10'}`}><p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Net change</p><p className={`mt-0.5 text-sm font-black ${change < 0 ? 'text-rose-600 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{change === 0 ? 'No change' : `${change > 0 ? '+' : '−'}$${Math.abs(change).toLocaleString()}`}</p></div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-950/40">
+                <div className="flex items-center justify-between"><p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Pricing over time</p><span className="text-[10px] font-bold text-slate-400">{points.length} recorded</span></div>
+                <div className="mt-2 flex items-center gap-4 text-[10px] font-semibold text-slate-500" aria-label="Chart legend"><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-slate-400" />Original price</span><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" />Latest price</span><span className="ml-auto text-slate-400">Range ${min === Infinity ? '—' : min.toLocaleString()}–${max === -Infinity ? '—' : max.toLocaleString()}</span></div>
+                {points.length ? <><svg viewBox="0 0 100 100" className="mt-1 h-28 w-full overflow-visible" preserveAspectRatio="none" aria-label="Price history chart"><defs><linearGradient id={`price-fill-${item.id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10b981" stopOpacity=".24"/><stop offset="100%" stopColor="#10b981" stopOpacity="0"/></linearGradient></defs><path d={`M ${chartPoints} L 94,94 L 6,94 Z`} fill={`url(#price-fill-${item.id})`} /><polyline points={chartPoints} fill="none" stroke="#10b981" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />{chartPoints.split(' ').map((coords, index) => { const [cx, cy] = coords.split(','); return <circle key={index} cx={cx} cy={cy} r="2" fill={index === points.length - 1 ? '#10b981' : '#fff'} stroke={index === 0 ? '#64748b' : '#10b981'} strokeWidth="1.2" vectorEffect="non-scaling-stroke" />; })}</svg><div className="flex justify-between text-[9px] font-semibold text-slate-400"><span>{formatTrackerDate(first.date)}</span><span>{formatTrackerDate(latest.date)}</span></div></> : <div className="flex h-28 items-center justify-center text-xs text-slate-500">No pricing history is available yet.</div>}
+              </div>
+              <div><div className="mb-2 flex items-center justify-between"><p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Price events</p>{points.length > 3 && <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Scroll for all</span>}</div><div className="max-h-48 space-y-1.5 overflow-y-auto overscroll-contain pr-1">{[...points].reverse().map((point, index) => { const previous = points[points.length - index - 2]; const delta = previous ? Number(point.price) - Number(previous.price) : null; return <div key={`${point.date}-${index}`} className="flex items-center gap-2.5 rounded-lg border border-slate-100 px-3 py-2 dark:border-slate-800"><span className={`h-2 w-2 shrink-0 rounded-full ${index === 0 ? 'bg-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-500/20' : 'bg-slate-300 dark:bg-slate-600'}`} /><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><p className="text-xs font-black text-slate-900 dark:text-white">${Number(point.price).toLocaleString()}</p>{point.status && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">{point.status}</span>}</div><p className="truncate text-[10px] text-slate-400">{formatTrackerTimestamp(point.date)}</p></div>{delta !== null && delta !== 0 && <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${delta < 0 ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'}`}>{delta > 0 ? '+' : '−'}${Math.abs(delta).toLocaleString()}</span>}</div>; })}</div></div>
+              <p className="text-center text-[9px] text-slate-400">Recorded listing updates • Times shown in your local timezone</p>
+            </div>
+          </div>
+        </div>, document.body)}
+    </>
   );
 };
 
@@ -743,10 +837,13 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             <td className="p-4 text-sm text-slate-600 dark:text-slate-300">{normalizeGarageType(item.garageType)}</td>
             {/*<td className="p-4 text-sm text-slate-600 dark:text-slate-300">{item.interiors ?? "—"}</td>*/}
             <td className="p-4 font-semibold text-slate-900 dark:text-white">
-              <div className="flex flex-col items-start gap-1">
-                <span>${item.listPrice?.toLocaleString()}</span>
-                {item.condoFees ? <span className="text-[10px] font-bold text-slate-400">+ Condo: ${Number(item.condoFees).toLocaleString()}</span> : null}
-                <PriceDeltaBadge item={item} />
+              <div className="flex items-start gap-2">
+                <div className="flex flex-col items-start gap-1">
+                  <span>${item.listPrice?.toLocaleString()}</span>
+                  {item.condoFees ? <span className="text-[10px] font-bold text-slate-400">+ Condo: ${Number(item.condoFees).toLocaleString()}</span> : null}
+                  <PriceDeltaBadge item={item} />
+                </div>
+                <PriceTracker item={item} />
               </div>
             </td>
             <td className="p-1">
@@ -890,6 +987,29 @@ interface SortConfig {
   key: SortKey;
   direction: 'asc' | 'desc';
 }
+
+const inventoryFilterParam = (name: string) => `filter.${name}`;
+
+const readInventoryFilterValues = (name: string): string[] => {
+  if (typeof window === 'undefined') return [];
+  return new URLSearchParams(window.location.search)
+    .getAll(inventoryFilterParam(name))
+    .map((value) => value.trim())
+    .filter(Boolean);
+};
+
+const readInventoryFilterValue = (name: string): string => readInventoryFilterValues(name)[0] ?? '';
+
+const readNumberFilterValues = (name: string): number[] => readInventoryFilterValues(name)
+  .map(Number)
+  .filter(Number.isFinite);
+
+const readInventorySort = (): SortConfig | null => {
+  const key = readInventoryFilterValue('sort') as SortKey;
+  const direction = readInventoryFilterValue('direction');
+  const validKeys: SortKey[] = ['status', 'address', 'propertyStyle', 'type', 'garageType', 'price', 'size', 'beds', 'baths'];
+  return validKeys.includes(key) && (direction === 'asc' || direction === 'desc') ? { key, direction } : null;
+};
 
 
 type InquiryFormValues = {
@@ -1328,6 +1448,8 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                       </div>
                     </div>
 
+                    <PriceTracker item={item} />
+
                     <InventoryActionsMenu
                       isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
                       floorPlanUrl={floorPlanUrl}
@@ -1427,6 +1549,154 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
   );
 };
 
+const PropertyShowcase: React.FC<{
+  item: InventoryItem;
+  currentUser?: User | null;
+  isFavorite: boolean;
+  isHotlisted: boolean;
+  onBack: () => void;
+  onToggleFavorite?: () => void;
+  onToggleHotlist?: () => void;
+}> = ({ item, currentUser, isFavorite, isHotlisted, onBack, onToggleFavorite, onToggleHotlist }) => {
+  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const floorPlanDocumentUrl = item.floorPlanUrl ?? '';
+  const tour3dUrl = item.tour3dUrl || '';
+  const galleryImages = (item.floorPlanPhotos ?? []).filter(Boolean);
+  const galleryContext = [item.model && `${item.model} model`, item.interiors && `${item.interiors} interior`].filter(Boolean).join(' • ');
+  const mediaSlides = galleryImages.map((src, index) => ({
+    type: 'photo' as const,
+    src,
+    label: galleryContext || `Property image ${index + 1}`,
+  }));
+  const activeMedia = mediaSlides[activeImageIndex];
+  useEffect(() => {
+    setActiveImageIndex(0);
+  }, [item.id]);
+  useEffect(() => {
+    if (galleryImages.length < 2) return;
+    const timer = window.setInterval(() => setActiveImageIndex(index => (index + 1) % mediaSlides.length), 6500);
+    return () => window.clearInterval(timer);
+  }, [activeImageIndex, galleryImages.length, item.id, mediaSlides.length]);
+  const moveImage = (direction: number) => setActiveImageIndex(index => (index + direction + mediaSlides.length) % mediaSlides.length);
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}`)}`;
+  const pricePerSqft = item.listPrice && item.size ? Math.round(Number(item.listPrice) / Number(item.size)) : null;
+  const facts: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
+    { label: 'Bedrooms', value: item.beds ?? '—', icon: BedDouble },
+    { label: 'Bathrooms', value: item.baths ?? '—', icon: Bath },
+    { label: 'Interior', value: item.size ? `${Number(item.size).toLocaleString()} sq. ft.` : '—', icon: Ruler },
+    { label: 'Garage', value: normalizeGarageType(item.garageType), icon: Home },
+  ];
+  const detailItems: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
+    { label: 'Property type', value: [item.buildingType, item.propertyStyle].filter(Boolean).join(' • ') || 'Not specified', icon: Building2 },
+    { label: 'Model', value: item.model || 'Not specified', icon: Home },
+    { label: 'Possession', value: item.possession || 'To be determined', icon: Calendar },
+    { label: 'Year built', value: item.yearBuilt || 'Not specified', icon: Hammer },
+    { label: 'Basement', value: [item.basement, item.basementDevelopment].filter(Boolean).join(' • ') || 'Not specified', icon: Layers3 },
+    { label: 'Interior package', value: item.interiors || 'Not specified', icon: Sofa },
+    { label: 'Flooring', value: item.flooring || 'Not specified', icon: Layers },
+    { label: 'Landscaping', value: formatBooleanLike(item.landscaped), icon: Trees },
+    { label: 'Side entrance', value: formatBooleanLike(item.separateEntrance), icon: DoorOpen },
+    { label: 'Zero lot line', value: formatBooleanLike(item.zeroLotLine), icon: Building2 },
+    { label: 'Floors', value: item.floors ?? 'Not specified', icon: Layers3 },
+    { label: 'Occupancy', value: item.occupancy || 'Not specified', icon: Calendar },
+    { label: 'Appliances', value: formatBooleanLike(item.appliancesIncluded), icon: Utensils },
+    { label: 'Block / lot', value: item.blockLot || 'Not specified', icon: Hash },
+    { label: 'Legal plan', value: item.legalPlan || 'Not specified', icon: FileText },
+    { label: 'Days on market', value: item.dom ?? 'Not specified', icon: Calendar },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#f6f7f9] pb-16 font-sans text-slate-950 dark:bg-slate-950 dark:text-white">
+      <div className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-8 lg:px-10">
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-xs font-black text-slate-600 transition hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-base shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-hidden="true">←</span>
+            Back to listings
+          </button>
+          <div className="hidden items-center gap-2 text-[11px] font-bold text-slate-400 sm:flex">
+            <span>Inventory</span><span>›</span><span>{item.community}</span><span>›</span><span className="max-w-48 truncate text-slate-700 dark:text-slate-200">{item.address}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className="hidden items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-[10px] font-black uppercase tracking-wider text-white shadow-sm transition hover:bg-emerald-700 sm:inline-flex"><Play className="h-3.5 w-3.5 fill-current" /> 3D virtual tour</a>}
+            <button type="button" onClick={onToggleFavorite} aria-label={isFavorite ? 'Remove from saved properties' : 'Save property'} className={`flex h-9 w-9 items-center justify-center rounded-full border shadow-sm transition hover:-translate-y-0.5 ${isFavorite ? 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/10' : 'border-slate-200 bg-white text-slate-500 hover:text-rose-500 dark:border-slate-700 dark:bg-slate-800'}`}><Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} /></button>
+            <button type="button" onClick={onToggleHotlist} className={`rounded-full border px-3 py-2 text-[10px] font-black uppercase tracking-wider shadow-sm transition ${isHotlisted ? 'border-orange-200 bg-orange-50 text-orange-600 dark:border-orange-500/30 dark:bg-orange-500/10' : 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-800'}`}>{isHotlisted ? '★ In hotlist' : '☆ Add to hotlist'}</button>
+          </div>
+        </div>
+      </div>
+
+      <main className="mx-auto max-w-7xl px-5 py-6 sm:px-8 lg:px-10">
+        <section aria-label="Property gallery" className="overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 shadow-[0_24px_70px_rgba(15,23,42,0.16)] dark:border-slate-800">
+          <div className="relative h-[360px] overflow-hidden sm:h-[480px] lg:h-[560px]">
+            {activeMedia?.type === 'photo' && <img key={activeMedia.src} src={activeMedia.src} alt={`${item.address} — ${activeMedia.label}`} className="h-full w-full object-cover" />}
+            {!activeMedia && <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(16,185,129,0.35),transparent_35%),radial-gradient(circle_at_90%_80%,rgba(14,165,233,0.20),transparent_38%),linear-gradient(145deg,#020617,#0f2f2d_55%,#0f172a)]"><Home className="absolute bottom-16 right-12 h-48 w-48 text-white/[0.05]" strokeWidth={1} /></div>}
+            {activeMedia?.type === 'photo' && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/25" />}
+            <div className="absolute left-5 top-5 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full bg-slate-950/75 px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-white backdrop-blur"><ImageIcon className="h-3.5 w-3.5 text-emerald-300" />Model & interior gallery</span>
+              {mediaSlides.length > 0 && <span className="rounded-full bg-white/90 px-3 py-2 text-[10px] font-black text-slate-800 shadow-sm">{activeImageIndex + 1} / {mediaSlides.length}</span>}
+            </div>
+            {mediaSlides.length > 1 && <><button type="button" onClick={() => moveImage(-1)} aria-label="Previous property media" className="absolute left-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/65 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-slate-950"><ChevronLeft className="h-5 w-5" /></button><button type="button" onClick={() => moveImage(1)} aria-label="Next property media" className="absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/65 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-slate-950"><ChevronRight className="h-5 w-5" /></button></>}
+            {mediaSlides.length > 0 && <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-slate-950/90 to-transparent p-4 pt-16 sm:p-6 sm:pt-20"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-300">Matched to this home</p><p className="mt-1 truncate text-sm font-bold text-white">{activeMedia.label}</p></div><div className="flex max-w-[62%] gap-2 overflow-x-auto pb-1">{mediaSlides.map((slide, index) => <button key={slide.src} type="button" onClick={() => setActiveImageIndex(index)} aria-label={`Show image ${index + 1} for ${slide.label}`} aria-current={index === activeImageIndex} className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${index === activeImageIndex ? 'border-emerald-400 ring-2 ring-emerald-400/30' : 'border-white/40 opacity-75 hover:opacity-100'}`}><img src={slide.src} alt="" className="h-full w-full object-cover" /></button>)}</div></div>}
+          </div>
+        </section>
+
+        <section className="mt-6 grid overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_18px_55px_rgba(15,23,42,0.09)] dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
+          <div className="p-6 sm:p-9">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={propertyStatusBadgeClass(item.status, 'px-3 py-1.5 text-[10px] shadow-lg')}>{formatPropertyStatusLabel(item.status)}</span>
+              <PropertyClassBadge propertyClass={item.propertyClass} />
+              {item.propertyBuilder && <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">{item.propertyBuilder}</span>}
+            </div>
+            <div className="mt-6 max-w-3xl">
+              <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-300"><MapPin className="h-3.5 w-3.5" /> {item.community}</p>
+              <h1 className="mt-3 font-serif text-3xl font-bold leading-tight tracking-tight text-slate-950 dark:text-white sm:text-5xl">{item.address}</h1>
+              <p className="mt-3 text-sm font-semibold text-slate-500 dark:text-slate-300 sm:text-base">{[item.model, item.buildingType, item.propertyStyle].filter(Boolean).join(' • ')}</p>
+              <div className="mt-5 flex flex-wrap gap-2">{tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-emerald-600/15 transition hover:-translate-y-0.5 hover:bg-emerald-700"><Play className="h-4 w-4 fill-current" /> Start 3D virtual tour <ExternalLink className="h-3.5 w-3.5" /></a>}{floorPlanDocumentUrl && <a href={floorPlanDocumentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-black text-slate-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><FileText className="h-4 w-4" /> Open floor plan</a>}</div>
+              <div className="mt-7 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">{facts.map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-emerald-600 shadow-sm dark:bg-slate-700 dark:text-emerald-300"><Icon className="h-4 w-4" /></span><p className="mt-3 text-[9px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 truncate text-sm font-black text-slate-900 dark:text-white">{value}</p></div>)}</div>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between border-t border-slate-200 bg-slate-50/80 p-6 dark:border-slate-800 dark:bg-slate-950/40 lg:border-l lg:border-t-0 sm:p-8">
+            <div>
+              <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Offered at</p><p className="mt-2 text-4xl font-black tracking-tight text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p></div><PriceTracker item={item} /></div>
+              <div className="mt-3 flex flex-wrap items-center gap-2"><PriceDeltaBadge item={item} />{pricePerSqft && <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-500 dark:bg-slate-800 dark:text-slate-300">${pricePerSqft.toLocaleString()} / sq. ft.</span>}</div>
+              <div className="my-6 h-px bg-slate-100 dark:bg-slate-800" />
+              <div className="space-y-3 text-sm"><div className="flex justify-between gap-4"><span className="text-slate-400">Property ID</span><span className="font-bold">{item.id}</span></div><div className="flex justify-between gap-4"><span className="text-slate-400">Availability</span><span className="font-bold">{formatPropertyStatusLabel(item.status)}</span></div><div className="flex justify-between gap-4"><span className="text-slate-400">Possession</span><span className="text-right font-bold">{item.possession || 'Contact for details'}</span></div>{item.condoFees ? <div className="flex justify-between gap-4"><span className="text-slate-400">Condo fees</span><span className="font-bold">${Number(item.condoFees).toLocaleString()} / mo.</span></div> : null}</div>
+            </div>
+            <button type="button" onClick={() => setIsInquiryOpen(true)} className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-black text-white shadow-lg shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-700"><MessageCircle className="h-4 w-4" /> Schedule a private viewing</button>
+          </div>
+        </section>
+
+        <div className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="space-y-6">
+            <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+              <div className="flex items-center justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">At a glance</p><h2 className="mt-1 text-2xl font-black">Property details</h2></div><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><Building2 className="h-5 w-5" /></span></div>
+              <div className="mt-7 grid gap-3 sm:grid-cols-2">{detailItems.map(({ label, value, icon: Icon }) => <div key={label} className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-sm ring-1 ring-slate-100 dark:bg-slate-800 dark:text-emerald-300 dark:ring-slate-700"><Icon className="h-4 w-4" /></span><div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">{value}</p></div></div>)}</div>
+            </section>
+
+            <section className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300"><GraduationCap className="h-5 w-5" /></span><h2 className="mt-5 text-lg font-black">Schools nearby</h2><div className="mt-4 space-y-3"><div><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Junior high</p><p className="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">{item.jrHighSchool || 'Contact us for school information'}</p></div><div><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Senior high</p><p className="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">{item.srHighSchool || 'Contact us for school information'}</p></div></div></div>
+              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><MapPin className="h-5 w-5" /></span><h2 className="mt-5 text-lg font-black">Explore the location</h2><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">View the property and discover its surrounding community.</p><a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-black text-emerald-700 transition hover:gap-3 dark:text-emerald-300">Open in Google Maps <span aria-hidden="true">↗</span></a></div>
+            </section>
+          </div>
+
+          <aside className="space-y-4 lg:sticky lg:top-6">
+            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 dark:border-slate-800 dark:bg-slate-900">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/20"><MessageCircle className="h-5 w-5" /></span>
+              <p className="mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Your next move</p><h2 className="mt-1 text-xl font-black">Interested in this home?</h2><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Ask about availability, incentives, or arrange a private tour with a real estate professional.</p>
+              <button type="button" onClick={() => setIsInquiryOpen(true)} className="mt-5 w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200">Request property details</button>
+              {floorPlanDocumentUrl && <a href={floorPlanDocumentUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-xs font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><FileText className="h-4 w-4" /> View floor plan</a>}
+              {tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-black text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"><Play className="h-4 w-4 fill-current" /> View 3D virtual tour <ExternalLink className="h-3.5 w-3.5" /></a>}
+            </div>
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10"><div className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-300" /><div><p className="text-xs font-black text-emerald-900 dark:text-emerald-100">Listing information</p><p className="mt-1 text-[11px] leading-5 text-emerald-800/70 dark:text-emerald-200/70">Details are based on the latest recorded inventory update. Confirm availability and specifications before purchase.</p></div></div></div>
+          </aside>
+        </div>
+      </main>
+      {isInquiryOpen && <InventoryInquiryModal item={item} toEmail={currentUser?.email || ''} initialValues={getInventoryInquiryDefaults(item, currentUser)} onClose={() => setIsInquiryOpen(false)} />}
+    </div>
+  );
+};
+
 const possessionOptions = ['<6 months', '6-12 months', '12months +'];
 
 const getMonthsToPossession = (possession?: string | null): number | null => {
@@ -1487,7 +1757,8 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
+  const [locallySelectedPropertyId, setLocallySelectedPropertyId] = useState<string>();
   const [shareStatus, setShareStatus] = useState('');
   const [showHotlistShare, setShowHotlistShare] = useState(false);
   const [showHotlistActions, setShowHotlistActions] = useState(false);
@@ -1520,20 +1791,30 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [currentPage, setCurrentPage] = useState(1);
 
     // State for Filters
-  const [searchTerm, setSearchTerm] = useState('');
-  const [communityFilter, setCommunityFilter] = useState<string[]>([]);
-  const [builderFilter, setBuilderFilter] = useState<string[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string[]>([]);
-  const [typeFilter, setTypeFilter] = useState<string[]>([]);
-  const [modelFilter, setModelFilter] = useState<string[]>([]);
-  const [styleFilter, setStyleFilter] = useState<string[]>([]);
-  const [garageFilter, setGarageFilter] = useState<string[]>([]);
-  const [possessionFilter, setPossessionFilter] = useState<string[]>([]);
-  const [bedFilter, setBedFilter] = useState<number[]>([]);
-  const [bathFilter, setBathFilter] = useState<number[]>([]);
-  const [sqftRange, setSqftRange] = useState<[number, number]>([0, 5000]); // Added Sqft Slider Range
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
+  const [searchTerm, setSearchTerm] = useState(() => readInventoryFilterValue('search'));
+  const [communityFilter, setCommunityFilter] = useState<string[]>(() => readInventoryFilterValues('community'));
+  const [builderFilter, setBuilderFilter] = useState<string[]>(() => readInventoryFilterValues('builder'));
+  const [statusFilter, setStatusFilter] = useState<string[]>(() => readInventoryFilterValues('status').length ? readInventoryFilterValues('status') : initialStatusFilter ?? []);
+  const initialStatusFilterKey = initialStatusFilter?.join('|') ?? '';
+  useEffect(() => {
+    if (!readInventoryFilterValues('status').length) {
+      setStatusFilter(initialStatusFilterKey ? initialStatusFilterKey.split('|') : []);
+    }
+  }, [initialStatusFilterKey]);
+  const [typeFilter, setTypeFilter] = useState<string[]>(() => readInventoryFilterValues('type'));
+  const [modelFilter, setModelFilter] = useState<string[]>(() => readInventoryFilterValues('model'));
+  const [styleFilter, setStyleFilter] = useState<string[]>(() => readInventoryFilterValues('style'));
+  const [garageFilter, setGarageFilter] = useState<string[]>(() => readInventoryFilterValues('garage'));
+  const [possessionFilter, setPossessionFilter] = useState<string[]>(() => readInventoryFilterValues('possession'));
+  const [bedFilter, setBedFilter] = useState<number[]>(() => readNumberFilterValues('beds'));
+  const [bathFilter, setBathFilter] = useState<number[]>(() => readNumberFilterValues('baths'));
+  const [sqftRange, setSqftRange] = useState<[number, number]>(() => {
+    const minimum = Number(readInventoryFilterValue('minSqft'));
+    const maximum = Number(readInventoryFilterValue('maxSqft'));
+    return [Number.isFinite(minimum) && minimum >= 0 ? minimum : 0, Number.isFinite(maximum) && maximum > 0 ? maximum : 5000];
+  });
+  const [minPrice, setMinPrice] = useState(() => readInventoryFilterValue('minPrice'));
+  const [maxPrice, setMaxPrice] = useState(() => readInventoryFilterValue('maxPrice'));
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
@@ -1559,7 +1840,67 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
 
   // State for Sorting
-  const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
+  const [sortConfig, setSortConfig] = useState<SortConfig | null>(() => readInventorySort());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const filterNames = ['search', 'community', 'builder', 'status', 'type', 'model', 'style', 'garage', 'possession', 'beds', 'baths', 'minSqft', 'maxSqft', 'minPrice', 'maxPrice', 'sort', 'direction'];
+    filterNames.forEach((name) => params.delete(inventoryFilterParam(name)));
+
+    const appendValues = (name: string, values: Array<string | number>) => values.forEach((value) => params.append(inventoryFilterParam(name), String(value)));
+    if (searchTerm.trim()) params.set(inventoryFilterParam('search'), searchTerm.trim());
+    appendValues('community', communityFilter);
+    appendValues('builder', builderFilter);
+    appendValues('status', statusFilter);
+    appendValues('type', typeFilter);
+    appendValues('model', modelFilter);
+    appendValues('style', styleFilter);
+    appendValues('garage', garageFilter);
+    appendValues('possession', possessionFilter);
+    appendValues('beds', bedFilter);
+    appendValues('baths', bathFilter);
+    if (sqftRange[0] !== 0) params.set(inventoryFilterParam('minSqft'), String(sqftRange[0]));
+    if (sqftRange[1] !== 5000) params.set(inventoryFilterParam('maxSqft'), String(sqftRange[1]));
+    if (minPrice !== '') params.set(inventoryFilterParam('minPrice'), minPrice);
+    if (maxPrice !== '') params.set(inventoryFilterParam('maxPrice'), maxPrice);
+    if (sortConfig) {
+      params.set(inventoryFilterParam('sort'), sortConfig.key);
+      params.set(inventoryFilterParam('direction'), sortConfig.direction);
+    }
+
+    const query = params.toString();
+    const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) window.history.replaceState(window.history.state, '', nextUrl);
+  }, [searchTerm, communityFilter, builderFilter, statusFilter, typeFilter, modelFilter, styleFilter, garageFilter, possessionFilter, bedFilter, bathFilter, sqftRange, minPrice, maxPrice, sortConfig, resultsLayout, initialExpandedPropertyId]);
+
+  useEffect(() => {
+    const restoreFiltersFromUrl = () => {
+      setSearchTerm(readInventoryFilterValue('search'));
+      setCommunityFilter(readInventoryFilterValues('community'));
+      setBuilderFilter(readInventoryFilterValues('builder'));
+      setStatusFilter(readInventoryFilterValues('status'));
+      setTypeFilter(readInventoryFilterValues('type'));
+      setModelFilter(readInventoryFilterValues('model'));
+      setStyleFilter(readInventoryFilterValues('style'));
+      setGarageFilter(readInventoryFilterValues('garage'));
+      setPossessionFilter(readInventoryFilterValues('possession'));
+      setBedFilter(readNumberFilterValues('beds'));
+      setBathFilter(readNumberFilterValues('baths'));
+      const minimumSqft = Number(readInventoryFilterValue('minSqft'));
+      const maximumSqft = Number(readInventoryFilterValue('maxSqft'));
+      setSqftRange([
+        Number.isFinite(minimumSqft) && minimumSqft >= 0 ? minimumSqft : 0,
+        Number.isFinite(maximumSqft) && maximumSqft > 0 ? maximumSqft : 5000,
+      ]);
+      setMinPrice(readInventoryFilterValue('minPrice'));
+      setMaxPrice(readInventoryFilterValue('maxPrice'));
+      setSortConfig(readInventorySort());
+    };
+    window.addEventListener('popstate', restoreFiltersFromUrl);
+    return () => window.removeEventListener('popstate', restoreFiltersFromUrl);
+  }, []);
 
   const builderOptions = useMemo(
     () => [...new Set(inventoryData.map((item) => item.propertyBuilder).filter((builder): builder is string => Boolean(builder)))].sort((a, b) => a.localeCompare(b)),
@@ -3260,6 +3601,32 @@ details.forEach((detail, index) => {
     </button>
   );
 
+  const selectedPropertyId = initialExpandedPropertyId || locallySelectedPropertyId;
+  const selectedProperty = selectedPropertyId
+    ? inventoryData.find((item) => item.id === selectedPropertyId)
+    : undefined;
+  const openPropertyShowcase = (propertyId: string) => {
+    setLocallySelectedPropertyId(propertyId);
+    onPropertyLink?.(propertyId);
+  };
+
+  if (selectedProperty) {
+    return (
+      <PropertyShowcase
+        item={selectedProperty}
+        currentUser={currentUser}
+        isFavorite={favoriteKeySet?.has(`INVENTORY:${selectedProperty.id}`) ?? false}
+        isHotlisted={hotlistKeySet?.has(selectedProperty.id) ?? false}
+        onBack={() => {
+          setLocallySelectedPropertyId(undefined);
+          if (initialExpandedPropertyId) (onCloseProperty || onBack)();
+        }}
+        onToggleFavorite={() => onToggleFavorite?.(selectedProperty.id, 'INVENTORY')}
+        onToggleHotlist={() => onToggleHotlist?.(selectedProperty.id)}
+      />
+    );
+  }
+
   return (
     <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredInventory.length} allCount={inventoryData.length} onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
@@ -4047,7 +4414,7 @@ details.forEach((detail, index) => {
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
           {renderPaginationControls()}
           {resultsLayout === 'map' ? (
-            <CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
+            <CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={openPropertyShowcase} />
           ) : resultsLayout === 'tiles' ? (
               <div className="bg-slate-200 dark:bg-slate-900">
               <div className="flex flex-wrap items-center gap-2 border-b border-white/70 p-4 dark:border-slate-800">
@@ -4059,7 +4426,7 @@ details.forEach((detail, index) => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
                 {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
-                  <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} hotlistKeySet={hotlistKeySet} onToggleHotlist={onToggleHotlist} hasNotes={notePropertyIdSet.has(item.id)} notes={notesByPropertyId[item.id] ?? []} onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />
+                  <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={openPropertyShowcase} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} hotlistKeySet={hotlistKeySet} onToggleHotlist={onToggleHotlist} hasNotes={notePropertyIdSet.has(item.id)} notes={notesByPropertyId[item.id] ?? []} onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
               </div>
             </div>
@@ -4099,7 +4466,7 @@ details.forEach((detail, index) => {
                                     onAddNote={addNote}
                                     onUpdateNote={updateNote}
                                     onDeleteNote={deleteNote}
-                                    onPropertyLink={onPropertyLink}
+                                    onPropertyLink={openPropertyShowcase}
                                 />
                             ))
                         ) : (

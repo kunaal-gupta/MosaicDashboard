@@ -1,7 +1,4 @@
 import express from 'express';
-import multer from 'multer';
-import fs from 'fs';
-import path from 'path';
 import type { Pool, PoolClient } from 'pg';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
@@ -18,6 +15,11 @@ import {
 } from '../services/buildbaseSyncService.js';
 import { filterNheInventory, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
 import { PropertyRepo } from '../repos/propertyRepo.js';
+import {
+  deleteFloorPlanPhotoFiles,
+  floorPlanPhotoUpload,
+  parseFloorPlanPhotos
+} from '../services/floorPlanPhotoService.js';
 
 const router = express.Router();
 
@@ -29,7 +31,7 @@ type AdminTable =
   | 'properties'
   | 'transactions'
   | 'community_schools'
-  | 'model_defaults';
+  | 'floor_plans';
 
 const ALLOWED_TABLES: AdminTable[] = [
   'users',
@@ -37,7 +39,7 @@ const ALLOWED_TABLES: AdminTable[] = [
   'properties',
   'transactions',
   'community_schools',
-  'model_defaults'
+  'floor_plans'
 ];
 
 const pkMap: Record<AdminTable, string> = {
@@ -46,7 +48,7 @@ const pkMap: Record<AdminTable, string> = {
   properties: 'property_id',
   transactions: 'transaction_id',
   community_schools: 'school_id',
-  model_defaults: 'model_default_id'
+  floor_plans: 'floor_plan_id'
 };
 
 const getErrorMessage = (err: unknown) =>
@@ -497,7 +499,7 @@ const getModelDefaultsSyncRows = async (client: Pool | PoolClient = pool) => {
       p.basement AS current_basement,
       md.basement AS default_basement
     FROM public.properties p
-    JOIN public.model_defaults md
+    JOIN public.floor_plans md
       ON LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
     WHERE NULLIF(TRIM(COALESCE(p.model, '')), '') IS NOT NULL
       AND (
@@ -522,7 +524,7 @@ const getModelDefaultsSyncRows = async (client: Pool | PoolClient = pool) => {
   return rows.map(mapModelSyncRow);
 };
 
-router.post('/model-defaults/sync-preview', requireAuth, requireSuperAdmin, async (_req, res) => {
+router.post('/floor-plans/sync-preview', requireAuth, requireSuperAdmin, async (_req, res) => {
   try {
     const rows = await getModelDefaultsSyncRows();
     res.json({ success: true, rows, total: rows.length });
@@ -531,7 +533,7 @@ router.post('/model-defaults/sync-preview', requireAuth, requireSuperAdmin, asyn
   }
 });
 
-router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async (_req, res) => {
+router.post('/floor-plans/sync-apply', requireAuth, requireSuperAdmin, async (_req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -553,7 +555,7 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
         landscaped = COALESCE(md.landscaped::text, p.landscaped),
         zero_lot_line = COALESCE(md.zero_lot_line, p.zero_lot_line),
         basement = COALESCE(md.basement, p.basement)
-      FROM public.model_defaults md
+      FROM public.floor_plans md
       WHERE LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
         AND NULLIF(TRIM(COALESCE(p.model, '')), '') IS NOT NULL
         AND (
@@ -582,6 +584,22 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
     client.release();
   }
 });
+
+router.post(
+  '/floor-plans/photos',
+  requireAuth,
+  requireSuperAdmin,
+  floorPlanPhotoUpload.array('photos', 20),
+  (req, res) => {
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    if (!files.length) {
+      return res.status(400).json({ error: 'Select at least one image to upload' });
+    }
+    res.status(201).json({
+      photos: files.map(file => `/uploads/floor-plans/${file.filename}`)
+    });
+  }
+);
 
 
 
@@ -760,6 +778,9 @@ router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
         });
       }
     }
+    if (table === 'floor_plans') {
+      req.body.photo_paths = JSON.stringify(parseFloorPlanPhotos(req.body?.photo_paths));
+    }
     const { query, values } = buildInsertQuery(table, req.body);
     const result = await pool.query(query, values);
     res.json(result.rows[0]);
@@ -822,8 +843,20 @@ const id = Array.isArray(req.params.id)
         });
       }
     }
+    let removedFloorPlanPhotos: string[] = [];
+    if (table === 'floor_plans') {
+      const current = await pool.query(
+        'SELECT photo_paths FROM public.floor_plans WHERE floor_plan_id = $1',
+        [id]
+      );
+      const currentPhotos = parseFloorPlanPhotos(current.rows[0]?.photo_paths);
+      const nextPhotos = parseFloorPlanPhotos(req.body?.photo_paths);
+      removedFloorPlanPhotos = currentPhotos.filter(photo => !nextPhotos.includes(photo));
+      req.body.photo_paths = JSON.stringify(nextPhotos);
+    }
     const { query, values } = buildUpdateQuery(table, id, req.body);
     const result = await pool.query(query, values);
+    deleteFloorPlanPhotoFiles(removedFloorPlanPhotos);
     res.json(result.rows[0]);
   } catch (err) {
     res.status(400).json({ error: getErrorMessage(err) });
@@ -840,7 +873,16 @@ router.delete('/:table/:id', requireAuth, requireSuperAdmin, async (req, res) =>
   }
 
   const pk = pkMap[table];
+  let floorPlanPhotos: string[] = [];
+  if (table === 'floor_plans') {
+    const current = await pool.query(
+      'SELECT photo_paths FROM public.floor_plans WHERE floor_plan_id = $1',
+      [id]
+    );
+    floorPlanPhotos = parseFloorPlanPhotos(current.rows[0]?.photo_paths);
+  }
   await pool.query(`DELETE FROM public.${table} WHERE ${pk} = $1`, [id]);
+  deleteFloorPlanPhotoFiles(floorPlanPhotos);
 
   res.json({ success: true });
 });

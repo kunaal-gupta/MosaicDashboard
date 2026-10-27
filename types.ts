@@ -72,12 +72,19 @@ export interface InventoryItem {
   interiors?: string | null;
   appliancesIncluded?: boolean | null;
   floorPlanUrl?: string | null;
+  tour3dUrl?: string | null;
+  floorPlanPhotos?: string[];
   addedDate?: string; // ISO timestamp
 
   /* transaction snapshot */
   status: 'Active' | 'Pending' | 'Sold' | 'Expired' ;
   listPrice: number | null;
   previousListPrice?: number | null;
+  priceHistory?: Array<{
+    price: number;
+    date: string;
+    status?: string | null;
+  }>;
   soldPrice: number | null;
   soldDate: string | null;
   soldDateLabel?: string | null;
