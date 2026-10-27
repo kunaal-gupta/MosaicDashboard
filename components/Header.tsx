@@ -90,7 +90,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-<header className="always-dark-header dark bg-slate-950/95 backdrop-blur-xl shadow-lg shadow-slate-950/20 border-b border-slate-800 sticky top-0 z-50 transition-colors duration-300">    <div className="max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8">
+<header className="always-dark-header dark bg-slate-950/95 backdrop-blur-xl shadow-lg shadow-slate-950/20 border-b border-slate-800 sticky top-0 z-50 transition-colors duration-300">    <div className="w-full px-3 sm:px-4 lg:px-6">
 
     <div className="flex h-16 justify-between md:h-20">
           <div className="flex min-w-0 items-center cursor-pointer group" onClick={() => onNavigate && onNavigate('HOME')}>
