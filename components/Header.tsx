@@ -134,6 +134,11 @@ export const Header: React.FC<HeaderProps> = ({
                 </nav>
             )}
 
+
+            </div>
+
+            <div role="group" aria-label="Account controls" className={`flex shrink-0 items-center gap-4 ${showNav ? 'pl-6 border-l border-slate-800' : ''} h-8 my-auto`}>
+
                 {currentDashboard && onSwitchDashboard && (
                     <div className="flex bg-slate-900 rounded-lg p-1 ring-1 ring-slate-800">
                         <button
@@ -151,10 +156,6 @@ export const Header: React.FC<HeaderProps> = ({
                         </button>
                     </div>
                 )}
-            </div>
-
-            <div role="group" aria-label="Account controls" className={`flex shrink-0 items-center gap-4 ${showNav ? 'pl-6 border-l border-slate-800' : ''} h-8 my-auto`}>
-
 
                 <button
                     onClick={toggleTheme}
