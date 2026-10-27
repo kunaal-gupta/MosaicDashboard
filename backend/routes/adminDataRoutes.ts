@@ -22,8 +22,9 @@ import {
 } from '../services/floorPlanPhotoService.js';
 
 const router = express.Router();
+router.use('/base44/sync', base44SyncRoutes);
 
-
+router.get('/base44/floor-plans', requireAuth, requireSuperAdmin, createBase44PreviewHandler());
 
 type AdminTable =
   | 'users'
