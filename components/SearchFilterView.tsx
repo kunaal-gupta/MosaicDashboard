@@ -11,6 +11,7 @@ import {
   InfoWindow,
   Polygon,
 } from "@react-google-maps/api";
+import { ListingGallery } from './ListingGallery';
 import { FilterMultiSelect } from './FilterMultiSelect';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
@@ -727,6 +728,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                             }}
                             className="group relative bg-white dark:bg-slate-800 p-5 rounded-2xl dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-emerald-900/5 hover:border-emerald-500/50 transition-all duration-300 cursor-pointer"
                         >
+                            <div className="-mx-1 -mt-1"><ListingGallery compact model={item.model} interior={item.interiors} address={item.address} onPhotoClick={() => { const community = COMMUNITIES.find(c => c.id === item.communityId); if (community) onSelectCommunity?.(community, item.id); }} /></div>
                             <div className="flex justify-between items-start mb-1">
                                 <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
                                     {COMMUNITIES.find(c => c.id === item.communityId)?.name}

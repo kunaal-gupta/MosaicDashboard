@@ -13,7 +13,7 @@ interface HeaderProps {
   showNav?: boolean;
   currentDashboard?: 'INVENTORY' | 'ANALYTICS' ;
   onSwitchDashboard?: (type: 'INVENTORY' | 'ANALYTICS') => void;
-  activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'ADMIN' | 'INVITE';
+  activePath?: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'MODELS' | 'ADMIN' | 'INVITE';
   quickPossessionCount?: number;
   hotlistCount?: number;
   priceDropsCount?: number;
@@ -70,7 +70,7 @@ export const Header: React.FC<HeaderProps> = ({
   const canAccessAdmin = Boolean(user && user.role !== 'Builder/Client');
   const adminButtonLabel = user?.role === 'Agent' ? '':'Admin';
   const navButtonClass = (path: typeof activePath) =>
-    `px-4 py-2 rounded-full transition-all ${activePath === path ? 'bg-white/15 text-white shadow-inner' : 'hover:bg-white/10 hover:text-white'}`;
+    `whitespace-nowrap px-2 xl:px-3 py-2 rounded-full transition-all ${activePath === path ? 'bg-white/15 text-white shadow-inner' : 'hover:bg-white/10 hover:text-white'}`;
   const isGuest = !user;
   const LockIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
     <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -96,7 +96,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex min-w-0 items-center cursor-pointer group" onClick={() => onNavigate && onNavigate('HOME')}>
             <div className="flex-shrink-0 flex items-center gap-3">
               {config.logoUrl ? (
-                 <img src={config.logoUrl} alt={config.companyName} className="h-11 max-w-[170px] w-auto object-contain sm:h-14 sm:max-w-[240px] md:h-16" />
+                 <img src={config.logoUrl} alt={config.companyName} className="h-11 max-w-[170px] w-auto object-contain sm:h-14 sm:max-w-[240px] md:h-16 lg:max-w-[170px] xl:max-w-[210px]" />
               ) : (
                 <div className="relative w-12 h-10 transition-transform group-hover:scale-105 duration-300">
                     <PlaceholderLogo />
@@ -115,7 +115,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="hidden lg:flex flex-1 items-center justify-end gap-3 pl-4 xl:gap-5 xl:pl-6">
             {/*<PropertySearch />*/}
             {showNav && (
-                <nav className="flex gap-1 text-sm font-medium text-slate-300">
+                <nav className="flex gap-0.5 text-xs xl:text-sm font-medium text-slate-300">
                 {/*<button onClick={() => onNavigate && onNavigate('HOME')} className={navButtonClass('LANDING')}>Home</button>*/}
                 <button onClick={() => onNavigate && onNavigate('SEARCH')} className={`${navButtonClass('SEARCH')} flex items-center gap-2`}>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
@@ -130,6 +130,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button onClick={() => onNavigate && onNavigate('PRICE_DROPS')} className={`${navButtonClass('PRICE_DROPS')} flex items-center gap-2`}>
                     Promotionals <CountBadge count={priceDropsCount} tone="orange" />
                 </button>
+                <button onClick={() => onNavigate?.('MODELS')} className={navButtonClass('MODELS')}>Models</button>
                 </nav>
             )}
 
@@ -226,6 +227,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <button onClick={() => { onNavigate && onNavigate('PRICE_DROPS'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
                         <span>Promotionals</span><CountBadge count={priceDropsCount} tone="orange" />
                     </button>
+                    <button onClick={() => { onNavigate?.('MODELS'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between rounded-lg px-4 py-3 text-base font-medium text-slate-200 hover:bg-slate-800">Models</button>
                 </>
             )}
             
