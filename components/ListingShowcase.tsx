@@ -27,6 +27,7 @@ import {
 import type { InventoryItem } from '../types';
 import { ListingGallery } from './ListingGallery';
 import { FloorPlanPdf } from './FloorPlanPdf';
+import { VirtualTour } from './VirtualTour';
 import { useListingGallery } from './api/useListingGallery';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
@@ -153,6 +154,7 @@ export function ListingShowcase({
     ? Math.round(listPrice / squareFeet)
     : null;
   const floorPlan = floorPlanUrl || media?.floorPlanUrl;
+  const tourUrl = item.tour3dUrl || media?.tourUrl;
   const homeType = [cleanType(item.buildingType), item.propertyStyle].filter(Boolean).join(' · ');
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     [item.address, item.community, 'Alberta'].filter(Boolean).join(', ')
@@ -458,6 +460,7 @@ export function ListingShowcase({
             </section>
 
             <FloorPlanPdf url={floorPlan} address={item.address} />
+            <VirtualTour url={tourUrl} address={item.address} />
 
             <details className={`${surface} group p-5 sm:p-6`}>
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
@@ -506,8 +509,8 @@ export function ListingShowcase({
                     <span className="inline-flex items-center gap-2"><FileText size={17} className="text-emerald-700 dark:text-emerald-400" /> View floor plan</span><ArrowUpRight size={16} className="text-slate-400" />
                   </a>
                 )}
-                {media?.tourUrl && (
-                  <a href={media.tourUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 px-4 py-3.5 text-xs font-semibold transition hover:border-emerald-300 hover:bg-emerald-50/50 dark:border-slate-700 dark:hover:bg-slate-800">
+                {tourUrl && (
+                  <a href={tourUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 px-4 py-3.5 text-xs font-semibold transition hover:border-emerald-300 hover:bg-emerald-50/50 dark:border-slate-700 dark:hover:bg-slate-800">
                     <span className="inline-flex items-center gap-2"><Play size={17} className="text-emerald-700 dark:text-emerald-400" /> Virtual tour</span><ArrowUpRight size={16} className="text-slate-400" />
                   </a>
                 )}
