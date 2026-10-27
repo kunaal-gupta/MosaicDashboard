@@ -1623,10 +1623,11 @@ const PropertyShowcase: React.FC<{
   const facts: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
     { label: 'Bedrooms', value: item.beds ?? '—', icon: BedDouble },
     { label: 'Bathrooms', value: item.baths ?? '—', icon: Bath },
-    { label: 'Living space', value: sizeValue > 0 ? `${sizeValue.toLocaleString('en-CA')} sq. ft.` : '—', icon: Ruler },
+    { label: 'Size', value: sizeValue > 0 ? `${sizeValue.toLocaleString('en-CA')} sq. ft.` : '—', icon: Ruler },
     { label: 'Garage', value: normalizeGarageType(item.garageType) || '—', icon: Home },
   ];
   const detailItems: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
+    { label: 'Property Style', value: item.propertyClass, icon: Building2 },
     { label: 'Property type', value: [item.buildingType, item.propertyStyle].filter(Boolean).join(' · '), icon: Building2 },
     { label: 'Model', value: item.model, icon: Home },
     { label: 'Builder', value: item.propertyBuilder, icon: Building2 },
@@ -1642,7 +1643,6 @@ const PropertyShowcase: React.FC<{
     { label: 'Occupancy', value: item.occupancy, icon: Calendar },
     { label: 'Appliances', value: formatBooleanLike(item.appliancesIncluded), icon: Utensils },
     { label: 'Block / lot', value: item.blockLot, icon: Hash },
-    { label: 'Legal plan', value: item.legalPlan, icon: FileText },
     { label: 'Days on market', value: item.dom, icon: Calendar },
   ];
   const shownDetails = allDetailsVisible ? detailItems : detailItems.slice(0, 8);
