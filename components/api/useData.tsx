@@ -65,6 +65,10 @@ export const useInventoryData = (analyticsToken?: string | null) => {
 
         community: canonicalCommunity,
         address: r.address ?? "",
+        city: r.city ?? null,
+        province: r.province ?? null,
+        postalCode: r.postalCode ?? r.postal_code ?? null,
+        country: r.country ?? null,
         blockLot: r.blockLot ?? null,
         legalPlan: r.legalPlan ?? null,
 
