@@ -35,6 +35,10 @@ export interface InventoryItem {
   /* location */
   community: string;
   address: string;
+  city?: string | null;
+  province?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
   blockLot?: string | null;
   legalPlan?: string | null;
 
