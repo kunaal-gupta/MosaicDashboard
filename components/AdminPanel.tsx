@@ -286,6 +286,7 @@ const FLOOR_PLAN_TABLE_FIELDS: DataField[] = [
     { key: 'startingPrice', label: 'Starting Price', type: 'number', placeholder: '450000' },
     { key: 'floorPlanUrl', label: 'Floor Plan URL', placeholder: 'https://drive.google.com/file/d/...' },
     { key: 'tour3dUrl', label: '3D Tour URL', placeholder: 'https://my.matterport.com/show/...' },
+    { key: 'interiors', label: 'Model Interiors', type: 'interiors', defaultValue: [] },
     { key: 'photos', label: 'Floor Plan Photos', type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true }
 ];
 
@@ -965,6 +966,7 @@ const DataRowModal = ({
             }
             if (field.type === 'interiors') {
                 const interiors = formData[field.key] || [];
+                if (interiors.length > 50 || interiors.some((item: any) => item.photos.length > 500)) nextErrors[field.key] = 'Use up to 50 interiors with up to 500 photos each.';
                 const names = interiors.map((item: any) => String(item.name || '').trim().toLowerCase());
                 if (names.some((name: string) => !name) || new Set(names).size !== names.length) nextErrors[field.key] = 'Give every interior a unique name.';
             }
@@ -1218,7 +1220,7 @@ const DataManagerView = ({
             const matchesSearch = !query
                 ? true
                 : activeTable.fields.some(field =>
-                      String(row[field.key] ?? '').toLowerCase().includes(query)
+                      (field.type === 'interiors' ? JSON.stringify(row[field.key] || []) : String(row[field.key] ?? '')).toLowerCase().includes(query)
                   );
             const matchesFilters = Object.entries(filters).every(([key, filter]) => {
                 const field = activeTable.fields.find(item => item.key === key);
@@ -1252,7 +1254,7 @@ const DataManagerView = ({
                     return String(rawValue ?? '').toLowerCase() === filter.value.toLowerCase();
                 }
                 if (!filter.value) return true;
-                return String(rawValue ?? '').toLowerCase().includes(filter.value.toLowerCase());
+                return (field.type === 'interiors' ? JSON.stringify(rawValue || []) : String(rawValue ?? '')).toLowerCase().includes(filter.value.toLowerCase());
             });
             return matchesSearch && matchesFilters;
         });
@@ -1317,6 +1319,9 @@ const DataManagerView = ({
         const rowErrors: string[] = [];
 
         table.fields.forEach(field => {
+            if (field.type === 'interiors' && row[field.key] !== undefined && !Array.isArray(row[field.key])) {
+                errors[field.key] = 'Manage interior packages and photos in the model editor.';
+            }
             if (field.required && !String(row[field.key] ?? '').trim()) {
                 errors[field.key] = `${field.label} is required`;
             }
@@ -1628,7 +1633,7 @@ const DataManagerView = ({
     const handleDownloadTemplate = () => {
         if (!activeTable) return;
         const templateFields = activeTable.id === 'floor-plans'
-            ? activeTable.fields.filter(field => !field.readOnly && field.key !== 'photos')
+            ? activeTable.fields.filter(field => !field.readOnly && field.key !== 'photos' && field.type !== 'interiors')
             : activeTable.fields;
         const headers = templateFields.map(field => `"${field.label}"`);
         const csvContent = `${headers.join(',')}\n`;
@@ -1646,7 +1651,7 @@ const DataManagerView = ({
     const handleExportCsv = () => {
         if (!activeTable) return;
         const escapeCsvValue = (value: unknown) => {
-            const normalized = value === null || value === undefined ? '' : String(value);
+            const normalized = value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
             return `"${normalized.replace(/"/g, '""')}"`;
         };
         const headers = activeTable.fields.map(field => escapeCsvValue(field.label));
@@ -1944,7 +1949,7 @@ const DataManagerView = ({
                                     >
                                         {activeTable.fields.map(field => (
                                             <td key={field.key} data-label={field.label} className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
-                                                {field.type === 'interiors' ? (row[field.key] || []).map((item: any) => `${item.name} (${item.photos?.length || 0} photos)`).join(', ') || 'No interiors' : String(row[field.key] ?? '-')}
+                                                {field.type === 'interiors' ? <div className="min-w-40 max-w-xs"><span className="font-semibold">{(row[field.key] || []).length} interiors</span><p className="mt-1 text-xs text-slate-500">{(row[field.key] || []).map((item: any) => `${item.name} (${item.photos?.length || 0} photos)`).join(' · ') || 'No design packages added'}</p></div> : String(row[field.key] ?? '-')}
                                             </td>
                                         ))}
                                         <td data-label="Actions" className="px-4 py-3 text-right">
@@ -3020,8 +3025,8 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
             <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 md:flex-row md:items-center md:justify-between">
                 <div>
                     <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-600">External inventory feed</p>
-                    <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">NHE → Base44 API Monitor</h2>
-                    <p className="mt-1 text-sm text-slate-500">Preview the exact Active and Pending inventory exposed to Base44, and review every API request.</p>
+                    <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">NHE Listing Export</h2>
+                    <p className="mt-1 text-sm text-slate-500">Preview the Active and Pending property listings shared with NHE, and review each API request.</p>
                     <code className="mt-3 inline-block rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">GET /api/nhe/inventory</code>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -3675,7 +3680,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     // Default tab logic
     const defaultTab = isClient ? 'PROFILE' : isAgent ? 'INVITES' : 'DASHBOARD';
     const tabSlugs: Record<Tab, string> = {
-        DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
+        FLOOR_PLANS: 'nhe-floor-plans', DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
         INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
         DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
@@ -3940,7 +3945,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         {
             id: 'floor-plans',
             name: 'Floor Plans',
-            description: 'Manage floor plan specifications, pricing, tours, and photos, then sync matching property defaults.',
+            description: 'Manage models, interior design packages, photos, pricing and tours, then sync matching property defaults.',
             fields: FLOOR_PLAN_TABLE_FIELDS,
             rows: modelDefaults,
             allowBulkUpload: true
@@ -4055,12 +4060,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     };
 
     const uploadPendingFloorPlanPhotos = async (row: Record<string, any>) => {
-        const photos = Array.isArray(row.photos) ? row.photos : [];
-        const storedPhotos = photos.filter((photo): photo is string => typeof photo === 'string');
-        const pendingPhotos = photos.filter((photo): photo is File => photo instanceof File);
-        if (!pendingPhotos.length) return { ...row, photos: storedPhotos };
-        const uploaded = await uploadFloorPlanPhotos(pendingPhotos);
-        return { ...row, photos: [...storedPhotos, ...uploaded.photos] };
+        const upload = async (photos: (string | File)[] = []) => {
+            const stored = photos.filter((photo): photo is string => typeof photo === 'string');
+            const pending = photos.filter((photo): photo is File => photo instanceof File);
+            if (!pending.length) return stored;
+            const uploaded = await uploadFloorPlanPhotos(pending);
+            return [...stored, ...uploaded.photos];
+        };
+        const photos = await upload(Array.isArray(row.photos) ? row.photos : []);
+        const interiors = [];
+        for (const interior of row.interiors || []) {
+            interiors.push({ ...interior, photos: await upload(interior.photos) });
+        }
+        return { ...row, photos, interiors };
     };
 
     const mapModelDefaultRow = (row: Record<string, any>) => ({
@@ -4083,7 +4095,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         floorPlanUrl: row.floor_plan_url ?? row.floorPlanUrl ?? '',
         startingPrice: row.starting_price ?? row.startingPrice ?? '',
         tour3dUrl: row.tour_3d_url ?? row.tour3dUrl ?? '',
-        photos: normalizeStoredPhotos(row.photo_paths)
+        photos: normalizeStoredPhotos(row.photo_paths),
+        interiors: (Array.isArray(row.interiors) ? row.interiors : []).map((interior: any) => ({ id: interior.id, name: interior.name, photos: normalizeStoredPhotos(interior.photo_paths) }))
     });
 
     const buildModelDefaultPayload = (row: Record<string, any>) => ({
@@ -4105,7 +4118,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         floor_plan_url: row.floorPlanUrl || null,
         starting_price: normalizeNumber(row.startingPrice),
         tour_3d_url: row.tour3dUrl || null,
-        photo_paths: JSON.stringify(normalizeStoredPhotos(row.photos))
+        photo_paths: JSON.stringify(normalizeStoredPhotos(row.photos)),
+        interiors: (row.interiors || []).map((interior: any) => ({ id: interior.id, name: interior.name, photo_paths: normalizeStoredPhotos(interior.photos) }))
     });
 
 
@@ -4714,9 +4728,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
                                 <SidebarItem tab="MODEL_DEFAULTS" label="Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
-                                <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
-                                <SidebarItem tab="NHE_API" label="NHE → Base44 API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h8M8 15h8M5 5h14v14H5z" /></svg>} />
                                 <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
+                                <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-500">API Integrations</div>
+                                <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
+                                <SidebarItem tab="NHE_API" label="NHE Listing Export" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h8M8 15h8M5 5h14v14H5z" /></svg>} />
+                                <SidebarItem tab="FLOOR_PLANS" label="NHE Floor Plan Import" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v12m-4-4l4 4 4-4M5 17v4h14v-4" /></svg>} />
                                   </>
                                 )}
 
@@ -4784,7 +4800,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
                         </button>
                         <div className="min-w-0">
-                        <h1 className="truncate text-base sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">{activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
+                        <h1 className="truncate text-base sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">{({ FLOOR_PLANS: 'NHE Floor Plan Import', NHE_API: 'NHE Listing Export', BUILDBASE: 'Buildbase API', MODEL_DEFAULTS: 'Floor Plans' } as Partial<Record<Tab, string>>)[activeTab] || activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
                         <p className="hidden text-xs text-slate-500 sm:block">Welcome back, {currentUser.name}</p>
                         </div>
                      </div>

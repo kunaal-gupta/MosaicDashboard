@@ -32,7 +32,7 @@ Run `cd backend && npx tsx --test tests/floorPlanInteriors.test.ts` to validate 
 Install frontend dependencies with `npm install --package-lock=false` and backend dependencies with `cd backend && npm ci`. The existing frontend lockfile is incomplete for npm 11 clean installs.
 Set `BASE44_ACCESS_TOKEN` in the backend server environment or `backend/.env.development` (production: `backend/.env.production`). Never prefix this token with `VITE_`, commit it, or include it in browser code. The frontend `.env.local` is not used for this server credential.
 
-Run the existing database-backed workflow: `cd backend && npm run dev` and, in another terminal from the repository root, `npm run dev`. The backend needs its usual PostgreSQL, JWT and frontend-origin configuration. Sign in as a SuperAdmin and open **Admin → Base44 Floor Plans → Fetch Floor Plans**.
+Run the existing database-backed workflow: `cd backend && npm run dev` and, in another terminal from the repository root, `npm run dev`. The backend needs its usual PostgreSQL, JWT and frontend-origin configuration. Sign in as a SuperAdmin and open **Admin → API Integrations → NHE Floor Plan Import → Fetch Floor Plans**.
 
 The read-only preview shows returned FloorPlan records, metadata, gallery images, PDF and tour links, and raw records. It does not import or overwrite database data. Fetch errors retain the previous successful preview.
 
@@ -43,7 +43,7 @@ Validate the frontend with `npm run build`; validate the backend with `cd backen
 
 ## Sync Base44 floor plans with Radar
 
-Open **Admin → Base44 Floor Plans → Fetch & Compare with Radar**. The server fetches every Base44 page and prepares an image-verified comparison in the background. Progress shows how many unique image downloads have been checked. This step reads Radar data and stages temporary files; it does not create floor plans, interiors, or permanent photos.
+Open **Admin → API Integrations → NHE Floor Plan Import → Fetch & Compare with Radar**. The server fetches every Base44 page and prepares an image-verified comparison in the background. Progress shows how many unique image downloads have been checked. This step reads Radar data and stages temporary files; it does not create floor plans, interiors, or permanent photos.
 
 Expand each floor plan and interior to compare existing Radar photos with ordered Base44 thumbnails. Open any thumbnail at full size. Each incoming photo shows **Add**, **Skip**, **Append updated version**, or a download failure. You can choose a Radar model manually, rename an unrecognized interior, deselect plans/interiors, and choose **Yes, create** or **No, skip** for each unmatched model. Unmatched models default to Skip. After changing choices, click **Update comparison with my choices** to review their effects. **Sync with Radar** opens a final confirmation; **Confirm & Sync with Radar** starts the persistent job.
 
@@ -66,10 +66,19 @@ Listing detail pages and inventory/map-search tiles share swipeable photo galler
 
 The detail page uses the dashboard's configured heading and body fonts, with client-facing pricing, possession, home details, location, floor-plan and virtual-tour actions. Thumbnail navigation, touch swiping, keyboard/full-screen viewing, inquiry, saved-property and hotlist actions remain available. Tile-gallery controls do not open or flip the card; clicking a photo opens the listing.
 
-The **Models** header tab beside Promotionals opens `/models`, a searchable catalogue with bedroom filters, price/size sorting, starting prices, specifications, all available model/interior galleries, PDFs and virtual tours. Open a model for the full gallery and interior options. Prices and plans use existing Radar floor-plan fields. To populate or refresh these from Base44, fetch and compare records in **Admin → Base44 Floor Plans**, review the pricing/plan changes, and confirm synchronization. Catalogue browsing never writes data or accesses the Base44 token.
+The **Models** header tab beside Promotionals opens `/models`, a searchable catalogue with bedroom filters, price/size sorting, starting prices, specifications, all available model/interior galleries, PDFs and virtual tours. Open a model for the full gallery and interior options. Prices and plans use existing Radar floor-plan fields. To populate or refresh these from Base44, fetch and compare records in **Admin → API Integrations → NHE Floor Plan Import**, review the pricing/plan changes, and confirm synchronization. Catalogue browsing never writes data or accesses the Base44 token.
 
 Inventory and sales results default to tiles; explicit List or Map routes remain supported. The left charts/analytics column collapses to a narrow rail without losing chart/filter state, with the preference retained for the browser session.
 
 Restart the backend after updating. No new database migration or dependency is required for this update. `/api/models` exposes public model specifications and galleries; `/api/inventory/model-gallery?model=...&interior=...` exposes only the matching interior's photos. `/api/inventory/photo?file=...&width=...` creates cached WebP previews at 480, 960, or 1600 pixels in `uploads/floor-plans/.thumbnails`. Originals remain unchanged. Gallery requests are cached per model **and interior**, and tiles load nearby slides/lazy thumbnails instead of large originals.
 
 Run `cd backend && npx tsx --test tests/listingMedia.test.ts` to verify normalized model matching, safe image paths, interior ordering, thumbnail caching and original-file preservation. Run `npm run build` in both packages for build validation.
+
+
+## API navigation and model interiors
+
+SuperAdmins can find **Buildbase API**, **NHE Listing Export** (property listings shared with NHE), and **NHE Floor Plan Import** (NHE floor plans hosted on Base44) under **API Integrations**. The import page has its own `/admin/nhe-floor-plans` route. Existing Buildbase and listing-feed URLs remain unchanged. Base44 endpoint paths and backend credential names are retained for compatibility.
+
+Use **Admin → Floor Plans → Add Record / Edit** to manage each model's interior packages. Interior cards start collapsed and show their names and photo counts. Adding a package opens its editor. Each model supports up to 50 named interiors, each with an ordered collection of up to 500 photos, including selections of 50 photos in one action. Uploads are automatically split into requests of at most 20 files. Manual photos retain the 10 MB file limit.
+
+Restart the backend to run the additive `FLOOR_PLAN_INTERIORS_SCHEMA` migration from `initDB.ts`. It creates `floor_plans.interiors` as a non-null JSONB array, initializes older records to `[]`, and preserves existing model photos. Each entry has `{ id, name, photo_paths: string[] }`. Manual saves and NHE imports share validation and locking; unrelated edits preserve interiors, and removal cleans up only photos no longer used by the model or any remaining interior. The migration is safe to run repeatedly. The backend now explicitly declares the Sharp dependency used for gallery thumbnails.

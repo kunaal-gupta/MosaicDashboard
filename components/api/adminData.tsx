@@ -49,14 +49,20 @@ export const deleteRow = (table: string, id: string) =>
     headers: { ...getAuthHeaders() }
   });
 
-export const uploadFloorPlanPhotos = (photos: File[]): Promise<{ photos: string[] }> => {
-  const body = new FormData();
-  photos.forEach(photo => body.append('photos', photo));
-  return fetch(`${BASE}/floor-plans/photos`, {
-    method: 'POST',
-    headers: { ...getAuthHeaders() },
-    body
-  }).then(parseApiResponse);
+export const uploadFloorPlanPhotos = async (photos: File[]): Promise<{ photos: string[] }> => {
+  // Keep each request within the server's 20-file limit, including 50+ selections.
+  const uploaded: string[] = [];
+  for (let offset = 0; offset < photos.length; offset += 20) {
+    const body = new FormData();
+    photos.slice(offset, offset + 20).forEach(photo => body.append('photos', photo));
+    const result = await fetch(`${BASE}/floor-plans/photos`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders() },
+      body
+    }).then(parseApiResponse);
+    uploaded.push(...result.photos);
+  }
+  return { photos: uploaded };
 };
 
 export const setListingVisibility = (id: string, hidden: boolean) =>

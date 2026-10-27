@@ -22,7 +22,8 @@
     "papaparse": "^5.5.3",
     "pg": "^8.16.3",
     "undici": "^7.29.1",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",

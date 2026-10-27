@@ -1,4 +1,5 @@
 import { pool } from './db.js';
+import { FLOOR_PLAN_INTERIORS_SCHEMA } from './services/floorPlanInteriorsSchema.js';
 import { BASE44_SYNC_SCHEMA } from './services/base44SyncSchema.js';
 
 const initDb = async () => {
@@ -282,6 +283,7 @@ const initDb = async () => {
       END;
     `);
 
+    await client.query(FLOOR_PLAN_INTERIORS_SCHEMA);
     await client.query(BASE44_SYNC_SCHEMA);
 
     await client.query(`
