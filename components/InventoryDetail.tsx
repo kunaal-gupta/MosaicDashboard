@@ -1497,9 +1497,9 @@ export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User |
         </button>
       </div>
           <div className="mt-3 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 ring-1 ring-emerald-100 transition group-hover:bg-emerald-100 dark:bg-emerald-500/10 dark:ring-emerald-500/20">
-              <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap card for more details
-            </span>
+            {/*<span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 ring-1 ring-emerald-100 transition group-hover:bg-emerald-100 dark:bg-emerald-500/10 dark:ring-emerald-500/20">*/}
+            {/*  <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap card for more details*/}
+            {/*</span>*/}
           </div>
 
         </>

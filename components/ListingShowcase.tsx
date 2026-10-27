@@ -180,7 +180,6 @@ export function ListingShowcase({
     ['Den level', item.denLevel],
     ['Occupancy', item.occupancy],
     ['Condo fees', toNumber(item.condoFees) !== null ? `${money(toNumber(item.condoFees)!)} / month` : null],
-    ['Appliances included', booleanLabel(item.appliancesIncluded)]
   ] as Array<[string, unknown]>, [
     homeType, item.model, item.propertyBuilder, item.yearBuilt, item.possession,
     garage, item.basement, item.basementDevelopment, item.interiors,

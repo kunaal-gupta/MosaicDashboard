@@ -354,7 +354,7 @@ export function ListingGallery({
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/65 to-transparent" />
             <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-2 text-white sm:inset-x-5 sm:bottom-5">
               <span className="max-w-[70%] truncate rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-[10px] font-semibold backdrop-blur">
-                {current?.label === 'Model photos' ? 'Model photos' : `${current?.label} · Model photos`}
+                {current?.label === 'Model photos' ? 'Model photos' : `${current?.label}`}
               </span>
               <span
                 aria-live="polite"
