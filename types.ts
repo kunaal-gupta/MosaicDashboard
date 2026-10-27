@@ -40,6 +40,10 @@ export interface InventoryItem {
   basement?: string;
   price: string;
   possession: string;
+  modelImages?: string[];
+  interiorImages?: string[];
+  virtualTourUrl?: string;
+  promotion?: { title: string; description: string; expiresOn?: string };
 }
 
 export interface PropertyNote {

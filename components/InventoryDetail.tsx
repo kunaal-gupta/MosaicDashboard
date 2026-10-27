@@ -1,9 +1,8 @@
 
+import { InventoryShowcase, PropertyImages, safeMediaUrl } from './InventoryShowcase';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Community, InventoryItem, PropertyNote, User, CommunitySchoolConfig } from '../types';
 import { PropertyNoteIcon, PropertyNotesPanel } from './PropertyNotes';
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 
 interface InventoryDetailProps {
   community: Community;
@@ -576,6 +575,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         <tr className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-700">
           <td colSpan={8} className="p-0">
             <div className="p-6">
+              <div className="mb-6 text-slate-900 dark:text-white"><PropertyImages item={item} /></div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8 animate-slide-up">
                 {/* Column 1: Property Details */}
                 <div className="space-y-4">
@@ -631,8 +631,9 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
                             className="flex items-center text-sm text-emerald-600 dark:text-emerald-400 hover:underline hover:translate-x-1 transition-transform w-full text-left"
                           >
                               <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                              {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan & Photos'}
+                              {viewFloorPlan ? 'Hide Floor Plan' : 'View Floor Plan'}
                           </button>
+                          {safeMediaUrl(item.virtualTourUrl) ? <a href={safeMediaUrl(item.virtualTourUrl)} target="_blank" rel="noopener noreferrer" className="text-sm text-emerald-600 hover:underline">View 3D Virtual Tour ↗</a> : <button disabled title="A virtual tour has not been provided for this home" className="text-sm text-slate-400 text-left cursor-not-allowed">View 3D Virtual Tour <span className="text-xs">(Not available yet)</span></button>}
                       </div>
                   </div>
                   <button className="w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold py-2 rounded-lg text-sm hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all">
@@ -700,7 +701,6 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   
   // State for Sorting
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null);
@@ -885,133 +885,6 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     return { total, available, pending, avgPrice, statusData, typeData, garageData, scatterData, prices };
   }, [filteredInventory]);
 
-  // --- PDF Download Handler ---
-  const handleDownloadPDF = () => {
-    setIsGeneratingPdf(true);
-    
-    try {
-        const doc = new jsPDF({ orientation: 'landscape' });
-        
-        // --- Header Section ---
-        doc.setFillColor(16, 185, 129); // Emerald 500
-        doc.rect(0, 0, 297, 20, "F"); 
-        
-        doc.setTextColor(255, 255, 255);
-        doc.setFontSize(18);
-        doc.setFont("helvetica", "bold");
-        doc.text("MOZAIC INVENTORY REPORT", 14, 13);
-        
-        // --- Community Info ---
-        doc.setTextColor(33, 33, 33);
-        doc.setFontSize(14);
-        doc.setFont("helvetica", "bold");
-        doc.text(community.name.toUpperCase(), 14, 35);
-        
-        doc.setFontSize(10);
-        doc.setFont("helvetica", "normal");
-        doc.text(`${community.type} | Sherwood Park`, 14, 40);
-        doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 45);
-        
-        // --- Summary Stats ---
-        doc.setFillColor(248, 250, 252); 
-        doc.rect(14, 50, 269, 20, "F");
-        doc.setDrawColor(226, 232, 240); 
-        doc.rect(14, 50, 269, 20, "S");
-        
-        doc.setFontSize(10);
-        doc.text("TOTAL INVENTORY", 20, 63);
-        doc.setFont("helvetica", "bold");
-        doc.text(stats.total.toString(), 60, 63);
-        
-        doc.setFont("helvetica", "normal");
-        doc.text("AVAILABLE", 90, 63);
-        doc.setTextColor(16, 185, 129);
-        doc.setFont("helvetica", "bold");
-        doc.text(stats.available.toString(), 115, 63);
-        
-        doc.setTextColor(33, 33, 33);
-        doc.setFont("helvetica", "normal");
-        doc.text("AVG PRICE", 145, 63);
-        doc.setFont("helvetica", "bold");
-        doc.text(`$${stats.avgPrice.toLocaleString()}`, 170, 63);
-        
-        // --- Table ---
-        const tableColumn = [
-            "Status", 
-            "Address Details", 
-            "Model Info", 
-            "Features", 
-            "Interior", 
-            "Garage", 
-            "Site Specs", 
-            "Price", 
-            "Possession"
-        ];
-
-        const tableRows = filteredInventory.map(item => [
-          item.status,
-          `${item.address}\nLot: ${item.blockLot}`,
-          `${item.model}\n${item.type}`,
-          `${item.bed} Bed | ${item.bath} Bath\n${item.sqft} SqFt`,
-          item.interior,
-          item.garageType,
-          `Side Entry: ${item.sideEntry}\nLandscaped: ${item.landscaped}`,
-          item.price,
-          item.possession
-        ]);
-
-        autoTable(doc, {
-          startY: 80,
-          head: [tableColumn],
-          body: tableRows,
-          theme: 'grid',
-          headStyles: { 
-              fillColor: [16, 185, 129], 
-              fontSize: 9,
-              fontStyle: 'bold',
-              halign: 'left'
-          },
-          bodyStyles: { 
-              fontSize: 8, 
-              textColor: [50, 50, 50],
-              cellPadding: 3,
-              valign: 'middle'
-          },
-          alternateRowStyles: { 
-              fillColor: [248, 250, 252] 
-          },
-          columnStyles: {
-            0: { fontStyle: 'bold', cellWidth: 20 },
-            1: { cellWidth: 45 },
-            2: { cellWidth: 35 },
-            3: { cellWidth: 30 },
-            4: { cellWidth: 35 },
-            5: { cellWidth: 25 },
-            6: { cellWidth: 30 },
-            7: { fontStyle: 'bold', halign: 'right', cellWidth: 25 },
-            8: { cellWidth: 25 }
-          },
-          didParseCell: function(data: any) {
-              if (data.section === 'body' && data.column.index === 0) {
-                  const status = data.cell.raw;
-                  if (status === 'Available') {
-                      data.cell.styles.textColor = [16, 185, 129];
-                  } else if (status === 'Pending') {
-                      data.cell.styles.textColor = [245, 158, 11];
-                  }
-              }
-          }
-        });
-        
-        doc.save(`${community.name}_Inventory_Report.pdf`);
-    } catch (error) {
-        console.error("PDF Generation failed:", error);
-        alert("Failed to generate PDF. Please try again.");
-    } finally {
-        setIsGeneratingPdf(false);
-    }
-  };
-
   const renderSortableHeader = (label: string, sortKey: SortKey, alignRight = false) => (
     <th 
         className={`p-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group select-none`}
@@ -1058,23 +931,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
                     <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
                     Filters
                 </button>
-                <button 
-                    onClick={handleDownloadPDF}
-                    disabled={isGeneratingPdf}
-                    className="flex-1 md:flex-none flex items-center justify-center bg-slate-900 dark:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-800 dark:hover:bg-emerald-700 transition-all shadow-lg shadow-slate-900/10 hover:shadow-slate-900/20 active:scale-95 disabled:opacity-50 disabled:cursor-wait"
-                >
-                    {isGeneratingPdf ? (
-                        <>
-                           <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                           Generating...
-                        </>
-                    ) : (
-                        <>
-                            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                            Download PDF
-                        </>
-                    )}
-                </button>
+                <a href="#inventory-showcase" className="flex items-center justify-center px-4 py-2 bg-emerald-700 text-white rounded-lg text-sm font-medium">Property Images</a>
             </div>
         </div>
         
@@ -1179,6 +1036,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
         </div>
       </div>
 
+      <InventoryShowcase items={filteredInventory} userId={currentUser.id} community={community.name} />
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {schoolConfig && (schoolConfig.jrHighSchools.length > 0 || schoolConfig.srHighSchools.length > 0) && (
             <div className="bg-white dark:bg-slate-800 rounded-xl p-5 border border-slate-200 dark:border-slate-700 shadow-sm">
