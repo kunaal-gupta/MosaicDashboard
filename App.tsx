@@ -1,3 +1,4 @@
+import { ModelsCatalogue } from './components/ModelsCatalogue';
 import React, {useState, useMemo, useEffect, useRef, useCallback} from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { Header } from './components/Header';
@@ -121,7 +122,7 @@ const Dashboard: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
-  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST'>('HOME');
+  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'MODELS'>('HOME');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
@@ -141,7 +142,7 @@ const Dashboard: React.FC = () => {
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'MODELS' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string; model?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -156,6 +157,7 @@ const Dashboard: React.FC = () => {
     if (path === '/my-properties') return { page: 'FAVORITES' };
     if (path === '/quick-possession') return { page: 'QUICK_POSSESSION', dashboardType: 'INVENTORY' };
     if (path === '/price-drops') return { page: 'PRICE_DROPS', dashboardType: 'INVENTORY' };
+    if (path === '/models') return { page: 'MODELS', dashboardType: 'INVENTORY', model: params.get('model') || undefined };
     if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY' };
     if (path.startsWith('/shared-hotlist/')) return { page: 'SHARED_HOTLIST', dashboardType: 'INVENTORY', token: path.split('/')[2] || undefined };
     if (path === '/view-active-homes') return { page: 'ACTIVE_HOMES', dashboardType: 'INVENTORY' };
@@ -257,7 +259,7 @@ const Dashboard: React.FC = () => {
   }, [navigateTo]);
 
   const handleSwitchDashboard = useCallback((type: 'INVENTORY' | 'ANALYTICS') => {
-    const currentLayout = route.view || (viewMode === ViewMode.LIST ? 'list' : 'map');
+    const currentLayout = route.view || 'tiles';
     const targetPath = navigationMode === 'SEARCH'
       ? buildSearchPath(type)
       : selectedCommunity && !selectedCommunity.id.startsWith('filtered-')
@@ -843,7 +845,7 @@ const handleSearchByCommunity = () => {
     setSelectedClusterName(null);
     setSelectedCommunity(community);
     setSelectedPropertyId(propertyId);
-    navigateTo(buildDashboardPath(dashboardType, community.name, propertyId, 'list'));
+    navigateTo(buildDashboardPath(dashboardType, community.name, propertyId, 'tiles'));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1001,6 +1003,15 @@ const handleSearchByCommunity = () => {
 
       setNavigationMode('FAVORITES');
       setSelectedCommunity(null);
+      setSelectedClusterName(null);
+      return;
+    }
+
+    if (route.page === 'MODELS') {
+      setNavigationMode('MODELS');
+      setDashboardType('INVENTORY');
+      setSelectedCommunity(null);
+      setSelectedPropertyId(undefined);
       setSelectedClusterName(null);
       return;
     }
@@ -1183,7 +1194,7 @@ const handleSearchByCommunity = () => {
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
   if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
-      <AnnouncementCenter path={window.location.pathname} />
+      {/*<AnnouncementCenter path={window.location.pathname} />*/}
       <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
                    onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
                        navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
@@ -1210,11 +1221,17 @@ const handleSearchByCommunity = () => {
               if (m === 'QUICK_POSSESSION') navigateTo('/quick-possession');
               if (m === 'PRICE_DROPS') navigateTo('/price-drops');
               if (m === 'HOTLIST') navigateTo('/hotlist');
+              if (m === 'MODELS') navigateTo('/models');
             }}
         />
-        <AnnouncementCenter path={window.location.pathname} />
+        {/*<AnnouncementCenter path={window.location.pathname} />*/}
         <main className="flex-grow w-full relative">
-          {route.page === 'SHARED_HOTLIST' ? (
+          {route.page === 'MODELS' ? (
+            <ModelsCatalogue
+              selectedModel={route.model}
+              onSelectModel={model => navigateTo(model ? `/models?${new URLSearchParams({ model })}` : '/models')}
+            />
+          ) : route.page === 'SHARED_HOTLIST' ? (
             sharedHotlist.loading ? (
               <div className="mx-auto mt-24 max-w-lg rounded-3xl bg-white p-10 text-center shadow-xl dark:bg-slate-800 dark:text-white">Loading shared hotlist…</div>
             ) : sharedHotlist.error ? (

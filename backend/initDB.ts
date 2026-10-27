@@ -1,4 +1,5 @@
 import { pool } from './db.js';
+import { BASE44_SYNC_SCHEMA } from './services/base44SyncSchema.js';
 
 const initDb = async () => {
   const client = await pool.connect();
@@ -280,6 +281,8 @@ const initDb = async () => {
         ELSE NULL
       END;
     `);
+
+    await client.query(BASE44_SYNC_SCHEMA);
 
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_floor_plans_model_type

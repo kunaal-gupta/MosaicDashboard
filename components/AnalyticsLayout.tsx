@@ -1,0 +1,64 @@
+import React, { useId, useState } from 'react';
+import { BarChart3, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+
+export function AnalyticsLayout({
+  title,
+  sidebar,
+  children
+}: {
+  title: string;
+  sidebar: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return sessionStorage.getItem('radar-analytics-collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const id = useId();
+  const toggle = () =>
+    setCollapsed((value) => {
+      try {
+        sessionStorage.setItem('radar-analytics-collapsed', String(!value));
+      } catch {
+        /* Optional preference storage. */
+      }
+      return !value;
+    });
+  return (
+    <div
+      className={`grid items-start gap-4 ${collapsed ? 'lg:grid-cols-[44px_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(240px,20fr)_minmax(0,80fr)]'}`}
+    >
+      <aside
+        aria-label={title}
+        className="min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain [scrollbar-width:thin]"
+      >
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          aria-controls={id}
+          aria-label={collapsed ? `Expand ${title}` : `Collapse ${title}`}
+          onClick={toggle}
+          className={`mb-3 flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-3 text-xs font-bold text-slate-700 shadow-sm transition hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 ${collapsed ? 'lg:flex-col lg:px-2' : ''}`}
+        >
+          {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          <span className={collapsed ? 'lg:hidden' : 'flex-1 text-left'}>
+            {collapsed ? 'Show analytics' : 'Hide analytics'}
+          </span>
+          {collapsed && (
+            <>
+              <BarChart3 size={16} className="hidden text-emerald-600 lg:block" />
+              <span className="hidden py-2 lg:block [writing-mode:vertical-rl]">Analytics</span>
+            </>
+          )}
+        </button>
+        <div id={id} hidden={collapsed}>
+          {sidebar}
+        </div>
+      </aside>
+      {children}
+    </div>
+  );
+}
