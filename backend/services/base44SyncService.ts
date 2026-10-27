@@ -147,7 +147,7 @@ export class Base44SyncService {
     private fetchSources: () => Promise<SourcePlan[]>,
     private store = new Base44ImageStore(),
     private download = downloadImage,
-    private maxPreviewBytes = 1024 * 1024 * 1024
+    private maxPreviewBytes = 3 * 1024 * 1024 * 1024
   ) {
     this.cleanupTimer = setInterval(() => {
       this.expire().catch(() => {});
