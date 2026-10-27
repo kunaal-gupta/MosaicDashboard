@@ -126,3 +126,28 @@ test('properties never receive other interiors or unassigned model photos', () =
   rows[0].interiors[2].photo_paths = [];
   assert.deepEqual(resolveListingMedia(rows, 'fen', 'Modern').galleries, []);
 });
+
+
+test('property photos match the model first, then only its interior, including 50-photo packages', () => {
+  const makeModel = (model: string) => ({
+    model_type: model,
+    photo_paths: [`/uploads/floor-plans/${model}-model.jpg`],
+    interiors: ['Modern', 'Classic'].map(name => ({
+      id: `${model}-${name}`, name,
+      photo_paths: Array.from({ length: 50 }, (_, index) => `/uploads/floor-plans/${model}-${name}-${index}.jpg`)
+    }))
+  });
+  const rows = [makeModel('Fen'), makeModel('Birch')];
+  for (const [modelIndex, model] of ['Fen', 'Birch'].entries()) {
+    for (const [interiorIndex, interior] of ['Modern', 'Classic'].entries()) {
+      const result = resolveListingMedia(rows, ` ${model.toUpperCase()} `, ` ${interior.toLowerCase()} `);
+      assert.deepEqual(result.galleries.flatMap(group => group.photos), rows[modelIndex].interiors[interiorIndex].photo_paths);
+      assert.equal(result.galleries.length, 1);
+      assert.equal(result.galleries[0].kind, 'interior');
+    }
+  }
+  for (const [model, interior] of [['Fen', 'Unknown'], ['Unknown', 'Modern'], ['Fen', ''], ['', 'Modern']]) {
+    assert.deepEqual(resolveListingMedia(rows, model, interior).galleries, []);
+  }
+  assert.deepEqual(resolveListingMedia([...rows, makeModel(' fen ')], 'Fen', 'Modern').galleries, []);
+});
