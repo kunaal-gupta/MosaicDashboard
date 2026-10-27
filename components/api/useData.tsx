@@ -106,6 +106,10 @@ export const useInventoryData = (analyticsToken?: string | null) => {
             ? null
             : Boolean(r.appliancesIncluded),
         floorPlanUrl: r.floorPlanUrl ?? null,
+        tour3dUrl: r.tour3dUrl ?? null,
+        floorPlanPhotos: Array.isArray(r.floorPlanPhotos)
+          ? r.floorPlanPhotos.map((photo: unknown) => String(photo)).filter(Boolean)
+          : [],
         addedDate: r.addedDate ?? null,
 
         status: normalizeTransactionStatus(
@@ -117,6 +121,15 @@ export const useInventoryData = (analyticsToken?: string | null) => {
 
         listPrice: parseNullableNumber(r.listPrice),
         previousListPrice: parseNullableNumber(r.previousListPrice),
+        priceHistory: Array.isArray(r.priceHistory)
+          ? r.priceHistory
+              .map((entry: any) => ({
+                price: Number(entry.price),
+                date: String(entry.date ?? ''),
+                status: entry.status ?? null,
+              }))
+              .filter((entry: { price: number; date: string }) => Number.isFinite(entry.price) && entry.price > 0 && Boolean(entry.date))
+          : [],
         soldPrice: parseNullableNumber(r.soldPrice),
         soldDate: r.soldDate ?? null,
         soldDateLabel: formatDate(r.soldDate) ?? null,
