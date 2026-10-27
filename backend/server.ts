@@ -8,6 +8,7 @@ import path from 'path';
 import initDb from './initDB.js';
 import authRoutes from './routes/authRoutes.js';
 import inventoryRoutes from './routes/inventoryRoutes.js';
+import modelRoutes from './routes/modelRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import userRoutes from './routes/usersRoutes.js';
 import propertiesRoutes from './routes/propertiesRoutes.js';
@@ -169,6 +170,7 @@ const startServer = async () => {
     // server.ts
     app.use('/api/auth', authRoutes);
     app.use('/api/inventory', inventoryRoutes);
+    app.use('/api/models', modelRoutes);
     app.use('/api/analytics', analyticsRoutes);
     app.use('/api/users', userRoutes);
     app.use('/api/properties', propertiesRoutes);
