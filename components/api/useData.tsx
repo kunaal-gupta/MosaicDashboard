@@ -106,6 +106,10 @@ export const useInventoryData = (analyticsToken?: string | null) => {
             ? null
             : Boolean(r.appliancesIncluded),
         floorPlanUrl: r.floorPlanUrl ?? null,
+        tour3dUrl: r.tour3dUrl ?? null,
+        floorPlanPhotos: Array.isArray(r.floorPlanPhotos)
+          ? r.floorPlanPhotos.map((photo: unknown) => String(photo)).filter(Boolean)
+          : [],
         addedDate: r.addedDate ?? null,
 
         status: normalizeTransactionStatus(

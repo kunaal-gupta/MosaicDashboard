@@ -72,6 +72,8 @@ export interface InventoryItem {
   interiors?: string | null;
   appliancesIncluded?: boolean | null;
   floorPlanUrl?: string | null;
+  tour3dUrl?: string | null;
+  floorPlanPhotos?: string[];
   addedDate?: string; // ISO timestamp
 
   /* transaction snapshot */

@@ -16,6 +16,8 @@ export const buildInventoryQuery = (section?: InventorySection) => {
 
       p.community                   AS "community",
       p.address                     AS "address",
+      p.block_lot                   AS "blockLot",
+      p.legal_plan                  AS "legalPlan",
 
       p.year_built                  AS "yearBuilt",
       p.beds                        AS "beds",
@@ -34,6 +36,7 @@ export const buildInventoryQuery = (section?: InventorySection) => {
 
       p.occupancy                   AS "occupancy",
       p.condo_fees                  AS "condoFees",
+      p.c_dom                       AS "cDom",
       p.possession                  AS "possession",
       COALESCE(
         schools.jr_high_school,
@@ -50,6 +53,8 @@ export const buildInventoryQuery = (section?: InventorySection) => {
         p.floor_plan_url,
         md.floor_plan_url
       )                             AS "floorPlanUrl",
+      md.tour_3d_url                AS "tour3dUrl",
+      COALESCE(md.photo_paths, '[]'::jsonb) AS "floorPlanPhotos",
       p.added_date                  AS "addedDate",
       p.is_our_inventory            AS "isOurInventory",
 

@@ -3020,8 +3020,8 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
             <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 md:flex-row md:items-center md:justify-between">
                 <div>
                     <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-600">External inventory feed</p>
-                    <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">NHE API Monitor</h2>
-                    <p className="mt-1 text-sm text-slate-500">Request history and the exact inventory returned by the latest successful API call.</p>
+                    <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">NHE → Base44 API Monitor</h2>
+                    <p className="mt-1 text-sm text-slate-500">Preview the exact Active and Pending inventory exposed to Base44, and review every API request.</p>
                     <code className="mt-3 inline-block rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">GET /api/nhe/inventory</code>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -4715,7 +4715,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
                                 <SidebarItem tab="MODEL_DEFAULTS" label="Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
                                 <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
-                                <SidebarItem tab="NHE_API" label="NHE API Monitor" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h8M8 15h8M5 5h14v14H5z" /></svg>} />
+                                <SidebarItem tab="NHE_API" label="NHE → Base44 API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h8M8 15h8M5 5h14v14H5z" /></svg>} />
                                 <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
                                   </>
                                 )}
