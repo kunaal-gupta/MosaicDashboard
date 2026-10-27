@@ -147,6 +147,9 @@ const Dashboard: React.FC = () => {
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
     const params = new URLSearchParams(window.location.search);
+    const requestedView = params.get('view');
+    const view = requestedView === 'list' || requestedView === 'tiles' || requestedView === 'map' ? requestedView : undefined;
+    const collectionDetail = { propertyId: params.get('property') || undefined, view };
     const invite = params.get('invite');
 
     if (invite || path === '/invite') {
@@ -155,10 +158,10 @@ const Dashboard: React.FC = () => {
 
     if (path === '/admin' || path.startsWith('/admin/')) return { page: 'ADMIN', adminSection: path.split('/')[2] || undefined };
     if (path === '/my-properties') return { page: 'FAVORITES' };
-    if (path === '/quick-possession') return { page: 'QUICK_POSSESSION', dashboardType: 'INVENTORY' };
-    if (path === '/price-drops') return { page: 'PRICE_DROPS', dashboardType: 'INVENTORY' };
+    if (path === '/quick-possession') return { page: 'QUICK_POSSESSION', dashboardType: 'INVENTORY', ...collectionDetail };
+    if (path === '/price-drops') return { page: 'PRICE_DROPS', dashboardType: 'INVENTORY', ...collectionDetail };
     if (path === '/models') return { page: 'MODELS', dashboardType: 'INVENTORY', model: params.get('model') || undefined };
-    if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY' };
+    if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY', ...collectionDetail };
     if (path.startsWith('/shared-hotlist/')) return { page: 'SHARED_HOTLIST', dashboardType: 'INVENTORY', token: path.split('/')[2] || undefined };
     if (path === '/view-active-homes') return { page: 'ACTIVE_HOMES', dashboardType: 'INVENTORY' };
     if (path === '/view-sold-homes') return { page: 'SOLD_HOMES', dashboardType: 'ANALYTICS' };
@@ -168,8 +171,6 @@ const Dashboard: React.FC = () => {
         dashboardType: params.get('dashboard') === 'analytics' ? 'ANALYTICS' : 'INVENTORY',
       };
     }
-    const requestedView = params.get('view');
-    const view = requestedView === 'list' || requestedView === 'tiles' || requestedView === 'map' ? requestedView : undefined;
     if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, view };
     if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, view };
 
@@ -872,6 +873,16 @@ const handleSearchByCommunity = () => {
     navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId, route.view || 'list', true));
   }, [buildDashboardPath, dashboardType, navigateTo, route.view, selectedCommunity]);
 
+  const handleCollectionPropertyLink = useCallback((propertyId?: string, layout?: 'list' | 'tiles' | 'map') => {
+    const params = new URLSearchParams(window.location.search);
+    if (propertyId) params.set('property', propertyId);
+    else params.delete('property');
+    if (layout) params.set('view', layout);
+    const query = params.toString();
+    navigateTo(`${window.location.pathname}${query ? `?${query}` : ''}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigateTo]);
+
   const handleDetailResultsLayoutChange = (layout: 'list' | 'tiles' | 'map') => {
     if (!selectedCommunity) return;
     const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
@@ -1260,7 +1271,11 @@ const handleSearchByCommunity = () => {
               hotlistKeySet={hotlistPropertyIdSet}
               onToggleHotlist={toggleHotlistProperty}
               onToggleFavorite={handleToggleFavorite}
-              onPropertyLink={() => undefined}
+              initialExpandedPropertyId={route.propertyId}
+              initialResultsLayout={route.view}
+              onPropertyLink={handleCollectionPropertyLink}
+              onCloseProperty={() => handleCollectionPropertyLink()}
+              onResultsLayoutChange={layout => handleCollectionPropertyLink(route.propertyId, layout)}
               allowMapView={false}
               onShareHotlist={route.page === 'HOTLIST' && ['Agent', 'SuperAdmin'].includes(currentUser?.role || '') ? async (regenerate = false) => {
                 const token = localStorage.getItem('mozaic_token');

@@ -27,6 +27,7 @@ import {
 import type { InventoryItem } from '../types';
 import { ListingGallery } from './ListingGallery';
 import { ListingMediaViewer } from './ListingMediaViewer';
+import { listingAddress } from './utils/listingAddress';
 import { useListingGallery } from './api/useListingGallery';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
@@ -155,9 +156,8 @@ export function ListingShowcase({
   const floorPlan = floorPlanUrl || media?.floorPlanUrl;
   const tourUrl = item.tour3dUrl || media?.tourUrl;
   const homeType = [cleanType(item.buildingType), item.propertyStyle].filter(Boolean).join(' · ');
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    [item.address, item.community, 'Alberta'].filter(Boolean).join(', ')
-  )}`;
+  const fullAddress = listingAddress(item);
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`;
 
   const facts = [
     { label: 'Bedrooms', value: display(item.beds, '—'), Icon: BedDouble },
@@ -275,9 +275,6 @@ export function ListingShowcase({
         <header className="mb-6 flex flex-col gap-5 lg:mb-7 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <span className={propertyStatusBadgeClass(item.status, 'px-3 py-1.5 text-[11px] font-semibold')}>
-                {formatPropertyStatusLabel(item.status)}
-              </span>
               {classBadge}
               {item.propertyBuilder && (
                 <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
@@ -332,7 +329,9 @@ export function ListingShowcase({
               {[
                 ['overview', 'Overview'],
                 ['details', 'Property details'],
-                ['location', 'Location & schools']
+                ['location', 'Location & schools'],
+                ...(floorPlan ? [['floor-plan', 'Floor Plan']] : []),
+                ...(tourUrl ? [['3d-tour', '3D Tour']] : [])
               ].map(([id, label]) => (
                 <button
                   key={id}
@@ -419,7 +418,7 @@ export function ListingShowcase({
                   <div>
                     <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.15em] text-emerald-700 dark:text-emerald-400">Neighbourhood</p>
                     <h2 className={sectionTitle}>Explore {item.community || 'the area'}</h2>
-                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Find the home and explore its surrounding neighbourhood.</p>
+                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{fullAddress}</p>
                   </div>
                   <span className="rounded-xl bg-emerald-50 p-3 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"><MapPin size={22} /></span>
                 </div>
@@ -458,7 +457,7 @@ export function ListingShowcase({
               </div>
             </section>
 
-            <ListingMediaViewer key={item.id} floorPlanUrl={floorPlan} tourUrl={tourUrl} address={item.address} />
+            <ListingMediaViewer key={item.id} idPrefix="listing" floorPlanUrl={floorPlan} tourUrl={tourUrl} address={item.address} />
 
             <details className={`${surface} group p-5 sm:p-6`}>
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
@@ -477,10 +476,13 @@ export function ListingShowcase({
           </div>
 
           {/* High-conversion action card, without fake reviews, testimonials or availability claims */}
-          <aside className="space-y-4 lg:sticky lg:top-6">
+          <aside aria-label="Listing price and status" className="space-y-4 lg:sticky lg:top-6">
             <div className={`${surface} overflow-hidden`}>
               <div className="border-b border-slate-100 p-6 pb-5 dark:border-slate-800">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Asking price</p>
+                <div className="mb-4"><span className={propertyStatusBadgeClass(item.status, 'px-3 py-1.5 text-[11px] font-semibold')}>
+                {formatPropertyStatusLabel(item.status)}
+              </span></div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Listing price</p>
                 <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
                   <p className="text-[32px] font-semibold leading-tight tracking-[-0.05em] text-slate-950 dark:text-white">{price}</p>
                   <div className="shrink-0">{priceHistory}</div>
