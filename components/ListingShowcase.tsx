@@ -26,8 +26,7 @@ import {
 } from 'lucide-react';
 import type { InventoryItem } from '../types';
 import { ListingGallery } from './ListingGallery';
-import { FloorPlanPdf } from './FloorPlanPdf';
-import { VirtualTour } from './VirtualTour';
+import { ListingMediaViewer } from './ListingMediaViewer';
 import { useListingGallery } from './api/useListingGallery';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
@@ -459,8 +458,7 @@ export function ListingShowcase({
               </div>
             </section>
 
-            <FloorPlanPdf url={floorPlan} address={item.address} />
-            <VirtualTour url={tourUrl} address={item.address} />
+            <ListingMediaViewer key={item.id} floorPlanUrl={floorPlan} tourUrl={tourUrl} address={item.address} />
 
             <details className={`${surface} group p-5 sm:p-6`}>
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
