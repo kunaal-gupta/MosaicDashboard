@@ -155,7 +155,10 @@ const startServer = async () => {
 
     app.use(
       '/uploads',
-      express.static(path.join(process.cwd(), 'uploads'))
+      express.static(path.join(process.cwd(), 'uploads'), {
+        immutable: true,
+        maxAge: '7d',
+      })
     );
 
     app.get('/api/health', (_req, res) => {
