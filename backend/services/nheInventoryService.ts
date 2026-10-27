@@ -3,35 +3,39 @@ const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 type NheInventoryRow = Record<string, unknown> & {
   possession?: unknown;
   list_price?: unknown;
+  current_list_price?: unknown;
+  current_status?: unknown;
   previous_list_price?: unknown;
 };
 
 export const NHE_INVENTORY_QUERY = `
   SELECT
     inventory.*,
+    latest_tx.list_price AS current_list_price,
+    latest_tx.status AS current_status,
     previous_price.list_price AS previous_list_price
   FROM buildbase_inventory_export inventory
   JOIN properties visible_property
     ON visible_property.property_id = inventory.property_id
+  JOIN LATERAL (
+    SELECT tx.transaction_id, tx.list_price, tx.status
+    FROM transactions tx
+    WHERE tx.property_id = inventory.property_id
+    ORDER BY tx.updated_on DESC, tx.transaction_id DESC
+    LIMIT 1
+  ) latest_tx ON true
   LEFT JOIN LATERAL (
     SELECT tx.list_price
     FROM transactions tx
     WHERE tx.property_id = inventory.property_id
       AND tx.list_price IS NOT NULL
-      AND tx.transaction_id <> (
-        SELECT latest.transaction_id
-        FROM transactions latest
-        WHERE latest.property_id = inventory.property_id
-        ORDER BY latest.updated_on DESC, latest.transaction_id DESC
-        LIMIT 1
-      )
+      AND tx.transaction_id <> latest_tx.transaction_id
     ORDER BY tx.updated_on ASC, tx.transaction_id ASC
     LIMIT 1
   ) previous_price ON true
-  WHERE LOWER(TRIM(inventory.status)) IN ('active', 'pending')
+  WHERE LOWER(TRIM(latest_tx.status)) IN ('active', 'pending')
     AND visible_property.is_hidden IS NOT TRUE
 `;
-
 const toPositiveNumber = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') return null;
 
@@ -124,10 +128,9 @@ export const filterNheInventory = (
   rows: NheInventoryRow[],
   referenceDate = new Date()
 ) => rows.flatMap((row) => {
-  const status = String(row.status ?? '').trim().toLowerCase();
-  if (status !== 'active' && status !== 'pending') return [];
+const status = String(row.current_status ?? '').trim().toLowerCase();  if (status !== 'active' && status !== 'pending') return [];
 
-  const listPrice = toPositiveNumber(row.list_price);
+  const listPrice = toPositiveNumber(row.current_list_price);
   const previousListPrice = toPositiveNumber(row.previous_list_price);
   const promotionPriceDelta = listPrice !== null && previousListPrice !== null
     ? listPrice - previousListPrice
@@ -138,11 +141,19 @@ export const filterNheInventory = (
     ? isQuickPossession(row.possession, referenceDate)
     : isPossessionWithinDays(row.possession, 90, referenceDate);
 
-  const { previous_list_price: _previousListPrice, ...inventory } = row;
-  return [{
-    ...inventory,
-    promotion_price_delta: isPromotion ? promotionPriceDelta : null,
-    isPromotional: isPromotion,
-    isQuickPossesion: isQuickPossessionUnit
-  }];
+    const {
+      previous_list_price: _previousListPrice,
+      current_list_price: _currentListPrice,
+      current_status: _currentStatus,
+      ...inventory
+    } = row;
+
+    return [{
+      ...inventory,
+      list_price: listPrice,
+      status: row.current_status,
+      promotion_price_delta: isPromotion ? promotionPriceDelta : null,
+      isPromotional: isPromotion,
+      isQuickPossesion: isQuickPossessionUnit
+    }];
 });
