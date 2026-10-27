@@ -1554,6 +1554,8 @@ export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User |
   );
 };
 
+// Drop-in replacement for the existing PropertyShowcase component.
+// Keep the imports and existing helpers from its parent file unchanged.
 const PropertyShowcase: React.FC<{
   item: InventoryItem;
   currentUser?: User | null;
@@ -1565,142 +1567,178 @@ const PropertyShowcase: React.FC<{
 }> = ({ item, currentUser, isFavorite, isHotlisted, onBack, onToggleFavorite, onToggleHotlist }) => {
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [allDetailsVisible, setAllDetailsVisible] = useState(false);
+  const [shareMessage, setShareMessage] = useState('');
+  const [galleryOpen, setGalleryOpen] = useState(false);
+
   const floorPlanDocumentUrl = item.floorPlanUrl ?? '';
   const floorPlanUrl = getEmbeddableFloorPlanUrl(floorPlanDocumentUrl) ?? floorPlanDocumentUrl;
   const tour3dUrl = item.tour3dUrl || '';
   const galleryImages = (item.floorPlanPhotos ?? []).filter(Boolean);
   const mediaSlides: Array<{ type: 'photo' | 'floor-plan'; src: string; label: string }> = [
-    ...galleryImages.map((src, index) => ({ type: 'photo' as const, src, label: `Gallery photo ${index + 1}` })),
-    ...(floorPlanUrl ? [{ type: 'floor-plan' as const, src: floorPlanUrl, label: 'Interactive floor plan' }] : []),
+    ...galleryImages.map((src, index) => ({ type: 'photo' as const, src, label: `Property photo ${index + 1}` })),
+    ...(floorPlanUrl ? [{ type: 'floor-plan' as const, src: floorPlanUrl, label: 'Floor plan' }] : []),
   ];
   const activeMedia = mediaSlides[activeImageIndex];
+  const mediaCount = mediaSlides.length;
+
   useEffect(() => {
     setActiveImageIndex(0);
+    setGalleryOpen(false);
+    setAllDetailsVisible(false);
   }, [item.id]);
+
   useEffect(() => {
-    if (galleryImages.length < 2 || activeMedia?.type === 'floor-plan') return;
-    const timer = window.setInterval(() => setActiveImageIndex(index => (index + 1) % mediaSlides.length), 6500);
+    if (galleryOpen || galleryImages.length < 2 || activeMedia?.type !== 'photo') return;
+    const timer = window.setInterval(() => {
+      setActiveImageIndex(index => (index + 1) % mediaCount);
+    }, 6500);
     return () => window.clearInterval(timer);
-  }, [activeImageIndex, galleryImages.length, item.id, mediaSlides.length]);
-  const moveImage = (direction: number) => setActiveImageIndex(index => (index + direction + mediaSlides.length) % mediaSlides.length);
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}`)}`;
-  const pricePerSqft = item.listPrice && item.size ? Math.round(Number(item.listPrice) / Number(item.size)) : null;
+  }, [galleryOpen, galleryImages.length, activeMedia?.type, mediaCount, item.id]);
+
+  useEffect(() => {
+    if (!galleryOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setGalleryOpen(false);
+      if (event.key === 'ArrowRight' && mediaCount > 1) setActiveImageIndex(i => (i + 1) % mediaCount);
+      if (event.key === 'ArrowLeft' && mediaCount > 1) setActiveImageIndex(i => (i - 1 + mediaCount) % mediaCount);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [galleryOpen, mediaCount]);
+
+  const moveImage = (direction: number) => {
+    if (mediaCount) setActiveImageIndex(index => (index + direction + mediaCount) % mediaCount);
+  };
+  const priceValue = Number(item.listPrice);
+  const sizeValue = Number(item.size);
+  const price = Number.isFinite(priceValue) && priceValue > 0
+    ? `$${priceValue.toLocaleString('en-CA')}`
+    : 'Price on request';
+  const pricePerSqft = Number.isFinite(priceValue) && priceValue > 0 && Number.isFinite(sizeValue) && sizeValue > 0
+    ? Math.round(priceValue / sizeValue)
+    : null;
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}, Alberta`)}`;
+  const typeDescription = [item.model, item.buildingType?.replace(/detatched/gi, 'Detached'), item.propertyStyle].filter(Boolean).join(' · ');
   const facts: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
     { label: 'Bedrooms', value: item.beds ?? '—', icon: BedDouble },
     { label: 'Bathrooms', value: item.baths ?? '—', icon: Bath },
-    { label: 'Interior', value: item.size ? `${Number(item.size).toLocaleString()} sq. ft.` : '—', icon: Ruler },
-    { label: 'Garage', value: normalizeGarageType(item.garageType), icon: Home },
+    { label: 'Living space', value: sizeValue > 0 ? `${sizeValue.toLocaleString('en-CA')} sq. ft.` : '—', icon: Ruler },
+    { label: 'Garage', value: normalizeGarageType(item.garageType) || '—', icon: Home },
   ];
   const detailItems: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
-    { label: 'Property type', value: [item.buildingType, item.propertyStyle].filter(Boolean).join(' • ') || 'Not specified', icon: Building2 },
-    { label: 'Model', value: item.model || 'Not specified', icon: Home },
-    { label: 'Possession', value: item.possession || 'To be determined', icon: Calendar },
-    { label: 'Year built', value: item.yearBuilt || 'Not specified', icon: Hammer },
-    { label: 'Basement', value: [item.basement, item.basementDevelopment].filter(Boolean).join(' • ') || 'Not specified', icon: Layers3 },
-    { label: 'Interior package', value: item.interiors || 'Not specified', icon: Sofa },
-    { label: 'Flooring', value: item.flooring || 'Not specified', icon: Layers },
+    { label: 'Property type', value: [item.buildingType, item.propertyStyle].filter(Boolean).join(' · '), icon: Building2 },
+    { label: 'Model', value: item.model, icon: Home },
+    { label: 'Builder', value: item.propertyBuilder, icon: Building2 },
+    { label: 'Possession', value: item.possession, icon: Calendar },
+    { label: 'Year built', value: item.yearBuilt, icon: Hammer },
+    { label: 'Basement', value: [item.basement, item.basementDevelopment].filter(Boolean).join(' · '), icon: Layers3 },
+    { label: 'Interior package', value: item.interiors, icon: Sofa },
+    { label: 'Flooring', value: item.flooring, icon: Layers },
     { label: 'Landscaping', value: formatBooleanLike(item.landscaped), icon: Trees },
     { label: 'Side entrance', value: formatBooleanLike(item.separateEntrance), icon: DoorOpen },
     { label: 'Zero lot line', value: formatBooleanLike(item.zeroLotLine), icon: Building2 },
-    { label: 'Floors', value: item.floors ?? 'Not specified', icon: Layers3 },
-    { label: 'Occupancy', value: item.occupancy || 'Not specified', icon: Calendar },
+    { label: 'Floors', value: item.floors, icon: Layers3 },
+    { label: 'Occupancy', value: item.occupancy, icon: Calendar },
     { label: 'Appliances', value: formatBooleanLike(item.appliancesIncluded), icon: Utensils },
-    { label: 'Block / lot', value: item.blockLot || 'Not specified', icon: Hash },
-    { label: 'Legal plan', value: item.legalPlan || 'Not specified', icon: FileText },
-    { label: 'Days on market', value: item.dom ?? 'Not specified', icon: Calendar },
+    { label: 'Block / lot', value: item.blockLot, icon: Hash },
+    { label: 'Legal plan', value: item.legalPlan, icon: FileText },
+    { label: 'Days on market', value: item.dom, icon: Calendar },
   ];
+  const shownDetails = allDetailsVisible ? detailItems : detailItems.slice(0, 8);
+  const featureBadges = [
+    ['Side entrance', item.separateEntrance],
+    ['Landscaped', item.landscaped],
+    ['Appliances included', item.appliancesIncluded],
+  ].filter(([, value]) => String(formatBooleanLike(value)).toLowerCase() === 'yes');
+
+  const shareListing = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${item.address} | Radar`, url: window.location.href });
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+        setShareMessage('Link copied');
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setShareMessage('Unable to share automatically. Copy the URL from your browser.');
+      }
+    }
+  };
+  const requestViewing = () => setIsInquiryOpen(true);
+  const actionButton = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2';
+  const panel = 'rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-950/[0.025] dark:border-slate-800 dark:bg-slate-900';
 
   return (
-    <div className="min-h-screen bg-[#f6f7f9] pb-16 font-sans text-slate-950 dark:bg-slate-950 dark:text-white">
-      <div className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-8 lg:px-10">
-          <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-xs font-black text-slate-600 transition hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-base shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-hidden="true">←</span>
-            Back to listings
+    <div className="min-h-screen bg-[#f7f8f9] pb-28 text-slate-950 dark:bg-slate-950 dark:text-white lg:pb-16">
+      <div className="border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-7">
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-lg px-1 py-2 text-sm font-semibold text-slate-600 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-400">
+            <span aria-hidden="true">←</span> Back to listings
           </button>
-          <div className="hidden items-center gap-2 text-[11px] font-bold text-slate-400 sm:flex">
-            <span>Inventory</span><span>›</span><span>{item.community}</span><span>›</span><span className="max-w-48 truncate text-slate-700 dark:text-slate-200">{item.address}</span>
-          </div>
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-xs text-slate-400 md:flex">
+            <span>Inventory</span><span>/</span><span>{item.community}</span><span>/</span><span className="max-w-48 truncate text-slate-700 dark:text-slate-200">{item.address}</span>
+          </nav>
           <div className="flex items-center gap-2">
-            {tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className="hidden items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-[10px] font-black uppercase tracking-wider text-white shadow-sm transition hover:bg-emerald-700 sm:inline-flex"><Play className="h-3.5 w-3.5 fill-current" /> 3D virtual tour</a>}
-            <button type="button" onClick={onToggleFavorite} aria-label={isFavorite ? 'Remove from saved properties' : 'Save property'} className={`flex h-9 w-9 items-center justify-center rounded-full border shadow-sm transition hover:-translate-y-0.5 ${isFavorite ? 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/10' : 'border-slate-200 bg-white text-slate-500 hover:text-rose-500 dark:border-slate-700 dark:bg-slate-800'}`}><Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} /></button>
-            <button type="button" onClick={onToggleHotlist} className={`rounded-full border px-3 py-2 text-[10px] font-black uppercase tracking-wider shadow-sm transition ${isHotlisted ? 'border-orange-200 bg-orange-50 text-orange-600 dark:border-orange-500/30 dark:bg-orange-500/10' : 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-800'}`}>{isHotlisted ? '★ In hotlist' : '☆ Add to hotlist'}</button>
+            <button type="button" aria-label="Share property" onClick={shareListing} className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><ExternalLink className="h-4 w-4" /></button>
+            {onToggleFavorite && <button type="button" onClick={onToggleFavorite} aria-pressed={isFavorite} aria-label={isFavorite ? 'Remove from favourites' : 'Save property'} className={`flex h-10 w-10 items-center justify-center rounded-full border transition ${isFavorite ? 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950' : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200'}`}><Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} /></button>}
+            {onToggleHotlist && <button type="button" onClick={onToggleHotlist} aria-pressed={isHotlisted} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2.5 text-xs font-semibold transition ${isHotlisted ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950' : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200'}`}>{isHotlisted ? '★' : '☆'} <span className="hidden sm:inline">{isHotlisted ? 'In hotlist' : 'Add to hotlist'}</span></button>}
           </div>
         </div>
       </div>
 
-      <main className="mx-auto max-w-7xl px-5 py-6 sm:px-8 lg:px-10">
-        <section aria-label="Property gallery" className="overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 shadow-[0_24px_70px_rgba(15,23,42,0.16)] dark:border-slate-800">
-          <div className="relative h-[360px] overflow-hidden sm:h-[480px] lg:h-[560px]">
-            {activeMedia?.type === 'photo' && <img key={activeMedia.src} src={activeMedia.src} alt={`${item.address} — ${activeMedia.label}`} className="h-full w-full object-cover" />}
-            {activeMedia?.type === 'floor-plan' && <div className="h-full w-full bg-slate-100 p-3 sm:p-6"><iframe src={activeMedia.src} title={`${item.address} floor plan`} className="h-full w-full rounded-2xl border-0 bg-white" /></div>}
-            {!activeMedia && <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(16,185,129,0.35),transparent_35%),radial-gradient(circle_at_90%_80%,rgba(14,165,233,0.20),transparent_38%),linear-gradient(145deg,#020617,#0f2f2d_55%,#0f172a)]"><Home className="absolute bottom-16 right-12 h-48 w-48 text-white/[0.05]" strokeWidth={1} /></div>}
-            {activeMedia?.type === 'photo' && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/25" />}
-            <div className="absolute left-5 top-5 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full bg-slate-950/75 px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-white backdrop-blur"><ImageIcon className="h-3.5 w-3.5 text-emerald-300" />{activeMedia?.type === 'floor-plan' ? 'Floor plan' : 'Interior & home gallery'}</span>
-              {mediaSlides.length > 0 && <span className="rounded-full bg-white/90 px-3 py-2 text-[10px] font-black text-slate-800 shadow-sm">{activeImageIndex + 1} / {mediaSlides.length}</span>}
-            </div>
-            {mediaSlides.length > 1 && <><button type="button" onClick={() => moveImage(-1)} aria-label="Previous property media" className="absolute left-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/65 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-slate-950"><ChevronLeft className="h-5 w-5" /></button><button type="button" onClick={() => moveImage(1)} aria-label="Next property media" className="absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/65 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-slate-950"><ChevronRight className="h-5 w-5" /></button></>}
-            {mediaSlides.length > 0 && <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-slate-950/90 to-transparent p-4 pt-16 sm:p-6 sm:pt-20"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-300">Explore the property</p><p className="mt-1 truncate text-sm font-bold text-white">{activeMedia.label}</p></div><div className="flex max-w-[62%] gap-2 overflow-x-auto pb-1">{mediaSlides.map((slide, index) => <button key={`${slide.type}-${slide.src}`} type="button" onClick={() => setActiveImageIndex(index)} aria-label={`Show ${slide.label}`} aria-current={index === activeImageIndex} className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${index === activeImageIndex ? 'border-emerald-400 ring-2 ring-emerald-400/30' : 'border-white/40 opacity-75 hover:opacity-100'}`}>{slide.type === 'photo' ? <img src={slide.src} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center bg-white text-slate-800"><FileText className="h-5 w-5" /></span>}</button>)}</div></div>}
-          </div>
-        </section>
-
-        <section className="mt-6 grid overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_18px_55px_rgba(15,23,42,0.09)] dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
-          <div className="p-6 sm:p-9">
+      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-7 sm:pt-8">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={propertyStatusBadgeClass(item.status, 'px-3 py-1.5 text-[10px] shadow-lg')}>{formatPropertyStatusLabel(item.status)}</span>
+              <span className={propertyStatusBadgeClass(item.status, 'px-3 py-1 text-[11px]')}>{formatPropertyStatusLabel(item.status)}</span>
               <PropertyClassBadge propertyClass={item.propertyClass} />
-              {item.propertyBuilder && <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">{item.propertyBuilder}</span>}
+              {item.propertyBuilder && <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">{item.propertyBuilder}</span>}
             </div>
-            <div className="mt-6 max-w-3xl">
-              <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-300"><MapPin className="h-3.5 w-3.5" /> {item.community}</p>
-              <h1 className="mt-3 font-serif text-3xl font-bold leading-tight tracking-tight text-slate-950 dark:text-white sm:text-5xl">{item.address}</h1>
-              <p className="mt-3 text-sm font-semibold text-slate-500 dark:text-slate-300 sm:text-base">{[item.model, item.buildingType, item.propertyStyle].filter(Boolean).join(' • ')}</p>
-              <div className="mt-5 flex flex-wrap gap-2">{tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-emerald-600/15 transition hover:-translate-y-0.5 hover:bg-emerald-700"><Play className="h-4 w-4 fill-current" /> Start 3D virtual tour <ExternalLink className="h-3.5 w-3.5" /></a>}{floorPlanDocumentUrl && <a href={floorPlanDocumentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-black text-slate-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><FileText className="h-4 w-4" /> Open floor plan</a>}</div>
-              <div className="mt-7 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">{facts.map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-emerald-600 shadow-sm dark:bg-slate-700 dark:text-emerald-300"><Icon className="h-4 w-4" /></span><p className="mt-3 text-[9px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 truncate text-sm font-black text-slate-900 dark:text-white">{value}</p></div>)}</div>
-            </div>
+            <p className="mt-4 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400"><MapPin className="h-4 w-4" /> {item.community}</p>
+            <h1 className="mt-1.5 text-3xl font-bold tracking-tight sm:text-4xl lg:text-[2.65rem]">{item.address}</h1>
           </div>
+        </header>
 
-          <div className="flex flex-col justify-between border-t border-slate-200 bg-slate-50/80 p-6 dark:border-slate-800 dark:bg-slate-950/40 lg:border-l lg:border-t-0 sm:p-8">
-            <div>
-              <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Offered at</p><p className="mt-2 text-4xl font-black tracking-tight text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p></div><PriceTracker item={item} /></div>
-              <div className="mt-3 flex flex-wrap items-center gap-2"><PriceDeltaBadge item={item} />{pricePerSqft && <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-500 dark:bg-slate-800 dark:text-slate-300">${pricePerSqft.toLocaleString()} / sq. ft.</span>}</div>
-              <div className="my-6 h-px bg-slate-100 dark:bg-slate-800" />
-              <div className="space-y-3 text-sm"><div className="flex justify-between gap-4"><span className="text-slate-400">Property ID</span><span className="font-bold">{item.id}</span></div><div className="flex justify-between gap-4"><span className="text-slate-400">Availability</span><span className="font-bold">{formatPropertyStatusLabel(item.status)}</span></div><div className="flex justify-between gap-4"><span className="text-slate-400">Possession</span><span className="text-right font-bold">{item.possession || 'Contact for details'}</span></div>{item.condoFees ? <div className="flex justify-between gap-4"><span className="text-slate-400">Condo fees</span><span className="font-bold">${Number(item.condoFees).toLocaleString()} / mo.</span></div> : null}</div>
-            </div>
-            <button type="button" onClick={() => setIsInquiryOpen(true)} className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-black text-white shadow-lg shadow-emerald-600/20 transition hover:-translate-y-0.5 hover:bg-emerald-700"><MessageCircle className="h-4 w-4" /> Schedule a private viewing</button>
+        <section aria-label="Property gallery" className="overflow-hidden rounded-2xl bg-slate-900">
+          <div className="relative h-[290px] sm:h-[420px] lg:h-[520px]">
+            {activeMedia?.type === 'photo' && <img key={activeMedia.src} src={activeMedia.src} alt={`${item.address} — ${activeMedia.label}`} className="h-full w-full object-cover" />}
+            {activeMedia?.type === 'floor-plan' && <div className="h-full w-full bg-slate-100 p-3 sm:p-5"><iframe src={activeMedia.src} title={`${item.address} floor plan`} className="h-full w-full rounded-xl border-0 bg-white" /></div>}
+            {!activeMedia && <div className="flex h-full items-center justify-center bg-gradient-to-br from-emerald-950 to-slate-900"><div className="text-center text-slate-200"><Home className="mx-auto h-16 w-16 opacity-30" /><p className="mt-3 text-sm">Photos coming soon</p></div></div>}
+            {activeMedia?.type === 'photo' && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />}
+            <div className="absolute left-4 top-4 flex gap-2"><span className="rounded-full bg-slate-950/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">{activeMedia?.type === 'floor-plan' ? 'Floor plan' : 'Property gallery'}</span>{mediaCount > 0 && <span className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-900">{activeImageIndex + 1} / {mediaCount}</span>}</div>
+            {mediaCount > 1 && <><button type="button" onClick={() => moveImage(-1)} aria-label="Previous image" className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/65 text-xl text-white backdrop-blur hover:bg-slate-950">‹</button><button type="button" onClick={() => moveImage(1)} aria-label="Next image" className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/65 text-xl text-white backdrop-blur hover:bg-slate-950">›</button></>}
+            {mediaCount > 0 && <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-5"><span className="max-w-[40%] truncate text-xs font-semibold text-white">{activeMedia?.label}</span><button type="button" onClick={() => setGalleryOpen(true)} className="rounded-lg border border-white/30 bg-slate-950/65 px-3 py-2 text-xs font-semibold text-white backdrop-blur hover:bg-slate-950">View gallery</button></div>}
           </div>
+          {mediaCount > 1 && <div className="flex gap-2 overflow-x-auto bg-slate-950 p-2.5 sm:p-3">{mediaSlides.map((slide, index) => <button type="button" key={`${slide.type}-${index}`} onClick={() => setActiveImageIndex(index)} aria-label={`Show ${slide.label}`} aria-current={index === activeImageIndex ? 'true' : undefined} className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 transition sm:h-20 sm:w-28 ${index === activeImageIndex ? 'border-emerald-400' : 'border-transparent opacity-65 hover:opacity-100'}`}>{slide.type === 'photo' ? <img src={slide.src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center bg-slate-100 text-slate-700"><FileText className="h-6 w-6" /></span>}</button>)}</div>}
         </section>
+        {shareMessage && <p role="status" className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">{shareMessage}</p>}
 
-        <div className="mt-7 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="space-y-6">
-            <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
-              <div className="flex items-center justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">At a glance</p><h2 className="mt-1 text-2xl font-black">Property details</h2></div><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><Building2 className="h-5 w-5" /></span></div>
-              <div className="mt-7 grid gap-3 sm:grid-cols-2">{detailItems.map(({ label, value, icon: Icon }) => <div key={label} className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-sm ring-1 ring-slate-100 dark:bg-slate-800 dark:text-emerald-300 dark:ring-slate-700"><Icon className="h-4 w-4" /></span><div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">{value}</p></div></div>)}</div>
-            </section>
-
-            <section className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300"><GraduationCap className="h-5 w-5" /></span><h2 className="mt-5 text-lg font-black">Schools nearby</h2><div className="mt-4 space-y-3"><div><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Junior high</p><p className="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">{item.jrHighSchool || 'Contact us for school information'}</p></div><div><p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Senior high</p><p className="mt-1 text-sm font-bold text-slate-700 dark:text-slate-200">{item.srHighSchool || 'Contact us for school information'}</p></div></div></div>
-              <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><MapPin className="h-5 w-5" /></span><h2 className="mt-5 text-lg font-black">Explore the location</h2><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">View the property and discover its surrounding community.</p><a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 text-sm font-black text-emerald-700 transition hover:gap-3 dark:text-emerald-300">Open in Google Maps <span aria-hidden="true">↗</span></a></div>
-            </section>
-          </div>
-
-          <aside className="space-y-4 lg:sticky lg:top-6">
-            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 dark:border-slate-800 dark:bg-slate-900">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/20"><MessageCircle className="h-5 w-5" /></span>
-              <p className="mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Your next move</p><h2 className="mt-1 text-xl font-black">Interested in this home?</h2><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Ask about availability, incentives, or arrange a private tour with a real estate professional.</p>
-              <button type="button" onClick={() => setIsInquiryOpen(true)} className="mt-5 w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200">Request property details</button>
-              {floorPlanDocumentUrl && <a href={floorPlanDocumentUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-xs font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><FileText className="h-4 w-4" /> View floor plan</a>}
-              {tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-black text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"><Play className="h-4 w-4 fill-current" /> Open 3D virtual tour <ExternalLink className="h-3.5 w-3.5" /></a>}
+        <div className="mt-7 grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+          <div className="min-w-0 space-y-6">
+            <div className={`${panel} grid grid-cols-2 gap-4 p-5 sm:grid-cols-4 sm:gap-0`}>
+              {facts.map(({ label, value, icon: Icon }, index) => <div key={label} className={`flex items-start gap-3 ${index > 0 ? 'sm:border-l sm:border-slate-100 sm:pl-4 dark:sm:border-slate-800' : ''}`}><Icon className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" strokeWidth={1.7} /><div className="min-w-0"><p className="text-[11px] text-slate-500">{label}</p><p className="mt-1 text-sm font-bold leading-5">{value}</p></div></div>)}
             </div>
-            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10"><div className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-300" /><div><p className="text-xs font-black text-emerald-900 dark:text-emerald-100">Listing information</p><p className="mt-1 text-[11px] leading-5 text-emerald-800/70 dark:text-emerald-200/70">Details are based on the latest recorded inventory update. Confirm availability and specifications before purchase.</p></div></div></div>
-          </aside>
+            <nav aria-label="Property sections" className="flex gap-6 overflow-x-auto border-b border-slate-200 pb-3 text-xs font-semibold text-slate-500 dark:border-slate-800">
+                <a href="#property-details" className="shrink-0 hover:text-emerald-700">Home details</a><a href="#property-location" className="shrink-0 hover:text-emerald-700">Location & schools</a></nav>
+            {/*<section id="property-overview" className={`${panel} scroll-mt-24 p-6 sm:p-8`}><p className="text-[11px] font-bold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-400">Property overview</p><h2 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Discover {item.model || 'this home'} in {item.community}</h2><p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">{sizeValue > 0 ? `This property offers ${sizeValue.toLocaleString('en-CA')} sq. ft. of living space` : 'Explore this property and its available features'}{item.beds != null ? `, ${item.beds} bedroom${Number(item.beds) === 1 ? '' : 's'}` : ''}{item.baths != null ? `, and ${item.baths} bathroom${Number(item.baths) === 1 ? '' : 's'}` : ''}. {item.possession ? `Listed possession: ${item.possession}. ` : ''}Contact us to confirm current availability, pricing and included finishes.</p>{featureBadges.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{featureBadges.map(([label]) => <span key={String(label)} className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">✓ {String(label)}</span>)}</div>}</section>*/}
+            <section id="property-details" className={`${panel} scroll-mt-24 p-6 sm:p-8`}><div className="flex items-center justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-400">Specifications</p><h2 className="mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">Home details</h2></div><Building2 className="h-6 w-6 text-emerald-700 dark:text-emerald-400" /></div><dl className="mt-5 grid gap-x-8 sm:grid-cols-2">{shownDetails.map(({ label, value }) => <div key={label} className="flex justify-between gap-4 border-b border-slate-100 py-3.5 dark:border-slate-800"><dt className="text-sm text-slate-500 dark:text-slate-400">{label}</dt><dd className="max-w-[60%] break-words text-right text-sm font-semibold">{value === '' || value == null ? 'Not specified' : value}</dd></div>)}</dl>{detailItems.length > 8 && <button type="button" onClick={() => setAllDetailsVisible(value => !value)} aria-expanded={allDetailsVisible} className="mt-5 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">{allDetailsVisible ? 'Show fewer details' : `View all ${detailItems.length} details`}</button>}</section>
+            <section id="property-location" className="grid scroll-mt-24 gap-4 sm:grid-cols-2"><div className={`${panel} p-6`}><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"><GraduationCap className="h-5 w-5" /></div><h2 className="mt-4 text-lg font-bold">Schools nearby</h2><dl className="mt-5 space-y-4">{[['Junior high', item.jrHighSchool], ['Senior high', item.srHighSchool]].map(([label, value]) => <div key={label}><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</dt><dd className="mt-1 text-sm text-slate-700 dark:text-slate-200">{value || 'Not specified'}</dd></div>)}</dl></div><div className="flex flex-col rounded-2xl bg-emerald-950 p-6 text-white"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-emerald-200"><MapPin className="h-5 w-5" /></div><h2 className="mt-4 text-lg font-bold">Explore {item.community}</h2><p className="mt-3 flex-1 text-sm leading-6 text-emerald-100/75">See the address and explore the surrounding neighbourhood on Google Maps.</p><a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 self-start border-b border-emerald-300/40 pb-1 text-xs font-semibold text-emerald-100">Open Google Maps <ExternalLink className="h-4 w-4" /></a></div></section>
+            <details className={`${panel} p-5 text-xs`}><summary className="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">Listing reference & disclaimer</summary><dl className="mt-4 space-y-3 text-slate-500 dark:text-slate-400"><div className="flex justify-between gap-3"><dt>Property ID</dt><dd className="break-all text-right font-mono">{item.id}</dd></div>{item.dom != null && <div className="flex justify-between"><dt>Days on market</dt><dd>{item.dom}</dd></div>}</dl><p className="mt-4 leading-5 text-slate-400">Information reflects recorded inventory data. Confirm specifications, school boundaries, pricing and availability before making a decision.</p></details>
+          </div>
+          <aside className="space-y-4 lg:sticky lg:top-6"><div className={`${panel} p-6 shadow-xl shadow-slate-900/[0.035]`}><div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-slate-400">Asking price</p><p className="mt-2 text-3xl font-bold tracking-tight">{price}</p></div><PriceTracker item={item} /></div><div className="my-6 border-t border-slate-100 dark:border-slate-800" /><div className="flex gap-3"></div>{item.condoFees != null && <p className="mt-4 text-xs text-slate-500">Condo fees: <span className="font-semibold text-slate-800 dark:text-slate-200">${Number(item.condoFees).toLocaleString('en-CA')} / month</span></p>}<button type="button" onClick={requestViewing} className={`${actionButton} mt-6 w-full bg-emerald-700 text-white shadow-lg shadow-emerald-600/15 hover:bg-emerald-800`}><MessageCircle className="h-4 w-4" /> Schedule a private viewing</button>{floorPlanDocumentUrl && <a href={floorPlanDocumentUrl} target="_blank" rel="noopener noreferrer" className={`${actionButton} mt-3 w-full border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800`}><FileText className="h-4 w-4" /> View floor plan <ExternalLink className="h-3.5 w-3.5" /></a>}{tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className={`${actionButton} mt-3 w-full border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800`}><Play className="h-4 w-4" /> 3D virtual tour <ExternalLink className="h-3.5 w-3.5" /></a>}<p className="mt-4 text-center text-xs leading-5 text-slate-400">Ask about incentives, finishes and current availability.</p></div><div className="flex gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/30"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-300" /><p className="text-xs leading-5 text-emerald-900/80 dark:text-emerald-100/80">Photos may represent the model or interior package. Confirm exactly what is included with this property.</p></div></aside>
         </div>
       </main>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 lg:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}><div className="min-w-0"><p className="truncate text-[11px] text-slate-500">{formatPropertyStatusLabel(item.status)} · {item.community}</p><p className="mt-0.5 text-lg font-bold">{price}</p></div><button type="button" onClick={requestViewing} className="shrink-0 rounded-xl bg-emerald-700 px-4 py-3 text-xs font-semibold text-white">Request viewing</button></div>
+
+      {galleryOpen && activeMedia && <div role="dialog" aria-modal="true" aria-label="Property image gallery" className="fixed inset-0 z-50 flex flex-col bg-slate-950/98 text-white"><div className="flex items-center justify-between gap-3 px-4 py-3"><p className="truncate text-sm font-semibold">{item.address} · {activeImageIndex + 1} / {mediaCount}</p><button type="button" onClick={() => setGalleryOpen(false)} aria-label="Close gallery" className="rounded-lg border border-white/20 px-4 py-2 text-sm font-medium hover:bg-white/10">Close ✕</button></div><div className="relative flex min-h-0 flex-1 items-center justify-center px-12 pb-4">{activeMedia.type === 'photo' ? <img src={activeMedia.src} alt={`${item.address} — ${activeMedia.label}`} className="max-h-full max-w-full object-contain" /> : <iframe src={activeMedia.src} title="Floor plan full-screen preview" className="h-full w-full rounded-xl bg-white" />}{mediaCount > 1 && <><button type="button" aria-label="Previous gallery image" onClick={() => moveImage(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-2xl hover:bg-white/20">‹</button><button type="button" aria-label="Next gallery image" onClick={() => moveImage(1)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-2xl hover:bg-white/20">›</button></>}</div></div>}
       {isInquiryOpen && <InventoryInquiryModal item={item} toEmail={currentUser?.email || ''} initialValues={getInventoryInquiryDefaults(item, currentUser)} onClose={() => setIsInquiryOpen(false)} />}
     </div>
   );
 };
+
 
 const possessionOptions = ['<6 months', '6-12 months', '12months +'];
 
