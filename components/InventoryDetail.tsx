@@ -1565,18 +1565,24 @@ const PropertyShowcase: React.FC<{
 }> = ({ item, currentUser, isFavorite, isHotlisted, onBack, onToggleFavorite, onToggleHotlist }) => {
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
+  const floorPlanDocumentUrl = item.floorPlanUrl ?? '';
+  const floorPlanUrl = getEmbeddableFloorPlanUrl(floorPlanDocumentUrl) ?? floorPlanDocumentUrl;
   const tour3dUrl = item.tour3dUrl || '';
   const galleryImages = (item.floorPlanPhotos ?? []).filter(Boolean);
+  const mediaSlides: Array<{ type: 'photo' | 'floor-plan'; src: string; label: string }> = [
+    ...galleryImages.map((src, index) => ({ type: 'photo' as const, src, label: `Gallery photo ${index + 1}` })),
+    ...(floorPlanUrl ? [{ type: 'floor-plan' as const, src: floorPlanUrl, label: 'Interactive floor plan' }] : []),
+  ];
+  const activeMedia = mediaSlides[activeImageIndex];
   useEffect(() => {
     setActiveImageIndex(0);
   }, [item.id]);
   useEffect(() => {
-    if (galleryImages.length < 2) return;
-    const timer = window.setInterval(() => setActiveImageIndex(index => (index + 1) % galleryImages.length), 6000);
+    if (galleryImages.length < 2 || activeMedia?.type === 'floor-plan') return;
+    const timer = window.setInterval(() => setActiveImageIndex(index => (index + 1) % mediaSlides.length), 6500);
     return () => window.clearInterval(timer);
-  }, [galleryImages.length, item.id]);
-  const moveImage = (direction: number) => setActiveImageIndex(index => (index + direction + galleryImages.length) % galleryImages.length);
+  }, [activeImageIndex, galleryImages.length, item.id, mediaSlides.length]);
+  const moveImage = (direction: number) => setActiveImageIndex(index => (index + direction + mediaSlides.length) % mediaSlides.length);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.address}, ${item.community}`)}`;
   const pricePerSqft = item.listPrice && item.size ? Math.round(Number(item.listPrice) / Number(item.size)) : null;
   const facts: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
@@ -1605,7 +1611,7 @@ const PropertyShowcase: React.FC<{
   ];
 
   return (
-    <div className="min-h-screen bg-[#f6f7f9] pb-16 text-slate-950 dark:bg-slate-950 dark:text-white">
+    <div className="min-h-screen bg-[#f6f7f9] pb-16 font-sans text-slate-950 dark:bg-slate-950 dark:text-white">
       <div className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-8 lg:px-10">
           <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-xs font-black text-slate-600 transition hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300">
@@ -1624,28 +1630,38 @@ const PropertyShowcase: React.FC<{
       </div>
 
       <main className="mx-auto max-w-7xl px-5 py-6 sm:px-8 lg:px-10">
-        <section className="grid overflow-hidden rounded-[2rem] bg-slate-950 shadow-[0_24px_70px_rgba(15,23,42,0.18)] lg:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
-          <div className="relative flex min-h-[460px] flex-col justify-between overflow-hidden p-6 text-white sm:p-9">
-            {galleryImages.length ? <img key={galleryImages[activeImageIndex]} src={galleryImages[activeImageIndex]} alt={`${item.address} — image ${activeImageIndex + 1}`} className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500" /> : <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(16,185,129,0.35),transparent_35%),radial-gradient(circle_at_90%_80%,rgba(14,165,233,0.20),transparent_38%),linear-gradient(145deg,#020617,#0f2f2d_55%,#0f172a)]" />}
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/45 to-slate-950/20" />
-            <div className="absolute -bottom-28 right-4 h-80 w-80 rounded-t-[5rem] border-[28px] border-white/[0.035]" />
-            {!galleryImages.length && <Home className="absolute bottom-12 right-10 h-44 w-44 text-white/[0.035]" strokeWidth={1} />}
-            {galleryImages.length > 1 && <><button type="button" onClick={() => moveImage(-1)} aria-label="Previous property image" className="absolute left-4 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70"><ChevronLeft className="h-5 w-5" /></button><button type="button" onClick={() => moveImage(1)} aria-label="Next property image" className="absolute right-4 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/70"><ChevronRight className="h-5 w-5" /></button><div className="absolute right-5 top-5 z-10 rounded-full bg-black/50 px-3 py-1.5 text-xs font-bold backdrop-blur"><ImageIcon className="mr-1.5 inline h-3.5 w-3.5" />{activeImageIndex + 1} / {galleryImages.length}</div></>}
-            <div className="relative flex flex-wrap items-center gap-2">
+        <section aria-label="Property gallery" className="overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 shadow-[0_24px_70px_rgba(15,23,42,0.16)] dark:border-slate-800">
+          <div className="relative h-[360px] overflow-hidden sm:h-[480px] lg:h-[560px]">
+            {activeMedia?.type === 'photo' && <img key={activeMedia.src} src={activeMedia.src} alt={`${item.address} — ${activeMedia.label}`} className="h-full w-full object-cover" />}
+            {activeMedia?.type === 'floor-plan' && <div className="h-full w-full bg-slate-100 p-3 sm:p-6"><iframe src={activeMedia.src} title={`${item.address} floor plan`} className="h-full w-full rounded-2xl border-0 bg-white" /></div>}
+            {!activeMedia && <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(16,185,129,0.35),transparent_35%),radial-gradient(circle_at_90%_80%,rgba(14,165,233,0.20),transparent_38%),linear-gradient(145deg,#020617,#0f2f2d_55%,#0f172a)]"><Home className="absolute bottom-16 right-12 h-48 w-48 text-white/[0.05]" strokeWidth={1} /></div>}
+            {activeMedia?.type === 'photo' && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/25" />}
+            <div className="absolute left-5 top-5 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full bg-slate-950/75 px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-white backdrop-blur"><ImageIcon className="h-3.5 w-3.5 text-emerald-300" />{activeMedia?.type === 'floor-plan' ? 'Floor plan' : 'Interior & home gallery'}</span>
+              {mediaSlides.length > 0 && <span className="rounded-full bg-white/90 px-3 py-2 text-[10px] font-black text-slate-800 shadow-sm">{activeImageIndex + 1} / {mediaSlides.length}</span>}
+            </div>
+            {mediaSlides.length > 1 && <><button type="button" onClick={() => moveImage(-1)} aria-label="Previous property media" className="absolute left-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/65 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-slate-950"><ChevronLeft className="h-5 w-5" /></button><button type="button" onClick={() => moveImage(1)} aria-label="Next property media" className="absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-slate-950/65 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-slate-950"><ChevronRight className="h-5 w-5" /></button></>}
+            {mediaSlides.length > 0 && <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-t from-slate-950/90 to-transparent p-4 pt-16 sm:p-6 sm:pt-20"><div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-300">Explore the property</p><p className="mt-1 truncate text-sm font-bold text-white">{activeMedia.label}</p></div><div className="flex max-w-[62%] gap-2 overflow-x-auto pb-1">{mediaSlides.map((slide, index) => <button key={`${slide.type}-${slide.src}`} type="button" onClick={() => setActiveImageIndex(index)} aria-label={`Show ${slide.label}`} aria-current={index === activeImageIndex} className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${index === activeImageIndex ? 'border-emerald-400 ring-2 ring-emerald-400/30' : 'border-white/40 opacity-75 hover:opacity-100'}`}>{slide.type === 'photo' ? <img src={slide.src} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center bg-white text-slate-800"><FileText className="h-5 w-5" /></span>}</button>)}</div></div>}
+          </div>
+        </section>
+
+        <section className="mt-6 grid overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-[0_18px_55px_rgba(15,23,42,0.09)] dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">
+          <div className="p-6 sm:p-9">
+            <div className="flex flex-wrap items-center gap-2">
               <span className={propertyStatusBadgeClass(item.status, 'px-3 py-1.5 text-[10px] shadow-lg')}>{formatPropertyStatusLabel(item.status)}</span>
               <PropertyClassBadge propertyClass={item.propertyClass} />
-              {item.propertyBuilder && <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-200 backdrop-blur">{item.propertyBuilder}</span>}
+              {item.propertyBuilder && <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">{item.propertyBuilder}</span>}
             </div>
-            <div className="relative max-w-3xl">
-              <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.22em] text-emerald-300"><MapPin className="h-3.5 w-3.5" /> {item.community}</p>
-              <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-5xl">{item.address}</h1>
-              <p className="mt-3 text-sm font-medium text-slate-300 sm:text-base">{[item.model, item.buildingType, item.propertyStyle].filter(Boolean).join(' • ')}</p>
-              <div className="mt-5 flex flex-wrap gap-2">{tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-black text-white shadow-lg transition hover:bg-emerald-400"><Play className="h-4 w-4 fill-current" /> Start 3D virtual tour</a>}{floorPlanUrl && <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-black text-white backdrop-blur transition hover:bg-white/20"><FileText className="h-4 w-4" /> View floor plan</a>}</div>
-              <div className="mt-7 grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">{facts.map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.08] p-3 backdrop-blur"><Icon className="h-4 w-4 text-emerald-300" /><p className="mt-2 text-[9px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-0.5 truncate text-sm font-black">{value}</p></div>)}</div>
+            <div className="mt-6 max-w-3xl">
+              <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-300"><MapPin className="h-3.5 w-3.5" /> {item.community}</p>
+              <h1 className="mt-3 font-serif text-3xl font-bold leading-tight tracking-tight text-slate-950 dark:text-white sm:text-5xl">{item.address}</h1>
+              <p className="mt-3 text-sm font-semibold text-slate-500 dark:text-slate-300 sm:text-base">{[item.model, item.buildingType, item.propertyStyle].filter(Boolean).join(' • ')}</p>
+              <div className="mt-5 flex flex-wrap gap-2">{tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-emerald-600/15 transition hover:-translate-y-0.5 hover:bg-emerald-700"><Play className="h-4 w-4 fill-current" /> Start 3D virtual tour <ExternalLink className="h-3.5 w-3.5" /></a>}{floorPlanDocumentUrl && <a href={floorPlanDocumentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-black text-slate-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><FileText className="h-4 w-4" /> Open floor plan</a>}</div>
+              <div className="mt-7 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">{facts.map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-emerald-600 shadow-sm dark:bg-slate-700 dark:text-emerald-300"><Icon className="h-4 w-4" /></span><p className="mt-3 text-[9px] font-black uppercase tracking-wider text-slate-400">{label}</p><p className="mt-1 truncate text-sm font-black text-slate-900 dark:text-white">{value}</p></div>)}</div>
             </div>
           </div>
 
-          <div className="flex flex-col justify-between border-t border-white/10 bg-white p-6 dark:bg-slate-900 lg:border-l lg:border-t-0 sm:p-8">
+          <div className="flex flex-col justify-between border-t border-slate-200 bg-slate-50/80 p-6 dark:border-slate-800 dark:bg-slate-950/40 lg:border-l lg:border-t-0 sm:p-8">
             <div>
               <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Offered at</p><p className="mt-2 text-4xl font-black tracking-tight text-slate-950 dark:text-white">${Number(item.listPrice || 0).toLocaleString()}</p></div><PriceTracker item={item} /></div>
               <div className="mt-3 flex flex-wrap items-center gap-2"><PriceDeltaBadge item={item} />{pricePerSqft && <span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-black text-slate-500 dark:bg-slate-800 dark:text-slate-300">${pricePerSqft.toLocaleString()} / sq. ft.</span>}</div>
@@ -1674,7 +1690,7 @@ const PropertyShowcase: React.FC<{
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/20"><MessageCircle className="h-5 w-5" /></span>
               <p className="mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">Your next move</p><h2 className="mt-1 text-xl font-black">Interested in this home?</h2><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">Ask about availability, incentives, or arrange a private tour with a real estate professional.</p>
               <button type="button" onClick={() => setIsInquiryOpen(true)} className="mt-5 w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200">Request property details</button>
-              {floorPlanUrl && <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-xs font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><FileText className="h-4 w-4" /> View floor plan</a>}
+              {floorPlanDocumentUrl && <a href={floorPlanDocumentUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-xs font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><FileText className="h-4 w-4" /> View floor plan</a>}
               {tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-black text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"><Play className="h-4 w-4 fill-current" /> Open 3D virtual tour <ExternalLink className="h-3.5 w-3.5" /></a>}
             </div>
             <div className="rounded-2xl border border-emerald-100 bg-emerald-50/80 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10"><div className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-300" /><div><p className="text-xs font-black text-emerald-900 dark:text-emerald-100">Listing information</p><p className="mt-1 text-[11px] leading-5 text-emerald-800/70 dark:text-emerald-200/70">Details are based on the latest recorded inventory update. Confirm availability and specifications before purchase.</p></div></div></div>
