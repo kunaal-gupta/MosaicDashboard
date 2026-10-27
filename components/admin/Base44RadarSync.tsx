@@ -132,7 +132,7 @@ function InteriorCard({
         {interior.name || 'Unnamed interior — needs review'} ·{' '}
         {interior.existingId ? 'Existing Radar interior' : 'New interior'}
         <span className="block text-xs font-normal mt-1 text-slate-500">
-          Radar: {interior.existingPhotos.length} photos · Base44: {interior.images.length} incoming
+          Radar: {interior.existingPhotos.length} photos · NHE: {interior.images.length} incoming
           · {count('add')} add · {count('skip')} skip · {count('update')} append updated version ·{' '}
           {count('failed')} failed downloads
         </span>
@@ -184,7 +184,7 @@ function InteriorCard({
               </div>
             </section>
             <section className="p-3 rounded-xl border border-cyan-300 dark:border-cyan-800 bg-cyan-50/40 dark:bg-cyan-950/20">
-              <h4 className="font-bold text-sm mb-3">Incoming Base44 photos · source order</h4>
+              <h4 className="font-bold text-sm mb-3">Incoming NHE photos · source order</h4>
               {!interior.images.length && (
                 <p className="text-sm text-slate-500">No incoming images.</p>
               )}
@@ -195,7 +195,7 @@ function InteriorCard({
                       <Thumbnail
                         authenticated
                         src={`${ROOT}/previews/${previewId}/image?${new URLSearchParams({ source: sourceId, interior: interior.key, image: image.key })}`}
-                        alt={`${interior.name} Base44 photo ${image.index + 1}`}
+                        alt={`${interior.name} NHE photo ${image.index + 1}`}
                         onOpen={onOpen}
                       />
                     ) : (
@@ -257,7 +257,7 @@ function PlanCard({
     >
       <summary className="p-4 cursor-pointer bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white">
         <span className="font-bold">
-          Base44: {plan.sourceName} → Radar: {plan.targetName || 'Not matched'}
+          NHE: {plan.sourceName} → Radar: {plan.targetName || 'Not matched'}
         </span>
         <span
           className={`ml-3 text-xs font-bold px-2 py-1 rounded-full ${plan.status === 'Matched' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}
@@ -340,7 +340,7 @@ function PlanCard({
             <section className="rounded-xl border border-cyan-200 bg-cyan-50/40 p-4 dark:border-cyan-900 dark:bg-cyan-950/20">
               <h4 className="text-sm font-bold">Model pricing & plans</h4>
               <p className="mt-1 text-xs text-slate-500">
-                Valid Base44 values update on confirmation. Missing values keep existing Radar data.
+                Valid NHE values update on confirmation. Missing values keep existing Radar data.
               </p>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 {(['startingPrice', 'floorPlanUrl', 'tourUrl'] as const).map((key) => (
@@ -361,7 +361,7 @@ function PlanCard({
                         : plan.details!.current[key] || 'Not set'}
                     </p>
                     <p className="mt-1 break-all text-cyan-800 dark:text-cyan-200">
-                      Base44:{' '}
+                      NHE:{' '}
                       {key === 'startingPrice' && plan.details!.incoming[key]
                         ? `$${Number(plan.details!.incoming[key]).toLocaleString()}`
                         : plan.details!.incoming[key] || 'Not provided'}
@@ -581,7 +581,7 @@ export function Base44RadarSync() {
       </div>
       <p className="text-xs text-slate-500">
         Preview downloads are temporary. Radar records and permanent photos change only after
-        confirmation. Identical image content is skipped within each interior; changed Base44
+        confirmation. Identical image content is skipped within each interior; changed NHE
         versions are appended. Manual photos are always preserved.
       </p>
       {busy && (
@@ -623,7 +623,7 @@ export function Base44RadarSync() {
               syncing.
             </p>
           )}
-          {!preview.plans.length && <p>No Base44 floor plans were returned.</p>}
+          {!preview.plans.length && <p>No NHE floor plans were returned.</p>}
           {preview.plans.map((plan) => (
             <PlanCard
               key={plan.sourceId}

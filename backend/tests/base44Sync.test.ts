@@ -15,6 +15,7 @@ import {
   isPublicAddress,
   imageExtension
 } from '../services/base44ImageStore.js';
+import { FLOOR_PLAN_INTERIORS_SCHEMA } from '../services/floorPlanInteriorsSchema.js';
 import { BASE44_SYNC_SCHEMA } from '../services/base44SyncSchema.js';
 import {
   buildComparison,
@@ -176,11 +177,38 @@ test('PostgreSQL sync workflow', { skip: !process.env.RADAR_SYNC_TEST_DATABASE_U
   };
   try {
     await pool.query(
-      "CREATE TABLE IF NOT EXISTS floor_plans(floor_plan_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),model_type TEXT UNIQUE NOT NULL,interiors JSONB NOT NULL DEFAULT '[]',photo_paths JSONB NOT NULL DEFAULT '[]',updated_at TIMESTAMPTZ DEFAULT now())"
+      "CREATE TABLE IF NOT EXISTS floor_plans(floor_plan_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),model_type TEXT UNIQUE NOT NULL,photo_paths JSONB NOT NULL DEFAULT '[]',updated_at TIMESTAMPTZ DEFAULT now())"
     );
     await pool.query(
       'ALTER TABLE floor_plans ADD COLUMN IF NOT EXISTS beds INT, ADD COLUMN IF NOT EXISTS baths NUMERIC(3,1), ADD COLUMN IF NOT EXISTS size NUMERIC(10,2), ADD COLUMN IF NOT EXISTS starting_price NUMERIC(12,2), ADD COLUMN IF NOT EXISTS floor_plan_url TEXT, ADD COLUMN IF NOT EXISTS tour_3d_url TEXT'
     );
+    await t.test('upgrades legacy models safely and persists 50 photos per interior', async () => {
+      const modelPhoto = '/uploads/floor-plans/model.jpg';
+      const legacy = (await pool.query(
+        'INSERT INTO floor_plans(model_type,photo_paths) VALUES($1,$2::jsonb) RETURNING *',
+        ['Legacy', JSON.stringify([modelPhoto])]
+      )).rows[0];
+      await pool.query(FLOOR_PLAN_INTERIORS_SCHEMA);
+      await pool.query(FLOOR_PLAN_INTERIORS_SCHEMA);
+      const upgraded = (await pool.query('SELECT * FROM floor_plans WHERE floor_plan_id=$1', [legacy.floor_plan_id])).rows[0];
+      assert.deepEqual(upgraded.interiors, []);
+      assert.deepEqual(upgraded.photo_paths, [modelPhoto]);
+      await assert.rejects(pool.query('UPDATE floor_plans SET interiors=$1 WHERE floor_plan_id=$2', ['{}', legacy.floor_plan_id]), /floor_plans_interiors_array/);
+      const interiors = ['Modern', 'Classic'].map((name) => ({
+        id: name.toLowerCase(), name,
+        photo_paths: Array.from({ length: 50 }, (_, index) => `/uploads/floor-plans/${name}-${index}.jpg`)
+      }));
+      const saved = await saveFloorPlan(pool, { interiors }, legacy.floor_plan_id);
+      assert.deepEqual(saved.row.interiors, interiors);
+      assert.deepEqual(saved.row.photo_paths, [modelPhoto]);
+      const edited = await saveFloorPlan(pool, { model_type: 'Legacy renamed' }, legacy.floor_plan_id);
+      assert.deepEqual(edited.row.interiors, interiors, 'unrelated edits preserve both 50-photo galleries');
+      const removed = await saveFloorPlan(pool, { interiors: [interiors[1]] }, legacy.floor_plan_id);
+      assert.deepEqual(removed.removed, interiors[0].photo_paths);
+      assert.deepEqual(removed.row.interiors, [interiors[1]]);
+      const deleted = await deleteFloorPlan(pool, legacy.floor_plan_id);
+      assert.deepEqual(new Set(deleted), new Set([modelPhoto, ...interiors[1].photo_paths]));
+    });
     await pool.query(BASE44_SYNC_SCHEMA);
     await pool.query(BASE44_SYNC_SCHEMA);
     await t.test(
