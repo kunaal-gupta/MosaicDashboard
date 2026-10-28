@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildComparison, type SyncPreview, type SyncChoice } from '../services/base44SyncModel.js';
-import { previewIssues, syncResolution } from '../../components/admin/syncIssues.js';
+import { previewIssues, syncResolution } from '../shared/syncIssues.js';
 
 test('empty selected NHE plans expose their exact warning and a resolution; deselection clears blocking', () => {
   const preview: SyncPreview = { id: 'preview', expiresAt: '', sourceVersion: '', radar: [], plans: buildComparison(
