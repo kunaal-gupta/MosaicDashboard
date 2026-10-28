@@ -16,9 +16,12 @@ router.get('/model-gallery', async (req, res) => {
     (req.query.interior !== undefined && typeof req.query.interior !== 'string')
   )
     return res.status(400).json({ error: 'Invalid interior name.' });
+  const builder = typeof req.query.builder === 'string' ? req.query.builder.trim() : '';
+  if (builder.length > 200 || (req.query.builder !== undefined && typeof req.query.builder !== 'string'))
+    return res.status(400).json({ error: 'Invalid builder name.' });
   try {
     res.setHeader('Cache-Control', 'no-cache');
-    res.json(await fetchListingMedia(pool, model, interior));
+    res.json(await fetchListingMedia(pool, model, interior, builder));
   } catch {
     res.status(500).json({ error: 'Listing photos are temporarily unavailable.' });
   }

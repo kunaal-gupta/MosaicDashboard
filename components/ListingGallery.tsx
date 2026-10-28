@@ -47,7 +47,8 @@ export function ListingGallery({
   address = 'Property',
   compact = false,
   onPhotoClick,
-  media: suppliedMedia
+  media: suppliedMedia,
+  builderName
 }: {
   model?: string | null;
   interior?: string | null;
@@ -55,8 +56,10 @@ export function ListingGallery({
   compact?: boolean;
   onPhotoClick?: () => void;
   media?: ListingMedia;
+  builderName?: string | null;
 }) {
-  const remote = useListingGallery(suppliedMedia ? null : model, interior);
+  const modelOnly = normalizeMediaName(builderName || '') === 'happy planet homes';
+  const remote = useListingGallery(suppliedMedia ? null : model, interior, builderName);
   const data = suppliedMedia || remote.data;
   const { loading, error, reload } = remote;
   const [filter, setFilter] = useState('all');
@@ -241,15 +244,15 @@ export function ListingGallery({
                   ? 'Photos temporarily unavailable'
                   : suppliedMedia
                     ? 'Photography coming soon'
-                    : !interior
+                    : !modelOnly && !interior
                       ? 'Interior package not specified'
-                      : 'Matching interior photos coming soon'}
+                      : modelOnly ? 'Matching model photos coming soon' : 'Matching interior photos coming soon'}
             </p>
             {!compact && (
               <p className="max-w-sm text-xs leading-5 text-slate-400">
                 {loading
                   ? 'Finding available model and interior photos.'
-                  : 'Property photos are shown only for the matching model and interior package. Ask us to confirm the package for this home.'}
+                  : modelOnly ? 'Property photos are shown for the matching home model.' : 'Property photos are shown only for the matching model and interior package. Ask us to confirm the package for this home.'}
               </p>
             )}
             {!loading && !error && !suppliedMedia && model && (

@@ -49,8 +49,10 @@ export function resolveModelMedia(rows: any[], model: string): ListingMedia {
     floorPlanUrl: publicLink(row.floor_plan_url || row.floor_plan_pdf_path)
   };
 }
-export function resolveListingMedia(rows: any[], model: string, interior = ''): ListingMedia {
+export function resolveListingMedia(rows: any[], model: string, interior = '', builder = ''): ListingMedia {
   const media = resolveModelMedia(rows, model);
+  if (normalizeName(builder) === 'happy planet homes')
+    return { ...media, galleries: media.galleries.filter(group => group.kind === 'model') };
   const name = normalizeName(interior);
   const modelRows = rows.filter((row) => normalizeName(row.model_type) === normalizeName(model));
   const namedInteriors = modelRows.length === 1 && Array.isArray(modelRows[0].interiors)
@@ -65,11 +67,11 @@ export function resolveListingMedia(rows: any[], model: string, interior = ''): 
   // photos or a different design when the listing's package is unspecified.
   return { ...media, galleries: namedInteriors.length === 1 && matches.length === 1 ? matches : [] };
 }
-export async function fetchListingMedia(pool: Pool, model: string, interior = '') {
+export async function fetchListingMedia(pool: Pool, model: string, interior = '', builder = '') {
   const { rows } = await pool.query(
     'SELECT model_type, photo_paths, interiors, tour_3d_url, floor_plan_url, floor_plan_pdf_path FROM public.floor_plans'
   );
-  return resolveListingMedia(rows, model, interior);
+  return resolveListingMedia(rows, model, interior, builder);
 }
 
 export class ListingThumbnails {

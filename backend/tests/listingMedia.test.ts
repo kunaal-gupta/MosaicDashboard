@@ -151,3 +151,18 @@ test('property photos match the model first, then only its interior, including 5
   }
   assert.deepEqual(resolveListingMedia([...rows, makeModel(' fen ')], 'Fen', 'Modern').galleries, []);
 });
+
+
+test('Happy Planet Homes uses model photos without requiring or including interiors', () => {
+  const rows = [{model_type: 'Aspen', photo_paths: ['/uploads/floor-plans/model.jpg'],
+    interiors: [{id: 'modern', name: 'Modern', photo_paths: ['/uploads/floor-plans/interior.jpg']}]}];
+  for (const interior of ['', 'Modern', 'Unknown']) {
+    const result = resolveListingMedia(rows, ' ASPEN ', interior, ' Happy Planet Homes ');
+    assert.deepEqual(result.galleries.flatMap(group => group.photos), ['/uploads/floor-plans/model.jpg']);
+  }
+  assert.deepEqual(resolveListingMedia(rows, 'Wrong', '', 'Happy Planet Homes').galleries, []);
+  assert.deepEqual(resolveListingMedia([...rows, ...rows], 'Aspen', '', 'Happy Planet Homes').galleries, []);
+  assert.deepEqual(resolveListingMedia([{...rows[0], photo_paths: []}], 'Aspen', 'Modern', 'Happy Planet Homes').galleries, []);
+  assert.deepEqual(resolveListingMedia(rows, 'Aspen', '', 'Rohit').galleries, []);
+  assert.deepEqual(resolveListingMedia(rows, 'Aspen', 'Modern', 'Rohit').galleries.flatMap(group => group.photos), ['/uploads/floor-plans/interior.jpg']);
+});
