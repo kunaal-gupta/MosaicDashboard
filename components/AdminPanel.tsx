@@ -945,7 +945,9 @@ const DataRowModal = ({
     onClose,
     onSave,
     isSaving,
-    customValidation
+    customValidation,
+    onDelete,
+    isDeleting = false
 }: {
     title: string;
     fields: DataField[];
@@ -954,6 +956,8 @@ const DataRowModal = ({
     onSave: (values: Record<string, any>) => Promise<void> | void;
     isSaving: boolean;
     customValidation?: (values: Record<string, any>) => Record<string, string>;
+    onDelete?: () => Promise<void>;
+    isDeleting?: boolean;
 }) => {
     const [formData, setFormData] = useState<Record<string, any>>(initialValues);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -997,10 +1001,10 @@ const DataRowModal = ({
 
     return (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <div role="dialog" aria-modal="true" aria-label={title} className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in max-h-[90vh] overflow-y-auto custom-scrollbar">
                 <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center sticky top-0 bg-white dark:bg-slate-900 z-10">
                     <h3 className="font-bold text-lg text-slate-900 dark:text-white">{title}</h3>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+                    <button onClick={onClose} disabled={isSaving || isDeleting} aria-label="Close record" className="text-slate-400 hover:text-slate-600">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                         </svg>
@@ -1024,7 +1028,7 @@ const DataRowModal = ({
                                     {formData[field.key] || 'System generated'}
                                 </div>
                             ) : field.type === 'interiors' ? (
-                                <div className="space-y-2">{errors[field.key] && <p role="alert" className="text-sm text-red-600">{errors[field.key]}</p>}<FloorPlanInteriorsEditor value={formData[field.key] || []} disabled={isSaving} onChange={value => setFormData(prev => ({ ...prev, [field.key]: value }))} /></div>
+                                <div className="space-y-2">{errors[field.key] && <p role="alert" className="text-sm text-red-600">{errors[field.key]}</p>}<FloorPlanInteriorsEditor value={formData[field.key] || []} disabled={isSaving || isDeleting} onChange={value => setFormData(prev => ({ ...prev, [field.key]: value }))} /></div>
                             ) : field.type === 'file' ? (
                                 <div className="space-y-2">
                                     {field.multiple && Array.isArray(formData[field.key]) ? (
@@ -1123,10 +1127,11 @@ const DataRowModal = ({
                     )})}
                 </div>
                 <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 sticky bottom-0 bg-white dark:bg-slate-900 z-10">
-                    <button onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
+                    {onDelete && <button type="button" onClick={onDelete} disabled={isSaving || isDeleting} className="mr-auto rounded-lg bg-red-50 px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-100 disabled:opacity-60 dark:bg-red-900/20">{isDeleting ? 'Deleting…' : 'Delete floor plan'}</button>}
+                    <button onClick={onClose} disabled={isSaving || isDeleting} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
                     <button
                         onClick={handleSubmit}
-                        disabled={isSaving}
+                        disabled={isSaving || isDeleting}
                         className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         {isSaving ? 'Saving...' : 'Save Changes'}
@@ -1164,6 +1169,7 @@ const DataManagerView = ({
     const [filtersByTable, setFiltersByTable] = useState<Record<string, Record<string, { value?: string; min?: string; max?: string }>>>({});
     const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [bulkPreview, setBulkPreview] = useState<{
         table: DataTable;
@@ -1426,6 +1432,7 @@ const DataManagerView = ({
         try {
             await onDeleteRow(activeTable.id, row);
             showToast(`${activeTable.name} record deleted`, 'success');
+            return true;
         } catch (err: any) {
             showToast(err?.message || err?.error || 'Unable to delete record', 'error');
         }
@@ -1941,8 +1948,16 @@ const DataManagerView = ({
                                 {paginatedRows.map((row, idx) => (
                                     <tr
                                         key={row.id ?? (visiblePage - 1) * pageSize + idx}
-                                        className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${activeTable.id.startsWith('properties-') ? 'cursor-pointer' : ''}`}
+                                        className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${activeTable.id.startsWith('properties-') || activeTable.id === 'floor-plans' ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500' : ''}`}
+                                        tabIndex={activeTable.id === 'floor-plans' ? 0 : undefined}
+                                        aria-label={activeTable.id === 'floor-plans' ? `Open floor plan ${row.modelType || row.id}` : undefined}
+                                        onKeyDown={(event) => {
+                                            if (activeTable.id !== 'floor-plans' || event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
+                                            event.preventDefault();
+                                            setModalState({ mode: 'edit', row });
+                                        }}
                                         onClick={() => {
+                                            if (activeTable.id === 'floor-plans') { setModalState({ mode: 'edit', row }); return; }
                                             if (!activeTable.id.startsWith('properties-')) return;
                                             setSelectedProperty(row);
                                         }}
@@ -2039,6 +2054,15 @@ const DataManagerView = ({
                     initialValues={modalState.row}
                     onClose={() => setModalState(null)}
                     onSave={handleSaveRow}
+                    isDeleting={isDeleting}
+                    onDelete={activeTable.id === 'floor-plans' && modalState.mode === 'edit' ? async () => {
+                        setIsDeleting(true);
+                        try {
+                            if (await handleDelete(modalState.row)) setModalState(null);
+                        } finally {
+                            setIsDeleting(false);
+                        }
+                    } : undefined}
                     isSaving={isSaving}
                     customValidation={(values) => validateRow(activeTable, values).errors}
                 />
