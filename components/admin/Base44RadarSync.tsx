@@ -8,6 +8,8 @@ import type {
   IncomingImage
 } from '../../backend/services/base44SyncModel';
 
+import { previewIssues, syncResolution, syncPlanId, syncInteriorId } from './syncIssues';
+
 const ROOT = '/api/admin-data/base44/sync';
 const headers = () => ({
   Authorization: `Bearer ${localStorage.getItem('mozaic_token') || ''}`,
@@ -124,6 +126,7 @@ function InteriorCard({
     interior.images.filter((image) => image.action === action).length;
   return (
     <details
+      id={syncInteriorId(sourceId, interior.key)}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
@@ -251,6 +254,7 @@ function PlanCard({
   const [open, setOpen] = useState(false);
   return (
     <details
+      id={syncPlanId(plan.sourceId)}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       className="border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden"
@@ -579,6 +583,29 @@ export function Base44RadarSync() {
         (plan.warnings.length > 0 ||
           plan.interiors.some((interior) => interior.selected && interior.warnings.length > 0))
     ) || [];
+  const issues = previewIssues(preview, choices);
+  const failures = job?.report.events.filter(event => event.outcome === 'failed' || event.outcome === 'conflict') || [];
+  const openIssue = (sourceId: string, interiorKey?: string) => {
+    const plan = document.getElementById(syncPlanId(sourceId)) as HTMLDetailsElement | null;
+    if (plan) plan.open = true;
+    // Interior cards mount when their parent opens.
+    setTimeout(() => {
+      const interior = interiorKey ? document.getElementById(syncInteriorId(sourceId, interiorKey)) as HTMLDetailsElement | null : null;
+      if (interior) interior.open = true;
+      const target = interior || plan;
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target?.querySelector<HTMLElement>('summary')?.focus();
+    }, 50);
+  };
+  const downloadIssues = () => {
+    const blob = new Blob([JSON.stringify({ previewId: preview?.id, choicesChanged: dirty, requestError: error || undefined, issues, jobId: job?.id, failures }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'radar-sync-issues.json';
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const onOpen = (url: string, title: string) => setFullImage({ url, title });
   return (
     <section className="p-5 rounded-2xl border border-cyan-200 dark:border-cyan-900 bg-white dark:bg-slate-900 space-y-5 text-slate-900 dark:text-white">
@@ -617,8 +644,36 @@ export function Base44RadarSync() {
       )}
       {error && (
         <p role="alert" className="p-3 rounded-lg bg-red-50 text-red-700">
-          {error}
+          <strong>{error}</strong>
+          <span className="mt-2 block text-sm">How to resolve: {syncResolution(error)}</span>
         </p>
+      )}
+      {(issues.length > 0 || failures.length > 0 || error) && (
+        <section aria-label="Sync issue log" className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/50 p-4 dark:border-amber-800 dark:bg-amber-950/20">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h4 className="font-bold">Sync issue log · {issues.length} preview issues · {failures.length} sync failures</h4>
+            <button type="button" onClick={downloadIssues} className={`${buttonClass} border border-amber-600`}>Download issue log</button>
+          </div>
+          {dirty && <p className="text-sm">Choices have changed. These messages are from the last comparison; update it to validate your fixes.</p>}
+          <ul className="max-h-[32rem] space-y-3 overflow-auto" aria-label="Issues and resolutions">
+            {issues.map((issue, index) => (
+              <li key={index} className="rounded-lg border border-amber-200 bg-white p-3 text-sm dark:border-amber-900 dark:bg-slate-900">
+                <p className="font-semibold">{issue.plan}{issue.interior ? ` → ${issue.interior}` : ''}</p>
+                <p className="mt-1">{issue.message}</p>
+                <p className="mt-1 text-xs font-semibold">{issue.blocking ? 'Blocks sync for this selected plan' : 'Review only — not blocking sync'}</p>
+                <p className="mt-2">How to resolve: {issue.resolution}</p>
+                <button type="button" onClick={() => openIssue(issue.sourceId, issue.interiorKey)} className="mt-2 font-semibold text-cyan-700 underline dark:text-cyan-300">Review {issue.interior ? 'interior' : 'floor plan'}</button>
+              </li>
+            ))}
+            {failures.map((event, index) => (
+              <li key={`failure-${index}`} className="rounded-lg border border-red-200 bg-white p-3 text-sm dark:border-red-900 dark:bg-slate-900">
+                <p className="font-semibold">{event.plan}{event.interior ? ` → ${event.interior}` : ''}{event.image ? ` → ${event.image}` : ''} · {event.outcome}</p>
+                <p className="mt-1">{event.message}</p>
+                <p className="mt-2">How to resolve: {syncResolution(event.message)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {preview && (
         <>
