@@ -9,12 +9,12 @@ export const normalizeMediaName = (value: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 const cache = new Map<string, { expires: number; promise: Promise<ListingMedia> }>();
-function load(model: string, interior?: string | null) {
-  const key = JSON.stringify([normalizeMediaName(model), normalizeMediaName(interior || '')]);
+function load(model: string, interior?: string | null, builder?: string | null) {
+  const key = JSON.stringify([normalizeMediaName(model), normalizeMediaName(interior || ''), normalizeMediaName(builder || '')]);
   const previous = cache.get(key);
   if (previous && previous.expires > Date.now()) return previous.promise;
   const promise = fetch(
-    `/api/inventory/model-gallery?${new URLSearchParams({ model, interior: interior || '' })}`
+    `/api/inventory/model-gallery?${new URLSearchParams({ model, interior: interior || '', builder: builder || '' })}`
   )
     .then(async (response) => {
       if (!response.ok) throw new Error('Photos are temporarily unavailable.');
@@ -29,8 +29,8 @@ function load(model: string, interior?: string | null) {
   cache.set(key, { promise, expires: Date.now() + 120000 });
   return promise;
 }
-export function useListingGallery(model?: string | null, interior?: string | null) {
-  const requestedKey = JSON.stringify([model || '', interior || '']);
+export function useListingGallery(model?: string | null, interior?: string | null, builder?: string | null) {
+  const requestedKey = JSON.stringify([model || '', interior || '', builder || '']);
   const [state, setState] = useState<{
     forModel?: string | null;
     data: ListingMedia | null;
@@ -42,7 +42,7 @@ export function useListingGallery(model?: string | null, interior?: string | nul
     let active = true;
     setState({ forModel: requestedKey, data: null, loading: !!model, error: '' });
     if (model)
-      load(model, interior)
+      load(model, interior, builder)
         .then((data) => {
           if (active) setState({ forModel: requestedKey, data, loading: false, error: '' });
         })
@@ -53,7 +53,7 @@ export function useListingGallery(model?: string | null, interior?: string | nul
     return () => {
       active = false;
     };
-  }, [model, interior, revision]);
+  }, [model, interior, builder, revision]);
   return {
     ...state,
     data: state.forModel === requestedKey ? state.data : null,
@@ -62,7 +62,7 @@ export function useListingGallery(model?: string | null, interior?: string | nul
     reload: () => {
       if (model)
         cache.delete(
-          JSON.stringify([normalizeMediaName(model), normalizeMediaName(interior || '')])
+          JSON.stringify([normalizeMediaName(model), normalizeMediaName(interior || ''), normalizeMediaName(builder || '')])
         );
       setRevision((value) => value + 1);
     }

@@ -100,7 +100,7 @@ export function ListingShowcase({
   onToggleFavorite,
   onToggleHotlist
 }: ListingShowcaseProps) {
-  const { data: media } = useListingGallery(item.model, item.interiors);
+  const { data: media } = useListingGallery(item.model, item.interiors, item.propertyBuilder);
   const [shareStatus, setShareStatus] = useState('');
   const [footerVisible, setFooterVisible] = useState(false);
   const [activeSection, setActiveSection] = useState('overview');
@@ -300,7 +300,7 @@ export function ListingShowcase({
         </header>
 
         <div className="overflow-hidden rounded-[22px] bg-slate-200 shadow-[0_20px_60px_-40px_rgba(15,23,42,0.4)] dark:bg-slate-800">
-          <ListingGallery key={item.id} model={item.model} interior={item.interiors} address={item.address} />
+          <ListingGallery builderName={item.propertyBuilder} key={item.id} model={item.model} interior={item.interiors} address={item.address} />
         </div>
         {shareStatus && (
           <div role="status" className="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
