@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import {
+  fetchListingMedia,
   resolveListingMedia,
   resolveModelMedia,
   ListingThumbnails
@@ -150,4 +151,68 @@ test('property photos match the model first, then only its interior, including 5
     assert.deepEqual(resolveListingMedia(rows, model, interior).galleries, []);
   }
   assert.deepEqual(resolveListingMedia([...rows, makeModel(' fen ')], 'Fen', 'Modern').galleries, []);
+});
+
+
+test('gallery lookup loads only names before fetching the unique model by primary key', async () => {
+  const queries: string[] = [];
+  const selected = { model_type: 'Fén Model', photo_paths: ['/uploads/floor-plans/model.jpg'], interiors: [
+    { id: 'modern', name: 'Modern', photo_paths: ['/uploads/floor-plans/match.jpg'] },
+    { id: 'classic', name: 'Classic', photo_paths: ['/uploads/floor-plans/other.jpg'] }
+  ] };
+  const pool = { query: async (sql: string, values?: unknown[]) => {
+    queries.push(sql);
+    if (!values) {
+      assert.doesNotMatch(sql, /photo_paths|interiors/);
+      return { rows: [{ floor_plan_id: 'fen', model_type: 'Fén Model' }, { floor_plan_id: 'birch', model_type: 'Birch' }] };
+    }
+    assert.match(sql, /WHERE floor_plan_id = \$1/);
+    assert.deepEqual(values, ['fen']);
+    return { rows: [selected] };
+  } } as unknown as Parameters<typeof fetchListingMedia>[0];
+  const media = await fetchListingMedia(pool, ' FEN--MODEL ', 'modern');
+  assert.deepEqual(media.galleries.flatMap(group => group.photos), ['/uploads/floor-plans/match.jpg']);
+  assert.equal(queries.length, 2);
+});
+
+test('unknown and ambiguous model names never load photo collections', async () => {
+  for (const rows of [[], [{ floor_plan_id: 'a', model_type: 'Fen' }, { floor_plan_id: 'b', model_type: ' FÉN ' }]]) {
+    let queries = 0;
+    const pool = { query: async (sql: string) => {
+      queries++;
+      assert.doesNotMatch(sql, /photo_paths|interiors/);
+      return { rows };
+    } } as unknown as Parameters<typeof fetchListingMedia>[0];
+    assert.deepEqual((await fetchListingMedia(pool, 'Fen', 'Modern')).galleries, []);
+    assert.equal(queries, 1);
+  }
+});
+
+test('optimized previews reduce large-photo payloads and concurrent requests reuse derivatives', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'radar-photo-performance-'));
+  try {
+    const pixels = Buffer.alloc(2400 * 1600 * 3);
+    let seed = 12345;
+    for (let i = 0; i < pixels.length; i++) { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; pixels[i] = seed >>> 24; }
+    const original = await sharp(pixels, { raw: { width: 2400, height: 1600, channels: 3 } }).jpeg({ quality: 95 }).toBuffer();
+    await Promise.all(['a', 'b', 'c', 'd'].map(name => sharp(original).toFile(path.join(root, `${name}.jpg`))));
+    const store = new ListingThumbnails(root);
+    let peakJobs = 0;
+    const watch = setInterval(() => {
+      const counts = sharp.counters();
+      peakJobs = Math.max(peakJobs, counts.queue + counts.process);
+    }, 1);
+    let results: string[];
+    try {
+      results = await Promise.all(['a', 'b', 'c', 'd', 'a', 'b'].map(name => store.get(`/uploads/floor-plans/${name}.jpg`, 480)));
+    } finally { clearInterval(watch); }
+    assert(peakJobs <= 2, 'cold-cache requests must not flood the image processor');
+    assert.equal(results[0], results[4]);
+    assert.equal(results[1], results[5]);
+    const preview = await readFile(results[0]);
+    assert(preview.length < original.length / 3, 'tile derivatives should be much smaller than originals');
+    assert.equal((await sharp(preview).metadata()).width, 480);
+    assert.equal((await readdir(path.join(root, '.thumbnails'))).filter(name => name.endsWith('.webp')).length, 4);
+    console.log(`Photo fixture: original ${original.length} bytes; 480px WebP ${preview.length} bytes (${Math.round(100 * (1 - preview.length / original.length))}% smaller)`);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

@@ -6,7 +6,7 @@ import { normalizeMediaName, useListingGallery } from './api/useListingGallery';
 
 export const listingThumbnail = (url: string, width: 480 | 960 | 1600 = 960) =>
   `/api/inventory/photo?${new URLSearchParams({ file: url, width: String(width) })}`;
-function GalleryImage({
+export function GalleryImage({
   src,
   width,
   alt,
@@ -19,8 +19,21 @@ function GalleryImage({
   eager?: boolean;
   className?: string;
 }) {
-  const [fallback, setFallback] = useState(0);
-  useEffect(() => setFallback(0), [src, width]);
+  const imageElement = useRef<HTMLImageElement>(null);
+  const [visible, setVisible] = useState(eager);
+  useEffect(() => {
+    if (visible || eager) return;
+    const element = imageElement.current;
+    if (!element || typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); }
+    }, { rootMargin: '200px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [visible, eager]);
+  const [failure, setFailure] = useState({ key: '', count: 0 });
+  const imageKey = `${src}:${width}`;
+  const fallback = failure.key === imageKey ? failure.count : 0;
   if (fallback > 1)
     return (
       <div className={`flex items-center justify-center bg-slate-800 text-slate-300 ${className}`}>
@@ -31,12 +44,13 @@ function GalleryImage({
     );
   return (
     <img
-      src={fallback ? src : listingThumbnail(src, width)}
+      ref={imageElement}
+      src={visible || eager ? (fallback ? src : listingThumbnail(src, width)) : undefined}
       alt={alt}
       draggable={false}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
-      onError={() => setFallback((value) => value + 1)}
+      onError={() => setFailure(previous => ({ key: imageKey, count: previous.key === imageKey ? previous.count + 1 : 1 }))}
       className={className}
     />
   );
@@ -47,7 +61,9 @@ export function ListingGallery({
   address = 'Property',
   compact = false,
   onPhotoClick,
-  media: suppliedMedia
+  media: suppliedMedia,
+  builderLogo,
+  builderName
 }: {
   model?: string | null;
   interior?: string | null;
@@ -55,10 +71,25 @@ export function ListingGallery({
   compact?: boolean;
   onPhotoClick?: () => void;
   media?: ListingMedia;
+  builderLogo?: string | null;
+  builderName?: string | null;
 }) {
-  const remote = useListingGallery(suppliedMedia ? null : model, interior);
+  const galleryElement = useRef<HTMLElement>(null);
+  const [nearViewport, setNearViewport] = useState(!compact);
+  useEffect(() => {
+    if (nearViewport) return;
+    const element = galleryElement.current;
+    if (!element || typeof IntersectionObserver === 'undefined') { setNearViewport(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setNearViewport(true); observer.disconnect(); }
+    }, { rootMargin: '300px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [nearViewport]);
+  const remote = useListingGallery(suppliedMedia || !nearViewport || !interior?.trim() ? null : model, interior);
   const data = suppliedMedia || remote.data;
-  const { loading, error, reload } = remote;
+  const { error, reload } = remote;
+  const loading = !nearViewport || remote.loading;
   const [filter, setFilter] = useState('all');
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState(false);
@@ -182,6 +213,7 @@ export function ListingGallery({
   };
   return (
     <section
+      ref={galleryElement}
       aria-label={`${address} model gallery`}
       aria-roledescription="carousel"
       className={
@@ -342,7 +374,7 @@ export function ListingGallery({
                       src={photo.url}
                       width={compact ? 480 : 1600}
                       alt={`${model || address} · ${photo.label} · photo ${position + 1}`}
-                      eager={!compact && position === 0}
+                      eager={position === index || position === index + 1}
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -399,6 +431,9 @@ export function ListingGallery({
           </>
         )}
       </div>
+      {compact && builderLogo && <div className="pointer-events-none absolute right-2 top-2 z-10 flex h-10 w-14 items-center justify-center rounded-lg bg-white/95 p-1.5 shadow-sm ring-1 ring-black/5">
+        <img src={builderLogo} alt={builderName || 'Builder'} loading="lazy" decoding="async" className="max-h-full max-w-full object-contain" />
+      </div>}
       {!compact && !!photos.length && (
         <div className="space-y-3 px-4 py-4 sm:px-6">
           {suppliedMedia && (

@@ -16,7 +16,7 @@ import { CommunityPropertyMap } from './CommunityPropertyMap';
 import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
 import { AgentCard } from './AgentCard';
-import { ListingGallery } from './ListingGallery';
+import { GalleryImage, ListingGallery, listingThumbnail } from './ListingGallery';
 import { ListingMediaViewer } from './ListingMediaViewer';
 import { listingAddress } from './utils/listingAddress';
 import { useListingGallery } from './api/useListingGallery';
@@ -1403,7 +1403,7 @@ export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User |
     >
       {!isFlipped ? (
         <>
-          <ListingGallery compact model={item.model} interior={item.interiors} address={item.address} onPhotoClick={() => { if (onPropertyLink) onPropertyLink(item.id); else setIsFlipped(true); }} />
+          <ListingGallery compact builderLogo={builderLogo} builderName={item.propertyBuilder} model={item.model} interior={item.interiors} address={item.address} onPhotoClick={() => { if (onPropertyLink) onPropertyLink(item.id); else setIsFlipped(true); }} />
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -1443,15 +1443,6 @@ export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User |
 
                       <div className="mt-1 flex flex-col items-end gap-2">
                         <PriceDeltaBadge item={item} />
-
-                        {builderLogo && (
-                              <div className="flex h-12 w-12 items-center justify-center p-1 transition-transform duration-300 hover:scale-150 dark:rounded-md dark:bg-white dark:shadow-sm dark:ring-1 dark:ring-slate-600">                            <img
-                              src={builderLogo}
-                              alt={item.propertyBuilder}
-                              className="max-h-12 w-auto object-contain"
-                            />
-                          </div>
-                        )}
                       </div>
                     </div>
 
@@ -1584,6 +1575,19 @@ const PropertyShowcase: React.FC<{
     ...galleryImages.map((src, index) => ({ type: 'photo' as const, src, label: `Property photo ${index + 1}` })),
     ...(floorPlanUrl ? [{ type: 'floor-plan' as const, src: floorPlanUrl, label: 'Floor plan' }] : []),
   ];
+  // Fetch just the neighbouring optimized images so the next/previous photo
+  // is normally cached before the user clicks. Never preload the full album.
+  const nextPhoto = galleryImages.length ? galleryImages[(activeImageIndex + 1) % galleryImages.length] : undefined;
+  const previousPhoto = galleryImages.length ? galleryImages[(activeImageIndex + galleryImages.length - 1) % galleryImages.length] : undefined;
+  useEffect(() => {
+    for (const photo of new Set([nextPhoto, previousPhoto])) {
+      if (!photo) continue;
+      const image = new Image();
+      image.decoding = 'async';
+      image.fetchPriority = 'low';
+      image.src = listingThumbnail(photo, galleryOpen ? 1600 : 960);
+    }
+  }, [nextPhoto, previousPhoto, galleryOpen]);
   const activeMedia = mediaSlides[activeImageIndex];
   const mediaCount = mediaSlides.length;
 
@@ -1708,7 +1712,7 @@ const PropertyShowcase: React.FC<{
 
         <section aria-label="Property gallery" className="overflow-hidden rounded-2xl bg-slate-900">
           <div className="relative h-[290px] sm:h-[420px] lg:h-[520px]">
-            {activeMedia?.type === 'photo' && <img key={activeMedia.src} src={activeMedia.src} alt={`${item.address} — ${activeMedia.label}`} className="h-full w-full object-cover" />}
+            {activeMedia?.type === 'photo' && <GalleryImage key={activeMedia.src} src={activeMedia.src} width={960} eager alt={`${item.address} — ${activeMedia.label}`} className="h-full w-full object-cover" />}
             {activeMedia?.type === 'floor-plan' && <div className="h-full w-full bg-slate-100 p-3 sm:p-5"><iframe src={activeMedia.src} title={`${item.address} floor plan`} className="h-full w-full rounded-xl border-0 bg-white" /></div>}
             {!activeMedia && <div className="flex h-full items-center justify-center bg-gradient-to-br from-emerald-950 to-slate-900"><div className="text-center text-slate-200"><Home className="mx-auto h-16 w-16 opacity-30" /><p className="mt-3 text-sm">{photosLoading ? 'Loading interior photos…' : photosError || 'No photos available for this model and interior.'}</p></div></div>}
             {activeMedia?.type === 'photo' && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />}
@@ -1716,7 +1720,7 @@ const PropertyShowcase: React.FC<{
             {mediaCount > 1 && <><button type="button" onClick={() => moveImage(-1)} aria-label="Previous image" className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/65 text-xl text-white backdrop-blur hover:bg-slate-950">‹</button><button type="button" onClick={() => moveImage(1)} aria-label="Next image" className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/65 text-xl text-white backdrop-blur hover:bg-slate-950">›</button></>}
             {mediaCount > 0 && <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-5"><span className="max-w-[40%] truncate text-xs font-semibold text-white">{activeMedia?.label}</span><button type="button" onClick={() => setGalleryOpen(true)} className="rounded-lg border border-white/30 bg-slate-950/65 px-3 py-2 text-xs font-semibold text-white backdrop-blur hover:bg-slate-950">View gallery</button></div>}
           </div>
-          {mediaCount > 1 && <div className="flex gap-2 overflow-x-auto bg-slate-950 p-2.5 sm:p-3">{mediaSlides.map((slide, index) => <button type="button" key={`${slide.type}-${index}`} onClick={() => setActiveImageIndex(index)} aria-label={`Show ${slide.label}`} aria-current={index === activeImageIndex ? 'true' : undefined} className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 transition sm:h-20 sm:w-28 ${index === activeImageIndex ? 'border-emerald-400' : 'border-transparent opacity-65 hover:opacity-100'}`}>{slide.type === 'photo' ? <img src={slide.src} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center bg-slate-100 text-slate-700"><FileText className="h-6 w-6" /></span>}</button>)}</div>}
+          {mediaCount > 1 && <div className="flex gap-2 overflow-x-auto bg-slate-950 p-2.5 sm:p-3">{mediaSlides.map((slide, index) => <button type="button" key={`${slide.type}-${index}`} onClick={() => setActiveImageIndex(index)} aria-label={`Show ${slide.label}`} aria-current={index === activeImageIndex ? 'true' : undefined} className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 transition sm:h-20 sm:w-28 ${index === activeImageIndex ? 'border-emerald-400' : 'border-transparent opacity-65 hover:opacity-100'}`}>{slide.type === 'photo' ? <GalleryImage src={slide.src} width={480} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center bg-slate-100 text-slate-700"><FileText className="h-6 w-6" /></span>}</button>)}</div>}
         </section>
         <div role={photosError ? 'alert' : 'status'} className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span>{photosLoading ? 'Loading interior photos…' : photosError || (galleryImages.length ? `${item.model} · ${item.interiors} · ${galleryImages.length} photos` : 'No photos available for this model and interior.')}</span>
@@ -1750,7 +1754,7 @@ const PropertyShowcase: React.FC<{
 
       <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 lg:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}><div className="min-w-0"><p className="truncate text-[11px] text-slate-500">{formatPropertyStatusLabel(item.status)} · {item.community}</p><p className="mt-0.5 text-lg font-bold">{price}</p></div><button type="button" onClick={requestViewing} className="shrink-0 rounded-xl bg-emerald-700 px-4 py-3 text-xs font-semibold text-white">Request viewing</button></div>
 
-      {galleryOpen && activeMedia && <div role="dialog" aria-modal="true" aria-label="Property image gallery" className="fixed inset-0 z-50 flex flex-col bg-slate-950/98 text-white"><div className="flex items-center justify-between gap-3 px-4 py-3"><p className="truncate text-sm font-semibold">{item.address} · {activeImageIndex + 1} / {mediaCount}</p><button type="button" onClick={() => setGalleryOpen(false)} aria-label="Close gallery" className="rounded-lg border border-white/20 px-4 py-2 text-sm font-medium hover:bg-white/10">Close ✕</button></div><div className="relative flex min-h-0 flex-1 items-center justify-center px-12 pb-4">{activeMedia.type === 'photo' ? <img src={activeMedia.src} alt={`${item.address} — ${activeMedia.label}`} className="max-h-full max-w-full object-contain" /> : <iframe src={activeMedia.src} title="Floor plan full-screen preview" className="h-full w-full rounded-xl bg-white" />}{mediaCount > 1 && <><button type="button" aria-label="Previous gallery image" onClick={() => moveImage(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-2xl hover:bg-white/20">‹</button><button type="button" aria-label="Next gallery image" onClick={() => moveImage(1)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-2xl hover:bg-white/20">›</button></>}</div></div>}
+      {galleryOpen && activeMedia && <div role="dialog" aria-modal="true" aria-label="Property image gallery" className="fixed inset-0 z-50 flex flex-col bg-slate-950/98 text-white"><div className="flex items-center justify-between gap-3 px-4 py-3"><p className="truncate text-sm font-semibold">{item.address} · {activeImageIndex + 1} / {mediaCount}</p><button type="button" onClick={() => setGalleryOpen(false)} aria-label="Close gallery" className="rounded-lg border border-white/20 px-4 py-2 text-sm font-medium hover:bg-white/10">Close ✕</button></div><div className="relative flex min-h-0 flex-1 items-center justify-center px-12 pb-4">{activeMedia.type === 'photo' ? <GalleryImage src={activeMedia.src} width={1600} eager alt={`${item.address} — ${activeMedia.label}`} className="max-h-full max-w-full object-contain" /> : <iframe src={activeMedia.src} title="Floor plan full-screen preview" className="h-full w-full rounded-xl bg-white" />}{mediaCount > 1 && <><button type="button" aria-label="Previous gallery image" onClick={() => moveImage(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-2xl hover:bg-white/20">‹</button><button type="button" aria-label="Next gallery image" onClick={() => moveImage(1)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-2xl hover:bg-white/20">›</button></>}</div></div>}
       {isInquiryOpen && <InventoryInquiryModal item={item} toEmail={currentUser?.email || ''} initialValues={getInventoryInquiryDefaults(item, currentUser)} onClose={() => setIsInquiryOpen(false)} />}
     </div>
   );
