@@ -1,3 +1,40 @@
+import {
+    BedDouble,
+    Bath,
+    Heart,
+    Ruler,
+    Layers,
+    TrendingDown,
+    Minus,
+    Building2,
+    Layers3,
+    Sofa,
+    DoorOpen,
+    GraduationCap,
+    Hammer,
+    Calendar,
+    Trees,
+    Home,
+    Image as ImageIcon,
+    Navigation,
+    MessageCircle,
+    RotateCw,
+    X,
+    Send,
+    CheckCircle2,
+    AlertCircle,
+    MoreVertical,
+    MapPin,
+    FileText,
+    TrendingUp,
+    ChevronLeft,
+    ChevronRight,
+    Play,
+    ExternalLink,
+    Utensils,
+    Hash,
+    Bookmark
+} from 'lucide-react';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AnalyticsLayout } from './AnalyticsLayout';
@@ -10,7 +47,6 @@ import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import RohitLogo from '../assets/Rohit-Logo.png';
 import HappyPlanetLogo from '../assets/HappyPlanetLogo.jpg';
-
 import { getCommunityClusterName } from '../constants';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
 import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
@@ -229,7 +265,6 @@ const MultiSelectDropdown = ({
 };
 
 // --- Icons ---
-import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, Layers3, Sofa, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText, TrendingUp, ChevronLeft, ChevronRight, Play, ExternalLink, Utensils, Hash } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 import autoTable from "jspdf-autotable";
 
@@ -326,18 +361,53 @@ const PriceTracker = ({ item }: { item: InventoryItem }) => {
     const y = max === min ? 50 : 82 - ((Number(point.price) - min) / (max - min)) * 64;
     return `${x},${y}`;
   }).join(' ');
+const latestPriceChange =
+  points.length >= 2
+    ? Number(points[points.length - 1].price) -
+      Number(points[points.length - 2].price)
+    : 0;
+
+const isPriceDown = latestPriceChange < 0;
+const isPriceUp = latestPriceChange > 0;
 
   return (
     <>
-      <button
-        type="button"
-        onClick={(event) => { event.stopPropagation(); setOpen(true); }}
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-100 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
-        title="View price history"
-        aria-label={`View price history for ${item.address}`}
-      >
-        <TrendingUp className="h-4 w-4" aria-hidden="true" />
-      </button>
+<button
+  type="button"
+  onClick={(event) => {
+    event.stopPropagation();
+    setOpen(true);
+  }}
+  className={`
+    inline-flex h-7 w-7 shrink-0 items-center justify-center
+    rounded-full border shadow-sm transition-all duration-200
+    hover:-translate-y-0.5 hover:shadow-md
+    focus:outline-none focus:ring-2
+    ${
+      isPriceDown
+        ? "border-red-200 bg-red-50 text-red-600 hover:bg-red-100 focus:ring-red-400 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400"
+        : isPriceUp
+        ? "border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 focus:ring-emerald-400 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400"
+        : "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 focus:ring-slate-400 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300"
+    }
+  `}
+  title={
+    isPriceDown
+      ? "Price decreased — View price history"
+      : isPriceUp
+      ? "Price increased — View price history"
+      : "No price change — View price history"
+  }
+  aria-label={`View price history for ${item.address}`}
+>
+  {isPriceDown ? (
+    <TrendingDown className="h-3.5 w-3.4" />
+  ) : isPriceUp ? (
+    <TrendingUp className="h-3.5 w-3.4" />
+  ) : (
+    <Minus className="h-3.5 w-3.4" />
+  )}
+</button>
       {open && createPortal(
         <div className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby={`price-tracker-${item.id}`} onClick={(event) => event.stopPropagation()} onMouseDown={(event) => event.target === event.currentTarget && setOpen(false)}>
           <div className="max-h-[88vh] w-full overflow-hidden rounded-t-3xl border border-white/10 bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl dark:bg-slate-900">
@@ -1365,7 +1435,8 @@ const formatBooleanLike = (value?: string | boolean | null) => {
   return String(value);
 };
 
-export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hotlistKeySet?: Set<string>; onToggleHotlist?: (propertyId: string) => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
+
+const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hotlistKeySet?: Set<string>; onToggleHotlist?: (propertyId: string) => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(false);
@@ -1373,7 +1444,6 @@ export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User |
   const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
   const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
   const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
-  const tileLabelClass = "inline-flex rounded-md bg-gradient-to-r from-slate-900 via-emerald-900 to-sky-900 px-2 py-0.5 text-xs uppercase tracking-wider text-white/85 dark:bg-none dark:bg-slate-900/50 dark:text-slate-400";
 
     const builder = (item.propertyBuilder ?? '').toLowerCase();
 
@@ -1403,27 +1473,55 @@ export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User |
     >
       {!isFlipped ? (
         <>
-          <ListingGallery compact model={item.model} interior={item.interiors} address={item.address} onPhotoClick={() => { if (onPropertyLink) onPropertyLink(item.id); else setIsFlipped(true); }} />
-          <div className="flex items-start justify-between gap-3">
+        <div className="relative">
+          <ListingGallery
+            compact
+            model={item.model}
+            interior={item.interiors}
+            address={item.address}
+            onPhotoClick={() => {
+              if (onPropertyLink) onPropertyLink(item.id);
+              else setIsFlipped(true);
+            }}
+          />
+
+          {builderLogo && (
+            <div className="pointer-events-none absolute right-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-md bg-white/95 p-1 shadow-md">
+              <img
+                src={builderLogo}
+                alt={item.propertyBuilder || 'Builder logo'}
+                className="max-h-full max-w-full object-contain"
+              />
+            </div>
+          )}
+        </div>
+            <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <label
-                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white/90 opacity-75 ring-1 ring-slate-200 transition-all hover:scale-110 hover:opacity-100 hover:ring-orange-300 dark:bg-slate-900/80 dark:ring-slate-700"
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onToggleHotlist?.(item.id);
+                  }}
+                  aria-pressed={hotlistKeySet?.has(item.id) ?? false}
+                  aria-label={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
                   title={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
-                  onClick={(event) => event.stopPropagation()}
+                  className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-orange-400 ${hotlistKeySet?.has(item.id)
+                    ? 'border-orange-200 bg-orange-50 text-orange-600 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300'
+                    : 'border-slate-200 bg-white text-slate-500 hover:border-orange-300 hover:text-orange-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400'}`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={hotlistKeySet?.has(item.id) ?? false}
-                    onChange={() => onToggleHotlist?.(item.id)}
-                    className="h-4 w-4 rounded border-slate-300 accent-orange-500"
-                    aria-label={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
-                  />
-                </label>
+                  <Bookmark className={`h-3.5 w-3.5 ${hotlistKeySet?.has(item.id) ? 'fill-current' : ''}`} aria-hidden="true" />
+                </button>
                 <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
               </div>
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-                {(item.community || item.model) && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.community}{item.model && <> • {floorPlanUrl ? <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a> : item.model}</>}</p>}
+                {(item.community || item.model) && (
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {item.community && <span className="font-semibold text-slate-700 dark:text-slate-200">{item.community}</span>}
+                    {item.model && <>{item.community ? ' · ' : ''}{floorPlanUrl ? <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-medium underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a> : item.model}</>}
+                  </p>
+                )}
                 {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
 
             </div>
@@ -1435,38 +1533,25 @@ export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User |
                         ${Number(item.listPrice || 0).toLocaleString()}
                       </p>
 
-                      {item.condoFees && (
-                        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                          Condo ${Number(item.condoFees).toLocaleString()}
-                        </p>
-                      )}
 
                       <div className="mt-1 flex flex-col items-end gap-2">
                         <PriceDeltaBadge item={item} />
 
-                        {builderLogo && (
-                              <div className="flex h-12 w-12 items-center justify-center p-1 transition-transform duration-300 hover:scale-150 dark:rounded-md dark:bg-white dark:shadow-sm dark:ring-1 dark:ring-slate-600">                            <img
-                              src={builderLogo}
-                              alt={item.propertyBuilder}
-                              className="max-h-12 w-auto object-contain"
-                            />
-                          </div>
-                        )}
                       </div>
                     </div>
 
                     <PriceTracker item={item} />
 
-                    <InventoryActionsMenu
-                      isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}
-                      floorPlanUrl={floorPlanUrl}
-                      googleMapsUrl={googleMapsUrl}
-                      onOpenNotes={(anchorTop) => {
-                        setNoteAnchorTop(anchorTop);
-                        setIsNoteOpen(true);
-                      }}
-                      onToggleFavorite={() => onToggleFavorite?.(item.id, "INVENTORY")}
-                    />
+                  {/*  <InventoryActionsMenu*/}
+                  {/*    isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}*/}
+                  {/*    floorPlanUrl={floorPlanUrl}*/}
+                  {/*    googleMapsUrl={googleMapsUrl}*/}
+                  {/*    onOpenNotes={(anchorTop) => {*/}
+                  {/*      setNoteAnchorTop(anchorTop);*/}
+                  {/*      setIsNoteOpen(true);*/}
+                  {/*    }}*/}
+                  {/*    onToggleFavorite={() => onToggleFavorite?.(item.id, "INVENTORY")}*/}
+                  {/*  />*/}
                   </div>
 
             </div>
@@ -1486,18 +1571,18 @@ export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User |
                 </span>
             </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            setIsInquiryOpen(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 text-xs font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
-        >
-          <MessageCircle className="h-3.5 w-3.5" /> Inquire Now
-        </button>
-      </div>
+        {/*<div className="mt-4 flex flex-wrap items-center gap-3">*/}
+        {/*<button*/}
+        {/*  type="button"*/}
+        {/*  onClick={(event) => {*/}
+        {/*    event.stopPropagation();*/}
+        {/*    setIsInquiryOpen(true);*/}
+        {/*  }}*/}
+        {/*  className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 text-xs font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"*/}
+        {/*>*/}
+        {/*  <MessageCircle className="h-3.5 w-3.5" /> Inquire Now*/}
+        {/*</button>*/}
+      {/*</div>*/}
           <div className="mt-3 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
             {/*<span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 ring-1 ring-emerald-100 transition group-hover:bg-emerald-100 dark:bg-emerald-500/10 dark:ring-emerald-500/20">*/}
             {/*  <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap card for more details*/}
@@ -1555,6 +1640,7 @@ export const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User |
     </div>
   );
 };
+
 
 // Drop-in replacement for the existing PropertyShowcase component.
 // Keep the imports and existing helpers from its parent file unchanged.
