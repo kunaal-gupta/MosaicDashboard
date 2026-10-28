@@ -66,14 +66,31 @@ export function resolveListingMedia(rows: any[], model: string, interior = ''): 
   return { ...media, galleries: namedInteriors.length === 1 && matches.length === 1 ? matches : [] };
 }
 export async function fetchListingMedia(pool: Pool, model: string, interior = '') {
+  // Match against the small name catalogue first. Do not transfer every model's
+  // potentially hundreds of photo paths for each visible listing tile.
+  const catalogue = await pool.query('SELECT floor_plan_id, model_type FROM public.floor_plans');
+  const matches = catalogue.rows.filter(row => normalizeName(row.model_type) === normalizeName(model));
+  if (matches.length !== 1) return { model, galleries: [] };
   const { rows } = await pool.query(
-    'SELECT model_type, photo_paths, interiors, tour_3d_url, floor_plan_url, floor_plan_pdf_path FROM public.floor_plans'
+    'SELECT model_type, photo_paths, interiors, tour_3d_url, floor_plan_url, floor_plan_pdf_path FROM public.floor_plans WHERE floor_plan_id = $1',
+    [matches[0].floor_plan_id]
   );
   return resolveListingMedia(rows, model, interior);
 }
 
 export class ListingThumbnails {
   private pending = new Map<string, Promise<string>>();
+  private active = 0;
+  private waiting: (() => void)[] = [];
+  private async acquire() {
+    if (this.active < 2) { this.active++; return; }
+    await new Promise<void>(resolve => this.waiting.push(resolve));
+  }
+  private release() {
+    const next = this.waiting.shift();
+    if (next) next();
+    else this.active--;
+  }
   constructor(private directory = path.join(process.cwd(), 'uploads', 'floor-plans')) {}
   async get(photo: string, width: number): Promise<string> {
     if (!storedPhoto(photo) || ![480, 960, 1600].includes(width))
@@ -97,9 +114,12 @@ export class ListingThumbnails {
       this.pending.set(
         key,
         (async () => {
-          await mkdir(directory, { recursive: true });
+          // Bound cold-cache image decoding to avoid CPU/memory spikes when a
+          // screenful of galleries asks for derivatives simultaneously.
+          await this.acquire();
           const temporary = path.join(directory, `${key}-${randomUUID()}.tmp`);
           try {
+            await mkdir(directory, { recursive: true });
             await sharp(source, { limitInputPixels: 60000000, animated: false })
               .rotate()
               .resize({ width, height: width, fit: 'inside', withoutEnlargement: true })
@@ -109,6 +129,7 @@ export class ListingThumbnails {
             return file;
           } finally {
             await unlink(temporary).catch(() => {});
+            this.release();
           }
         })().finally(() => this.pending.delete(key))
       );

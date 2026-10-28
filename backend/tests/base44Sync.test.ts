@@ -6,6 +6,7 @@ import { mkdtemp, writeFile, readFile, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Pool } from 'pg';
+import { fetchListingMedia } from '../services/listingMedia.js';
 import { saveFloorPlan, deleteFloorPlan } from '../services/floorPlanMutation.js';
 import { Base44SyncService } from '../services/base44SyncService.js';
 import {
@@ -180,7 +181,7 @@ test('PostgreSQL sync workflow', { skip: !process.env.RADAR_SYNC_TEST_DATABASE_U
       "CREATE TABLE IF NOT EXISTS floor_plans(floor_plan_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),model_type TEXT UNIQUE NOT NULL,photo_paths JSONB NOT NULL DEFAULT '[]',updated_at TIMESTAMPTZ DEFAULT now())"
     );
     await pool.query(
-      'ALTER TABLE floor_plans ADD COLUMN IF NOT EXISTS beds INT, ADD COLUMN IF NOT EXISTS baths NUMERIC(3,1), ADD COLUMN IF NOT EXISTS size NUMERIC(10,2), ADD COLUMN IF NOT EXISTS starting_price NUMERIC(12,2), ADD COLUMN IF NOT EXISTS floor_plan_url TEXT, ADD COLUMN IF NOT EXISTS tour_3d_url TEXT'
+      'ALTER TABLE floor_plans ADD COLUMN IF NOT EXISTS beds INT, ADD COLUMN IF NOT EXISTS baths NUMERIC(3,1), ADD COLUMN IF NOT EXISTS size NUMERIC(10,2), ADD COLUMN IF NOT EXISTS starting_price NUMERIC(12,2), ADD COLUMN IF NOT EXISTS floor_plan_url TEXT, ADD COLUMN IF NOT EXISTS tour_3d_url TEXT, ADD COLUMN IF NOT EXISTS floor_plan_pdf_path TEXT'
     );
     await t.test('upgrades legacy models safely and persists 50 photos per interior', async () => {
       const modelPhoto = '/uploads/floor-plans/model.jpg';
@@ -211,6 +212,17 @@ test('PostgreSQL sync workflow', { skip: !process.env.RADAR_SYNC_TEST_DATABASE_U
     });
     await pool.query(BASE44_SYNC_SCHEMA);
     await pool.query(BASE44_SYNC_SCHEMA);
+    await t.test('indexed gallery lookup retains model/interior isolation against PostgreSQL', async () => {
+      await reset();
+      const photos = Array.from({ length: 50 }, (_, index) => `/uploads/floor-plans/fen-${index}.jpg`);
+      await insert('Fén Model', [{ id: 'modern', name: 'Modern', photo_paths: photos }]);
+      await insert('Birch', [{ id: 'modern', name: 'Modern', photo_paths: ['/uploads/floor-plans/birch.jpg'] }]);
+      assert.deepEqual((await fetchListingMedia(pool, 'fen--model', ' MODERN ')).galleries.flatMap(group => group.photos), photos);
+      assert.deepEqual((await fetchListingMedia(pool, 'fen--model', 'Classic')).galleries, []);
+      assert.deepEqual((await fetchListingMedia(pool, 'Unknown', 'Modern')).galleries, []);
+      await insert(' FEN--MODEL ', []);
+      assert.deepEqual((await fetchListingMedia(pool, 'fen model', 'Modern')).galleries, []);
+    });
     await t.test(
       'read-only preview, explicit creation consent, idempotent confirmation and permanent storage',
       async () => {
