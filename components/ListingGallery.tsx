@@ -90,13 +90,13 @@ export function ListingGallery({
   }, [data, filter]);
   useEffect(() => {
     const matching = data?.galleries.find(
-      (group) => interior && normalizeMediaName(group.title) === normalizeMediaName(interior)
+      (group) => !modelOnly && interior && normalizeMediaName(group.title) === normalizeMediaName(interior)
     );
     targetRef.current = null;
     setFilter(matching?.id || 'all');
     setIndex(0);
     if (scroller.current) scroller.current.scrollLeft = 0;
-  }, [data, interior]);
+  }, [data, interior, modelOnly]);
   const go = (position: number) => {
     if (!photos.length) return;
     const next = (position + photos.length) % photos.length;

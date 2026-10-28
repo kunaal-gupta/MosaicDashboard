@@ -480,7 +480,7 @@ export function Base44RadarSync() {
         throw new Error(result.error || 'Preview preparation failed.');
       if (result.status === 'completed' && result.result) {
         accept(result.result);
-        return;
+        return result.result;
       }
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => {
@@ -508,7 +508,7 @@ export function Base44RadarSync() {
         recompare && preview ? { previewId: preview.id, choices } : {},
         controller.signal
       );
-      await pollPreparation(task.id, controller.signal);
+      return await pollPreparation(task.id, controller.signal);
     } catch (err) {
       if (!(err instanceof DOMException && err.name === 'AbortError'))
         setError(err instanceof Error ? err.message : 'Comparison failed.');
@@ -516,6 +516,24 @@ export function Base44RadarSync() {
       setBusy(false);
       setPreparation(null);
     }
+  };
+  const reviewAndSync = async () => {
+    const reviewed = dirty ? await prepare(true) : preview;
+    if (!reviewed) return;
+    const selectedPlans = reviewed.plans.filter(plan => plan.selected);
+    if (!selectedPlans.length) {
+      setError('Select at least one floor plan to sync.');
+      return;
+    }
+    if (selectedPlans.some(plan => plan.warnings.length || plan.interiors.some(interior => interior.selected && interior.warnings.length))) {
+      setError('Resolve review warnings on selected plans or interiors before syncing.');
+      return;
+    }
+    if (Date.parse(reviewed.expiresAt) < Date.now()) {
+      setError('This preview has expired. Fetch a new comparison before syncing.');
+      return;
+    }
+    setConfirming(true);
   };
   const confirm = async () => {
     if (!preview || dirty) return;
@@ -619,8 +637,7 @@ export function Base44RadarSync() {
           </div>
           {dirty && (
             <p className="text-sm text-amber-700">
-              Your choices have changed. Update the comparison to review their exact effects before
-              syncing.
+              Your choices have changed. Sync with Radar will update the comparison with your choices before asking you to confirm.
             </p>
           )}
           {!preview.plans.length && <p>No NHE floor plans were returned.</p>}
@@ -651,13 +668,12 @@ export function Base44RadarSync() {
           <button
             disabled={
               locked ||
-              dirty ||
               !selected.length ||
-              blockers.length > 0 ||
+              (!dirty && blockers.length > 0) ||
               Date.parse(preview.expiresAt) < Date.now() ||
-              confirmedPreview === preview.id
+              (!dirty && confirmedPreview === preview.id)
             }
-            onClick={() => setConfirming(true)}
+            onClick={reviewAndSync}
             className={`${buttonClass} bg-emerald-600 text-white`}
           >
             Sync with Radar

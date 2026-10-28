@@ -52,7 +52,9 @@ export function resolveModelMedia(rows: any[], model: string): ListingMedia {
 export function resolveListingMedia(rows: any[], model: string, interior = '', builder = ''): ListingMedia {
   const media = resolveModelMedia(rows, model);
   if (normalizeName(builder) === 'happy planet homes')
-    return { ...media, galleries: media.galleries.filter(group => group.kind === 'model') };
+    // HPH has no listing interior packages. Imported photos may still be stored
+    // in gallery groups beneath the matched model. Include those groups too.
+    return media;
   const name = normalizeName(interior);
   const modelRows = rows.filter((row) => normalizeName(row.model_type) === normalizeName(model));
   const namedInteriors = modelRows.length === 1 && Array.isArray(modelRows[0].interiors)
