@@ -1,3 +1,4 @@
+import { SchoolTags } from './SchoolTags';
 import { ListingQuickActions } from './ListingQuickActions';
 import { ListingAddressRow } from './ListingAddressRow';
 import { CarouselLoader } from './CarouselLoader';
@@ -847,7 +848,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         <React.Fragment>
           <tr
             ref={rowRef}
-            onClick={() => { onPropertyLink?.(item.id); setIsOpen(!isOpen); }}
+            onClick={() => { if (onPropertyLink) onPropertyLink(item.id); else setIsOpen(!isOpen); }}
             className={`
               group cursor-pointer transition-all duration-200 animate-slide-up
               ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
@@ -1461,13 +1462,13 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
     <div
       role="button"
       tabIndex={0}
-      onClick={() => { onPropertyLink?.(item.id); setIsFlipped((flipped) => !flipped); }}
+      onClick={() => { if (onPropertyLink) onPropertyLink(item.id); else setIsFlipped((flipped) => !flipped); }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          onPropertyLink?.(item.id);
-          setIsFlipped((flipped) => !flipped);
+          if (onPropertyLink) onPropertyLink(item.id);
+          else setIsFlipped((flipped) => !flipped);
         }
       }}
       className="group min-h-[250px] cursor-pointer rounded-2xl border border-emerald-100/80 bg-white p-4 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
@@ -1829,7 +1830,7 @@ const PropertyShowcase: React.FC<{
                 <div><h2 className="text-lg font-bold">Schools nearby</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">School assignments and eligibility should be independently verified.</p></div>
               </div>
               <dl className="mt-5 divide-y divide-slate-100 dark:divide-slate-800">
-                {[['Junior high', item.jrHighSchool], ['Senior high', item.srHighSchool]].map(([label, value], index) => <div key={label} className="py-4 first:pt-0 last:pb-0"><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</dt><dd className={`mt-2 inline-flex rounded-lg px-3 py-1.5 text-sm font-semibold ${index === 0 ? 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200' : 'bg-violet-50 text-violet-800 dark:bg-violet-500/15 dark:text-violet-200'}`}>{value || 'Not specified'}</dd></div>)}
+                {[['Junior high', item.jrHighSchool], ['Senior high', item.srHighSchool]].map(([label, value], index) => <div key={label} className="py-4 first:pt-0 last:pb-0"><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</dt><dd><SchoolTags value={value} category={index} /></dd></div>)}
               </dl>
             </section>
             <ListingMediaViewer key={item.id} floorPlanUrl={floorPlanDocumentUrl} tourUrl={tour3dUrl} address={item.address} />
