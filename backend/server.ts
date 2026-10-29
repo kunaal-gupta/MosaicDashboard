@@ -1,10 +1,13 @@
 // src/server.ts
-import './env.js'; // ✅ MUST be first (compiled from env.ts)
+import './env.js'; // Must load before services read server configuration.
+import { adminNotifications } from './services/adminNotifications.js';
 
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
 
+import adminNotificationsRoutes from './routes/adminNotificationsRoutes.js';
+import adminOverviewRoutes from './routes/adminOverviewRoutes.js';
 import initDb from './initDB.js';
 import authRoutes from './routes/authRoutes.js';
 import inventoryRoutes from './routes/inventoryRoutes.js';
@@ -24,7 +27,6 @@ import announcementRoutes from './routes/announcementRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
 import { cleanupAuthenticationHistory } from './services/authRetention.js';
 import {
-  cleanupBuildbaseSyncHistory,
   executeScheduledBuildbaseSync
 } from './services/buildbaseSyncService.js';
 import {pool} from "./db.js";
@@ -168,6 +170,8 @@ const startServer = async () => {
 
     // IMPORTANT: routes mounted WITHOUT /api
     // server.ts
+    app.use('/api/admin-notifications', adminNotificationsRoutes);
+    app.use('/api/admin-overview', adminOverviewRoutes);
     app.use('/api/auth', authRoutes);
     app.use('/api/inventory', inventoryRoutes);
     app.use('/api/models', modelRoutes);
@@ -189,6 +193,12 @@ const startServer = async () => {
 
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`🔥 SERVER LISTENING ON ${PORT}`);
+      const notifications = async () => {
+        try { await adminNotifications.dailyReport(); }
+        finally { await adminNotifications.processQueue(); }
+      };
+      notifications().catch(() => console.error('Admin notification processing failed'));
+      setInterval(() => { notifications().catch(() => console.error('Admin notification processing failed')); }, 60000);
       cleanupExpiredOtps();
       setInterval(cleanupExpiredOtps, 60 * 60 * 1000);
 
@@ -200,16 +210,6 @@ const startServer = async () => {
           console.error('Scheduled authentication retention cleanup failed:', error);
         });
       }, 24 * 60 * 60 * 1000);
-
-      cleanupBuildbaseSyncHistory().catch((error) => {
-        console.error('Initial BuildBase history cleanup failed:', error);
-      });
-      // Enforce the 30-day activity retention window throughout long-running deployments.
-      setInterval(() => {
-        cleanupBuildbaseSyncHistory().catch((error) => {
-          console.error('Scheduled BuildBase history cleanup failed:', error);
-        });
-      }, 60 * 60 * 1000);
 
       executeScheduledBuildbaseSync().catch((error) => {
         console.error('Initial scheduled BuildBase check failed:', error);

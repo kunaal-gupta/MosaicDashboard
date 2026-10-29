@@ -514,3 +514,16 @@ export async function sendHotlistEmail({
     saveToSentItems: true,
   });
 }
+
+/** Uses the configured no-reply mailbox; Graph must have send permission for it. */
+export async function sendAdminNotification(message: import('./adminNotificationService.js').AdminMail) {
+  const from = process.env.NOTIFICATION_EMAIL_FROM || process.env.EMAIL_FROM;
+  if (!from) throw new Error('Configure NOTIFICATION_EMAIL_FROM for admin notifications.');
+  const client = getGraphClient();
+  await client.api(`/users/${encodeURIComponent(from)}/sendMail`).post({ message: {
+    subject: message.subject,
+    body: { contentType: 'Text', content: message.body },
+    toRecipients: [{ emailAddress: { address: message.to } }],
+    ...(message.details ? { attachments: [{ '@odata.type': '#microsoft.graph.fileAttachment', name: 'radar-buildbase-report.json', contentType: 'application/json', contentBytes: Buffer.from(JSON.stringify(message.details,null,2)).toString('base64') }] } : {})
+  }, saveToSentItems: true });
+}

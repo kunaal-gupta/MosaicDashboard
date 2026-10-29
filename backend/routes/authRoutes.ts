@@ -1,3 +1,4 @@
+import { adminNotifications } from '../services/adminNotifications.js';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db.js';
@@ -97,6 +98,9 @@ router.post('/register', upload.single('profilePhoto'), async (req, res) => {
       return res.status(409).json({ error: 'This access request is already being processed' });
     }
 
+    await adminNotifications.enqueue('access_request', `access:${rows[0].request_id || rows[0].requestId}:${Date.now()}`, 'Radar: new access request', `New access request from ${fullName}
+Email: ${email}
+Review it in Admin → Users & Roles.`).catch(() => console.error('Unable to queue access request admin notification'));
     await sendAccessRequestReceivedEmail({ to: email, fullName }).catch((error) => {
       console.error('Failed to send access request confirmation email', error);
     });

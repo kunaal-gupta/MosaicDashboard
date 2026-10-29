@@ -1,3 +1,4 @@
+import { adminNotifications } from '../services/adminNotifications.js';
 import { Router } from 'express';
 import { sendInventoryInquiryEmails } from '../services/emailService.js';
 import { pool } from '../db.js';
@@ -187,6 +188,12 @@ router.post('/inventory', async (req, res) => {
       inquiry.property.possession || null,
     ]);
     const inquiryId = savedInquiry.rows[0].inquiry_id;
+    await adminNotifications.enqueue('inquiry', `inquiry:${inquiryId}`, `Radar: new inquiry — ${inquiry.property.address}`, `From: ${inquiry.fullName}
+Email: ${inquiry.email}
+Phone: ${inquiry.phone}
+Property: ${inquiry.property.address}
+${inquiry.message}
+Review it in Admin → Inquiries.`).catch(() => console.error('Unable to queue inquiry admin notification'));
 
     try {
       await sendInventoryInquiryEmails(inquiry);

@@ -1,3 +1,5 @@
+import { AdminNotifications } from './admin/AdminNotifications';
+import { ActiveUsers, useAdminOverview } from './admin/ActiveUsers';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { FloorPlanInteriorsEditor } from './admin/FloorPlanInteriorsEditor';
@@ -370,14 +372,16 @@ const ColorInput = ({ label, value, onChange }: { label: string, value: string, 
     </div>
 );
 
-const SidebarItem = ({ icon, label, tab, activeTab, onClick }: { icon: React.ReactNode, label: string, tab: Tab, activeTab: Tab, onClick: (t: Tab) => void }) => (
+const SidebarItem = ({ icon, label, tab, activeTab, onClick, count }: { icon: React.ReactNode, label: string, tab: Tab, activeTab: Tab, onClick: (t: Tab) => void, count?: number }) => (
     <button
         onClick={() => onClick(tab)}
+        aria-label={count !== undefined ? `${label} (${count})` : label}
         className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-200 group relative overflow-hidden ${activeTab === tab ? 'bg-white/10 text-white shadow-lg' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
     >
         <div className={`absolute left-0 top-0 bottom-0 w-1 bg-emerald-500 transition-all duration-300 ${activeTab === tab ? 'opacity-100' : 'opacity-0'}`}></div>
         <span className={`relative z-10 ${activeTab === tab ? 'text-emerald-400' : 'text-slate-500 group-hover:text-white'}`}>{icon}</span>
         <span className="relative z-10 font-bold text-sm tracking-wide">{label}</span>
+        {count !== undefined && <span className="relative z-10 ml-auto rounded-full bg-white/10 px-2 py-0.5 text-xs font-bold">{count}</span>}
     </button>
 );
 
@@ -2451,6 +2455,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     const [rows, setRows] = useState<any[]>([]);
     const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
     const [activity, setActivity] = useState<any>({ events: [], batches: [] });
+    const [visibleActivity, setVisibleActivity] = useState(50);
     const [schedule, setSchedule] = useState<any>(null);
     const [scheduleSaving, setScheduleSaving] = useState(false);
 
@@ -2862,7 +2867,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
 
             <SectionCard
   title="API Activity Timeline"
-  description="All Sync DB, Saved DB, Rolled Back and Cancelled actions retained from the last 30 days."
+  description="All available sync, save, rollback and cancellation activity. Scroll to browse the full retained timeline."
   /* Optional: If SectionCard has an action prop, put the button there to save even more space */
 >
   {/* Positioned absolute or flex-end with negative margin to sit closer to the header */}
@@ -2876,6 +2881,12 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     </button>
   </div>
 
+  <div className="mb-4 grid gap-3 sm:grid-cols-2">
+    <div className="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800"><strong>Last sync attempt</strong><p className="mt-1">{activity.lastSync ? `${new Date(activity.lastSync.created_at).toLocaleString()} · ${activity.lastSync.event_status}` : 'No sync recorded'}</p></div>
+    <div className="rounded-xl bg-emerald-50 p-4 text-sm dark:bg-emerald-950"><strong>Last successful sync</strong><p className="mt-1">{activity.lastSuccessfulSync ? new Date(activity.lastSuccessfulSync.created_at).toLocaleString() : 'No successful sync recorded'}</p></div>
+  </div>
+  <p className="mb-3 text-xs text-slate-500">All available history · {activityFeed.length} entries. History is preserved going forward.</p>
+  {visibleActivity < activityFeed.length && <button type="button" onClick={() => setVisibleActivity(count => count + 50)} className="mb-3 rounded-lg border border-emerald-600 px-4 py-2 text-sm font-bold text-emerald-700">Show more history ({Math.min(visibleActivity, activityFeed.length)} of {activityFeed.length})</button>}
   {activityFeed.length === 0 ? (
     <div className="py-12 text-center border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-3xl text-sm font-medium text-slate-400">
       No activity history found.
@@ -2895,7 +2906,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
-            {activityFeed.slice(0, 15).map((item) => {
+            {activityFeed.slice(0, visibleActivity).map((item) => {
               const statusClasses = {
                 saved: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:ring-emerald-800/50',
                 sync: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:ring-blue-800/50',
@@ -2909,6 +2920,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                     <span className={`inline-flex px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${statusClasses}`}>
                       {item.actionLabel}
                     </span>
+                    {item.meta && <details className="mt-2 text-xs"><summary className="cursor-pointer text-slate-500">View details</summary><pre className="mt-2 max-h-48 max-w-sm overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 dark:bg-slate-800">{JSON.stringify(item.meta, null, 2)}</pre></details>}
                   </td>
                   <td className="px-4 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
                     {item.userName}
@@ -3692,6 +3704,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
 
     // Access Control
     const isSuperAdmin = currentUser.role === 'SuperAdmin';
+    const overview = useAdminOverview(isSuperAdmin);
     const isClient = currentUser.role === 'Builder/Client';
     const isAgent = currentUser.role === 'Agent';
     const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
@@ -4747,11 +4760,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 <SidebarItem tab="ANNOUNCEMENTS" label="Announcements" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5L6 9H3v6h3l5 4V5zm4 4a4 4 0 010 6m2-9a8 8 0 010 12" /></svg>} />
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
-                                <SidebarItem tab="INQUIRIES" label="Inquiries" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
-                                <SidebarItem tab="INQUIRY_EMAILS" label="Inquiry Emails" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />
-                                <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
+                                <SidebarItem count={overview.data?.counts.inquiries} tab="INQUIRIES" label="Inquiries" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
+                                <SidebarItem tab="INQUIRY_EMAILS" label="Notifications & Email" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />
+                                <SidebarItem count={overview.data?.counts.agencies} tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
-                                <SidebarItem tab="MODEL_DEFAULTS" label="Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
+                                <SidebarItem count={overview.data?.counts.floorPlans} tab="MODEL_DEFAULTS" label="Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
                                 <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-500">API Integrations</div>
                                 <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
@@ -4841,6 +4854,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                 <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-8 min-h-0 custom-scrollbar">
                     {activeTab === 'DASHBOARD' && (
                         <div className="space-y-6 animate-fade-in">
+                            {isSuperAdmin && <ActiveUsers overview={overview} />}
                              <div className="flex flex-col items-center justify-center text-center space-y-4">
                                  <div className="w-24 h-24 bg-white dark:bg-slate-900 rounded-3xl shadow-xl flex items-center justify-center text-emerald-500 mb-2 animate-scale-in border border-slate-100 dark:border-slate-800">
                                     <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
@@ -4867,7 +4881,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
                     {isSuperAdmin && activeTab === 'ANNOUNCEMENTS' && <AnnouncementManager showToast={showToast} />}
                     {isSuperAdmin && activeTab === 'INQUIRIES' && <InquiriesView showToast={showToast} />}
-                    {isSuperAdmin && activeTab === 'INQUIRY_EMAILS' && <InquiryEmailSettingsView showToast={showToast} />}
+                    {isSuperAdmin && activeTab === 'INQUIRY_EMAILS' && <div className="space-y-6"><AdminNotifications /><InquiryEmailSettingsView showToast={showToast} /></div>}
 
                     {/* Profile View - Visible to SuperAdmin AND Client */}
                     {(isSuperAdmin || isClient) && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}
