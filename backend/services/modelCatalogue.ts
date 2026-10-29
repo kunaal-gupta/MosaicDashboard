@@ -7,6 +7,12 @@ export interface PublicModel {
   baths: number | null;
   size: number | null;
   startingPrice: number | null;
+  condoFees: number | null;
+  propertyClass: string | null;
+  denLevel: string | null;
+  sideEntry: boolean | null;
+  landscaped: boolean | null;
+  zeroLotLine: boolean | null;
   garage: string | null;
   buildingType: string | null;
   propertyStyle: string | null;
@@ -24,6 +30,12 @@ export function publicModel(row: any): PublicModel {
     baths: numeric(row.baths),
     size: numeric(row.size),
     startingPrice: numeric(row.starting_price),
+    condoFees: numeric(row.condo_fees),
+    propertyClass: row.property_class || null,
+    denLevel: row.den_level || null,
+    sideEntry: typeof row.side_entry === 'boolean' ? row.side_entry : null,
+    landscaped: typeof row.landscaped === 'boolean' ? row.landscaped : null,
+    zeroLotLine: typeof row.zero_lot_line === 'boolean' ? row.zero_lot_line : null,
     garage: row.garage_type || null,
     buildingType: row.building_type || null,
     propertyStyle: row.property_style || null,
@@ -34,7 +46,7 @@ export function publicModel(row: any): PublicModel {
 }
 export async function fetchPublicModels(pool: Pool): Promise<PublicModel[]> {
   const { rows } = await pool.query(
-    `SELECT floor_plan_id,model_type,beds,baths,size,starting_price,garage_type,building_type,property_style,flooring,basement,photo_paths,interiors,tour_3d_url,floor_plan_url,floor_plan_pdf_path FROM public.floor_plans ORDER BY model_type, floor_plan_id`
+    `SELECT floor_plan_id,model_type,beds,baths,size,starting_price,condo_fees,property_class,den_level,side_entry,landscaped,zero_lot_line,garage_type,building_type,property_style,flooring,basement,photo_paths,interiors,tour_3d_url,floor_plan_url,floor_plan_pdf_path FROM public.floor_plans ORDER BY model_type, floor_plan_id`
   );
   return rows.map(publicModel);
 }
