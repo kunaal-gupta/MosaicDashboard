@@ -1,3 +1,4 @@
+import { ListingQuickActions } from './ListingQuickActions';
 import { ListingAddressRow } from './ListingAddressRow';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -13,7 +14,6 @@ import {
   Copy,
   FileText,
   GraduationCap,
-  Heart,
   Home,
   Info,
   MapPin,
@@ -23,7 +23,7 @@ import {
   Share2,
   ShieldCheck,
   Sparkles,
-  Star
+  Bookmark
 } from 'lucide-react';
 import type { InventoryItem } from '../types';
 import { ListingGallery } from './ListingGallery';
@@ -241,26 +241,15 @@ export function ListingShowcase({
             <button type="button" onClick={share} className={iconButton} aria-label="Share this property" title="Share listing">
               <Share2 size={17} />
             </button>
-            {onToggleFavorite && (
-              <button
-                type="button"
-                onClick={onToggleFavorite}
-                aria-label={isFavorite ? 'Remove from saved homes' : 'Save this home'}
-                aria-pressed={isFavorite}
-                title={isFavorite ? 'Remove from saved homes' : 'Save this home'}
-                className={`${iconButton} ${isFavorite ? 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-400' : ''}`}
-              >
-                <Heart size={17} className={isFavorite ? 'fill-current' : ''} />
-              </button>
-            )}
             {onToggleHotlist && (
               <button
                 type="button"
                 onClick={onToggleHotlist}
                 aria-pressed={isHotlisted}
+                aria-label={isHotlisted ? 'Remove from hotlist' : 'Add to hotlist'}
                 className={`inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition hover:-translate-y-0.5 ${isHotlisted ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'}`}
               >
-                <Star size={16} className={isHotlisted ? 'fill-current' : ''} />
+                <Bookmark aria-hidden="true" size={16} className={isHotlisted ? 'fill-current' : ''} />
                 <span className="hidden sm:inline">{isHotlisted ? 'Hotlisted' : 'Hotlist'}</span>
               </button>
             )}
@@ -269,32 +258,9 @@ export function ListingShowcase({
       </div>
 
       <main className="mx-auto max-w-[1320px] px-4 pt-7 sm:px-6 sm:pt-9 lg:px-10">
-        {/* Top-level hierarchy: address, location, status, then gallery */}
-        <header className="mb-6 flex flex-col gap-5 lg:mb-7 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              {classBadge}
-              {item.propertyBuilder && (
-                <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                  By {item.propertyBuilder}
-                </span>
-              )}
-            </div>
-            <h1 className="text-[29px] font-semibold leading-[1.12] tracking-[-0.045em] text-slate-950 dark:text-white sm:text-[40px] lg:text-[44px]">
-              {item.address}
-            </h1>
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1.5"><MapPin size={15} className="text-emerald-700 dark:text-emerald-400" />{item.community}, Alberta</span>
-              {homeType && <span className="hidden h-1 w-1 rounded-full bg-slate-300 sm:inline-block" />}
-              {homeType && <span>{homeType}</span>}
-              {item.model && <span className="rounded-md bg-slate-200/60 px-2 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">{item.model}</span>}
-            </div>
-          </div>
-          <div className="hidden shrink-0 text-right lg:block">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.17em] text-slate-400">Listing price</p>
-            <p className="mt-1 text-[34px] font-semibold leading-tight tracking-[-0.05em] text-slate-950 dark:text-white">{price}</p>
-            {perFoot !== null && <p className="mt-1 text-xs text-slate-500">${number(perFoot)} per sq ft</p>}
-          </div>
+        <header className="mb-6 lg:mb-7">
+          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400"><MapPin size={15} />{item.community}</p>
+          <h1 className="mt-1.5 text-[29px] font-semibold leading-[1.12] tracking-[-0.045em] text-slate-950 dark:text-white sm:text-[40px] lg:text-[44px]">{item.address}</h1>
         </header>
 
         <div className="overflow-hidden rounded-[22px] bg-slate-200 shadow-[0_20px_60px_-40px_rgba(15,23,42,0.4)] dark:bg-slate-800">
@@ -423,10 +389,10 @@ export function ListingShowcase({
                   {[
                     ['Junior high', item.jrHighSchool],
                     ['Senior high', item.srHighSchool]
-                  ].map(([label, value]) => (
+                  ].map(([label, value], index) => (
                     <div key={label} className="py-4 first:pt-0 last:pb-0">
                       <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
-                      <p className="mt-2 text-sm font-semibold leading-6">{display(value, 'Not provided')}</p>
+                      <p className={`mt-2 inline-flex rounded-lg px-3 py-1.5 text-sm font-semibold leading-6 ${index === 0 ? 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200' : 'bg-violet-50 text-violet-800 dark:bg-violet-500/15 dark:text-violet-200'}`}>{display(value, 'Not provided')}</p>
                     </div>
                   ))}
                 </div>
@@ -480,6 +446,7 @@ export function ListingShowcase({
                 >
                   <MessageCircle size={18} /> Request a viewing <ArrowRight size={17} className="ml-auto transition-transform group-hover:translate-x-1" />
                 </button>
+                <ListingQuickActions item={item} isHotlisted={isHotlisted} onToggleHotlist={onToggleHotlist} />
                 {floorPlan && (
                   <a href={floorPlan} target="_blank" rel="noopener noreferrer" className="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 px-4 py-3.5 text-xs font-semibold transition hover:border-emerald-300 hover:bg-emerald-50/50 dark:border-slate-700 dark:hover:bg-slate-800">
                     <span className="inline-flex items-center gap-2"><FileText size={17} className="text-emerald-700 dark:text-emerald-400" /> View floor plan</span><ArrowUpRight size={16} className="text-slate-400" />
