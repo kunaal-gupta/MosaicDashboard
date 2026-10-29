@@ -32,6 +32,7 @@ test(
    CREATE TABLE floor_plans(floor_plan_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),model_type TEXT);
    CREATE TABLE user_favorites(user_id TEXT,property_id UUID,dashboard_type TEXT,created_at TIMESTAMPTZ DEFAULT now());
    CREATE TABLE user_hotlist_properties(user_id TEXT,property_id UUID,created_at TIMESTAMPTZ DEFAULT now());
+   CREATE TABLE inventory_inquiries(inquiry_id UUID DEFAULT gen_random_uuid(),email TEXT,phone TEXT,preferred_contact TEXT,timeline TEXT,home_type TEXT,message TEXT,property_id UUID,property_address TEXT,property_community TEXT,property_model TEXT,submitted_at TIMESTAMPTZ DEFAULT now());
    CREATE TABLE report_download_logs(log_id UUID DEFAULT gen_random_uuid(),downloaded_by TEXT,downloaded_at TIMESTAMPTZ DEFAULT now(),report_type TEXT,file_name TEXT,community TEXT,property_count INTEGER);
    INSERT INTO users VALUES ('a','Agent A','a@example.test','Agent','Active','Agency',now()),('b','Agent B','b@example.test','Agent','Active','Agency',now()),('c1','Client One','c1@example.test','Builder/Client','Active','Company',now()),('c2','Other Client','c2@example.test','Builder/Client','Active','Company',now()),('c3','Revoked Client','c3@example.test','Builder/Client','Active','Company',now()),('c4','Legacy Client','c4@example.test','Builder/Client','Active','Company',now());
    INSERT INTO agent_client_access(agent_id,client_id,status,created_at) VALUES ('a','c1','ACTIVE',now()-interval '2 days'),('b','c2','ACTIVE',now()-interval '2 days'),('a','c3','REVOKED',now()-interval '2 days');
@@ -78,6 +79,9 @@ test(
       await db.query(
         "INSERT INTO report_download_logs(downloaded_by,report_type,file_name,community,property_count) VALUES ('c1','Inventory','Homes.pdf','Keswick',4),('c2','Inventory','Other.pdf','Other Community',5)",
       );
+      await db.query(
+        `INSERT INTO inventory_inquiries(email,message,property_address,submitted_at) VALUES ('C1@example.test','Own client question','123 Client Home',now()),('c2@example.test','Other agent question','Other Home',now()),('c3@example.test','Revoked question','Revoked Home',now()),('c1@example.test','Before linked','Older Home',now()-interval '4 days'),('unknown@example.test','Unlinked question','Unlinked Home',now())`,
+      );
       const app = express();
       app.use(express.json());
       const auth: express.RequestHandler = (req, res, next) => {
@@ -121,6 +125,31 @@ test(
           .hotlist,
         null,
       );
+      const inquiries = await (
+        await api("/clients/inquiries?agentId=b")
+      ).json();
+      assert.equal(inquiries.inquiries.length, 1);
+      assert.equal(inquiries.inquiries[0].message, "Own client question");
+      assert.equal(
+        (await (await api("/clients/inquiries?clientId=c2")).json()).inquiries
+          .length,
+        0,
+      );
+      assert.equal(
+        (await (await api("/clients/inquiries", "a", "Admin")).json()).inquiries
+          .length,
+        1,
+      );
+      assert.equal(
+        (await (await api("/clients/inquiries", "admin", "SuperAdmin")).json())
+          .inquiries.length,
+        2,
+      );
+      assert.equal(
+        (await api("/clients/inquiries", "c1", "Builder/Client")).status,
+        403,
+      );
+      assert.equal((await api("/clients", "a", "Admin")).status, 200);
       const own = list.clients.find(
         (c: { clientId: string }) => c.clientId === "c1",
       ).id;
@@ -242,18 +271,76 @@ test(
       assert(!JSON.stringify(detail).includes("ipAddress"));
       assert(!JSON.stringify(detail).includes("token"));
       await db.query(
-        "INSERT INTO client_activity(user_id,kind,label) SELECT 'c1','PAGE_VIEW','page '||n FROM generate_series(1,60)n",
+        "INSERT INTO client_activity(user_id,kind,label) SELECT 'c1','MODEL_VIEW','Model '||n FROM generate_series(1,60)n",
       );
+      // Legacy generic page events and likes must not fill the visible timeline.
+      await db.query(
+        "INSERT INTO client_activity(user_id,kind,label) VALUES ('c1','PAGE_VIEW','LANDING'),('c1','PAGE_VIEW','ADMIN'),('c1','FAVORITE_ADDED','Liked home')",
+      );
+      const beforeGeneric = (
+        await db.query("SELECT COUNT(*) FROM client_activity")
+      ).rows[0].count;
+      await api("/clients/activity", "c1", "Builder/Client", {
+        kind: "PAGE_VIEW",
+        label: "LANDING",
+      });
+      assert.equal(
+        (await db.query("SELECT COUNT(*) FROM client_activity")).rows[0].count,
+        beforeGeneric,
+      );
+      await api("/clients/activity", "c1", "Builder/Client", {
+        kind: "PAGE_VIEW",
+        label: "QUICK_POSSESSION",
+      });
+      await api("/clients/activity", "c1", "Builder/Client", {
+        kind: "PAGE_VIEW",
+        label: "PRICE_DROPS",
+      });
       const first = await (await api(`/clients/${own}`)).json();
+      assert(
+        !first.activity.some(
+          (e: { kind: string; label: string }) =>
+            e.kind.startsWith("FAVORITE") ||
+            ["LANDING", "ADMIN"].includes(e.label),
+        ),
+      );
+      assert(
+        first.activity.some(
+          (e: { kind: string; label: string }) =>
+            e.label === "QUICK_POSSESSION",
+        ),
+      );
+      assert.equal(
+        first.interests.filter((e: { kind: string }) => e.kind === "MODEL_VIEW")
+          .length,
+        61,
+      );
+      assert.equal(
+        first.interests.find(
+          (e: { label: string }) => e.label === "PRICE_DROPS",
+        ).views,
+        1,
+      );
+      assert.equal(
+        first.interests.find(
+          (e: { kind: string }) => e.kind === "PROPERTY_VIEW",
+        ).views,
+        1,
+      );
+      assert(
+        !first.interests.some((e: { label: string }) =>
+          ["LANDING", "ADMIN"].includes(e.label),
+        ),
+      );
       assert.equal(first.activity.length, 50);
       assert(first.nextCursor);
       const next = await (
         await api(`/clients/${own}?before=${first.nextCursor}`)
       ).json();
-      assert.equal(next.activity.length, 15);
+      assert.equal(next.activity.length, 17);
       assert.equal(
         new Set([...first.activity, ...next.activity].map((e) => e.id)).size,
-        65,
+        67,
       );
       assert.equal((await api("/invite-management?agentId=b")).status, 403);
       assert.equal((await api("/invite-management?agentId=a")).status, 204);
@@ -274,6 +361,10 @@ test(
         "UPDATE agent_client_access SET status='REVOKED' WHERE client_id='c1'",
       );
       assert.equal((await api(`/clients/${own}`)).status, 404);
+      assert.equal(
+        (await (await api("/clients/inquiries")).json()).inquiries.length,
+        0,
+      );
     } finally {
       if (server)
         await new Promise<void>((resolve, reject) =>

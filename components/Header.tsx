@@ -105,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
   );
 
   const canInviteClients = Boolean(
-    user && ["Agent", "SuperAdmin"].includes(user.role),
+    user && ["Agent", "Admin", "SuperAdmin"].includes(user.role),
   );
   const inviteClient = onInviteClient || onAdminClick;
   const navButtonClass = (path: typeof activePath) =>

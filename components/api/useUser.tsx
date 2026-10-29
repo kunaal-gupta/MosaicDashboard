@@ -121,7 +121,7 @@ const createUser = async (payload: User) => {
     }
   });
 
-  const res = await fetch(`${BASE_URL}/${payload.id}`, {
+  const res = await fetch(enabled ? `${BASE_URL}/${payload.id}` : `${BASE_URL}/self/profile`, {
     method: 'PUT',
     headers: authHeaders(),
     body: formData,

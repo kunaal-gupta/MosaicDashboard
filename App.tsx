@@ -1165,9 +1165,9 @@ const handleSearchByCommunity = () => {
     const property = propertyId ? inventoryById.get(propertyId) || analyticsById.get(propertyId) : undefined;
     const community = property?.community || route.community || (selectedCommunity && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) ? selectedCommunity.name : undefined);
     if (propertyId) trackClientView({ kind:'PROPERTY_VIEW',propertyId,label:property?.address,community,dashboardType:route.dashboardType || dashboardType });
-    else if (community) trackClientView({ kind:'COMMUNITY_VIEW',community,label:community,dashboardType:route.dashboardType || dashboardType });
     else if (route.model) trackClientView({ kind:'MODEL_VIEW',label:route.model });
-    else trackClientView({ kind:'PAGE_VIEW',label:route.page,dashboardType:route.dashboardType || dashboardType });
+    else if (community) trackClientView({ kind:'COMMUNITY_VIEW',community,label:community,dashboardType:route.dashboardType || dashboardType });
+    else if (['QUICK_POSSESSION','PRICE_DROPS','HOTLIST','MODELS','ACTIVE_HOMES','SOLD_HOMES','SEARCH'].includes(route.page)) trackClientView({ kind:'PAGE_VIEW',label:route.page,dashboardType:route.dashboardType || dashboardType });
   }, [authChecked,currentUser?.id,currentUser?.role,route,selectedPropertyId,selectedCommunity?.id,selectedCommunity?.name,inventoryById,analyticsById,dashboardType]);
 
   const mainStats = useMemo(() => {
