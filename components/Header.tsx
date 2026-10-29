@@ -219,7 +219,7 @@ export const Header: React.FC<HeaderProps> = ({
                   >
                     My Hotlist{" "}
                     {isGuest && <LockIcon className="h-4 w-4 text-amber-300" />}{" "}
-                    <CountBadge count={hotlistCount} />
+                    {!isGuest && <CountBadge count={hotlistCount} />}
                   </button>
                   <button
                     onClick={() => onNavigate && onNavigate("PRICE_DROPS")}
@@ -478,7 +478,7 @@ export const Header: React.FC<HeaderProps> = ({
                     My Hotlist{" "}
                     {isGuest && <LockIcon className="h-4 w-4 text-amber-300" />}
                   </span>
-                  <CountBadge count={hotlistCount} tone="orange" />
+                  {!isGuest && <CountBadge count={hotlistCount} tone="orange" />}
                 </button>
                 <button
                   onClick={() => {

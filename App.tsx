@@ -788,6 +788,18 @@ const handleSearchByCommunity = () => {
     setAuthPrompt({ title, message, returnPath });
   }, []);
 
+  const handleToggleHotlist = useCallback((propertyId: string) => {
+    if (!currentUser) {
+      requireAccount(
+        'Log in to unlock your hotlist',
+        'Log in to unlock more features, bookmark properties, and add them to your personal hotlist.',
+        window.location.pathname + window.location.search
+      );
+      return;
+    }
+    return toggleHotlistProperty(propertyId);
+  }, [currentUser, requireAccount, toggleHotlistProperty]);
+
   const handleToggleFavorite = useCallback((propertyId: string, type: 'INVENTORY' | 'ANALYTICS') => {
     if (!currentUser) {
       requireAccount(
@@ -1303,7 +1315,7 @@ const handleSearchByCommunity = () => {
         <main className="flex-grow w-full relative">
           {route.page === 'MODELS' ? (
             <ModelsCatalogue
-              inventoryActions={{favoriteKeySet,hotlistKeySet:hotlistPropertyIdSet,onToggleFavorite:handleToggleFavorite,onToggleHotlist:toggleHotlistProperty}}
+              inventoryActions={{favoriteKeySet,hotlistKeySet:hotlistPropertyIdSet,onToggleFavorite:handleToggleFavorite,onToggleHotlist:handleToggleHotlist}}
               inventoryItems={allInventoryProperties}
               currentUser={currentUser}
               selectedModel={route.model}
@@ -1323,6 +1335,8 @@ const handleSearchByCommunity = () => {
                 onBack={() => undefined}
                 inventoryData={sharedHotlistInventoryProperties}
                 readOnlyShared
+                hotlistKeySet={hotlistPropertyIdSet}
+                onToggleHotlist={handleToggleHotlist}
                 currentUser={null}
                 allowMapView={false}
                 showSharedHotlistProfessionalCard={isExternalSharedHotlist}
@@ -1336,7 +1350,7 @@ const handleSearchByCommunity = () => {
               currentUser={currentUser}
               favoriteKeySet={favoriteKeySet}
               hotlistKeySet={hotlistPropertyIdSet}
-              onToggleHotlist={toggleHotlistProperty}
+              onToggleHotlist={handleToggleHotlist}
               onToggleFavorite={handleToggleFavorite}
               initialExpandedPropertyId={route.propertyId}
               initialResultsLayout={route.view}
@@ -1414,7 +1428,7 @@ const handleSearchByCommunity = () => {
                     initialExpandedPropertyId={selectedPropertyId}
                     favoriteKeySet={favoriteKeySet}
                     hotlistKeySet={hotlistPropertyIdSet}
-                    onToggleHotlist={toggleHotlistProperty}
+                    onToggleHotlist={handleToggleHotlist}
                     onToggleFavorite={handleToggleFavorite}
                     initialResultsLayout={route.view}
                     initialStatusFilter={route.page === 'ACTIVE_HOMES' ? ['Active'] : undefined}

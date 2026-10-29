@@ -1,3 +1,9 @@
+import RohitLogo from "../assets/Rohit-Logo.png";
+import HappyPlanetLogo from "../assets/HappyPlanetLogo.jpg";
+import {
+  formatPropertyStatusLabel,
+  propertyStatusBadgeClass,
+} from "./utils/propertyStatusStyles";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -28,6 +34,12 @@ function SimilarTile({ item, visible }: { item: Match; visible: boolean }) {
   );
   const photo = data?.galleries.find((group) => group.photos.length)?.photos[0];
   const price = numeric(item.listPrice);
+  const builder = item.propertyBuilder?.trim().toLowerCase() || "";
+  const builderLogo = builder.includes("rohit")
+    ? RohitLogo
+    : builder.includes("happy planet") || builder === "hph"
+      ? HappyPlanetLogo
+      : null;
   useEffect(
     () => (photo ? preloadPhotos([listingThumbnail(photo, 480)]) : undefined),
     [photo],
@@ -57,9 +69,31 @@ function SimilarTile({ item, visible }: { item: Match; visible: boolean }) {
             Photo coming soon
           </div>
         )}
-        <span className="absolute right-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-emerald-900 shadow-sm">
-          {item.score}/100 match
+        <span
+          className={propertyStatusBadgeClass(
+            item.status,
+            "absolute left-2 top-2 z-20 px-2.5 py-1 text-[10px]",
+          )}
+        >
+          {formatPropertyStatusLabel(item.status)}
         </span>
+        {builderLogo && (
+          <span className="absolute right-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-md bg-white/95 p-1 shadow-sm">
+            <img
+              src={builderLogo}
+              alt={item.propertyBuilder || "Builder logo"}
+              className="max-h-full max-w-full object-contain"
+            />
+          </span>
+        )}
+        {item.interiors?.trim() && (
+          <span
+            className="absolute bottom-2 left-2 z-20 max-w-[calc(100%-1rem)] truncate rounded-md bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm"
+            title={item.interiors}
+          >
+            {item.interiors}
+          </span>
+        )}
       </div>
       <div className="p-4">
         <p className="text-lg font-bold tracking-tight text-slate-950 dark:text-white">
