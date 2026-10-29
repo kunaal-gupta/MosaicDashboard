@@ -78,6 +78,16 @@ export async function fetchListingMedia(pool: Pool, model: string, interior = ''
 
 export class ListingThumbnails {
   private pending = new Map<string, Promise<string>>();
+  private active=0;
+  private waiting:(()=>void)[]=[];
+  private async acquire() {
+    if(this.active<2){this.active++;return;}
+    await new Promise<void>(resolve=>this.waiting.push(resolve));
+  }
+  private release() {
+    const next=this.waiting.shift();
+    if(next)next();else this.active--;
+  }
   constructor(private directory = path.join(process.cwd(), 'uploads', 'floor-plans')) {}
   async get(photo: string, width: number): Promise<string> {
     if (!storedPhoto(photo) || ![480, 960, 1600].includes(width))
@@ -101,9 +111,10 @@ export class ListingThumbnails {
       this.pending.set(
         key,
         (async () => {
-          await mkdir(directory, { recursive: true });
+          await this.acquire();
           const temporary = path.join(directory, `${key}-${randomUUID()}.tmp`);
           try {
+            await mkdir(directory, { recursive: true });
             await sharp(source, { limitInputPixels: 60000000, animated: false })
               .rotate()
               .resize({ width, height: width, fit: 'inside', withoutEnlargement: true })
@@ -113,6 +124,7 @@ export class ListingThumbnails {
             return file;
           } finally {
             await unlink(temporary).catch(() => {});
+            this.release();
           }
         })().finally(() => this.pending.delete(key))
       );

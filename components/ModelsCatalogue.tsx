@@ -235,39 +235,14 @@ export function ModelsCatalogue({
                 interior options
               </span>
             </div>
-            {selected.media.galleries.map((group) => (
-              <article
-                key={group.id}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
-              >
-                <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5 dark:border-slate-800">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                      {group.kind === "interior"
-                        ? "Interior collection"
-                        : "Model photography"}
-                    </p>
-                    <h3 className="mt-1 text-xl font-bold">{group.title}</h3>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {selected.name} ·{" "}
-                      {[selected.buildingType, selected.propertyStyle]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold dark:bg-slate-800">
-                    {group.photos.length} photos
-                  </span>
-                </header>
-                <div className="p-4">
-                  <ListingGallery
-                    model={selected.name}
-                    address={`${selected.name} · ${group.title}`}
-                    media={{ ...selected.media, galleries: [group] }}
-                  />
-                </div>
-              </article>
-            ))}
+            {!!selected.media.galleries.length && (
+              <ListingGallery
+                key={selected.id}
+                model={selected.name}
+                address={`${selected.name} model`}
+                media={selected.media}
+              />
+            )}
             {!selected.media.galleries.length && (
               <p className="rounded-xl border border-dashed p-8 text-center text-sm text-slate-500">
                 Photography coming soon.
@@ -534,10 +509,7 @@ export function ModelsCatalogue({
                   compact
                   model={model.name}
                   address={`${model.name} model`}
-                  media={{
-                    ...model.media,
-                    galleries: model.media.galleries.slice(0, 1),
-                  }}
+                  media={model.media}
                   onPhotoClick={() => onSelectModel(model.id)}
                 />
                 <div className="flex items-start justify-between gap-3">
