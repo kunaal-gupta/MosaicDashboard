@@ -1,10 +1,14 @@
 import express from 'express';
 import { pool } from '../db.js';
-import { fetchPublicModels } from '../services/modelCatalogue.js';
+import { fetchPublicModels, fetchPublicModelCount } from '../services/modelCatalogue.js';
 const router = express.Router();
-router.get('/', async (_req, res) => {
+router.get('/count', async (_req,res)=>{
+  try {res.setHeader('Cache-Control','no-store');res.json({count:await fetchPublicModelCount(pool)});}
+  catch {res.status(500).json({error:'Model count is temporarily unavailable.'});}
+});
+router.get('/',  async (_req, res) => {
   try {
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'no-store');
     res.json(await fetchPublicModels(pool));
   } catch {
     res.status(500).json({ error: 'Models are temporarily unavailable. Please try again.' });

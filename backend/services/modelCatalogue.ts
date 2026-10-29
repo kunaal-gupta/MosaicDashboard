@@ -50,3 +50,8 @@ export async function fetchPublicModels(pool: Pool): Promise<PublicModel[]> {
   );
   return rows.map(publicModel);
 }
+
+export async function fetchPublicModelCount(pool: Pool): Promise<number> {
+  const {rows}=await pool.query('SELECT COUNT(*)::integer AS count FROM public.floor_plans');
+  return Number(rows[0]?.count || 0);
+}

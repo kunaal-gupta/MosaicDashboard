@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publicModel } from '../services/modelCatalogue.js';
+import { publicModel, fetchPublicModels, fetchPublicModelCount } from '../services/modelCatalogue.js';
 test('public model catalogue includes prices, plans and every interior without exposing admin fields', () => {
   const model = publicModel({
     floor_plan_id: 'id',
@@ -30,4 +30,20 @@ test('model specifications include numeric fees and preserve false boolean value
   assert.equal(model.condoFees,0);assert.equal(model.sideEntry,true);assert.equal(model.landscaped,false);assert.equal(model.zeroLotLine,false);
   assert.equal(model.propertyClass,'Single Family');assert.equal(model.denLevel,'Main');assert.equal(model.garage,'Double Attached');assert.equal(model.startingPrice,689800);assert.equal(model.size,2318);
   const missing=publicModel({floor_plan_id:'empty',model_type:'Empty'});assert.equal(missing.condoFees,null);assert.equal(missing.sideEntry,null);assert.equal(missing.landscaped,null);assert.equal(missing.zeroLotLine,null);
+});
+
+
+test('model catalogue reads the complete specification and media from floor_plans',async()=>{
+  let sql='';
+  const row={floor_plan_id:'db-model',model_type:'Database Model',beds:5,baths:'3.5',size:'2600',condo_fees:'125.00',property_class:'Single Family',den_level:'Main',side_entry:false,landscaped:true,zero_lot_line:false,floor_plan_url:'https://example.com/model.pdf',tour_3d_url:'https://example.com/model-tour'};
+  const db={query:async(query:string)=>{sql=query;return {rows:[row]};}} as unknown as Parameters<typeof fetchPublicModels>[0];
+  const [model]=await fetchPublicModels(db);
+  assert.match(sql,/FROM public.floor_plans/);for(const column of ['condo_fees','property_class','den_level','side_entry','landscaped','zero_lot_line','floor_plan_url','tour_3d_url'])assert(sql.includes(column));
+  assert.equal(model.id,'db-model');assert.equal(model.beds,5);assert.equal(model.condoFees,125);assert.equal(model.landscaped,true);assert.equal(model.sideEntry,false);assert.equal(model.media.floorPlanUrl,row.floor_plan_url);assert.equal(model.media.tourUrl,row.tour_3d_url);
+});
+
+
+test('model navigation count reads only the floor-plan count without loading media',async()=>{
+ let sql='';const db={query:async(query:string)=>{sql=query;return {rows:[{count:134}]};}} as unknown as Parameters<typeof fetchPublicModelCount>[0];
+ assert.equal(await fetchPublicModelCount(db),134);assert.match(sql,/COUNT\(\*\)/);assert.match(sql,/public.floor_plans/);assert(!sql.includes('photo_paths'));
 });

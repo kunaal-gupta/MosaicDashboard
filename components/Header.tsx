@@ -17,6 +17,7 @@ interface HeaderProps {
   quickPossessionCount?: number;
   hotlistCount?: number;
   priceDropsCount?: number;
+  modelCount?: number | null;
   onPropertySearch?: (query: string) => void;
 }
 
@@ -34,6 +35,7 @@ export const Header: React.FC<HeaderProps> = ({
   quickPossessionCount = 0,
   hotlistCount = 0,
   priceDropsCount = 0,
+  modelCount = null,
   onPropertySearch
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -77,14 +79,14 @@ export const Header: React.FC<HeaderProps> = ({
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M16 11V7a4 4 0 00-8 0v4M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" />
     </svg>
   );
-  const CountBadge = ({ count, tone = 'emerald' }: { count: number; tone?: 'emerald' | 'orange' }) => {
+  const CountBadge = ({ count, tone = 'emerald', exact=false }: { count: number; tone?: 'emerald' | 'orange';exact?:boolean }) => {
     const toneClass = tone === 'orange'
       ? 'border-orange-300/40 bg-orange-400/15 text-orange-200 shadow-orange-500/10'
       : 'border-emerald-300/40 bg-emerald-400/15 text-emerald-200 shadow-emerald-500/10';
 
     return (
       <span className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded-full border px-2 text-[11px] font-black leading-none shadow-sm ${toneClass}`}>
-        {count > 99 ? '99+' : count}
+        {exact ? count.toLocaleString() : count > 99 ? '99+' : count}
       </span>
     );
   };
@@ -130,7 +132,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button onClick={() => onNavigate && onNavigate('PRICE_DROPS')} className={`${navButtonClass('PRICE_DROPS')} flex items-center gap-2`}>
                     Promotionals <CountBadge count={priceDropsCount} tone="orange" />
                 </button>
-                <button onClick={() => onNavigate?.('MODELS')} className={navButtonClass('MODELS')}>Models</button>
+                <button aria-label={modelCount == null ? 'Models' : `Models (${modelCount})`} onClick={() => onNavigate?.('MODELS')} className={`${navButtonClass('MODELS')} flex items-center gap-2`}>Models {modelCount != null && <CountBadge count={modelCount} exact />}</button>
                 </nav>
             )}
 
@@ -231,7 +233,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <button onClick={() => { onNavigate && onNavigate('PRICE_DROPS'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800">
                         <span>Promotionals</span><CountBadge count={priceDropsCount} tone="orange" />
                     </button>
-                    <button onClick={() => { onNavigate?.('MODELS'); setIsMenuOpen(false); }} className="flex w-full items-center justify-between rounded-lg px-4 py-3 text-base font-medium text-slate-200 hover:bg-slate-800">Models</button>
+                    <button onClick={() => { onNavigate?.('MODELS'); setIsMenuOpen(false); }} aria-label={modelCount == null ? 'Models' : `Models (${modelCount})`} className="flex w-full items-center justify-between rounded-lg px-4 py-3 text-base font-medium text-slate-200 hover:bg-slate-800"><span>Models</span>{modelCount != null && <CountBadge count={modelCount} exact />}</button>
                 </>
             )}
             
