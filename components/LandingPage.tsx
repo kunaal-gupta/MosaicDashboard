@@ -1,3 +1,4 @@
+import { ActiveUsers } from './admin/ActiveUsers';
 
 import React from 'react';
 import { useConfig } from '../contexts/ConfigContext';
@@ -168,6 +169,7 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                 </button>
                 </div>
 
+                {user?.role === 'SuperAdmin' && <ActiveUsers />}
                 <div className="text-xs text-slate-400 dark:text-slate-600 font-medium tracking-wide">
                     {user ? `Authorized Access: ${user.role} Level` : 'Public inventory access is open. Account required for analytics, saved properties, and reports.'}
                 </div>

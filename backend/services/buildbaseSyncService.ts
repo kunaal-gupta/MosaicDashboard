@@ -534,23 +534,8 @@ const logBuildbaseEvent = async (
   );
 };
 
-export const cleanupBuildbaseSyncHistory = async () => {
-  const [eventsResult, batchesResult] = await Promise.all([
-    pool.query(`
-      DELETE FROM buildbase_sync_events
-      WHERE created_at < now() - INTERVAL '30 days'
-    `),
-    pool.query(`
-      DELETE FROM buildbase_sync_batches
-      WHERE applied_at < now() - INTERVAL '30 days'
-    `)
-  ]);
-
-  return {
-    eventsDeleted: eventsResult.rowCount ?? 0,
-    batchesDeleted: batchesResult.rowCount ?? 0
-  };
-};
+// Preserve all recorded Buildbase activity. Older deleted history cannot be reconstructed.
+export const cleanupBuildbaseSyncHistory = async () => ({eventsDeleted:0,batchesDeleted:0});
 
 const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<NormalizedPreviewRow[]> => {
   const communityListings = Array.isArray(body?.communityListings) ? body.communityListings : [];
@@ -901,7 +886,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             zero_lot_line = $13,
             is_our_inventory = TRUE
           WHERE property_id = $1
-          RETURNING property_id;
+          RETURNING *;
         `,
         [
           previous.property_id,
@@ -948,7 +933,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             is_our_inventory
           )
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
-          RETURNING property_id;
+          RETURNING *;
         `,
         [
           newPropertyPayload.property_builder,
@@ -982,6 +967,15 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   const inserted = !previous;
   if (!propertyId) return { inserted: false, updated: false, transactionInserted: false, transactionUpdated: false, action: null };
 
+  const changedFields = (before: Record<string, unknown> | null, after: Record<string, unknown>, fields: string[]) =>
+    Object.fromEntries(fields.filter(field => JSON.stringify(before?.[field] ?? null) !== JSON.stringify(after[field] ?? null))
+      .map(field => [field, {before:before?.[field] ?? null,after:after[field] ?? null}]));
+  const audit = {
+    propertyId,
+    propertyChanges: changedFields(previous, upsertResult.rows[0], ['address','property_builder','property_class','building_type','garage_type','interiors','beds','baths','size','possession','model','zero_lot_line','flooring','basement','floor_plan_url']),
+    transactionChanges: changedFields(previousTransaction, effectiveTransactionPayload, ['status','dom','list_price','sold_price','sold_date'])
+  };
+
   const shouldInsertTransaction = inserted || hasTransactionSnapshotChange(previousTransaction, effectiveTransactionPayload);
 
   if (shouldInsertTransaction) {
@@ -1012,6 +1006,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     );
 
     return {
+      audit,
       inserted,
       updated: !inserted,
       transactionInserted: true,
@@ -1031,6 +1026,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     );
 
     return {
+      audit,
       inserted,
       updated: !inserted,
       transactionInserted: false,
@@ -1039,6 +1035,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   }
 
   return {
+    audit,
     inserted,
     updated: !inserted,
     transactionInserted: false,
@@ -1059,6 +1056,7 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
   };
 
 
+  const changes: Record<string, unknown>[] = [];
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -1070,11 +1068,16 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
         !row?.property?.address ||
         !['Active', 'Pending'].includes(row?.transaction?.status)
       ) {
+        changes.push({address:row?.property?.address || null,community:row?.property?.community || null,property:'skipped',reason:'Requires community, block/lot, address and an Active or Pending transaction.'});
         summary.skippedRows += 1;
         continue;
       }
 
       const result = await upsertFromPreviewRow(client, row as NormalizedPreviewRow);
+      changes.push({audit:result.audit,address:row.property.address,community:row.property.community,model:row.property.model,
+        property:result.inserted?'added':result.updated?'updated':'unchanged',
+        transaction:result.transactionInserted?'added':result.transactionUpdated?'updated':'unchanged',
+        status:row.transaction?.status,listPrice:row.transaction?.list_price});
       summary.processedRows += 1;
       if (result.inserted) summary.propertiesInserted += 1;
       if (result.updated) summary.propertiesUpdated += 1;
@@ -1090,7 +1093,7 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
         VALUES ($1, $2, $3::jsonb)
         RETURNING batch_id
       `,
-      [actor?.id ?? null, actor?.email ?? null, JSON.stringify(summary)]
+      [actor?.id ?? null, actor?.email ?? null, JSON.stringify({...summary,changes})]
     );
 
     await client.query('COMMIT');
@@ -1137,7 +1140,6 @@ export const getBuildbaseSyncActivity = async () => {
         e.created_at
       FROM buildbase_sync_events e
       LEFT JOIN users u ON u.userid = e.user_id
-      WHERE e.created_at >= now() - INTERVAL '30 days'
       ORDER BY e.created_at DESC
     `
   );
@@ -1156,14 +1158,15 @@ export const getBuildbaseSyncActivity = async () => {
         b.rolled_back_by_user_id
       FROM buildbase_sync_batches b
       LEFT JOIN users u ON u.userid = b.applied_by_user_id
-      WHERE b.applied_at >= now() - INTERVAL '30 days'
       ORDER BY b.applied_at DESC
     `
   );
 
   return {
     events: eventsResult.rows,
-    batches: batchesResult.rows
+    batches: batchesResult.rows,
+    lastSync: eventsResult.rows.find(event => event.event_type === 'Apply') || null,
+    lastSuccessfulSync: eventsResult.rows.find(event => event.event_type === 'Apply' && event.event_status === 'Completed') || null
   };
 };
 
