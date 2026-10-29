@@ -1,3 +1,4 @@
+import { recordClientActivity } from '../services/clientActivity.js';
 import express from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { HotlistRepo } from '../repos/hotlistRepo.js';
@@ -64,6 +65,7 @@ router.post('/', requireAuth, async (req, res) => {
   }
 
   await HotlistRepo.add(req.user!.id, propertyId);
+  await recordClientActivity(pool,req.user!.id,req.user!.sessionId,{kind:'HOTLIST_ADDED',propertyId}).catch(error=>console.error('Client bookmark activity failed',error));
   res.status(201).json({ success: true });
 });
 
@@ -82,6 +84,7 @@ router.delete('/:propertyId', requireAuth, async (req, res) => {
   }
 
   await HotlistRepo.remove(req.user!.id, propertyId);
+  await recordClientActivity(pool,req.user!.id,req.user!.sessionId,{kind:'HOTLIST_REMOVED',propertyId}).catch(error=>console.error('Client bookmark activity failed',error));
   res.status(204).send();
 });
 

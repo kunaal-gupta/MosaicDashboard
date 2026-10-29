@@ -1,3 +1,4 @@
+import { trackClientView } from './components/api/clientActivity';
 import { ModelsCatalogue } from './components/ModelsCatalogue';
 import React, {useState, useMemo, useEffect, useRef, useCallback} from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
@@ -125,7 +126,7 @@ const Dashboard: React.FC = () => {
   const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'MODELS'>('HOME');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => localStorage.getItem('mozaic_theme_guest') === 'dark');
   const themeStorageKey = currentUser ? `mozaic_theme_${currentUser.id}` : 'mozaic_theme_guest';
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
@@ -409,12 +410,9 @@ const Dashboard: React.FC = () => {
       return;
     }
 
-    setIsDarkMode(true);
+    setIsDarkMode(false);
   }, [themeStorageKey]);
 
-  useEffect(() => {
-    localStorage.setItem(themeStorageKey, isDarkMode ? 'dark' : 'light');
-  }, [themeStorageKey, isDarkMode]);
 
   const handleLogout = () => {
       const token = localStorage.getItem('mozaic_token');
@@ -431,7 +429,11 @@ const Dashboard: React.FC = () => {
       navigateTo('/', { replace: true });
     };
 
-  const toggleTheme = () => setIsDarkMode(!isDarkMode);
+  const toggleTheme = () => {
+    const next = !isDarkMode;
+    setIsDarkMode(next);
+    localStorage.setItem(themeStorageKey, next ? 'dark' : 'light');
+  };
 
 const handleSearchByCommunity = () => {
   setNavigationMode('SEARCH');
@@ -1145,6 +1147,17 @@ const handleSearchByCommunity = () => {
     }
   }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, authChecked, currentUser, navigateTo, inventoryData, analyticsData]);
 
+  useEffect(() => {
+    if (!authChecked || currentUser?.role !== 'Builder/Client') return;
+    const propertyId = route.propertyId || selectedPropertyId;
+    const property = propertyId ? inventoryById.get(propertyId) || analyticsById.get(propertyId) : undefined;
+    const community = property?.community || route.community || (selectedCommunity && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) ? selectedCommunity.name : undefined);
+    if (propertyId) trackClientView({ kind:'PROPERTY_VIEW',propertyId,label:property?.address,community,dashboardType:route.dashboardType || dashboardType });
+    else if (community) trackClientView({ kind:'COMMUNITY_VIEW',community,label:community,dashboardType:route.dashboardType || dashboardType });
+    else if (route.model) trackClientView({ kind:'MODEL_VIEW',label:route.model });
+    else trackClientView({ kind:'PAGE_VIEW',label:route.page,dashboardType:route.dashboardType || dashboardType });
+  }, [authChecked,currentUser?.id,currentUser?.role,route,selectedPropertyId,selectedCommunity?.id,selectedCommunity?.name,inventoryById,analyticsById,dashboardType]);
+
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();
 
@@ -1246,7 +1259,7 @@ const handleSearchByCommunity = () => {
     return null;
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
-  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header modelCount={modelCount} isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo(currentUser?.role === 'SuperAdmin' ? '/admin' : '/admin/invite-center')} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
+  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header modelCount={modelCount} isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onInviteClient={() => navigateTo('/admin/invite-center')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
         if(m==='HOME')navigateTo('/');
         if(m==='SEARCH')navigateTo(buildSearchPath(dashboardType));
         if(m==='FAVORITES')navigateTo('/my-properties');
@@ -1269,7 +1282,7 @@ const handleSearchByCommunity = () => {
         <Header
             modelCount={modelCount}
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
-            onAdminClick={() => navigateTo(currentUser?.role === 'SuperAdmin' ? '/admin' : '/admin/invite-center')} onLogout={handleLogout}
+            onAdminClick={() => navigateTo('/admin')} onInviteClient={() => navigateTo('/admin/invite-center')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout}
             showNav={route.page !== 'SHARED_HOTLIST'} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
 

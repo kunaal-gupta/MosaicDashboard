@@ -1,3 +1,4 @@
+import { AgentClients } from './admin/AgentClients';
 import { RadarOverview } from './admin/RadarOverview';
 import { AgenciesTable as PartnersView } from './admin/AgenciesTable';
 import { AdminNotifications } from './admin/AdminNotifications';
@@ -103,7 +104,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'FLOOR_PLANS' | 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
+type Tab = 'CLIENTS' | 'FLOOR_PLANS' | 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -3659,7 +3660,8 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
 
 const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, initialSection, onSectionChange }) => {
     const { config, updateConfig } = useConfig();
-    const { users, loading, error, refetch, createUser, updateUser, deleteUser } = useUsers();
+    const isSuperAdmin = currentUser.role === 'SuperAdmin';
+    const { users, loading, error, refetch, createUser, updateUser, deleteUser } = useUsers(isSuperAdmin);
     const {
         properties,
         loading: propertiesLoading,
@@ -3668,7 +3670,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         createProperty,
         updateProperty,
         deleteProperty
-    } = useProperties(true);
+    } = useProperties(true, isSuperAdmin);
     const {
         transactions,
         loading: transactionsLoading,
@@ -3677,7 +3679,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         createTransaction,
         updateTransaction,
         deleteTransaction
-    } = useTransactions();
+    } = useTransactions(isSuperAdmin);
 
     const normalizeIdentifier = (value: unknown) => String(value ?? '').trim().toLowerCase();
     const propertyExists = (propertyId: unknown) => {
@@ -3686,7 +3688,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     };
 
     // Access Control
-    const isSuperAdmin = currentUser.role === 'SuperAdmin';
     const overview = useAdminOverview(isSuperAdmin);
     const isClient = currentUser.role === 'Builder/Client';
     const isAgent = currentUser.role === 'Agent';
@@ -3700,13 +3701,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     // Default tab logic
     const defaultTab = isClient ? 'PROFILE' : isAgent ? 'INVITES' : 'DASHBOARD';
     const tabSlugs: Record<Tab, string> = {
-        FLOOR_PLANS: 'nhe-floor-plans', DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
+        CLIENTS: 'my-clients', FLOOR_PLANS: 'nhe-floor-plans', DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
         INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
         DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
     const allowedTabs: Tab[] = isSuperAdmin
-        ? ['FLOOR_PLANS', 'DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
-        : isAgent ? ['INVITES', 'PROFILE'] : ['PROFILE'];
+        ? ['CLIENTS', 'FLOOR_PLANS', 'DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
+        : isAgent ? ['INVITES', 'CLIENTS', 'PROFILE'] : ['PROFILE'];
     const sectionTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
     const [activeTab, setActiveTab] = useState<Tab>(sectionTab || defaultTab);
     useEffect(() => {
@@ -4759,6 +4760,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 )}
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Client Access</div>
+                                <SidebarItem tab="CLIENTS" label="My clients" activeTab={activeTab} onClick={handleTabChange} icon={<svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2m20 0v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
                                 <SidebarItem tab="INVITES" label="Invite Center" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 12H8m0 0l3-3m-3 3l3 3M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
                                 {isSuperAdmin && <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />}
                             </>
@@ -4822,11 +4824,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
                         </button>
                         <div className="min-w-0">
-                        <h1 className="truncate text-base sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">{({ FLOOR_PLANS: 'NHE Floor Plan Import', NHE_API: 'NHE Listing Export', BUILDBASE: 'Buildbase API', MODEL_DEFAULTS: 'Floor Plans' } as Partial<Record<Tab, string>>)[activeTab] || activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
+                        <h1 className="truncate text-base sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">{({ CLIENTS: 'My clients', INVITES: 'Invite Center', FLOOR_PLANS: 'NHE Floor Plan Import', NHE_API: 'NHE Listing Export', BUILDBASE: 'Buildbase API', MODEL_DEFAULTS: 'Floor Plans' } as Partial<Record<Tab, string>>)[activeTab] || activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
                         <p className="hidden text-xs text-slate-500 sm:block">Welcome back, {currentUser.name}</p>
                         </div>
                      </div>
                      <div className="flex items-center gap-4">
+                         {(isAgent || isSuperAdmin) && <button type="button" onClick={() => handleTabChange('INVITES')} className="whitespace-nowrap rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 sm:text-sm">Invite client</button>}
                          {(activeTab === 'BRANDING' || activeTab === 'CONTENT' || activeTab === 'PROFILE') && (
                              <button onClick={handleSave} className="flex items-center gap-2 px-3 sm:px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all hover:scale-105 active:scale-95">
                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
@@ -4857,6 +4860,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
 
 
                     {/* Restricted Tabs */}
+                    {activeTab === 'CLIENTS' && (isSuperAdmin || isAgent) && <AgentClients onInvite={() => handleTabChange('INVITES')} />}
                     {activeTab === 'INVITES' && (isSuperAdmin || isAgent) && <AgentInviteManager user={currentUser} companies={partners.map((p) => p.companyName)} />}
 
                     {activeTab === 'ACCESS' && isSuperAdmin && (

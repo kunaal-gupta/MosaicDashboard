@@ -1,5 +1,6 @@
 // src/server.ts
 import './env.js'; // Must load before services read server configuration.
+import agentClientsRoutes from './routes/agentClientsRoutes.js';
 import { adminNotifications } from './services/adminNotifications.js';
 
 import express from 'express';
@@ -183,6 +184,7 @@ const startServer = async () => {
     app.use('/api/report-downloads', reportDownloadRoutes);
     app.use('/api/favorites', favoritesRoutes);
     app.use('/api/client-invites', clientInvitesRoutes);
+    app.use('/api/agent-clients', agentClientsRoutes);
     app.use('/api/inquiries', inquiryRoutes);
     app.use('/api/property-notes', propertyNotesRoutes);
     app.use('/api/hotlist', hotlistRoutes);

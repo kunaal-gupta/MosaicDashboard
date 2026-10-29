@@ -48,12 +48,13 @@ export type PropertyRecord = PropertyPayload & {
 
 const BASE_URL = '/api/properties';
 
-export const useProperties = (includeHiddenForAdmin = false) => {
+export const useProperties = (includeHiddenForAdmin = false, enabled = true) => {
   const [properties, setProperties] = useState<PropertyRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchProperties = async () => {
+    if (!enabled) { setProperties([]); setError(null); setLoading(false); return; }
     try {
       setLoading(true);
       const token = localStorage.getItem('mozaic_token');
@@ -74,7 +75,7 @@ export const useProperties = (includeHiddenForAdmin = false) => {
   useEffect(() => {
       console.log('hiii1')
     fetchProperties();
-  }, [includeHiddenForAdmin]);
+  }, [includeHiddenForAdmin, enabled]);
 
   const createProperty = async (payload: PropertyPayload) => {
     const res = await fetch(BASE_URL, {
