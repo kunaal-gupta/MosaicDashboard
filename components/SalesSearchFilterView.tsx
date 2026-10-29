@@ -242,6 +242,13 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
     const [bedFilter, setBedFilter] = useState<number[]>([]);
     const [bathFilter, setBathFilter] = useState<number[]>([]);
     const [sideEntryFilter, setSideEntryFilter] = useState<'Any' | 'Yes' | 'No'>('Any');
+    const [propertyStyleFilter, setPropertyStyleFilter] = useState<string[]>([]);
+    const [propertyClassFilter, setPropertyClassFilter] = useState<string[]>([]);
+    const [denLevelFilter, setDenLevelFilter] = useState<string[]>([]);
+    const [basementFilter, setBasementFilter] = useState<string[]>([]);
+    const [yearBuiltFilter, setYearBuiltFilter] = useState<number[]>([]);
+    const [zeroLotLineFilter, setZeroLotLineFilter] = useState<'Any' | 'Yes' | 'No'>('Any');
+    const [landscapedFilter, setLandscapedFilter] = useState<'Any' | 'Yes' | 'No'>('Any');
     const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
     const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 
@@ -277,6 +284,11 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
       garages: [...new Set(allSales.map(item => item.garageType || 'Not specified'))].sort(),
       beds: [...new Set(allSales.map(item => item.beds).filter((v): v is number => v !== null))].sort((a,b) => a-b),
       baths: [...new Set(allSales.map(item => item.baths).filter((v): v is number => v !== null))].sort((a,b) => a-b),
+      styles: [...new Set(allSales.map(item => item.propertyStyle).filter((v): v is string => Boolean(v)))].sort(),
+      propertyClasses: [...new Set(allSales.map(item => item.propertyClass).filter((v): v is string => Boolean(v)))].sort(),
+      denLevels: [...new Set(allSales.map(item => item.denLevel).filter((v): v is string => Boolean(v)))].sort(),
+      basements: [...new Set(allSales.map(item => [item.basement, item.basementDevelopment].filter(Boolean).join(' • ')).filter(Boolean))].sort(),
+      yearsBuilt: [...new Set(allSales.map(item => item.yearBuilt).filter((v): v is number => v != null))].sort((a,b) => b-a),
     }), [allSales]);
 
     useEffect(() => {
@@ -365,19 +377,31 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
       if (bathFilter.length && (item.baths === null || !bathFilter.includes(item.baths))) return false;
       if (sideEntryFilter === 'Yes' && item.separateEntrance !== true) return false;
       if (sideEntryFilter === 'No' && item.separateEntrance === true) return false;
+      if (propertyStyleFilter.length && (!item.propertyStyle || !propertyStyleFilter.includes(item.propertyStyle))) return false;
+      if (propertyClassFilter.length && (!item.propertyClass || !propertyClassFilter.includes(item.propertyClass))) return false;
+      if (denLevelFilter.length && (!item.denLevel || !denLevelFilter.includes(item.denLevel))) return false;
+      if (basementFilter.length && !basementFilter.includes([item.basement, item.basementDevelopment].filter(Boolean).join(' • '))) return false;
+      if (yearBuiltFilter.length && (item.yearBuilt == null || !yearBuiltFilter.includes(item.yearBuilt))) return false;
+      if (zeroLotLineFilter === 'Yes' && item.zeroLotLine !== true) return false;
+      if (zeroLotLineFilter === 'No' && item.zeroLotLine === true) return false;
+      const isLandscaped = ['true', 'yes', 'y', '1'].includes(String(item.landscaped ?? '').toLowerCase());
+      if (landscapedFilter === 'Yes' && !isLandscaped) return false;
+      if (landscapedFilter === 'No' && isLandscaped) return false;
       if (dateRange.from || dateRange.to) {
         const soldDate = item.soldDate ? new Date(item.soldDate) : null;
         if (!soldDate || (dateRange.from && soldDate < dateRange.from) || (dateRange.to && soldDate > dateRange.to)) return false;
       }
       if (searchArea && !isPointInPolygon({ lat: item.lat, lng: item.lng }, searchArea)) return false;
       return true;
-    }), [searchTerm, geocodedSales, minPrice, maxPrice, areaRange, statusFilter, propertyTypeFilter, garageTypeFilter, bedFilter, bathFilter, sideEntryFilter, dateRange, searchArea]);
+    }), [searchTerm, geocodedSales, minPrice, maxPrice, areaRange, statusFilter, propertyTypeFilter, garageTypeFilter, bedFilter, bathFilter, sideEntryFilter, propertyStyleFilter, propertyClassFilter, denLevelFilter, basementFilter, yearBuiltFilter, zeroLotLineFilter, landscapedFilter, dateRange, searchArea]);
 
 
     const resetFilters = () => {
         setSearchTerm(''); setMinPrice(''); setMaxPrice(''); setAreaRange([0, 5000]);
         setStatusFilter([]); setPropertyTypeFilter([]); setGarageTypeFilter([]);
-        setBedFilter([]); setBathFilter([]); setSideEntryFilter('Any'); setDateRange({});
+        setBedFilter([]); setBathFilter([]); setSideEntryFilter('Any'); setPropertyStyleFilter([]);
+        setPropertyClassFilter([]); setDenLevelFilter([]); setBasementFilter([]); setYearBuiltFilter([]);
+        setZeroLotLineFilter('Any'); setLandscapedFilter('Any'); setDateRange({});
         setSearchArea(null); setDrawnPolygon(null); setDrawingMode(null); setDrawingPath([]);
     };
 
@@ -826,10 +850,21 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                   <div className="sm:col-span-2 lg:col-span-3"><label className={SECTION_LABEL_CLASS}>Search</label><div className="relative"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/><input type="search" placeholder="Address or community" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm shadow-sm outline-none transition focus:border-pink-500 focus:ring-4 focus:ring-pink-500/10 dark:border-slate-700 dark:bg-slate-800" /></div></div>
                                   <FilterMultiSelect accent="pink" label="Status" placeholder="All statuses" options={filterOptions.statuses} values={statusFilter} onChange={setStatusFilter} />
-                                  <FilterMultiSelect accent="pink" label="Home Type" placeholder="All home types" options={filterOptions.types} values={propertyTypeFilter} onChange={setPropertyTypeFilter} />
+                                  <FilterMultiSelect accent="pink" label="Building Type" placeholder="All building types" options={filterOptions.types} values={propertyTypeFilter} onChange={setPropertyTypeFilter} />
                                   <FilterMultiSelect accent="pink" label="Garage Type" placeholder="All garage types" options={filterOptions.garages} values={garageTypeFilter} onChange={setGarageTypeFilter} />
+                                  <FilterMultiSelect accent="pink" label="Property Style" placeholder="All property styles" options={filterOptions.styles} values={propertyStyleFilter} onChange={setPropertyStyleFilter} />
+                                  <FilterMultiSelect accent="pink" label="Property Class" placeholder="All property classes" options={filterOptions.propertyClasses} values={propertyClassFilter} onChange={setPropertyClassFilter} />
                                   <div><label className={SECTION_LABEL_CLASS}>Beds</label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setBedFilter([])} className={`rounded-lg border px-3 py-2 text-xs font-bold transition ${bedFilter.length === 0 ? 'border-pink-600 bg-pink-600 text-white' : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>Any</button>{filterOptions.beds.map(option => <button type="button" key={option} onClick={() => setBedFilter(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option])} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${bedFilter.includes(option) ? 'border-pink-600 bg-pink-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-pink-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}><BedDouble className="h-3.5 w-3.5"/>{option}</button>)}</div></div><div><label className={SECTION_LABEL_CLASS}>Baths</label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setBathFilter([])} className={`rounded-lg border px-3 py-2 text-xs font-bold transition ${bathFilter.length === 0 ? 'border-pink-600 bg-pink-600 text-white' : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>Any</button>{filterOptions.baths.map(option => <button type="button" key={option} onClick={() => setBathFilter(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option])} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${bathFilter.includes(option) ? 'border-pink-600 bg-pink-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-pink-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}><Bath className="h-3.5 w-3.5"/>{option}</button>)}</div></div>
                                   <div><label className={SECTION_LABEL_CLASS}>Side Entry</label><div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">{(['Any','Yes','No'] as const).map(option => <button type="button" key={option} onClick={() => setSideEntryFilter(option)} className={`rounded-lg px-2 py-2.5 text-xs font-bold transition ${sideEntryFilter === option ? 'bg-white text-pink-600 shadow-sm dark:bg-slate-700 dark:text-pink-300' : 'text-slate-500 dark:text-slate-400'}`}>{option}</button>)}</div></div>
+                                </div>
+                              </section>
+                              <section className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/20 sm:p-5">
+                                <div className="mb-4"><p className="text-sm font-bold text-slate-900 dark:text-white">Home features</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Compare construction and finished-home features.</p></div>
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                  <FilterMultiSelect accent="pink" label="Den Level" placeholder="All den levels" options={filterOptions.denLevels} values={denLevelFilter} onChange={setDenLevelFilter} />
+                                  <FilterMultiSelect accent="pink" label="Basement" placeholder="All basement types" options={filterOptions.basements} values={basementFilter} onChange={setBasementFilter} />
+                                  <FilterMultiSelect accent="pink" label="Year Built" placeholder="All years" options={filterOptions.yearsBuilt.map(String)} values={yearBuiltFilter.map(String)} onChange={values => setYearBuiltFilter(values.map(Number))} />
+                                  {([['Zero Lot Line', zeroLotLineFilter, setZeroLotLineFilter], ['Landscaped', landscapedFilter, setLandscapedFilter]] as const).map(([label, value, setter]) => <div key={label}><label className={SECTION_LABEL_CLASS}>{label}</label><div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">{(['Any','Yes','No'] as const).map(option => <button type="button" key={option} onClick={() => setter(option)} className={`rounded-lg px-2 py-2.5 text-xs font-bold transition ${value === option ? 'bg-white text-pink-700 shadow-sm dark:bg-slate-700 dark:text-pink-300' : 'text-slate-500 dark:text-slate-400'}`}>{option}</button>)}</div></div>)}
                                 </div>
                               </section>
                               <section className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/20 sm:p-5">
