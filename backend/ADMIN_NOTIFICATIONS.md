@@ -12,7 +12,7 @@ permission must be configured. No additional email provider is required.
 
 The server checks every minute. Access/inquiry messages enter the outbox after
 submission. The daily report runs at the chosen local report time, even when automatic
-Buildbase syncing is disabled, and covers the preceding 24 hours. Keep the report
+Buildbase syncing is disabled, and covers the selected local calendar day from midnight to send time. Keep the report
 after your scheduled sync to include its results. Each date/recipient is queued
 once; failed deliveries retry every 15 minutes, up to five attempts, and can be
 retried from the settings page. Delivery is at least once if the process stops
@@ -42,3 +42,9 @@ requests, the last 24 hours of inquiries, or the current Buildbase report. Manua
 reports do not consume the automatic daily send for that local calendar date.
 Inquiry routing has its own labelled test button, using the saved To/CC/BCC
 recipients without creating an inquiry or emailing a customer confirmation.
+
+Buildbase emails now separate the daily summary, sync health, new properties,
+field-level changes, current visible active/pending inventory, and errors/skips.
+Inventory counts are a current snapshot; additions/changes belong to the report
+date in the chosen timezone. Large tables are capped at 40 visible entries per
+section with complete data retained in the JSON attachment.

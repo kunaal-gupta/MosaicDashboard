@@ -32,9 +32,13 @@ test(
       CREATE TABLE auth_sessions(user_id TEXT,last_seen_at TIMESTAMPTZ,logout_at TIMESTAMPTZ,revoked_at TIMESTAMPTZ,expires_at TIMESTAMPTZ);
       CREATE TABLE inventory_inquiries(id TEXT,full_name TEXT,email TEXT,phone TEXT,property_address TEXT,property_model TEXT,message TEXT,submitted_at TIMESTAMPTZ);
       CREATE TABLE access_requests(full_name TEXT,email TEXT,phone_number TEXT,company TEXT,status TEXT,created_at TIMESTAMPTZ);CREATE TABLE floor_plans(id TEXT);CREATE TABLE agencies(id TEXT);
+      CREATE TABLE properties(property_id TEXT,is_our_inventory BOOLEAN,is_hidden BOOLEAN);
+      CREATE TABLE transactions(transaction_id INTEGER,property_id TEXT,status TEXT,updated_on TIMESTAMPTZ);
       CREATE TABLE buildbase_sync_events(event_type TEXT,event_status TEXT,created_at TIMESTAMPTZ,details JSONB);
       CREATE TABLE buildbase_sync_batches(batch_id TEXT,applied_at TIMESTAMPTZ,summary JSONB);
       CREATE TABLE buildbase_sync_schedule(last_run_at TIMESTAMPTZ,last_status TEXT,updated_at TIMESTAMPTZ);
+      INSERT INTO properties VALUES ('active',true,false),('pending',true,false),('hidden',true,true);
+      INSERT INTO transactions VALUES (1,'active','Active',now()),(2,'pending','Pending',now()),(3,'hidden','Active',now());
       INSERT INTO users VALUES ('a','Alice','alice@example.test','SuperAdmin','Active',now()),('b','Bob','bob@example.test','SuperAdmin','Active',now()-interval '2 hours'),('c','Client','client@example.test','Agent','Active',null),('d','Disabled','disabled@example.test','SuperAdmin','Inactive',now());
       INSERT INTO auth_sessions VALUES ('a',now(),null,null,now()+interval '1 hour'),('b',now()-interval '2 hours',now(),null,now()+interval '1 hour');
       INSERT INTO inventory_inquiries(id,full_name,email,property_address,message,submitted_at) VALUES ('1','Client','client@example.test','123 Test','Interested',now()),('2','Buyer','buyer@example.test','456 Test','Call me',now());
@@ -127,6 +131,12 @@ test(
             "123 Test",
           );
           assert(rows[0].details.lastSuccessfulSync);
+          assert.equal(rows[0].details.kind, "buildbase_daily");
+          assert.equal(rows[0].details.period.from, "2026-10-29T00:00:00.000Z");
+          assert.deepEqual(rows[0].details.inventory, {
+            active: 1,
+            pending: 1,
+          });
         },
       );
       const app = express();
@@ -273,6 +283,30 @@ test(
             ).rows[0];
             assert.equal(saved.report_time, "17:35");
             assert.equal(saved.report_timezone, "America/Edmonton");
+          },
+        );
+        await t.test(
+          "Mountain daily report uses the local date and excludes the previous local day",
+          async () => {
+            await db.query(
+              "INSERT INTO buildbase_sync_events VALUES ('Preview','Failed','2026-10-29T05:00:00Z','{\"error\":\"Previous local day\"}'),('Preview','Failed','2026-10-30T01:00:00Z','{\"error\":\"Current local day\"}')",
+            );
+            await service.dailyReport(new Date("2026-10-30T02:00:00Z"), true);
+            const report = (
+              await db.query(
+                "SELECT * FROM admin_notification_outbox WHERE kind='daily_buildbase' ORDER BY id DESC LIMIT 1",
+              )
+            ).rows[0];
+            assert.equal(
+              report.subject,
+              "Radar daily Buildbase report — 2026-10-29",
+            );
+            assert.equal(
+              report.details.period.from,
+              "2026-10-29T06:00:00.000Z",
+            );
+            assert(report.body.includes("Current local day"));
+            assert(!report.body.includes("Previous local day"));
           },
         );
         await t.test(

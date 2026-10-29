@@ -19,8 +19,21 @@ function GalleryImage({
   eager?: boolean;
   className?: string;
 }) {
-  const [fallback, setFallback] = useState(0);
-  useEffect(() => setFallback(0), [src, width]);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [nearViewport,setNearViewport] = useState(eager);
+  const key = `${src}:${width}`;
+  const [failure,setFailure] = useState({key:'',count:0});
+  const fallback = failure.key === key ? failure.count : 0;
+  useEffect(() => {
+    if (eager || nearViewport) return;
+    const element=imageRef.current;
+    if (!element || typeof IntersectionObserver==='undefined') {setNearViewport(true);return;}
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){setNearViewport(true);observer.disconnect();}
+    },{rootMargin:'160px'});
+    observer.observe(element);
+    return ()=>observer.disconnect();
+  },[eager,nearViewport]);
   if (fallback > 1)
     return (
       <div className={`flex items-center justify-center bg-slate-800 text-slate-300 ${className}`}>
@@ -31,12 +44,13 @@ function GalleryImage({
     );
   return (
     <img
-      src={fallback ? src : listingThumbnail(src, width)}
+      ref={imageRef}
+      src={eager || nearViewport ? (fallback ? src : listingThumbnail(src, width)) : undefined}
       alt={alt}
       draggable={false}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
-      onError={() => setFallback((value) => value + 1)}
+      onError={() => setFailure(previous=>({key,count:previous.key===key?previous.count+1:1}))}
       className={className}
     />
   );
@@ -58,8 +72,18 @@ export function ListingGallery({
   media?: ListingMedia;
   builderName?: string | null;
 }) {
+  const galleryElement=useRef<HTMLElement>(null);
+  const [nearViewport,setNearViewport]=useState(!compact);
+  useEffect(()=>{
+    if(nearViewport)return;
+    const element=galleryElement.current;
+    if(!element || typeof IntersectionObserver==='undefined'){setNearViewport(true);return;}
+    const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){setNearViewport(true);observer.disconnect();}},{rootMargin:'300px'});
+    observer.observe(element);
+    return ()=>observer.disconnect();
+  },[nearViewport]);
   const modelOnly = normalizeMediaName(builderName || '') === 'happy planet homes';
-  const remote = useListingGallery(suppliedMedia ? null : model, interior, builderName);
+  const remote = useListingGallery(suppliedMedia || !nearViewport ? null : model, interior, builderName);
   const data = suppliedMedia || remote.data;
   const { loading, error, reload } = remote;
   const [filter, setFilter] = useState('all');
@@ -185,6 +209,7 @@ export function ListingGallery({
   };
   return (
     <section
+      ref={galleryElement}
       aria-label={`${address} model gallery`}
       aria-roledescription="carousel"
       className={
@@ -340,12 +365,12 @@ export function ListingGallery({
                   }
                   className="relative h-full w-full shrink-0 snap-center cursor-grab overflow-hidden active:cursor-grabbing"
                 >
-                  {Math.abs(position - index) <= 1 ? (
+                  {position === index || position === (index + 1) % photos.length || position === (index - 1 + photos.length) % photos.length ? (
                     <GalleryImage
                       src={photo.url}
-                      width={compact ? 480 : 1600}
+                      width={compact ? 480 : 960}
                       alt={`${model || address} · ${photo.label} · photo ${position + 1}`}
-                      eager={!compact && position === 0}
+                      eager={nearViewport}
                       className="h-full w-full object-cover"
                     />
                   ) : (

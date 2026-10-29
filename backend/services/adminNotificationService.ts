@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { reportLocalTime } from "../shared/reportSchedule.js";
+import { reportLocalTime, reportDayStart } from "../shared/reportSchedule.js";
 import type { Pool } from "pg";
 export const notificationKinds = [
   "access_request",
@@ -55,23 +55,31 @@ export function createAdminNotifications(
     );
     if (!manual && queued.rows[0].count >= setting.recipient_ids.length)
       return 0;
-    const since = new Date(now.getTime() - 86400000);
-    const [events, batches, schedule, lastSuccess] = await Promise.all([
-      db.query(
-        "SELECT * FROM public.buildbase_sync_events WHERE created_at >= $1 AND created_at <= $2 ORDER BY created_at",
-        [since, now],
-      ),
-      db.query(
-        "SELECT batch_id,applied_at,summary FROM public.buildbase_sync_batches WHERE applied_at >= $1 AND applied_at <= $2 ORDER BY applied_at",
-        [since, now],
-      ),
-      db.query(
-        "SELECT * FROM public.buildbase_sync_schedule ORDER BY updated_at DESC LIMIT 1",
-      ),
-      db.query(
-        "SELECT created_at FROM public.buildbase_sync_events WHERE event_type='Apply' AND event_status='Completed' ORDER BY created_at DESC LIMIT 1",
-      ),
-    ]);
+    const since = reportDayStart(now, setting.report_timezone || "UTC");
+    const [events, batches, schedule, lastSuccess, inventory, lastAttempt] =
+      await Promise.all([
+        db.query(
+          "SELECT *,created_at AT TIME ZONE current_setting('TimeZone') AS created_at FROM public.buildbase_sync_events WHERE created_at >= ($1::timestamptz AT TIME ZONE current_setting('TimeZone')) AND created_at <= ($2::timestamptz AT TIME ZONE current_setting('TimeZone')) ORDER BY public.buildbase_sync_events.created_at",
+          [since, now],
+        ),
+        db.query(
+          "SELECT batch_id,applied_at AT TIME ZONE current_setting('TimeZone') AS applied_at,summary FROM public.buildbase_sync_batches WHERE applied_at >= ($1::timestamptz AT TIME ZONE current_setting('TimeZone')) AND applied_at <= ($2::timestamptz AT TIME ZONE current_setting('TimeZone')) ORDER BY applied_at",
+          [since, now],
+        ),
+        db.query(
+          "SELECT *,last_run_at AT TIME ZONE current_setting('TimeZone') AS last_run_at FROM public.buildbase_sync_schedule ORDER BY updated_at DESC LIMIT 1",
+        ),
+        db.query(
+          "SELECT created_at AT TIME ZONE current_setting('TimeZone') AS created_at FROM public.buildbase_sync_events WHERE event_type='Apply' AND event_status='Completed' ORDER BY created_at DESC LIMIT 1",
+        ),
+        db.query(`SELECT COUNT(*) FILTER (WHERE lower(t.status)='active')::integer AS active,
+        COUNT(*) FILTER (WHERE lower(t.status) IN ('pending','written','conditional','written & conditional','written and conditional'))::integer AS pending
+        FROM public.properties p JOIN LATERAL (SELECT status FROM public.transactions WHERE property_id=p.property_id ORDER BY updated_on DESC,transaction_id DESC LIMIT 1) t ON true
+        WHERE p.is_our_inventory IS TRUE AND p.is_hidden IS NOT TRUE`),
+        db.query(
+          "SELECT event_type,event_status,created_at AT TIME ZONE current_setting('TimeZone') AS created_at,details FROM public.buildbase_sync_events WHERE event_type IN ('Apply','Preview') ORDER BY created_at DESC LIMIT 1",
+        ),
+      ]);
     const totals: Record<string, number> = {};
     for (const batch of batches.rows)
       for (const [field, value] of Object.entries(batch.summary || {}))
@@ -81,7 +89,15 @@ export function createAdminNotifications(
       (event) => event.event_status === "Failed",
     );
     const details = {
-      period: { from: since.toISOString(), to: now.toISOString() },
+      kind: "buildbase_daily",
+      reportDate: local.day,
+      period: {
+        from: since.toISOString(),
+        to: now.toISOString(),
+        timezone: setting.report_timezone || "UTC",
+      },
+      inventory: inventory.rows[0],
+      lastAttempt: lastAttempt.rows[0] || null,
       totals,
       lastSuccessfulSync: lastSuccess.rows[0]?.created_at ?? null,
       schedule: schedule.rows[0] ?? null,
@@ -105,7 +121,7 @@ export function createAdminNotifications(
     return enqueue(
       "daily_buildbase",
       key,
-      `Radar daily Buildbase report — ${now.toISOString().slice(0, 10)}`,
+      `Radar daily Buildbase report — ${local.day}`,
       body,
       details,
     );

@@ -227,8 +227,8 @@ export function AdminNotifications() {
                 </label>
                 <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">
                   Mountain Time adjusts automatically for daylight saving.
-                  Reports cover the last 24 hours with full sync details
-                  attached.
+                  Reports cover the selected local calendar day, from midnight to
+                  send time, with full sync details attached.
                 </p>
               </div>
             )}

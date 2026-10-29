@@ -523,7 +523,7 @@ export async function sendAdminNotification(message: import('./adminNotification
   const client = getGraphClient();
   await client.api(`/users/${encodeURIComponent(from)}/sendMail`).post({ message: {
     subject: message.subject,
-    body: { contentType: 'HTML', content: buildAdminEmail({subject:message.subject,body:message.body,hasAttachment:!!message.details}) },
+    body: { contentType: 'HTML', content: buildAdminEmail({subject:message.subject,body:message.body,hasAttachment:!!message.details,details:message.details}) },
     toRecipients: [{ emailAddress: { address: message.to } }],
     ...(message.details ? { attachments: [{ '@odata.type': '#microsoft.graph.fileAttachment', name: message.subject.toLowerCase().includes('buildbase') ? 'radar-buildbase-report.json' : 'radar-admin-report.json', contentType: 'application/json', contentBytes: Buffer.from(JSON.stringify(message.details,null,2)).toString('base64') }] } : {})
   }, saveToSentItems: true });
