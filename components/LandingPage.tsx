@@ -46,8 +46,8 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-[0.03]"></div>
             </div>
 
-            {user?.role === 'SuperAdmin' && <aside className="relative z-20 mb-6 w-full self-end sm:w-80 xl:absolute xl:right-6 xl:top-6 xl:mb-0"><ActiveUsers compact /></aside>}
-            <div className={`relative z-10 max-w-10xl w-full text-center space-y-12 ${user?.role === 'SuperAdmin' ? 'xl:pr-80' : ''}`}>
+            {user?.role === 'SuperAdmin' && <aside className="relative z-20 mb-6 w-full self-end sm:w-80 xl:w-56 xl:absolute xl:right-6 xl:top-6 xl:mb-0"><ActiveUsers compact /></aside>}
+            <div className="relative z-10 max-w-10xl w-full text-center space-y-12">
                 {/* Header */}
                 <div className="space-y-4 animate-fade-in">
                     <h1 className="text-5xl md:text-7xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
