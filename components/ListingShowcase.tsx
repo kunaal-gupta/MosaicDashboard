@@ -419,18 +419,17 @@ export function ListingShowcase({
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">School assignments and eligibility should be independently verified.</p>
                   </div>
                 </div>
-                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="mt-5 divide-y divide-slate-100 dark:divide-slate-800">
                   {[
                     ['Junior high', item.jrHighSchool],
                     ['Senior high', item.srHighSchool]
                   ].map(([label, value]) => (
-                    <div key={label} className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                    <div key={label} className="py-4 first:pt-0 last:pb-0">
                       <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
                       <p className="mt-2 text-sm font-semibold leading-6">{display(value, 'Not provided')}</p>
                     </div>
                   ))}
                 </div>
-                <ListingAddressRow item={item} />
               </div>
             </section>
 
@@ -500,6 +499,7 @@ export function ListingShowcase({
             </div>
           </aside>
         </div>
+        <ListingAddressRow item={item} />
       </main>
 
       {/* Compact mobile conversion bar, removed when global footer enters view */}
