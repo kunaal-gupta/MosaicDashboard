@@ -8,7 +8,13 @@ const names: Record<string, string> = {
   daily_buildbase: "Daily Buildbase report",
   inquiry: "New property inquiries",
 };
-type Setting = { kind: string; recipientIds: string[]; reportHour: number };
+type Setting = {
+  kind: string;
+  recipientIds: string[];
+  reportHour: number;
+  reportTime?: string;
+  reportTimezone?: string;
+};
 type Data = {
   settings: Setting[];
   admins: { id: string; name: string; email: string }[];
@@ -57,10 +63,44 @@ export function AdminNotifications() {
       setBusy(false);
     }
   };
+  const sendManual = async (setting: Setting) => {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const saved = await fetch(`/api/admin-notifications/${setting.kind}`, {
+        method: "PUT",
+        headers: auth(),
+        body: JSON.stringify(setting),
+      });
+      if (!saved.ok) throw new Error((await saved.json()).error);
+      const response = await fetch(
+        `/api/admin-notifications/send/${setting.kind}`,
+        { method: "POST", headers: auth() },
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setMessage(result.message);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to send notification.");
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
-      <h2 className="text-xl font-bold">Superadmin email notifications</h2>
-      <p className="text-sm text-slate-500">
+    <section className="space-y-6 text-slate-900 dark:text-slate-100">
+      <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <p className="text-xs font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-300">
+          Communication centre
+        </p>
+        <h2 className="mt-2 text-2xl font-bold">Email notifications</h2>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+          Manage your team alerts, daily reports and delivery status in one
+          place.
+        </p>
+      </header>
+      <p className="text-sm text-slate-600 dark:text-slate-300">
         Choose recipients for each notification. Selecting nobody disables that
         notification. Existing inquiry routing and customer confirmations
         continue separately.
@@ -78,101 +118,153 @@ export function AdminNotifications() {
         </p>
       )}
       {message && (
-        <p role="status" className="text-sm text-emerald-700">
+        <p
+          role="status"
+          className="text-sm text-emerald-700 dark:text-emerald-300"
+        >
           {message}
         </p>
       )}
       {!data && !error && <p role="status">Loading notification settings…</p>}
-      {data?.settings.map((setting) => (
-        <fieldset
-          disabled={busy}
-          key={setting.kind}
-          className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
-        >
-          <legend className="px-2 font-semibold">{names[setting.kind]}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {data.admins.map((admin) => (
-              <label
-                key={admin.id}
-                className="flex items-center gap-3 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800"
-              >
-                <input
-                  type="checkbox"
-                  checked={setting.recipientIds.includes(admin.id)}
-                  onChange={(e) =>
-                    setData({
-                      ...data,
-                      settings: data.settings.map((item) =>
-                        item.kind === setting.kind
-                          ? {
-                              ...item,
-                              recipientIds: e.target.checked
-                                ? [...item.recipientIds, admin.id]
-                                : item.recipientIds.filter(
-                                    (id) => id !== admin.id,
-                                  ),
-                            }
-                          : item,
-                      ),
-                    })
-                  }
-                />
-                <span>
-                  {admin.name}
-                  <span className="block text-xs text-slate-500">
-                    {admin.email}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-          {setting.kind === "daily_buildbase" && (
-            <label className="block text-sm">
-              Daily report time (UTC)
-              <select
-                aria-label="Daily report hour UTC"
-                value={setting.reportHour}
-                onChange={(e) =>
-                  setData({
-                    ...data,
-                    settings: data.settings.map((item) =>
-                      item.kind === setting.kind
-                        ? { ...item, reportHour: Number(e.target.value) }
-                        : item,
-                    ),
-                  })
-                }
-                className="ml-3 rounded-lg border bg-white p-2 dark:bg-slate-800"
-              >
-                {Array.from({ length: 24 }, (_, hour) => (
-                  <option key={hour} value={hour}>
-                    {String(hour).padStart(2, "0")}:00 UTC
-                  </option>
-                ))}
-              </select>
-              <span className="mt-2 block text-xs text-slate-500">
-                Covers the preceding 24 hours, including additions, updates,
-                skipped rows, errors, schedule status and the last successful
-                sync. Full recorded details are attached.
-              </span>
-            </label>
-          )}
-          <button
-            type="button"
-            onClick={() => save(setting)}
-            className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white"
+      <div className="grid items-start gap-5 xl:grid-cols-3">
+        {data?.settings.map((setting) => (
+          <fieldset
+            disabled={busy}
+            key={setting.kind}
+            className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm disabled:opacity-70 dark:border-slate-700 dark:bg-slate-900"
           >
-            Save recipients
-          </button>
-        </fieldset>
-      ))}
+            <legend className="px-2 text-base font-bold text-slate-950 dark:text-white">
+              {names[setting.kind]}
+            </legend>
+            <div className="grid gap-2">
+              {data.admins.map((admin) => (
+                <label
+                  key={admin.id}
+                  className="flex items-center gap-3 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800"
+                >
+                  <input
+                    type="checkbox"
+                    checked={setting.recipientIds.includes(admin.id)}
+                    onChange={(e) =>
+                      setData({
+                        ...data,
+                        settings: data.settings.map((item) =>
+                          item.kind === setting.kind
+                            ? {
+                                ...item,
+                                recipientIds: e.target.checked
+                                  ? [...item.recipientIds, admin.id]
+                                  : item.recipientIds.filter(
+                                      (id) => id !== admin.id,
+                                    ),
+                              }
+                            : item,
+                        ),
+                      })
+                    }
+                  />
+                  <span className="min-w-0 font-semibold">
+                    {admin.name}
+                    <span className="mt-0.5 block break-all text-xs font-medium text-slate-600 dark:text-slate-300">
+                      {admin.email}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {setting.kind === "daily_buildbase" && (
+              <div className="space-y-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
+                <label className="block text-sm font-semibold">
+                  Daily report time
+                  <input
+                    aria-label="Daily report time"
+                    type="time"
+                    value={
+                      setting.reportTime ||
+                      `${String(setting.reportHour).padStart(2, "0")}:00`
+                    }
+                    onChange={(event) =>
+                      setData({
+                        ...data,
+                        settings: data.settings.map((item) =>
+                          item.kind === setting.kind
+                            ? {
+                                ...item,
+                                reportTime: event.target.value,
+                                reportHour: Number(
+                                  event.target.value.slice(0, 2),
+                                ),
+                              }
+                            : item,
+                        ),
+                      })
+                    }
+                    className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-2 text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+                  />
+                </label>
+                <label className="block text-sm font-semibold">
+                  Time zone
+                  <select
+                    aria-label="Report time zone"
+                    value={setting.reportTimezone || "UTC"}
+                    onChange={(event) =>
+                      setData({
+                        ...data,
+                        settings: data.settings.map((item) =>
+                          item.kind === setting.kind
+                            ? { ...item, reportTimezone: event.target.value }
+                            : item,
+                        ),
+                      })
+                    }
+                    className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-2 text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+                  >
+                    <option value="America/Edmonton">
+                      Mountain Time — MDT / MST
+                    </option>
+                    <option value="UTC">UTC</option>
+                  </select>
+                </label>
+                <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">
+                  Mountain Time adjusts automatically for daylight saving.
+                  Reports cover the last 24 hours with full sync details
+                  attached.
+                </p>
+              </div>
+            )}
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              {setting.recipientIds.length} recipients selected ·{" "}
+              {setting.kind === "daily_buildbase"
+                ? "Send an actual report at any time."
+                : "Send a report of pending requests or recent inquiries without creating new records."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => save(setting)}
+                className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white"
+              >
+                Save recipients
+              </button>
+              <button
+                type="button"
+                disabled={!setting.recipientIds.length || busy}
+                onClick={() => sendManual(setting)}
+                className="rounded-lg border border-emerald-700 px-4 py-2 text-sm font-bold text-emerald-800 disabled:opacity-50 dark:border-emerald-400 dark:text-emerald-200"
+              >
+                Save & send report now
+              </button>
+            </div>
+          </fieldset>
+        ))}
+      </div>
       <div className="flex items-center justify-between">
         <h3 className="font-bold">Recent deliveries</h3>
         <button
           type="button"
           disabled={busy}
           onClick={() => load().catch((e) => setError(e.message))}
-          className="text-sm text-emerald-700"
+          className="text-sm text-emerald-700 dark:text-emerald-300"
         >
           Refresh
         </button>
@@ -186,7 +278,7 @@ export function AdminNotifications() {
             <strong>{names[item.kind]}</strong> ·{" "}
             {data.admins.find((admin) => admin.id === item.recipientId)?.name ||
               item.recipientId}
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               {new Date(item.createdAt).toLocaleString()} ·{" "}
               {item.sentAt
                 ? `Sent ${new Date(item.sentAt).toLocaleString()}`
@@ -202,7 +294,7 @@ export function AdminNotifications() {
                 <button
                   disabled={busy}
                   type="button"
-                  className="mt-2 font-semibold text-emerald-700"
+                  className="mt-2 font-semibold text-emerald-700 dark:text-emerald-300"
                   onClick={async () => {
                     setBusy(true);
                     try {
@@ -229,7 +321,11 @@ export function AdminNotifications() {
           </div>
         ))}
         {data && !data.deliveries.length && (
-          <p className="text-sm text-slate-500">No notifications queued yet.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            No notifications queued yet. New events appear here after
+            submission, or use a manual send above. Saving recipients alone does
+            not send email.
+          </p>
         )}
       </div>
     </section>

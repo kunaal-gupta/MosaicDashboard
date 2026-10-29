@@ -45,71 +45,125 @@ export function useAdminOverview(enabled = true) {
 }
 export function ActiveUsers({
   overview,
+  compact = false,
 }: {
   overview?: ReturnType<typeof useAdminOverview>;
+  compact?: boolean;
 }) {
   const local = useAdminOverview(!overview);
   const { data, error } = overview || local;
   const active = data?.people.filter((person) => person.isActive) || [];
   const recent = data?.people.filter((person) => !person.isActive) || [];
+  const renderPerson = (person: AdminOverview["people"][number]) => (
+    <li
+      key={person.id}
+      className="flex items-center gap-3 border-b border-slate-100 py-3 last:border-0 dark:border-slate-700"
+    >
+      <span
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${person.isActive ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100" : "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-100"}`}
+      >
+        {person.name
+          .split(" ")
+          .map((part) => part[0])
+          .slice(0, 2)
+          .join("")}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+          {person.name}
+        </p>
+        <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+          {person.isActive ? "Active now" : "Last active"} ·{" "}
+          <time dateTime={person.lastSeenAt}>
+            {new Date(person.lastSeenAt).toLocaleString(
+              undefined,
+              compact ? { hour: "numeric", minute: "2-digit" } : undefined,
+            )}
+          </time>
+        </p>
+      </div>
+      {person.isActive && (
+        <span
+          className="h-2 w-2 rounded-full bg-emerald-500"
+          aria-label="Online"
+        />
+      )}
+    </li>
+  );
   return (
     <section
       aria-label="User activity"
-      className="w-full rounded-2xl border border-slate-200 bg-white p-5 text-left text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+      className={`overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm dark:border-slate-700 dark:bg-slate-900 ${compact ? "p-4" : "p-6"}`}
     >
-      <h2 className="text-lg font-bold">User activity</h2>
-      <p className="mt-1 text-xs text-slate-500">
-        Active in the last 5 minutes and recently active in the past 24 hours.
-        Updates every 30 seconds.
-      </p>
+      <header className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+            Team presence
+          </p>
+          <h2 className="mt-1 text-lg font-bold text-slate-950 dark:text-white">
+            {compact ? "User activity" : "Who’s using Radar"}
+          </h2>
+        </div>
+        <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100">
+          {active.length} online
+        </span>
+      </header>
+      {!compact && (
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+          Live in the last 5 minutes · Recently active in the past 24 hours ·
+          Refreshes every 30 seconds
+        </p>
+      )}
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
+        <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
           {error}
         </p>
       )}
       {!data && !error && (
-        <p role="status" className="mt-3 text-sm">
+        <p
+          role="status"
+          className="mt-3 text-sm text-slate-600 dark:text-slate-300"
+        >
           Loading activity…
         </p>
       )}
-      <div className="mt-4 grid gap-5 sm:grid-cols-2">
-        {[
-          ["Active now", active],
-          ["Recently active", recent],
-        ].map(([label, people]) => (
-          <div key={label as string}>
-            <h3 className="text-sm font-bold">
-              {label as string} · {(people as typeof active).length}
-            </h3>
-            <ul className="mt-2 max-h-60 space-y-2 overflow-y-auto">
-              {(people as typeof active).map((person) => (
-                <li
-                  key={person.id}
-                  className="flex items-center justify-between gap-4 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800"
-                >
-                  <span className="font-semibold">
-                    {person.isActive && (
-                      <span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                    )}
-                    {person.name}
-                  </span>
-                  <time
-                    className="text-xs text-slate-500"
-                    dateTime={person.lastSeenAt}
-                  >
-                    {new Date(person.lastSeenAt).toLocaleString()}
-                  </time>
-                </li>
-              ))}
-            </ul>
-            {data && !(people as typeof active).length && (
-              <p className="mt-2 text-xs text-slate-500">
-                No users in this group.
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
+      {compact ? (
+        <ul className="mt-2 max-h-52 overflow-y-auto">
+          {data?.people.map(renderPerson)}
+        </ul>
+      ) : (
+        <div className="mt-5 grid gap-6 lg:grid-cols-2">
+          {[
+            ["Active now", active],
+            ["Recently active", recent],
+          ].map(([label, people]) => (
+            <section
+              key={label as string}
+              className="rounded-xl border border-slate-200 px-4 py-3 dark:border-slate-700"
+            >
+              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                {label as string}{" "}
+                <span className="ml-2 text-slate-600 dark:text-slate-300">
+                  {(people as typeof active).length}
+                </span>
+              </h3>
+              <ul className="mt-1 max-h-64 overflow-y-auto">
+                {(people as typeof active).map(renderPerson)}
+              </ul>
+              {data && !(people as typeof active).length && (
+                <p className="py-5 text-sm text-slate-600 dark:text-slate-300">
+                  No users in this group.
+                </p>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+      {compact && data && !data.people.length && (
+        <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">
+          No activity in the last 24 hours.
+        </p>
+      )}
     </section>
   );
 }

@@ -1,3 +1,6 @@
+import { InventoryDetail } from "./InventoryDetail";
+import { COMMUNITIES } from "../constants";
+import type { InventoryItem, User, Community } from "../types";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -20,10 +23,21 @@ const inputClass =
 export function ModelsCatalogue({
   selectedModel,
   onSelectModel,
+  inventoryItems = [],
+  currentUser,
+  inventoryActions,
 }: {
   selectedModel?: string;
   onSelectModel: (id?: string) => void;
+  inventoryItems?: InventoryItem[];
+  currentUser?: User | null;
+  inventoryActions?: Pick<
+    React.ComponentProps<typeof InventoryDetail>,
+    "favoriteKeySet" | "hotlistKeySet" | "onToggleFavorite" | "onToggleHotlist"
+  >;
 }) {
+  const [propertyId, setPropertyId] = useState<string>();
+  useEffect(() => setPropertyId(undefined), [selectedModel]);
   const [models, setModels] = useState<PublicModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -149,6 +163,35 @@ export function ModelsCatalogue({
         </button>
       </div>
     );
+  const matchingProperties = selected
+    ? inventoryItems.filter(
+        (item) =>
+          normalizeMediaName(item.model || "") ===
+          normalizeMediaName(selected.name),
+      )
+    : [];
+  const focusedProperty = matchingProperties.find(
+    (item) => item.id === propertyId,
+  );
+  const communityContext = COMMUNITIES.find(
+    (community) =>
+      normalizeMediaName(community.name) ===
+      normalizeMediaName(focusedProperty?.community || ""),
+  ) || {
+    ...COMMUNITIES[0],
+    id: `model-${selected?.id}`,
+    name: `${selected?.name} properties`,
+  };
+  const propertyCommunity: Community = {
+    ...communityContext,
+    inventoryCount: matchingProperties.filter(
+      (item) => item.status === "Active",
+    ).length,
+    pendingCount: matchingProperties.filter((item) => item.status === "Pending")
+      .length,
+    soldCount: 0,
+    type: "Single Family",
+  };
   if (selected)
     return (
       <div className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 dark:bg-slate-950 dark:text-white sm:px-8">
@@ -282,6 +325,42 @@ export function ModelsCatalogue({
               </p>
             </aside>
           </div>
+          <section
+            aria-label="Properties for this model"
+            className="mt-8 border-t border-slate-200 pt-6 dark:border-slate-700"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-300">
+                  Available inventory
+                </p>
+                <h2 className="mt-1 text-2xl font-bold">
+                  Properties featuring {selected.name}
+                </h2>
+              </div>
+              <span className="rounded-full bg-slate-200 px-3 py-1 text-sm font-bold dark:bg-slate-700">
+                {matchingProperties.length} properties
+              </span>
+            </div>
+            {matchingProperties.length ? (
+              <InventoryDetail
+                {...inventoryActions}
+                community={propertyCommunity}
+                inventoryData={matchingProperties}
+                currentUser={currentUser}
+                onBack={() => setPropertyId(undefined)}
+                initialExpandedPropertyId={propertyId}
+                onPropertyLink={setPropertyId}
+                onCloseProperty={() => setPropertyId(undefined)}
+                initialResultsLayout="tiles"
+                allowMapView={false}
+              />
+            ) : (
+              <p className="rounded-xl border border-dashed border-slate-300 p-8 text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">
+                No available properties currently match this model.
+              </p>
+            )}
+          </section>
         </main>
       </div>
     );
