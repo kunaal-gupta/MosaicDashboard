@@ -28,6 +28,20 @@ export function createAgentClientsRouter(
     )
       return res.status(400).json({ error: "Invalid activity event" });
     try {
+      // Retain meaningful category visits, but never record generic page openings.
+      if (
+        kind === "PAGE_VIEW" &&
+        ![
+          "QUICK_POSSESSION",
+          "PRICE_DROPS",
+          "HOTLIST",
+          "MODELS",
+          "ACTIVE_HOMES",
+          "SOLD_HOMES",
+          "SEARCH",
+        ].includes(label)
+      )
+        return res.sendStatus(204);
       let canonicalLabel = label;
       let canonicalCommunity = community;
       if (kind === "PROPERTY_VIEW") {
@@ -60,7 +74,7 @@ export function createAgentClientsRouter(
     }
   });
   router.use((req, res, next) =>
-    ["Agent", "SuperAdmin"].includes(req.user?.role || "")
+    ["Agent", "Admin", "SuperAdmin"].includes(req.user?.role || "")
       ? next()
       : void res.sendStatus(403),
   );
@@ -112,6 +126,26 @@ export function createAgentClientsRouter(
         .json({ error: "Unable to load your clients. Please retry." });
     }
   });
+  router.get("/inquiries", async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT i.inquiry_id AS id,u.full_name AS "clientName",u.email AS "clientEmail",i.phone,i.preferred_contact AS "preferredContact",i.timeline,i.home_type AS "homeType",i.message,i.property_id AS "propertyId",i.property_address AS address,i.property_community AS community,i.property_model AS model,i.submitted_at AS at
+        FROM public.inventory_inquiries i JOIN public.users u ON LOWER(TRIM(u.email))=LOWER(TRIM(i.email))
+        WHERE u.access_role='Builder/Client' AND ($2::text IS NULL OR u.userid=$2) AND EXISTS (SELECT 1 FROM public.agent_client_access a WHERE a.client_id=u.userid AND a.status='ACTIVE' AND i.submitted_at>=a.created_at AND ($1::text IS NULL OR a.agent_id=$1))
+        ORDER BY i.submitted_at DESC,i.inquiry_id DESC`,
+        [
+          req.user!.role === "SuperAdmin" ? null : req.user!.id,
+          typeof req.query.clientId === "string" ? req.query.clientId : null,
+        ],
+      );
+      res.json({ inquiries: result.rows });
+    } catch (error) {
+      console.error("Client inquiries failed", error);
+      res
+        .status(500)
+        .json({ error: "Unable to load client inquiries. Please retry." });
+    }
+  });
   router.get("/:relationshipId", async (req, res) => {
     const id = String(req.params.relationshipId);
     if (
@@ -140,44 +174,55 @@ export function createAgentClientsRouter(
         return res.status(400).json({ error: "Invalid activity cursor" });
       const limit = 50;
       const cursor = before && /^\d+$/.test(before) ? before : null;
-      const [activity, sessions, favorites, hotlist, reports, communities] =
-        await Promise.all([
-          pool.query(
-            `SELECT e.event_id::text AS id,e.kind,e.label,e.community,e.property_id AS "propertyId",e.dashboard_type AS "dashboardType",e.occurred_at AS at,p.address
+      const [
+        activity,
+        sessions,
+        favorites,
+        hotlist,
+        reports,
+        communities,
+        interests,
+      ] = await Promise.all([
+        pool.query(
+          `SELECT e.event_id::text AS id,e.kind,e.label,e.community,e.property_id AS "propertyId",e.dashboard_type AS "dashboardType",e.occurred_at AS at,p.address
           FROM public.client_activity e LEFT JOIN public.properties p ON p.property_id::text=e.property_id
-          WHERE e.user_id=$1 AND e.occurred_at>=$2 AND ($3::bigint IS NULL OR e.event_id<$3) ORDER BY e.event_id DESC LIMIT $4`,
-            [
-              relationship.client_id,
-              relationship.created_at,
-              cursor,
-              limit + 1,
-            ],
-          ),
-          pool.query(
-            `SELECT session_id AS id,login_at AS "loginAt",last_seen_at AS "lastSeenAt",logout_at AS "logoutAt",logout_reason AS "logoutReason",expires_at AS "expiresAt",
+          WHERE e.user_id=$1 AND e.occurred_at>=$2 AND (e.kind IN ('COMMUNITY_VIEW','PROPERTY_VIEW','MODEL_VIEW','HOTLIST_ADDED','HOTLIST_REMOVED') OR (e.kind='PAGE_VIEW' AND e.label IN ('QUICK_POSSESSION','PRICE_DROPS','HOTLIST','MODELS','ACTIVE_HOMES','SOLD_HOMES','SEARCH')))
+          AND ($3::bigint IS NULL OR e.event_id<$3) ORDER BY e.event_id DESC LIMIT $4`,
+          [relationship.client_id, relationship.created_at, cursor, limit + 1],
+        ),
+        pool.query(
+          `SELECT session_id AS id,login_at AS "loginAt",last_seen_at AS "lastSeenAt",logout_at AS "logoutAt",logout_reason AS "logoutReason",expires_at AS "expiresAt",
           CASE WHEN logout_at IS NOT NULL OR revoked_at IS NOT NULL THEN 'Logged out' WHEN expires_at<=now() THEN 'Expired' WHEN last_seen_at>=now()-interval '5 minutes' THEN 'Active now' ELSE 'Idle' END AS status,
           GREATEST(0,EXTRACT(EPOCH FROM (COALESCE(logout_at,LEAST(last_seen_at,expires_at))-login_at)))::integer AS "durationSeconds"
           FROM public.auth_sessions WHERE user_id=$1 AND login_at>=$2 ORDER BY login_at DESC LIMIT 100`,
-            [relationship.client_id, relationship.created_at],
-          ),
-          pool.query(
-            `SELECT f.property_id AS id,f.dashboard_type AS "dashboardType",f.created_at AS at,p.address,p.community,p.model FROM public.user_favorites f JOIN public.properties p ON p.property_id=f.property_id WHERE f.user_id=$1 AND p.is_hidden IS NOT TRUE ORDER BY f.created_at DESC`,
-            [relationship.client_id],
-          ),
-          pool.query(
-            `SELECT h.property_id AS id,h.created_at AS at,p.address,p.community,p.model FROM public.user_hotlist_properties h JOIN public.properties p ON p.property_id=h.property_id WHERE h.user_id=$1 AND p.is_hidden IS NOT TRUE ORDER BY h.created_at DESC`,
-            [relationship.client_id],
-          ),
-          pool.query(
-            `SELECT log_id AS id,downloaded_at AS at,report_type AS type,file_name AS name,community,property_count AS count FROM public.report_download_logs WHERE downloaded_by=$1 AND downloaded_at>=$2 ORDER BY downloaded_at DESC LIMIT 100`,
-            [relationship.client_id, relationship.created_at],
-          ),
-          pool.query(
-            `SELECT community,COUNT(*)::integer AS views,MAX(occurred_at) AS "lastViewedAt" FROM public.client_activity WHERE user_id=$1 AND occurred_at>=$2 AND community IS NOT NULL AND kind IN ('COMMUNITY_VIEW','PROPERTY_VIEW') GROUP BY community ORDER BY views DESC,"lastViewedAt" DESC`,
-            [relationship.client_id, relationship.created_at],
-          ),
-        ]);
+          [relationship.client_id, relationship.created_at],
+        ),
+        pool.query(
+          `SELECT f.property_id AS id,f.dashboard_type AS "dashboardType",f.created_at AS at,p.address,p.community,p.model FROM public.user_favorites f JOIN public.properties p ON p.property_id=f.property_id WHERE f.user_id=$1 AND p.is_hidden IS NOT TRUE ORDER BY f.created_at DESC`,
+          [relationship.client_id],
+        ),
+        pool.query(
+          `SELECT h.property_id AS id,h.created_at AS at,p.address,p.community,p.model FROM public.user_hotlist_properties h JOIN public.properties p ON p.property_id=h.property_id WHERE h.user_id=$1 AND p.is_hidden IS NOT TRUE ORDER BY h.created_at DESC`,
+          [relationship.client_id],
+        ),
+        pool.query(
+          `SELECT log_id AS id,downloaded_at AS at,report_type AS type,file_name AS name,community,property_count AS count FROM public.report_download_logs WHERE downloaded_by=$1 AND downloaded_at>=$2 ORDER BY downloaded_at DESC LIMIT 100`,
+          [relationship.client_id, relationship.created_at],
+        ),
+        pool.query(
+          `SELECT community,COUNT(*)::integer AS views,MAX(occurred_at) AS "lastViewedAt" FROM public.client_activity WHERE user_id=$1 AND occurred_at>=$2 AND community IS NOT NULL AND kind IN ('COMMUNITY_VIEW','PROPERTY_VIEW') GROUP BY community ORDER BY views DESC,"lastViewedAt" DESC`,
+          [relationship.client_id, relationship.created_at],
+        ),
+        pool.query(
+          `SELECT kind,label,property_id AS "propertyId",community,dashboard_type AS "dashboardType",COUNT(*)::integer AS views,MAX(occurred_at) AS "lastViewedAt"
+             FROM public.client_activity WHERE user_id=$1 AND occurred_at>=$2
+             AND (kind IN ('PROPERTY_VIEW','MODEL_VIEW') OR (kind='PAGE_VIEW' AND label IN ('QUICK_POSSESSION','PRICE_DROPS','HOTLIST','MODELS','ACTIVE_HOMES','SOLD_HOMES','SEARCH')))
+             GROUP BY kind,label,property_id,community,dashboard_type ORDER BY views DESC,"lastViewedAt" DESC`,
+          [relationship.client_id, relationship.created_at],
+        ),
+      ]);
       res.json({
+        interests: interests.rows,
         client: {
           id: relationship.client_id,
           name: relationship.name,

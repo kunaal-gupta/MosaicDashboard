@@ -1,3 +1,4 @@
+import { ClientInquiries } from "./ClientInquiries";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 type Client = {
@@ -11,7 +12,6 @@ type Client = {
   relationshipStatus: string;
   lastSeenAt: string | null;
   isActive: boolean;
-  favorites: number | null;
   hotlist: number | null;
   propertyViews: number | null;
   linkedAt: string;
@@ -49,6 +49,15 @@ type Details = {
       analyticsCommunities?: string[];
     };
   };
+  interests: {
+    kind: string;
+    label: string;
+    propertyId: string | null;
+    community: string | null;
+    dashboardType: string | null;
+    views: number;
+    lastViewedAt: string;
+  }[];
   activity: Activity[];
   nextCursor: string | null;
   sessions: {
@@ -61,7 +70,6 @@ type Details = {
     durationSeconds: number;
     logoutReason?: string;
   }[];
-  favorites: Saved[];
   hotlist: Saved[];
   reports: {
     id: string;
@@ -83,7 +91,7 @@ const panel =
 const button =
   "rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:border-slate-700 dark:text-emerald-300 dark:hover:bg-emerald-950";
 const names: Record<string, string> = {
-  PAGE_VIEW: "Opened page",
+  PAGE_VIEW: "Explored category",
   COMMUNITY_VIEW: "Viewed community",
   PROPERTY_VIEW: "Viewed property",
   MODEL_VIEW: "Viewed model",
@@ -105,6 +113,156 @@ const pages: Record<string, string> = {
   SOLD_HOMES: "Sold homes",
   ADMIN: "Account area",
 };
+const categoryKeys = new Set([
+  "QUICK_POSSESSION",
+  "PRICE_DROPS",
+  "HOTLIST",
+  "MODELS",
+  "ACTIVE_HOMES",
+  "SOLD_HOMES",
+  "SEARCH",
+]);
+const meaningfulActivity = (event: Activity) =>
+  [
+    "PROPERTY_VIEW",
+    "MODEL_VIEW",
+    "COMMUNITY_VIEW",
+    "HOTLIST_ADDED",
+    "HOTLIST_REMOVED",
+  ].includes(event.kind) ||
+  (event.kind === "PAGE_VIEW" && categoryKeys.has(event.label));
+const activityGroup = (event: Activity) =>
+  event.kind.startsWith("HOTLIST_")
+    ? "Bookmarks"
+    : {
+        PROPERTY_VIEW: "Properties",
+        MODEL_VIEW: "Models",
+        COMMUNITY_VIEW: "Communities",
+        PAGE_VIEW: "Categories",
+      }[event.kind] || "Other";
+function ClientInterestSummary({ details }: { details: Details }) {
+  const interests = details.interests || [];
+  const properties = interests.filter((item) => item.kind === "PROPERTY_VIEW");
+  const models = interests.filter((item) => item.kind === "MODEL_VIEW");
+  const categories = interests.filter((item) => item.kind === "PAGE_VIEW");
+  const totalViews = (items: typeof interests) =>
+    items.reduce((sum, item) => sum + item.views, 0);
+  const ranked = (items: typeof interests) => {
+    const merged = new Map<string, (typeof interests)[number]>();
+    for (const item of items) {
+      const key = item.propertyId || item.label;
+      const old = merged.get(key);
+      merged.set(
+        key,
+        old
+          ? {
+              ...old,
+              views: old.views + item.views,
+              lastViewedAt:
+                old.lastViewedAt > item.lastViewedAt
+                  ? old.lastViewedAt
+                  : item.lastViewedAt,
+            }
+          : { ...item },
+      );
+    }
+    return [...merged.values()].sort(
+      (a, b) =>
+        b.views - a.views || b.lastViewedAt.localeCompare(a.lastViewedAt),
+    );
+  };
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[
+          ["Property views", totalViews(properties)],
+          ["Distinct homes", ranked(properties).length],
+          ["Model views", totalViews(models)],
+          ["Bookmarks", details.hotlist.length],
+        ].map(([label, value]) => (
+          <div key={label} className={panel}>
+            <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              {label}
+            </p>
+            <strong className="mt-2 block text-3xl tabular-nums">
+              {value}
+            </strong>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {label === "Bookmarks" ? "Currently saved" : "Since linked"}
+            </p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-5 xl:grid-cols-3">
+        {[
+          ["Most viewed properties", properties],
+          ["Models of interest", models],
+          ["Categories explored", categories],
+        ].map(([title, raw]) => {
+          const items = ranked(raw as typeof interests).slice(0, 5);
+          const max = items[0]?.views || 1;
+          return (
+            <section
+              key={String(title)}
+              className={panel}
+              aria-label={String(title)}
+            >
+              <h4 className="font-bold">{title as string}</h4>
+              <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                Top five by recorded views
+              </p>
+              {items.length ? (
+                <ol className="mt-4 space-y-4">
+                  {items.map((item) => (
+                    <li key={item.propertyId || item.label}>
+                      <div className="flex justify-between gap-3 text-sm">
+                        <span className="min-w-0 font-semibold">
+                          {item.propertyId ? (
+                            <a
+                              className="hover:text-emerald-700 hover:underline"
+                              href={`/${item.dashboardType === "ANALYTICS" ? "analytics" : "inventory"}?property=${encodeURIComponent(item.propertyId)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {item.label || "View property"}
+                            </a>
+                          ) : (
+                            pages[item.label] || item.label
+                          )}
+                        </span>
+                        <span className="shrink-0 tabular-nums text-slate-600 dark:text-slate-300">
+                          {item.views} {item.views === 1 ? "view" : "views"}
+                        </span>
+                      </div>
+                      <div
+                        aria-hidden="true"
+                        className="mt-2 h-1 rounded-full bg-slate-100 dark:bg-slate-800"
+                      >
+                        <div
+                          className="h-full rounded-full bg-emerald-600"
+                          style={{ width: `${(100 * item.views) / max}%` }}
+                        />
+                      </div>
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                        {item.community ? `${item.community} · ` : ""}Last
+                        viewed {date(item.lastViewedAt)}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
+                  No recorded views yet.
+                </p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function AgentClients({ onInvite }: { onInvite: () => void }) {
   const [directory, setDirectory] = useState<{
     clients: Client[];
@@ -123,6 +281,7 @@ export function AgentClients({ onInvite }: { onInvite: () => void }) {
   selectedRef.current = selected;
   const [details, setDetails] = useState<Details | null>(null);
   const [search, setSearch] = useState("");
+  const [timelineFilter, setTimelineFilter] = useState("All activity");
   const [error, setError] = useState("");
   const [detailError, setDetailError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -199,6 +358,7 @@ export function AgentClients({ onInvite }: { onInvite: () => void }) {
     if (!selected) return;
     const controller = new AbortController();
     setDetails(null);
+    setTimelineFilter("All activity");
     loadDetail(selected, controller.signal);
     const timer = setInterval(
       () => loadDetail(selected, controller.signal),
@@ -370,7 +530,6 @@ export function AgentClients({ onInvite }: { onInvite: () => void }) {
                 "Relationship",
                 "Activity",
                 "Last active",
-                "Likes",
                 "Bookmarks",
                 "Property views",
                 "Details",
@@ -403,13 +562,11 @@ export function AgentClients({ onInvite }: { onInvite: () => void }) {
                       : "Offline"}
                 </td>
                 <td className="px-4 py-4 text-xs">{date(client.lastSeenAt)}</td>
-                {[client.favorites, client.hotlist, client.propertyViews].map(
-                  (n, i) => (
-                    <td key={i} className="px-4 py-4 tabular-nums">
-                      {n ?? "—"}
-                    </td>
-                  ),
-                )}
+                {[client.hotlist, client.propertyViews].map((n, i) => (
+                  <td key={i} className="px-4 py-4 tabular-nums">
+                    {n ?? "—"}
+                  </td>
+                ))}
                 <td className="px-4 py-4">
                   <button
                     type="button"
@@ -488,16 +645,41 @@ export function AgentClients({ onInvite }: { onInvite: () => void }) {
           )}
           {details && (
             <>
-              <div className={panel}>
-                <p className="text-sm font-semibold">
-                  {details.client.email} · {details.client.status}
-                </p>
+              <div className={`${panel} border-t-4 border-t-emerald-600`}>
+                <div className="flex flex-wrap items-center gap-4">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-xl font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
+                  >
+                    {details.client.name
+                      .split(" ")
+                      .map((part) => part[0])
+                      .slice(0, 2)
+                      .join("")}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-lg font-bold">{details.client.name}</p>
+                    <a
+                      href={`mailto:${details.client.email}`}
+                      className="break-all text-sm text-emerald-700 dark:text-emerald-300"
+                    >
+                      {details.client.email}
+                    </a>
+                    {details.client.company && (
+                      <p className="text-sm text-slate-600 dark:text-slate-300">
+                        {details.client.company}
+                      </p>
+                    )}
+                  </div>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold dark:bg-slate-800">
+                    {details.client.status}
+                  </span>
+                </div>
                 <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
-                  Linked {date(details.client.linkedAt)}. Navigation and
-                  like/bookmark history is recorded from this update onward.
-                  Earlier saved homes, sessions and reports are shown where
-                  recorded. Session and report panels show the latest 100
-                  records since this relationship began.
+                  Linked {date(details.client.linkedAt)}. Insights cover
+                  recorded activity since this relationship began. Sessions and
+                  reports show the latest 100 records. Views reflect browsing
+                  interest, not purchase intent.
                 </p>
                 <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                   {[
@@ -526,10 +708,9 @@ export function AgentClients({ onInvite }: { onInvite: () => void }) {
                   ))}
                 </dl>
               </div>
-              <div className="grid gap-5 lg:grid-cols-2">
-                {renderSaved("Client bookmarks / hotlist", details.hotlist)}
-                {renderSaved("Liked properties", details.favorites)}
-              </div>
+              <ClientInterestSummary details={details} />
+              <ClientInquiries clientId={details.client.id} />
+              {renderSaved("Client bookmarks / hotlist", details.hotlist)}
               <section className={panel} aria-label="Communities explored">
                 <h4 className="font-bold">Communities explored</h4>
                 {details.communities.length ? (
@@ -554,42 +735,92 @@ export function AgentClients({ onInvite }: { onInvite: () => void }) {
                 )}
               </section>
               <section className={panel} aria-label="Client activity timeline">
-                <h4 className="font-bold">Activity timeline</h4>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h4 className="font-bold">Activity timeline</h4>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                      Specific homes, models, communities and inventory
+                      categories. Generic page visits are excluded.
+                    </p>
+                  </div>
+                  <select
+                    aria-label="Filter client activity"
+                    value={timelineFilter}
+                    onChange={(event) => setTimelineFilter(event.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    {[
+                      "All activity",
+                      "Properties",
+                      "Models",
+                      "Communities",
+                      "Categories",
+                      "Bookmarks",
+                    ].map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                </div>
                 <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-                  {details.activity.map((event) => (
-                    <li
-                      key={event.id}
-                      className="flex flex-wrap justify-between gap-2 py-3"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold">
-                          {names[event.kind] || event.kind}
-                        </p>
-                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                          {event.address ||
-                            pages[event.label] ||
-                            event.label ||
-                            event.propertyId}
-                          {event.community && event.community !== event.label
-                            ? ` · ${event.community}`
-                            : ""}
-                          {event.dashboardType
-                            ? ` · ${event.dashboardType === "ANALYTICS" ? "Analytics" : "Inventory"}`
-                            : ""}
-                        </p>
-                      </div>
-                      <time
-                        dateTime={event.at}
-                        className="text-xs text-slate-600 dark:text-slate-300"
+                  {details.activity
+                    .filter(
+                      (event) =>
+                        meaningfulActivity(event) &&
+                        (timelineFilter === "All activity" ||
+                          activityGroup(event) === timelineFilter),
+                    )
+                    .map((event) => (
+                      <li
+                        key={event.id}
+                        className="flex flex-wrap justify-between gap-3 py-4"
                       >
-                        {date(event.at)}
-                      </time>
-                    </li>
-                  ))}
+                        <div className="border-l-2 border-emerald-500 pl-4">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                            {names[event.kind] || event.kind}
+                          </p>
+                          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                            {event.propertyId ? (
+                              <a
+                                className="font-semibold text-slate-900 hover:text-emerald-700 hover:underline dark:text-slate-100"
+                                href={`/${event.dashboardType === "ANALYTICS" ? "analytics" : "inventory"}?${new URLSearchParams({ property: event.propertyId, ...(event.community ? { community: event.community } : {}) })}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {event.address ||
+                                  event.label ||
+                                  "View property"}
+                              </a>
+                            ) : (
+                              <span className="font-semibold text-slate-900 dark:text-slate-100">
+                                {pages[event.label] || event.label}
+                              </span>
+                            )}
+                            {event.community && event.community !== event.label
+                              ? ` · ${event.community}`
+                              : ""}
+                            {event.dashboardType
+                              ? ` · ${event.dashboardType === "ANALYTICS" ? "Analytics" : "Inventory"}`
+                              : ""}
+                          </p>
+                        </div>
+                        <time
+                          dateTime={event.at}
+                          className="text-xs text-slate-600 dark:text-slate-300"
+                        >
+                          {date(event.at)}
+                        </time>
+                      </li>
+                    ))}
                 </ul>
-                {!details.activity.length && (
+                {!details.activity.some(
+                  (event) =>
+                    meaningfulActivity(event) &&
+                    (timelineFilter === "All activity" ||
+                      activityGroup(event) === timelineFilter),
+                ) && (
                   <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-                    No navigation or saved-property changes recorded yet.
+                    No matching activity in the loaded timeline. Load older
+                    activity when available.
                   </p>
                 )}
                 {details.nextCursor && (

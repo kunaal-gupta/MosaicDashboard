@@ -140,7 +140,7 @@ router.post('/', requireAuth, requireInviteOwner, async (req, res) => {
     }
 
     const agentResult = await pool.query(
-      `SELECT userid, full_name, email FROM public.users WHERE userid = $1 AND access_role IN ('Agent', 'SuperAdmin') LIMIT 1`,
+      `SELECT userid, full_name, email FROM public.users WHERE userid = $1 AND access_role IN ('Agent', 'Admin', 'SuperAdmin') LIMIT 1`,
       [agentId]
     );
 
@@ -160,7 +160,7 @@ router.post('/', requireAuth, requireInviteOwner, async (req, res) => {
 
     if (existingUserResult.rowCount) {
       const existingUserRole = String(existingUserResult.rows[0].access_role || '');
-      if (['SuperAdmin', 'Agent'].includes(existingUserRole)) {
+      if (['SuperAdmin', 'Admin', 'Agent'].includes(existingUserRole)) {
         return res.status(409).json({ message: "You can't invite a superadmin or agent" });
       }
     }
