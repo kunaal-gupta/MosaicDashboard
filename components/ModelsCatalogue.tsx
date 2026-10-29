@@ -59,7 +59,7 @@ export function ModelsCatalogue({
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    fetch("/api/models", { signal: controller.signal })
+    fetch("/api/models", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok || !Array.isArray(result))
@@ -224,7 +224,10 @@ export function ModelsCatalogue({
               </p>
             </div>
           </div>
-          <section aria-label="Model photo galleries" className="space-y-6">
+          <nav aria-label="Model sections" className="sticky top-16 z-30 mb-6 flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur md:top-20 dark:border-slate-700 dark:bg-slate-900/95">
+            {[['Photos','model-photos'],['Specifications','model-specifications'],['Floor Plan','model-layout'],['Listings','model-listings']].map(([label,id])=><a key={id} href={`#${id}`} className="whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-emerald-200">{label}</a>)}
+          </nav>
+          <section id="model-photos" aria-label="Model photo galleries" className="scroll-mt-40 space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-bold">Explore the interiors</h2>
               <span className="text-sm text-slate-500">
@@ -251,7 +254,7 @@ export function ModelsCatalogue({
             )}
           </section>
           <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_340px]">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
+            <section id="model-specifications" className="scroll-mt-40 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
               <h2 className="font-serif text-xl font-bold">
                 Model specifications
               </h2>
@@ -311,13 +314,14 @@ export function ModelsCatalogue({
               </p>
             </aside>
           </div>
-          <div className="mt-8 space-y-6">
-            <FloorPlanPdf url={selected.media.floorPlanUrl} address={`${selected.name} model`} />
-            <VirtualTour url={selected.media.tourUrl} address={`${selected.name} model`} />
-          </div>
+          <section id="model-layout" aria-label="Floor plan and 3D tour" className="mt-8 grid scroll-mt-40 grid-cols-1 items-stretch gap-6 md:grid-cols-2 [&_iframe]:!h-[min(70vh,720px)]">
+            {selected.media.floorPlanUrl ? <FloorPlanPdf url={selected.media.floorPlanUrl} address={`${selected.name} model`} /> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"><h2 className="text-lg font-semibold">Floor plan</h2><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">A floor plan PDF has not been added for this model yet.</p></div>}
+            {selected.media.tourUrl ? <VirtualTour url={selected.media.tourUrl} address={`${selected.name} model`} /> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"><h2 className="text-lg font-semibold">3D virtual tour</h2><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">A 3D tour has not been added for this model yet.</p></div>}
+          </section>
           <section
+            id="model-listings"
             aria-label="Properties for this model"
-            className="mt-8 border-t border-slate-200 pt-6 dark:border-slate-700"
+            className="mt-8 scroll-mt-40 border-t border-slate-200 pt-6 dark:border-slate-700"
           >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -515,8 +519,9 @@ export function ModelsCatalogue({
             {filtered.map((model) => (
               <article
                 key={model.id}
-                className="group overflow-hidden rounded-2xl border border-emerald-100/80 bg-white p-4 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] dark:border-slate-700 dark:bg-slate-800 dark:ring-0"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/80 bg-white p-4 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] dark:border-slate-700 dark:bg-slate-800 dark:ring-0"
               >
+                <div className="relative">
                 <ListingGallery
                   compact
                   model={model.name}
@@ -524,6 +529,8 @@ export function ModelsCatalogue({
                   media={model.media}
                   onPhotoClick={() => onSelectModel(model.id)}
                 />
+                  <span className="pointer-events-none absolute right-0 top-0 z-10 inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/95 px-3 py-1.5 text-xs font-bold text-emerald-950 shadow-sm">{inventoryByModel.get(normalizeMediaName(model.name))?.length || 0} {(inventoryByModel.get(normalizeMediaName(model.name))?.length || 0)===1?'listing':'listings'}</span>
+                </div>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h2 className="font-serif text-xl font-bold">
@@ -537,7 +544,7 @@ export function ModelsCatalogue({
                   </div>
                   <Home size={20} className="shrink-0 text-emerald-600" />
                 </div>
-                <div className="my-4 flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-300">
+                <div className="my-4 grid grid-cols-3 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200">
                   <span className="inline-flex items-center gap-1.5">
                     <BedDouble size={15} />
                     {model.beds ?? "—"} beds
@@ -551,7 +558,7 @@ export function ModelsCatalogue({
                     {model.size?.toLocaleString() || "—"} sq. ft.
                   </span>
                 </div>
-                <div className="mb-4 flex items-end justify-between gap-3">
+                <div className="mb-4 mt-auto flex items-end justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
                   <div>
                     <p className="text-[10px] uppercase tracking-wider text-slate-400">
                       Starting from
@@ -576,7 +583,7 @@ export function ModelsCatalogue({
                 {actions(model)}
                 <button
                   onClick={() => onSelectModel(model.id)}
-                  className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 text-xs font-bold text-white transition hover:bg-emerald-800 dark:bg-white dark:text-slate-900"
+                  className="mt-4 w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-900 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                 >
                   Explore model
                 </button>

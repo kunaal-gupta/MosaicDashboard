@@ -197,6 +197,16 @@ const Dashboard: React.FC = () => {
   }, [currentUser]);
 
   const [route, setRoute] = useState<AppRoute>(() => parseRoute());
+  const [modelCount,setModelCount]=useState<number|null>(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch('/api/models/count',{signal:controller.signal,cache:'no-store'}).then(async response=>{
+      if(!response.ok)return;
+      const data=await response.json();
+      if(Number.isInteger(data.count)&&data.count>=0)setModelCount(data.count);
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[route.page]);
   const [sharedHotlist, setSharedHotlist] = useState<{ propertyIds: Set<string>; ownerId?: string; loading: boolean; error?: string }>({ propertyIds: new Set(), loading: false });
   const [authPrompt, setAuthPrompt] = useState<{ returnPath?: string } | null>(null);
 
@@ -1211,7 +1221,7 @@ const handleSearchByCommunity = () => {
     return null;
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
-  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
+  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header modelCount={modelCount} isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
         if(m==='HOME')navigateTo('/');
         if(m==='SEARCH')navigateTo(buildSearchPath(dashboardType));
         if(m==='FAVORITES')navigateTo('/my-properties');
@@ -1231,7 +1241,8 @@ const handleSearchByCommunity = () => {
   return wrapInDesktopScale(
     <div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col transition-colors duration-300">
-        <Header 
+        <Header
+            modelCount={modelCount}
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
             showNav={route.page !== 'SHARED_HOTLIST'} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}

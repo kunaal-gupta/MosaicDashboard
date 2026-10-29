@@ -74,7 +74,7 @@ export function ActiveUsers({
         </p>
         <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
           {person.isActive ? "Active now" : "Last active"} ·{" "}
-          <time dateTime={person.lastSeenAt}>
+          <time dateTime={person.lastSeenAt} title={new Date(person.lastSeenAt).toLocaleString()}>
             {new Date(person.lastSeenAt).toLocaleString(
               undefined,
               compact ? { hour: "numeric", minute: "2-digit" } : undefined,
@@ -128,9 +128,15 @@ export function ActiveUsers({
         </p>
       )}
       {compact ? (
-        <ul className="mt-2 max-h-52 overflow-y-auto">
-          {data?.people.map(renderPerson)}
-        </ul>
+        <div className="mt-3 space-y-3">
+          <div><h3 className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">Active now · {active.length}</h3><ul className="max-h-40 overflow-y-auto">{active.map(renderPerson)}</ul>{data&&!active.length&&<p className="mt-2 text-xs text-slate-600 dark:text-slate-300">No active users right now.</p>}</div>
+          <details className="group border-t border-slate-200 pt-3 dark:border-slate-700">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-800 dark:text-slate-100">Recently active <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-700">{recent.length}</span></summary>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">Last seen in the past 24 hours</p>
+            <ul className="mt-1 max-h-52 overflow-y-auto">{recent.map(renderPerson)}</ul>
+            {data&&!recent.length&&<p className="mt-2 text-xs text-slate-600 dark:text-slate-300">No recent activity.</p>}
+          </details>
+        </div>
       ) : (
         <div className="mt-5 grid gap-6 lg:grid-cols-2">
           {[
