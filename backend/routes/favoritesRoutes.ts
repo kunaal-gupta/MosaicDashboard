@@ -1,3 +1,5 @@
+import { pool } from '../db.js';
+import { recordClientActivity } from '../services/clientActivity.js';
 import express from 'express';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 import { FavoriteRepo, FavoriteDashboardType } from '../repos/favoriteRepo.js';
@@ -20,6 +22,7 @@ router.post('/', requireAuth, async (req, res) => {
   }
 
   await FavoriteRepo.add(req.user!.id, propertyId, dashboardType);
+  await recordClientActivity(pool,req.user!.id,req.user!.sessionId,{kind:'FAVORITE_ADDED',propertyId,dashboardType}).catch(error=>console.error('Client favorite activity failed',error));
   res.status(201).json({ success: true });
 });
 
@@ -51,6 +54,7 @@ router.delete('/:propertyId', requireAuth, async (req, res) => {
   }
 
   await FavoriteRepo.remove(req.user!.id, propertyId, dashboardType);
+  await recordClientActivity(pool,req.user!.id,req.user!.sessionId,{kind:'FAVORITE_REMOVED',propertyId,dashboardType}).catch(error=>console.error('Client favorite activity failed',error));
   res.status(204).send();
 });
 

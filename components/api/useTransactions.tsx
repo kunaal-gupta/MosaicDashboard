@@ -19,12 +19,13 @@ export type TransactionRecord = TransactionPayload & {
 
 const BASE_URL = '/api/transactions';
 
-export const useTransactions = () => {
+export const useTransactions = (enabled = true) => {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchTransactions = async () => {
+    if (!enabled) { setTransactions([]); setError(null); setLoading(false); return; }
     try {
       setLoading(true);
       const res = await fetch(BASE_URL);
@@ -41,7 +42,7 @@ export const useTransactions = () => {
 
   useEffect(() => {
     fetchTransactions();
-  }, []);
+  }, [enabled]);
 
   const createTransaction = async (payload: TransactionPayload) => {
     const res = await fetch(BASE_URL, {

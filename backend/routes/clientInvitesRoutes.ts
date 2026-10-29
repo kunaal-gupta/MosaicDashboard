@@ -1,3 +1,5 @@
+import { requireAuth } from '../middleware/auth.js';
+import { requireInviteOwner } from '../middleware/inviteOwner.js';
 import { Router } from 'express';
 import crypto from 'crypto';
 import { pool } from '../db.js';
@@ -5,6 +7,7 @@ import { sendClientInviteEmail } from '../services/emailService.js';
 import { upload } from '../middleware/upload.js';
 
 const router = Router();
+router.use((_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
 
 const normalizePermissions = (input: any) => {
   const inventoryAccess = Boolean(input?.inventoryAccess ?? true);
@@ -66,7 +69,7 @@ const getAppBaseUrl = (req: any): string => {
   return 'https://radarre.tech';
 };
 
-router.get('/', async (req, res) => {
+router.get('/', requireAuth, requireInviteOwner, async (req, res) => {
   try {
     const agentId = String(req.query.agentId || '').trim();
     if (!agentId) {
@@ -95,7 +98,6 @@ router.get('/', async (req, res) => {
       LEFT JOIN public.users u ON u.userid = ci.accepted_client_id
       WHERE ci.agent_id = $1
       ORDER BY ci.created_at DESC
-      LIMIT 200
       `,
       [agentId]
     );
@@ -123,7 +125,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, requireInviteOwner, async (req, res) => {
   try {
     const agentId = String(req.body.agentId || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
@@ -472,7 +474,7 @@ router.post('/accept/:token', upload.single('profilePhoto'), async (req, res) =>
   }
 });
 
-router.post('/:inviteId/resend', async (req, res) => {
+router.post('/:inviteId/resend', requireAuth, requireInviteOwner, async (req, res) => {
   try {
     const inviteId = String(req.params.inviteId || '').trim();
     const agentId = String(req.body.agentId || '').trim();
@@ -551,7 +553,7 @@ router.post('/:inviteId/resend', async (req, res) => {
   }
 });
 
-router.post('/:inviteId/revoke', async (req, res) => {
+router.post('/:inviteId/revoke', requireAuth, requireInviteOwner, async (req, res) => {
   const client = await pool.connect();
   try {
     const inviteId = String(req.params.inviteId || '').trim();

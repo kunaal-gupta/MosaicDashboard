@@ -31,7 +31,7 @@ const buildFormData = (payload: any) => {
 };
 
 
-export const useUsers = () => {
+export const useUsers = (enabled = true) => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +51,7 @@ export const useUsers = () => {
   });
 
   const fetchUsers = async () => {
+    if (!enabled) { setUsers([]); setError(null); setLoading(false); return; }
     try {
       setLoading(true);
       const res = await fetch(BASE_URL, { headers: authHeaders() });
@@ -67,7 +68,7 @@ export const useUsers = () => {
 
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [enabled]);
 
 const createUser = async (payload: User) => {
   const formData = new FormData();
