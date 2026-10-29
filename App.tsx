@@ -1096,6 +1096,31 @@ const handleSearchByCommunity = () => {
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
 
+      // A property-only URL is used when opening a listing from a model.
+      // Resolve its community after inventory arrives instead of dropping the ID.
+      if (route.dashboardType === 'INVENTORY' && route.propertyId) {
+        const entry = Object.entries(inventoryData).find(([, properties]) =>
+          properties.some(property => property.id === route.propertyId));
+        if (entry) {
+          const [communityName, properties] = entry;
+          const community = scopedCommunities.inventory.find(candidate =>
+            candidate.name.toLowerCase() === communityName.toLowerCase());
+          setSelectedCommunity(community || {
+            id: `property-${route.propertyId}`,
+            name: communityName,
+            inventoryCount: properties.filter(property => property.status === 'Active').length,
+            pendingCount: properties.filter(property => property.status === 'Pending').length,
+            soldCount: 0,
+            lat: 0,
+            lng: 0,
+            type: 'Single Family',
+          });
+          setSearchDetailInventoryData(properties);
+          setSelectedPropertyId(route.propertyId);
+          return;
+        }
+      }
+
       if (route.community) {
         const communities = route.dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory;
         const matchingCommunity = communities.find((community) => community.name.toLowerCase() === route.community!.toLowerCase());
