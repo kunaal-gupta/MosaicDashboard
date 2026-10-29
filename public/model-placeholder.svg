@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="448" height="320" viewBox="0 0 448 320" role="img" aria-label="Model image coming soon">
+  <rect width="448" height="320" fill="#f1f5f9"/>
+  <circle cx="224" cy="134" r="70" fill="#e2e8f0"/>
+  <g fill="none" stroke="#475569" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m170 134 54-45 54 45M182 126v63h84v-63M213 189v-40h24v40"/>
+    <path d="M193 140h10v13h-10zM246 140h10v13h-10z" stroke-width="3"/>
+  </g>
+  <text x="224" y="240" text-anchor="middle" fill="#334155" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="600">Model preview</text>
+  <text x="224" y="267" text-anchor="middle" fill="#64748b" font-family="Arial,Helvetica,sans-serif" font-size="15">Photography coming soon</text>
+</svg>
