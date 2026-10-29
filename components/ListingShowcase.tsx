@@ -1,3 +1,4 @@
+import { SimilarProperties } from './SimilarProperties';
 import { SchoolTags } from './SchoolTags';
 import { ListingQuickActions } from './ListingQuickActions';
 import { ListingAddressRow } from './ListingAddressRow';
@@ -468,6 +469,7 @@ export function ListingShowcase({
           </aside>
         </div>
         <ListingAddressRow item={item} />
+        <SimilarProperties key={item.id} propertyId={item.id} />
       </main>
 
       {/* Compact mobile conversion bar, removed when global footer enters view */}

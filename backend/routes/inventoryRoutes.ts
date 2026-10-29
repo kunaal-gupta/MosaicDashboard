@@ -1,3 +1,4 @@
+import { createSimilarPropertiesHandler } from './createSimilarPropertiesHandler.js';
 import { createListingPhotoHandler } from './createListingPhotoHandler.js';
 import express from 'express';
 import { pool } from '../db.js';
@@ -28,6 +29,7 @@ router.get('/model-gallery', async (req, res) => {
   }
 });
 router.get('/photo', createListingPhotoHandler(thumbnails));
+router.get('/:propertyId/similar', createSimilarPropertiesHandler(pool));
 
 router.get('/', async (_req, res) => {
   try {
