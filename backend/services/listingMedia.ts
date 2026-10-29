@@ -70,8 +70,12 @@ export function resolveListingMedia(rows: any[], model: string, interior = '', b
   return { ...media, galleries: namedInteriors.length === 1 && matches.length === 1 ? matches : [] };
 }
 export async function fetchListingMedia(pool: Pool, model: string, interior = '', builder = '') {
-  const { rows } = await pool.query(
-    'SELECT model_type, photo_paths, interiors, tour_3d_url, floor_plan_url, floor_plan_pdf_path FROM public.floor_plans'
+  const catalogue=await pool.query('SELECT floor_plan_id,model_type FROM public.floor_plans');
+  const matches=catalogue.rows.filter(row=>normalizeName(row.model_type)===normalizeName(model));
+  if(matches.length!==1)return {model,galleries:[]};
+  const {rows}=await pool.query(
+    'SELECT model_type, photo_paths, interiors, tour_3d_url, floor_plan_url, floor_plan_pdf_path FROM public.floor_plans WHERE floor_plan_id=$1',
+    [matches[0].floor_plan_id]
   );
   return resolveListingMedia(rows, model, interior, builder);
 }
