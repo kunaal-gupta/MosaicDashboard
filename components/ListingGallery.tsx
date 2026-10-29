@@ -1,3 +1,5 @@
+import { CarouselLoader } from './CarouselLoader';
+import { preloadPhotos } from './utils/photoPreload';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Camera, Expand, Home, X } from 'lucide-react';
@@ -6,24 +8,29 @@ import { normalizeMediaName, useListingGallery } from './api/useListingGallery';
 
 export const listingThumbnail = (url: string, width: 480 | 960 | 1600 = 960) =>
   `/api/inventory/photo?${new URLSearchParams({ file: url, width: String(width) })}`;
-function GalleryImage({
+export function GalleryImage({
   src,
   width,
   alt,
   eager = false,
-  className = ''
+  className = '',
+  showLoader=false
 }: {
   src: string;
   width: 480 | 960 | 1600;
   alt: string;
   eager?: boolean;
   className?: string;
+  showLoader?:boolean;
 }) {
   const imageRef = useRef<HTMLImageElement>(null);
   const [nearViewport,setNearViewport] = useState(eager);
   const key = `${src}:${width}`;
   const [failure,setFailure] = useState({key:'',count:0});
   const fallback = failure.key === key ? failure.count : 0;
+  const requestKey=`${key}:${fallback}`;
+  const [loadedKey,setLoadedKey]=useState('');
+  const ready=loadedKey===requestKey;
   useEffect(() => {
     if (eager || nearViewport) return;
     const element=imageRef.current;
@@ -43,6 +50,8 @@ function GalleryImage({
       </div>
     );
   return (
+    <span className={`relative block overflow-hidden ${className}`} aria-busy={showLoader&&!ready}>
+    {showLoader&&!ready&&<CarouselLoader compact={width===480}/>}
     <img
       ref={imageRef}
       src={eager || nearViewport ? (fallback ? src : listingThumbnail(src, width)) : undefined}
@@ -50,9 +59,12 @@ function GalleryImage({
       draggable={false}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
+      fetchPriority={showLoader?'high':'auto'}
+      onLoad={event=>{const img=event.currentTarget;if(img.decode)img.decode().catch(()=>{}).then(()=>setLoadedKey(requestKey));else setLoadedKey(requestKey);}}
       onError={() => setFailure(previous=>({key,count:previous.key===key?previous.count+1:1}))}
-      className={className}
+      className={`h-full w-full ${className.includes('object-contain')?'object-contain':'object-cover'}`}
     />
+    </span>
   );
 }
 export function ListingGallery({
@@ -83,7 +95,7 @@ export function ListingGallery({
     return ()=>observer.disconnect();
   },[nearViewport]);
   const modelOnly = normalizeMediaName(builderName || '') === 'happy planet homes';
-  const remote = useListingGallery(suppliedMedia || !nearViewport ? null : model, interior, builderName);
+  const remote = useListingGallery(suppliedMedia ? null : model, interior, builderName);
   const data = suppliedMedia || remote.data;
   const { loading, error, reload } = remote;
   const [filter, setFilter] = useState('all');
@@ -99,6 +111,8 @@ export function ListingGallery({
   indexRef.current = index;
   const targetRef = useRef<number | null>(null);
   const galleries = data?.galleries || [];
+  const preloadUrls=useMemo(()=>data?.galleries.flatMap(group=>group.photos.map(url=>listingThumbnail(url,compact?480:960))) || [],[data,compact]);
+  useEffect(()=>preloadPhotos(preloadUrls),[preloadUrls]);
   const photos = useMemo(() => {
     const groups = filter === 'all' ? galleries : galleries.filter((group) => group.id === filter);
     const seen = new Set<string>();
@@ -259,6 +273,7 @@ export function ListingGallery({
             }}
             className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_top_right,#164e45,transparent_60%),linear-gradient(135deg,#0f172a,#172d31)] px-6 text-center"
           >
+            {loading && nearViewport && <CarouselLoader compact={compact} />}
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/5">
               <Home className="h-8 w-8 text-emerald-200/70" strokeWidth={1.25} />
             </div>
@@ -371,6 +386,7 @@ export function ListingGallery({
                       width={compact ? 480 : 960}
                       alt={`${model || address} · ${photo.label} · photo ${position + 1}`}
                       eager={nearViewport}
+                      showLoader={position===index && nearViewport}
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -521,6 +537,7 @@ export function ListingGallery({
               <GalleryImage
                 src={current.url}
                 width={1600}
+                showLoader
                 alt={`${model || address} ${current.label} photo ${index + 1}`}
                 eager
                 className="max-h-full max-w-full object-contain"
