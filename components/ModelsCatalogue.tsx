@@ -1,5 +1,12 @@
-import { FloorPlanPdf } from './FloorPlanPdf';
-import { VirtualTour } from './VirtualTour';
+import {
+  ModelCatalogueFilters,
+  matchesModelFilters,
+  modelBuilderGroups,
+  modelBuilderLabel,
+  type ModelFilters,
+} from "./ModelCatalogueFilters";
+import { FloorPlanPdf } from "./FloorPlanPdf";
+import { VirtualTour } from "./VirtualTour";
 import { InventoryDetail } from "./InventoryDetail";
 import { COMMUNITIES } from "../constants";
 import type { InventoryItem, User, Community } from "../types";
@@ -38,17 +45,23 @@ export function ModelsCatalogue({
     "favoriteKeySet" | "hotlistKeySet" | "onToggleFavorite" | "onToggleHotlist"
   >;
 }) {
-  const inventoryByModel = useMemo(()=>{
-    const groups=new Map<string,InventoryItem[]>();
-    for(const item of inventoryItems){const key=normalizeMediaName(item.model || '');const group=groups.get(key)||[];if(!group.some(existing=>existing.id===item.id))group.push(item);groups.set(key,group);}
+  const inventoryByModel = useMemo(() => {
+    const groups = new Map<string, InventoryItem[]>();
+    for (const item of inventoryItems) {
+      const key = normalizeMediaName(item.model || "");
+      const group = groups.get(key) || [];
+      if (!group.some((existing) => existing.id === item.id)) group.push(item);
+      groups.set(key, group);
+    }
     return groups;
-  },[inventoryItems]);
+  }, [inventoryItems]);
   const [models, setModels] = useState<PublicModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [search, setSearch] = useState("");
-  const [bedrooms, setBedrooms] = useState("");
+  const [builder, setBuilder] = useState("");
+  const [filters, setFilters] = useState<ModelFilters>({});
   const [sort, setSort] = useState("name");
   const [view, setView] = useState<"tiles" | "list">(() =>
     localStorage.getItem("radar-model-view") === "list" ? "list" : "tiles",
@@ -90,12 +103,14 @@ export function ModelsCatalogue({
                 model.buildingType,
                 model.propertyStyle,
                 ...model.media.galleries.map((group) => group.title),
+                ...(model.builders || []),
               ].some((value) =>
                 normalizeMediaName(value || "").includes(
                   normalizeMediaName(search),
                 ),
               )) &&
-            (!bedrooms || (model.beds || 0) >= Number(bedrooms)),
+            (!builder || modelBuilderGroups(model).includes(builder)) &&
+            matchesModelFilters(model, filters),
         )
         .sort((a, b) =>
           sort === "price"
@@ -109,7 +124,7 @@ export function ModelsCatalogue({
               ? (b.size || 0) - (a.size || 0)
               : a.name.localeCompare(b.name),
         ),
-    [models, search, bedrooms, sort],
+    [models, search, builder, filters, sort],
   );
   const actions = (model: PublicModel) => (
     <div className="flex flex-wrap gap-2">
@@ -168,7 +183,9 @@ export function ModelsCatalogue({
         </button>
       </div>
     );
-  const matchingProperties=selected?(inventoryByModel.get(normalizeMediaName(selected.name)) || []):[];
+  const matchingProperties = selected
+    ? inventoryByModel.get(normalizeMediaName(selected.name)) || []
+    : [];
   const communityContext = {
     ...COMMUNITIES[0],
     id: `model-${selected?.id}`,
@@ -215,10 +232,30 @@ export function ModelsCatalogue({
               </p>
             </div>
           </div>
-          <nav aria-label="Model sections" className="sticky top-16 z-30 mb-6 flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur md:top-20 dark:border-slate-700 dark:bg-slate-900/95">
-            {[['Photos','model-photos'],['Specifications','model-specifications'],['Floor Plan','model-layout'],['Listings','model-listings']].map(([label,id])=><a key={id} href={`#${id}`} className="whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-emerald-200">{label}</a>)}
+          <nav
+            aria-label="Model sections"
+            className="sticky top-16 z-30 mb-6 flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur md:top-20 dark:border-slate-700 dark:bg-slate-900/95"
+          >
+            {[
+              ["Photos", "model-photos"],
+              ["Specifications", "model-specifications"],
+              ["Floor Plan", "model-layout"],
+              ["Listings", "model-listings"],
+            ].map(([label, id]) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                className="whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-emerald-200"
+              >
+                {label}
+              </a>
+            ))}
           </nav>
-          <section id="model-photos" aria-label="Model photo galleries" className="scroll-mt-40 space-y-6">
+          <section
+            id="model-photos"
+            aria-label="Model photo galleries"
+            className="scroll-mt-40 space-y-6"
+          >
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-bold">Explore the interiors</h2>
               <span className="text-sm text-slate-500">
@@ -245,14 +282,22 @@ export function ModelsCatalogue({
             )}
           </section>
           <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_340px]">
-            <section id="model-specifications" className="scroll-mt-40 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
+            <section
+              id="model-specifications"
+              className="scroll-mt-40 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"
+            >
               <h2 className="font-serif text-xl font-bold">
                 Model specifications
               </h2>
               <dl className="mt-4 grid gap-4 sm:grid-cols-2">
                 {[
                   ["Model type", selected.name],
-                  ["Starting price", selected.startingPrice != null ? price(selected.startingPrice) : null],
+                  [
+                    "Starting price",
+                    selected.startingPrice != null
+                      ? price(selected.startingPrice)
+                      : null,
+                  ],
                   ["Bedrooms", selected.beds],
                   ["Bathrooms", selected.baths],
                   [
@@ -263,21 +308,49 @@ export function ModelsCatalogue({
                   ],
                   ["Garage", selected.garage],
                   ["Flooring", selected.flooring],
-                  ["Condo fees", selected.condoFees != null ? `$${selected.condoFees.toLocaleString('en-CA')} / month` : null],
+                  [
+                    "Condo fees",
+                    selected.condoFees != null
+                      ? `$${selected.condoFees.toLocaleString("en-CA")} / month`
+                      : null,
+                  ],
                   ["Property class", selected.propertyClass],
                   ["Building type", selected.buildingType],
                   ["Property style", selected.propertyStyle],
                   ["Den level", selected.denLevel],
-                  ["Side entry", selected.sideEntry == null ? null : selected.sideEntry ? 'Yes' : 'No'],
-                  ["Landscaped", selected.landscaped == null ? null : selected.landscaped ? 'Yes' : 'No'],
-                  ["Zero lot line", selected.zeroLotLine == null ? null : selected.zeroLotLine ? 'Yes' : 'No'],
+                  [
+                    "Side entry",
+                    selected.sideEntry == null
+                      ? null
+                      : selected.sideEntry
+                        ? "Yes"
+                        : "No",
+                  ],
+                  [
+                    "Landscaped",
+                    selected.landscaped == null
+                      ? null
+                      : selected.landscaped
+                        ? "Yes"
+                        : "No",
+                  ],
+                  [
+                    "Zero lot line",
+                    selected.zeroLotLine == null
+                      ? null
+                      : selected.zeroLotLine
+                        ? "Yes"
+                        : "No",
+                  ],
                   ["Basement", selected.basement],
                 ].map(([label, value]) => (
                   <div
                     key={label}
                     className="flex justify-between gap-4 border-b border-slate-100 py-3 text-sm dark:border-slate-800"
                   >
-                    <dt className="text-slate-600 dark:text-slate-300">{label}</dt>
+                    <dt className="text-slate-600 dark:text-slate-300">
+                      {label}
+                    </dt>
                     <dd className="max-w-[60%] text-right font-semibold">
                       {value ?? "Ask for details"}
                     </dd>
@@ -305,9 +378,37 @@ export function ModelsCatalogue({
               </p>
             </aside>
           </div>
-          <section id="model-layout" aria-label="Floor plan and 3D tour" className="mt-8 grid scroll-mt-40 grid-cols-1 items-stretch gap-6 md:grid-cols-2 [&_iframe]:!h-[min(70vh,720px)]">
-            {selected.media.floorPlanUrl ? <FloorPlanPdf url={selected.media.floorPlanUrl} address={`${selected.name} model`} /> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"><h2 className="text-lg font-semibold">Floor plan</h2><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">A floor plan PDF has not been added for this model yet.</p></div>}
-            {selected.media.tourUrl ? <VirtualTour url={selected.media.tourUrl} address={`${selected.name} model`} /> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 dark:border-slate-700 dark:bg-slate-900"><h2 className="text-lg font-semibold">3D virtual tour</h2><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">A 3D tour has not been added for this model yet.</p></div>}
+          <section
+            id="model-layout"
+            aria-label="Floor plan and 3D tour"
+            className="mt-8 grid scroll-mt-40 grid-cols-1 items-stretch gap-6 md:grid-cols-2 [&_iframe]:!h-[min(70vh,720px)]"
+          >
+            {selected.media.floorPlanUrl ? (
+              <FloorPlanPdf
+                url={selected.media.floorPlanUrl}
+                address={`${selected.name} model`}
+              />
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
+                <h2 className="text-lg font-semibold">Floor plan</h2>
+                <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+                  A floor plan PDF has not been added for this model yet.
+                </p>
+              </div>
+            )}
+            {selected.media.tourUrl ? (
+              <VirtualTour
+                url={selected.media.tourUrl}
+                address={`${selected.name} model`}
+              />
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">
+                <h2 className="text-lg font-semibold">3D virtual tour</h2>
+                <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+                  A 3D tour has not been added for this model yet.
+                </p>
+              </div>
+            )}
           </section>
           <section
             id="model-listings"
@@ -336,7 +437,11 @@ export function ModelsCatalogue({
                 onBack={() => onSelectModel()}
                 onPropertyLink={(id) => {
                   const params = new URLSearchParams({ property: id });
-                  window.open(`/inventory?${params}`, '_blank', 'noopener,noreferrer');
+                  window.open(
+                    `/inventory?${params}`,
+                    "_blank",
+                    "noopener,noreferrer",
+                  );
                 }}
                 initialResultsLayout="tiles"
                 allowMapView={false}
@@ -366,6 +471,39 @@ export function ModelsCatalogue({
             each model.
           </p>
         </header>
+        <div
+          role="group"
+          aria-label="Model builders"
+          className="mb-5 flex flex-wrap gap-2"
+        >
+          {(
+            [
+              ["", "All builders"],
+              ["rohit", "Rohit models"],
+              ["hph", "Happy Planet Homes models"],
+              ["other", "Other / unassigned"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={builder === key}
+              onClick={() => setBuilder(key)}
+              className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${builder === key ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"}`}
+            >
+              {label}{" "}
+              <span className="ml-1 tabular-nums">
+                (
+                {
+                  models.filter(
+                    (model) => !key || modelBuilderGroups(model).includes(key),
+                  ).length
+                }
+                )
+              </span>
+            </button>
+          ))}
+        </div>
         <div className="mb-6 flex flex-wrap gap-3">
           <label className="relative min-w-[200px] flex-1">
             <Search
@@ -381,19 +519,6 @@ export function ModelsCatalogue({
             />
           </label>
           <select
-            aria-label="Minimum model bedrooms"
-            value={bedrooms}
-            onChange={(event) => setBedrooms(event.target.value)}
-            className={inputClass}
-          >
-            <option value="">Any bedrooms</option>
-            {[1, 2, 3, 4, 5].map((count) => (
-              <option key={count} value={count}>
-                {count}+ bedrooms
-              </option>
-            ))}
-          </select>
-          <select
             aria-label="Sort models"
             value={sort}
             onChange={(event) => setSort(event.target.value)}
@@ -404,6 +529,11 @@ export function ModelsCatalogue({
             <option value="size">Living area: largest first</option>
           </select>
         </div>
+        <ModelCatalogueFilters
+          models={models}
+          filters={filters}
+          onChange={setFilters}
+        />
         <div className="mb-4 flex items-center justify-between">
           <div
             role="group"
@@ -462,15 +592,33 @@ export function ModelsCatalogue({
                         onClick={() => onSelectModel(model.id)}
                       >
                         <img
-                          src={model.media.galleries[0]?.photos[0] ? listingThumbnail(model.media.galleries[0].photos[0],480) : '/model-placeholder.svg'}
-                          alt={`${model.name} model preview${model.media.galleries[0]?.photos[0] ? '' : ' — image coming soon'}`}
-                          loading="lazy" decoding="async"
-                          onError={event=>{if(!event.currentTarget.src.endsWith('/model-placeholder.svg')) event.currentTarget.src='/model-placeholder.svg';}}
+                          src={
+                            model.media.galleries[0]?.photos[0]
+                              ? listingThumbnail(
+                                  model.media.galleries[0].photos[0],
+                                  480,
+                                )
+                              : "/model-placeholder.svg"
+                          }
+                          alt={`${model.name} model preview${model.media.galleries[0]?.photos[0] ? "" : " — image coming soon"}`}
+                          loading="lazy"
+                          decoding="async"
+                          onError={(event) => {
+                            if (
+                              !event.currentTarget.src.endsWith(
+                                "/model-placeholder.svg",
+                              )
+                            )
+                              event.currentTarget.src =
+                                "/model-placeholder.svg";
+                          }}
                           className="h-20 w-28 shrink-0 rounded-xl border border-slate-200 bg-slate-100 object-cover dark:border-slate-600"
                         />
                         <span>
                           {model.name}
                           <span className="mt-1 block text-xs font-normal text-slate-500">
+                            {modelBuilderLabel(model)}
+                            <br />
                             {[model.buildingType, model.propertyStyle]
                               .filter(Boolean)
                               .join(" · ")}
@@ -478,10 +626,21 @@ export function ModelsCatalogue({
                         </span>
                       </button>
                     </td>
-                    <td className="p-4 font-semibold tabular-nums">{model.beds ?? '—'}</td>
-                    <td className="p-4 font-semibold tabular-nums">{model.baths ?? '—'}</td>
-                    <td className="whitespace-nowrap p-4 font-semibold tabular-nums">{model.size?.toLocaleString('en-CA') ?? '—'}</td>
-                    <td className="p-4"><span className="inline-flex min-w-9 items-center justify-center rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">{inventoryByModel.get(normalizeMediaName(model.name))?.length || 0}</span></td>
+                    <td className="p-4 font-semibold tabular-nums">
+                      {model.beds ?? "—"}
+                    </td>
+                    <td className="p-4 font-semibold tabular-nums">
+                      {model.baths ?? "—"}
+                    </td>
+                    <td className="whitespace-nowrap p-4 font-semibold tabular-nums">
+                      {model.size?.toLocaleString("en-CA") ?? "—"}
+                    </td>
+                    <td className="p-4">
+                      <span className="inline-flex min-w-9 items-center justify-center rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">
+                        {inventoryByModel.get(normalizeMediaName(model.name))
+                          ?.length || 0}
+                      </span>
+                    </td>
                     <td className="p-4">
                       {
                         model.media.galleries.filter(
@@ -514,17 +673,27 @@ export function ModelsCatalogue({
                 className="group flex flex-col overflow-hidden rounded-2xl border border-emerald-100/80 bg-white p-4 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] dark:border-slate-700 dark:bg-slate-800 dark:ring-0"
               >
                 <div className="relative">
-                <ListingGallery
-                  compact
-                  model={model.name}
-                  address={`${model.name} model`}
-                  media={model.media}
-                  onPhotoClick={() => onSelectModel(model.id)}
-                />
-                  <span className="pointer-events-none absolute right-0 top-0 z-10 inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/95 px-3 py-1.5 text-xs font-bold text-emerald-950 shadow-sm">{inventoryByModel.get(normalizeMediaName(model.name))?.length || 0} {(inventoryByModel.get(normalizeMediaName(model.name))?.length || 0)===1?'listing':'listings'}</span>
+                  <ListingGallery
+                    compact
+                    model={model.name}
+                    address={`${model.name} model`}
+                    media={model.media}
+                    onPhotoClick={() => onSelectModel(model.id)}
+                  />
+                  <span className="pointer-events-none absolute right-0 top-0 z-10 inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/95 px-3 py-1.5 text-xs font-bold text-emerald-950 shadow-sm">
+                    {inventoryByModel.get(normalizeMediaName(model.name))
+                      ?.length || 0}{" "}
+                    {(inventoryByModel.get(normalizeMediaName(model.name))
+                      ?.length || 0) === 1
+                      ? "listing"
+                      : "listings"}
+                  </span>
                 </div>
                 <div className="flex items-start justify-between gap-3">
                   <div>
+                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                      {modelBuilderLabel(model)}
+                    </p>
                     <h2 className="font-serif text-xl font-bold">
                       {model.name}
                     </h2>
@@ -583,10 +752,23 @@ export function ModelsCatalogue({
             ))}
           </div>
         )}
+        {(search || builder || Object.values(filters).some(Boolean)) && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setBuilder("");
+              setFilters({});
+            }}
+            className="my-5 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-emerald-700 dark:border-slate-700 dark:text-emerald-300"
+          >
+            Reset all filters
+          </button>
+        )}
         {!filtered.length && (
           <p className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
             {models.length
-              ? "No models match your search. Try another name or bedroom count."
+              ? "No models match your search and filters. Clear filters or choose another builder."
               : "Models will appear once they are added to the Radar catalogue."}
           </p>
         )}
