@@ -1,3 +1,4 @@
+import { fetchAdminOperations } from "../services/adminOverview.js";
 import { Router } from "express";
 import type { Pool } from "pg";
 import type { RequestHandler } from "express";
@@ -20,7 +21,7 @@ export function createAdminOverviewRouter(
       COALESCE(BOOL_OR(s.logout_at IS NULL AND s.revoked_at IS NULL AND s.expires_at>now() AND s.last_seen_at>=now()-interval '5 minutes'),false) AS "isActive"
       FROM public.users u LEFT JOIN public.auth_sessions s ON s.user_id=u.userid
       WHERE u.status='Active' GROUP BY u.userid,u.full_name,u.last_active
-      HAVING GREATEST(MAX(s.last_seen_at),u.last_active)>=now()-interval '24 hours'
+      HAVING GREATEST(MAX(s.last_seen_at),u.last_active) IS NOT NULL
       ORDER BY "isActive" DESC,"lastSeenAt" DESC`),
       pool.query(`SELECT (SELECT COUNT(*)::integer FROM public.inventory_inquiries) AS inquiries,
       (SELECT COUNT(*)::integer FROM public.floor_plans) AS "floorPlans",(SELECT COUNT(*)::integer FROM public.agencies) AS agencies`),
@@ -30,6 +31,13 @@ export function createAdminOverviewRouter(
       counts: counts.rows[0],
       asOf: new Date().toISOString(),
     });
+  });
+  router.get("/details", async (_req, res) => {
+    try {
+      res.json(await fetchAdminOperations(pool));
+    } catch {
+      res.status(500).json({ error: "Unable to load Radar overview." });
+    }
   });
   return router;
 }
