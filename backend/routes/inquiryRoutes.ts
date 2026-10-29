@@ -1,6 +1,6 @@
 import { adminNotifications } from '../services/adminNotifications.js';
 import { Router } from 'express';
-import { sendInventoryInquiryEmails } from '../services/emailService.js';
+import { sendInventoryInquiryEmails, sendInquiryRoutingTest } from '../services/emailService.js';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 
@@ -13,6 +13,11 @@ const normalizeRecipients = (value: unknown) => {
   const values = Array.isArray(value) ? value : String(value ?? '').split(/[\n,;]/);
   return [...new Set(values.map(item => normalizeString(item).toLowerCase()).filter(Boolean))];
 };
+
+router.post('/settings/test',requireAuth,requireSuperAdmin,async (_req,res)=>{
+  try {await sendInquiryRoutingTest();res.json({message:'Test email sent to the saved To, CC and BCC recipients.'});}
+  catch {res.status(502).json({error:'Test email failed. Verify saved recipients, the no-reply mailbox and Azure Mail.Send permission.'});}
+});
 
 router.get('/settings', requireAuth, requireSuperAdmin, async (_req, res) => {
   const result = await pool.query(`

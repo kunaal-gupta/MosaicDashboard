@@ -2462,7 +2462,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     const SectionCard: React.FC<{ title: string; description?: string; children: React.ReactNode }> = ({ title, description, children }) => (
       <div className="rounded-[2rem] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
         <div className="px-8 py-6 border-b border-slate-100 dark:border-slate-800/60 bg-gradient-to-r from-slate-50/50 to-white dark:from-slate-800/30 dark:to-transparent">
-            <h5 className="text-xs font-bold uppercase tracking-widest text-slate-400" style={{color: 'black'}}>{title}</h5>
+            <h5 className="text-xs font-bold uppercase tracking-widest text-slate-800 dark:text-slate-100">{title}</h5>
           {description && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">{description}</p>}
         </div>
         <div className="p-8">{children}</div>
@@ -3544,6 +3544,13 @@ const InquiryEmailSettingsView = ({ showToast }: { showToast: (message: string, 
         }
     };
 
+    const sendTest=async()=>{
+      setSaving(true);
+      try {const saved=await updateInquiryEmailSettings(settings);setSettings(saved);
+        const response=await fetch('/api/inquiries/settings/test',{method:'POST',headers:{Authorization:`Bearer ${localStorage.getItem('mozaic_token') || ''}`}});
+        const result=await response.json();if(!response.ok)throw new Error(result.error);showToast(result.message,'success');
+      }catch(error:any){showToast(error?.message || 'Unable to send test email','error');}finally{setSaving(false);}
+    };
     const fields: Array<{ key: 'to' | 'cc' | 'bcc'; label: string; help: string; required?: boolean }> = [
         { key: 'to', label: 'To', help: 'Primary team inboxes that receive every new inquiry.', required: true },
         { key: 'cc', label: 'CC', help: 'Recipients visible to everyone on the internal inquiry email.' },
@@ -3551,7 +3558,7 @@ const InquiryEmailSettingsView = ({ showToast }: { showToast: (message: string, 
     ];
 
     return (
-        <form onSubmit={handleSubmit} className="mx-auto max-w-4xl space-y-6 animate-fade-in">
+        <form onSubmit={handleSubmit} className="w-full space-y-6 animate-fade-in">
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">
                 <div className="mb-7 flex items-start gap-4">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
@@ -3559,14 +3566,14 @@ const InquiryEmailSettingsView = ({ showToast }: { showToast: (message: string, 
                     </div>
                     <div>
                         <h2 className="text-xl font-bold text-slate-900 dark:text-white">Inquiry email delivery</h2>
-                        <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">Choose the internal recipients for every inventory inquiry. The client will still receive their separate confirmation email.</p>
+                        <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">Choose the internal recipients for every inventory inquiry. The client will still receive their separate confirmation email.</p>
                     </div>
                 </div>
 
                 {loading ? (
                     <div className="py-12 text-center text-sm text-slate-500">Loading email settings…</div>
                 ) : (
-                    <div className="space-y-6">
+                    <div className="grid gap-5 md:grid-cols-3">
                         {fields.map(field => (
                             <div key={field.key}>
                                 <label htmlFor={`inquiry-${field.key}`} className="mb-2 block text-sm font-bold text-slate-800 dark:text-slate-200">
@@ -3581,10 +3588,11 @@ const InquiryEmailSettingsView = ({ showToast }: { showToast: (message: string, 
                                     placeholder="email@example.com"
                                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                                 />
-                                <p className="mt-1.5 text-xs text-slate-500">{field.help} Enter one address per line, or separate addresses with commas.</p>
+                                <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">{field.help} Enter one address per line, or separate addresses with commas.</p>
                             </div>
                         ))}
-                        <div className="flex justify-end border-t border-slate-200 pt-6 dark:border-slate-700">
+                        <div className="flex flex-wrap justify-end gap-3 md:col-span-3 border-t border-slate-200 pt-6 dark:border-slate-700">
+                            <button type="button" onClick={sendTest} disabled={saving} className="rounded-xl border border-emerald-700 px-5 py-3 text-sm font-bold text-emerald-800 disabled:opacity-60 dark:border-emerald-400 dark:text-emerald-200">Save & send routing test</button>
                             <button type="submit" disabled={saving} className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
                                 {saving ? 'Saving…' : 'Save email recipients'}
                             </button>
@@ -4851,28 +4859,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                      </div>
                 </header>
 
-                <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-8 min-h-0 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-8 min-h-0 custom-scrollbar text-slate-900 dark:text-slate-100">
                     {activeTab === 'DASHBOARD' && (
-                        <div className="space-y-6 animate-fade-in">
-                            {isSuperAdmin && <ActiveUsers overview={overview} />}
-                             <div className="flex flex-col items-center justify-center text-center space-y-4">
-                                 <div className="w-24 h-24 bg-white dark:bg-slate-900 rounded-3xl shadow-xl flex items-center justify-center text-emerald-500 mb-2 animate-scale-in border border-slate-100 dark:border-slate-800">
-                                    <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                                 </div>
-                                 <h2 className="text-3xl font-bold font-serif text-slate-900 dark:text-white">Dashboard Overview</h2>
-                                 <p className="text-slate-500 max-w-lg mx-auto">
-                                    {isSuperAdmin
-                                        ? "Welcome to the enhanced configuration suite. Select a module from the left to customize your white-labeled environment."
-                                        : "Manage your profile and account settings."}
-                                 </p>
-                                 {isSuperAdmin ? (
-                                     <button onClick={() => handleTabChange('BRANDING')} className="mt-2 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">Customize Visuals</button>
-                                 ) : (
-                                     <button onClick={() => handleTabChange('MY_SETTINGS')} className="mt-2 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">My Settings</button>
-                                 )}
-                             </div>
-
-                        </div>
+                      <div className="space-y-6 animate-fade-in">
+                        <header className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-300">Radar administration</p><h2 className="mt-2 text-3xl font-bold text-slate-950 dark:text-white">Overview</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Monitor team activity and manage your workspace.</p></div><button onClick={()=>handleTabChange('BRANDING')} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-white">Workspace settings</button></header>
+                        {isSuperAdmin&&<><div className="grid gap-4 sm:grid-cols-3">{[{label:'Inquiries',count:overview.data?.counts.inquiries,tab:'INQUIRIES' as Tab},{label:'Floor plans',count:overview.data?.counts.floorPlans,tab:'MODEL_DEFAULTS' as Tab},{label:'Agencies',count:overview.data?.counts.agencies,tab:'PARTNERS' as Tab}].map(item=><button key={item.tab} onClick={()=>handleTabChange(item.tab)} className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-900"><span className="text-sm font-semibold text-slate-600 dark:text-slate-300">{item.label}</span><strong className="mt-2 block text-3xl text-slate-950 dark:text-white">{item.count??'—'}</strong><span className="mt-2 block text-xs font-bold text-emerald-700 dark:text-emerald-300">Manage {item.label.toLowerCase()} →</span></button>)}</div><ActiveUsers overview={overview}/></>}
+                      </div>
                     )}
 
                     {/* Public Views (Only for SuperAdmin in this setup) */}

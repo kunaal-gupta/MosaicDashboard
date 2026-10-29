@@ -9,9 +9,10 @@ interface LandingPageProps {
     onSelectDashboard: (type: 'INVENTORY' | 'ANALYTICS') => void;
     inventoryCommunityCount: number;
     inventoryPropertyCount: number;
+    search?: React.ReactNode;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboard, inventoryCommunityCount, inventoryPropertyCount }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboard, inventoryCommunityCount, inventoryPropertyCount, search }) => {
     const { config } = useConfig();
 const firstName = user?.name?.trim().split(' ')[0] || 'there';
 const isGuest = !user;
@@ -45,7 +46,8 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-[0.03]"></div>
             </div>
 
-            <div className="relative z-10 max-w-10xl w-full text-center space-y-12">
+            {user?.role === 'SuperAdmin' && <aside className="relative z-20 mb-6 w-full self-end sm:w-80 xl:absolute xl:right-6 xl:top-6 xl:mb-0"><ActiveUsers compact /></aside>}
+            <div className={`relative z-10 max-w-10xl w-full text-center space-y-12 ${user?.role === 'SuperAdmin' ? 'xl:pr-80' : ''}`}>
                 {/* Header */}
                 <div className="space-y-4 animate-fade-in">
                     <h1 className="text-5xl md:text-7xl font-bold font-serif text-slate-900 dark:text-white tracking-tight">
@@ -169,8 +171,8 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                 </button>
                 </div>
 
-                {user?.role === 'SuperAdmin' && <ActiveUsers />}
-                <div className="text-xs text-slate-400 dark:text-slate-600 font-medium tracking-wide">
+                {search && <section aria-label="Home property search" className="relative z-30 mx-auto w-full max-w-3xl text-left">{search}</section>}
+                <div className="text-xs text-slate-600 dark:text-slate-300 font-medium tracking-wide">
                     {user ? `Authorized Access: ${user.role} Level` : 'Public inventory access is open. Account required for analytics, saved properties, and reports.'}
                 </div>
             </div>

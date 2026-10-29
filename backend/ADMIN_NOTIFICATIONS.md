@@ -11,7 +11,7 @@ The existing Azure tenant/client credentials and application `Mail.Send`
 permission must be configured. No additional email provider is required.
 
 The server checks every minute. Access/inquiry messages enter the outbox after
-submission. The daily report runs at the chosen UTC hour, even when automatic
+submission. The daily report runs at the chosen local report time, even when automatic
 Buildbase syncing is disabled, and covers the preceding 24 hours. Keep the report
 after your scheduled sync to include its results. Each date/recipient is queued
 once; failed deliveries retry every 15 minutes, up to five attempts, and can be
@@ -32,3 +32,13 @@ current activity (5 minutes) and recent activity (24 hours), refreshed every 30s
 Validation uses disposable PostgreSQL databases and a fake mail sender, never
 live notifications. Set `ADMIN_NOTIFICATION_TEST_DATABASE_URL` to a disposable
 database to run the integration test.
+
+Scheduling supports minute precision and either UTC or `America/Edmonton`
+(Mountain Time, automatically adjusting between MDT and MST). Existing UTC
+schedules are preserved on migration; select Mountain Time to change them.
+
+Each superadmin notification card has a manual report button: pending access
+requests, the last 24 hours of inquiries, or the current Buildbase report. Manual
+reports do not consume the automatic daily send for that local calendar date.
+Inquiry routing has its own labelled test button, using the saved To/CC/BCC
+recipients without creating an inquiry or emailing a customer confirmation.

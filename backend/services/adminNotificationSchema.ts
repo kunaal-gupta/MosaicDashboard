@@ -13,5 +13,8 @@ CREATE TABLE IF NOT EXISTS public.admin_notification_outbox (
   last_error TEXT, next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(event_key, recipient_id)
 );
+ALTER TABLE public.admin_notification_settings ADD COLUMN IF NOT EXISTS report_time TEXT;
+ALTER TABLE public.admin_notification_settings ADD COLUMN IF NOT EXISTS report_timezone TEXT NOT NULL DEFAULT 'UTC';
+UPDATE public.admin_notification_settings SET report_time=lpad(report_hour::text,2,'0')||':00' WHERE report_time IS NULL;
 CREATE INDEX IF NOT EXISTS admin_notification_pending ON public.admin_notification_outbox(next_attempt_at) WHERE sent_at IS NULL;
 `;

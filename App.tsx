@@ -2,7 +2,7 @@ import { ModelsCatalogue } from './components/ModelsCatalogue';
 import React, {useState, useMemo, useEffect, useRef, useCallback} from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { Header } from './components/Header';
-import { PropertySearchBar } from './components/PropertySearchBar';
+import { PropertySearchBar, propertyMatchesQuery } from './components/PropertySearchBar';
 import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
 import { InventoryDetail } from './components/InventoryDetail';
@@ -142,7 +142,7 @@ const Dashboard: React.FC = () => {
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'MODELS' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string; model?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'MODELS' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string; model?: string; query?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -171,8 +171,8 @@ const Dashboard: React.FC = () => {
         dashboardType: params.get('dashboard') === 'analytics' ? 'ANALYTICS' : 'INVENTORY',
       };
     }
-    if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, view };
-    if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, view };
+    if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, query: params.get('q') || undefined, view };
+    if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, query: params.get('q') || undefined, view };
 
     return { page: 'LANDING' };
   }, []);
@@ -1073,6 +1073,13 @@ const handleSearchByCommunity = () => {
         return;
       }
 
+      if (route.query) {
+        const source = route.dashboardType === 'ANALYTICS' ? Object.values(analyticsData).flat() : Object.values(inventoryData).flat();
+        const matches = source.filter(property => propertyMatchesQuery(property, route.query!.trim().toLowerCase()));
+        setNavigationMode('HOME');
+        handleOpenMatchedResults(matches, route.query);
+        return;
+      }
       setNavigationMode('HOME');
       setViewMode(route.view === 'list' ? ViewMode.LIST : ViewMode.MAP);
       setSelectedClusterName(null);
@@ -1204,9 +1211,17 @@ const handleSearchByCommunity = () => {
     return null;
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
-  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
+  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
+        if(m==='HOME')navigateTo('/');
+        if(m==='SEARCH')navigateTo(buildSearchPath(dashboardType));
+        if(m==='FAVORITES')navigateTo('/my-properties');
+        if(m==='QUICK_POSSESSION')navigateTo('/quick-possession');
+        if(m==='PRICE_DROPS')navigateTo('/price-drops');
+        if(m==='HOTLIST')navigateTo('/hotlist');
+        if(m==='MODELS')navigateTo('/models');
+      }} activePath={route.page} />
       {/*<AnnouncementCenter path={window.location.pathname} />*/}
-      <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
+      <LandingPage search={<PropertySearchBar properties={globalSearchProperties} onSelect={handleGlobalPropertySelect} onViewAll={(_matches,query)=>navigateTo(`${dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'}?${new URLSearchParams({q:query,view:'tiles'})}`)}/>} user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
                    onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
                        navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
       <LegalFooter isDarkMode={isDarkMode} />
@@ -1239,6 +1254,9 @@ const handleSearchByCommunity = () => {
         <main className="flex-grow w-full relative">
           {route.page === 'MODELS' ? (
             <ModelsCatalogue
+              inventoryActions={{favoriteKeySet,hotlistKeySet:hotlistPropertyIdSet,onToggleFavorite:handleToggleFavorite,onToggleHotlist:toggleHotlistProperty}}
+              inventoryItems={allInventoryProperties}
+              currentUser={currentUser}
               selectedModel={route.model}
               onSelectModel={model => navigateTo(model ? `/models?${new URLSearchParams({ model })}` : '/models')}
             />

@@ -10,7 +10,7 @@ interface PropertySearchBarProps {
   onViewAll: (matches: SearchableProperty[], query: string) => void;
 }
 
-const propertyMatchesQuery = (property: SearchableProperty, query: string) => {
+export const propertyMatchesQuery = (property: SearchableProperty, query: string) => {
   const searchableValues = Object.values(property).flatMap((value) => {
     if (value == null) return [];
     if (typeof value === 'object') return Object.values(value).map(String);

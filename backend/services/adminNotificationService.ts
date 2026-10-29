@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { reportLocalTime } from "../shared/reportSchedule.js";
 import type { Pool } from "pg";
 export const notificationKinds = [
   "access_request",
@@ -22,32 +24,37 @@ export function createAdminNotifications(
     body: string,
     details?: unknown,
   ) {
-    await db.query(
+    const result = await db.query(
       `INSERT INTO public.admin_notification_outbox(event_key,kind,recipient_id,subject,body,details)
       SELECT $1,$2,u.userid,$3,$4,$5::jsonb FROM public.users u
       JOIN public.admin_notification_settings s ON s.kind=$2 AND u.userid=ANY(s.recipient_ids)
       WHERE u.access_role='SuperAdmin' AND u.status='Active'
-      ON CONFLICT(event_key,recipient_id) DO NOTHING`,
+      ON CONFLICT(event_key,recipient_id) DO NOTHING RETURNING id`,
       [key, kind, subject, body, details ? JSON.stringify(details) : null],
     );
+    return result.rowCount || 0;
   }
-  async function dailyReport(now = new Date()) {
+  async function dailyReport(now = new Date(), manual = false) {
     const setting = (
       await db.query(
         "SELECT * FROM public.admin_notification_settings WHERE kind='daily_buildbase'",
       )
     ).rows[0];
-    if (
-      !setting?.recipient_ids.length ||
-      now.getUTCHours() < setting.report_hour
-    )
-      return;
-    const key = `daily_buildbase:${now.toISOString().slice(0, 10)}`;
+    if (!setting?.recipient_ids.length) return 0;
+    const local = reportLocalTime(now, setting.report_timezone || "UTC");
+    const due =
+      setting.report_time ||
+      `${String(setting.report_hour).padStart(2, "0")}:00`;
+    if (!manual && local.time < due) return 0;
+    const key = manual
+      ? `manual:daily_buildbase:${randomUUID()}`
+      : `daily_buildbase:${local.day}`;
     const queued = await db.query(
       "SELECT COUNT(*)::integer AS count FROM public.admin_notification_outbox WHERE event_key=$1 AND recipient_id=ANY($2::text[])",
       [key, setting.recipient_ids],
     );
-    if (queued.rows[0].count >= setting.recipient_ids.length) return;
+    if (!manual && queued.rows[0].count >= setting.recipient_ids.length)
+      return 0;
     const since = new Date(now.getTime() - 86400000);
     const [events, batches, schedule, lastSuccess] = await Promise.all([
       db.query(
@@ -95,7 +102,7 @@ export function createAdminNotifications(
       ),
       "The attached JSON contains the full activity, errors, property changes recorded in each batch, and schedule details.",
     ].join("\n");
-    await enqueue(
+    return enqueue(
       "daily_buildbase",
       key,
       `Radar daily Buildbase report — ${now.toISOString().slice(0, 10)}`,
@@ -150,5 +157,29 @@ export function createAdminNotifications(
       client.release();
     }
   }
-  return { enqueue, dailyReport, processQueue };
+  async function sendNow(kind: NotificationKind) {
+    if (kind === "daily_buildbase") return dailyReport(new Date(), true);
+    const access = kind === "access_request";
+    const records = await db.query(
+      access
+        ? "SELECT full_name,email,phone_number,company,status,created_at FROM public.access_requests WHERE status='Pending' ORDER BY created_at DESC"
+        : "SELECT full_name,email,phone,property_address,property_model,message,submitted_at FROM public.inventory_inquiries WHERE submitted_at>=now()-interval '24 hours' ORDER BY submitted_at DESC",
+    );
+    const title = access
+      ? "Pending access requests report"
+      : "Recent property inquiries report";
+    const lines = records.rows.map((row) =>
+      access
+        ? `${row.full_name} · ${row.email} · ${row.company || ""} · ${row.created_at}`
+        : `${row.full_name} · ${row.email} · ${row.property_address} · ${row.submitted_at}\n${row.message}`,
+    );
+    return enqueue(
+      kind,
+      `manual:${kind}:${randomUUID()}`,
+      `Radar ${title}`,
+      `${title}\nGenerated: ${new Date().toISOString()}\n${records.rows.length} records\n\n${lines.join("\n\n") || "No matching records."}`,
+      { generatedAt: new Date().toISOString(), records: records.rows },
+    );
+  }
+  return { enqueue, dailyReport, processQueue, sendNow };
 }

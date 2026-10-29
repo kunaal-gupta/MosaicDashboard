@@ -30,13 +30,15 @@ test(
     try {
       await db.query(`CREATE TABLE users(userid TEXT PRIMARY KEY,full_name TEXT,email TEXT,access_role TEXT,status TEXT,last_active TIMESTAMPTZ);
       CREATE TABLE auth_sessions(user_id TEXT,last_seen_at TIMESTAMPTZ,logout_at TIMESTAMPTZ,revoked_at TIMESTAMPTZ,expires_at TIMESTAMPTZ);
-      CREATE TABLE inventory_inquiries(id TEXT);CREATE TABLE floor_plans(id TEXT);CREATE TABLE agencies(id TEXT);
+      CREATE TABLE inventory_inquiries(id TEXT,full_name TEXT,email TEXT,phone TEXT,property_address TEXT,property_model TEXT,message TEXT,submitted_at TIMESTAMPTZ);
+      CREATE TABLE access_requests(full_name TEXT,email TEXT,phone_number TEXT,company TEXT,status TEXT,created_at TIMESTAMPTZ);CREATE TABLE floor_plans(id TEXT);CREATE TABLE agencies(id TEXT);
       CREATE TABLE buildbase_sync_events(event_type TEXT,event_status TEXT,created_at TIMESTAMPTZ,details JSONB);
       CREATE TABLE buildbase_sync_batches(batch_id TEXT,applied_at TIMESTAMPTZ,summary JSONB);
       CREATE TABLE buildbase_sync_schedule(last_run_at TIMESTAMPTZ,last_status TEXT,updated_at TIMESTAMPTZ);
       INSERT INTO users VALUES ('a','Alice','alice@example.test','SuperAdmin','Active',now()),('b','Bob','bob@example.test','SuperAdmin','Active',now()-interval '2 hours'),('c','Client','client@example.test','Agent','Active',null),('d','Disabled','disabled@example.test','SuperAdmin','Inactive',now());
       INSERT INTO auth_sessions VALUES ('a',now(),null,null,now()+interval '1 hour'),('b',now()-interval '2 hours',now(),null,now()+interval '1 hour');
-      INSERT INTO inventory_inquiries VALUES ('1'),('2');INSERT INTO floor_plans VALUES ('1');INSERT INTO agencies VALUES ('1');`);
+      INSERT INTO inventory_inquiries(id,full_name,email,property_address,message,submitted_at) VALUES ('1','Client','client@example.test','123 Test','Interested',now()),('2','Buyer','buyer@example.test','456 Test','Call me',now());
+      INSERT INTO access_requests VALUES ('New User','new@example.test','123','Agency','Pending',now());INSERT INTO floor_plans VALUES ('1');INSERT INTO agencies VALUES ('1');`);
       await db.query(ADMIN_NOTIFICATION_SCHEMA);
       await t.test(
         "defaults disable emails; only selected active superadmins receive deduplicated notifications",
@@ -95,7 +97,7 @@ test(
         "daily report includes additions, before/after changes, errors and the last successful sync once per day",
         async () => {
           await db.query(
-            "UPDATE admin_notification_settings SET recipient_ids=ARRAY['a'],report_hour=20 WHERE kind='daily_buildbase'",
+            "UPDATE admin_notification_settings SET recipient_ids=ARRAY['a'],report_hour=20,report_time='20:00' WHERE kind='daily_buildbase'",
           );
           const now = new Date("2026-10-29T21:00:00Z");
           await db.query(`INSERT INTO buildbase_sync_events VALUES ('Apply','Completed','2026-10-29T12:00:00Z','{}'),('Preview','Failed','2026-10-29T18:00:00Z','{"error":"Upstream timeout"}');
@@ -137,7 +139,7 @@ test(
           : void res.sendStatus(403);
       app.use(
         "/notifications",
-        createAdminNotificationsRouter(db, auth, superadmin),
+        createAdminNotificationsRouter(db, auth, superadmin, service.sendNow),
       );
       app.use("/overview", createAdminOverviewRouter(db, auth, superadmin));
       const server = app.listen(0, "127.0.0.1");
@@ -216,6 +218,61 @@ test(
               ).status,
               200,
             );
+          },
+        );
+        await t.test(
+          "manual sends queue real reports independently and Mountain times persist",
+          async () => {
+            await db.query(
+              "UPDATE admin_notification_settings SET recipient_ids=ARRAY['a'] WHERE kind='access_request'",
+            );
+            for (const kind of ["access_request", "inquiry", "daily_buildbase"])
+              assert.equal(
+                (await api(`/notifications/send/${kind}`, { method: "POST" }))
+                  .status,
+                202,
+              );
+            assert.equal(
+              (
+                await api("/notifications/send/access_request", {
+                  method: "POST",
+                  headers: { "x-role": "Agent" },
+                })
+              ).status,
+              403,
+            );
+            const rows = (
+              await db.query(
+                "SELECT * FROM admin_notification_outbox WHERE event_key LIKE 'manual:%'",
+              )
+            ).rows;
+            assert.equal(new Set(rows.map((row) => row.kind)).size, 3);
+            assert(
+              rows
+                .find((row) => row.kind === "access_request")
+                .body.includes("new@example.test"),
+            );
+            assert.equal(
+              (
+                await api("/notifications/daily_buildbase", {
+                  method: "PUT",
+                  body: JSON.stringify({
+                    recipientIds: ["a"],
+                    reportHour: 17,
+                    reportTime: "17:35",
+                    reportTimezone: "America/Edmonton",
+                  }),
+                })
+              ).status,
+              200,
+            );
+            const saved = (
+              await db.query(
+                "SELECT * FROM admin_notification_settings WHERE kind='daily_buildbase'",
+              )
+            ).rows[0];
+            assert.equal(saved.report_time, "17:35");
+            assert.equal(saved.report_timezone, "America/Edmonton");
           },
         );
         await t.test(
