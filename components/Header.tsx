@@ -70,7 +70,7 @@ export const Header: React.FC<HeaderProps> = ({
   );
 
   const canAccessAdmin = Boolean(user && user.role !== 'Builder/Client');
-  const adminButtonLabel = user?.role === 'Agent' ? '':'Admin';
+  const adminButtonLabel = user?.role === 'SuperAdmin' ? 'Admin' : 'Invite client';
   const navButtonClass = (path: typeof activePath) =>
     `whitespace-nowrap px-2 xl:px-3 py-2 rounded-full transition-all ${activePath === path ? 'bg-white/15 text-white shadow-inner' : 'hover:bg-white/10 hover:text-white'}`;
   const isGuest = !user;
@@ -253,7 +253,7 @@ export const Header: React.FC<HeaderProps> = ({
                        <div className="text-sm font-bold text-white">{user.name}</div>
                    </div>
                    {canAccessAdmin && (
-                        <button onClick={() => { onAdminClick(); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-sm font-bold text-emerald-300 bg-emerald-900/30 mb-2">{user?.role === 'Agent' ? 'Invite Clients' : 'Admin Dashboard'}</button>
+                        <button onClick={() => { onAdminClick(); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-sm font-bold text-emerald-300 bg-emerald-900/30 mb-2">{user?.role === 'SuperAdmin' ? 'Admin Dashboard' : 'Invite client'}</button>
                    )}
                    <button onClick={() => { onLogout(); setIsMenuOpen(false); }} className="block w-full text-left px-4 py-3 rounded-lg text-sm font-medium text-red-400 hover:bg-slate-800">Sign Out</button>
                </div>

@@ -27,7 +27,7 @@ show before/after values. Existing sync behavior is unchanged.
 
 Buildbase activity is retained indefinitely from this change. Previously purged
 history cannot be recovered. Admin activity panels are superadmin-only and show
-current activity (5 minutes) and recent activity (24 hours), refreshed every 30s.
+current activity (5 minutes) and all recorded recent activity (no 24-hour cutoff), refreshed every 30s.
 
 Validation uses disposable PostgreSQL databases and a fake mail sender, never
 live notifications. Set `ADMIN_NOTIFICATION_TEST_DATABASE_URL` to a disposable

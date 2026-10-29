@@ -270,6 +270,8 @@ export interface Announcement {
 }
 
 export interface Partner {
+  createdAt?: string;
+  updatedAt?: string;
   id: string;
   slug: string;
   companyName: string;
