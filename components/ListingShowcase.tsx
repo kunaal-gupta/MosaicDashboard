@@ -1,3 +1,4 @@
+import { SchoolTags } from './SchoolTags';
 import { ListingQuickActions } from './ListingQuickActions';
 import { ListingAddressRow } from './ListingAddressRow';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -392,7 +393,7 @@ export function ListingShowcase({
                   ].map(([label, value], index) => (
                     <div key={label} className="py-4 first:pt-0 last:pb-0">
                       <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
-                      <p className={`mt-2 inline-flex rounded-lg px-3 py-1.5 text-sm font-semibold leading-6 ${index === 0 ? 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200' : 'bg-violet-50 text-violet-800 dark:bg-violet-500/15 dark:text-violet-200'}`}>{display(value, 'Not provided')}</p>
+                      <SchoolTags value={value} category={index} fallback="Not provided" />
                     </div>
                   ))}
                 </div>

@@ -43,8 +43,6 @@ export function ModelsCatalogue({
     for(const item of inventoryItems){const key=normalizeMediaName(item.model || '');const group=groups.get(key)||[];if(!group.some(existing=>existing.id===item.id))group.push(item);groups.set(key,group);}
     return groups;
   },[inventoryItems]);
-  const [propertyId, setPropertyId] = useState<string>();
-  useEffect(() => setPropertyId(undefined), [selectedModel]);
   const [models, setModels] = useState<PublicModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -171,14 +169,7 @@ export function ModelsCatalogue({
       </div>
     );
   const matchingProperties=selected?(inventoryByModel.get(normalizeMediaName(selected.name)) || []):[];
-  const focusedProperty = matchingProperties.find(
-    (item) => item.id === propertyId,
-  );
-  const communityContext = COMMUNITIES.find(
-    (community) =>
-      normalizeMediaName(community.name) ===
-      normalizeMediaName(focusedProperty?.community || ""),
-  ) || {
+  const communityContext = {
     ...COMMUNITIES[0],
     id: `model-${selected?.id}`,
     name: `${selected?.name} properties`,
@@ -342,10 +333,11 @@ export function ModelsCatalogue({
                 community={propertyCommunity}
                 inventoryData={matchingProperties}
                 currentUser={currentUser}
-                onBack={() => setPropertyId(undefined)}
-                initialExpandedPropertyId={propertyId}
-                onPropertyLink={setPropertyId}
-                onCloseProperty={() => setPropertyId(undefined)}
+                onBack={() => onSelectModel()}
+                onPropertyLink={(id) => {
+                  const params = new URLSearchParams({ property: id });
+                  window.open(`/inventory?${params}`, '_blank', 'noopener,noreferrer');
+                }}
                 initialResultsLayout="tiles"
                 allowMapView={false}
               />
