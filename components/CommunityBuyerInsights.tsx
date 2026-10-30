@@ -52,6 +52,10 @@ export function CommunityBuyerInsights({
   );
   const [budget, setBudget] = useState("");
   const [bedrooms, setBedrooms] = useState("");
+  const [bathrooms, setBathrooms] = useState("");
+  const [minArea, setMinArea] = useState("");
+  const [maxArea, setMaxArea] = useState("");
+  const [garage, setGarage] = useState("");
   const [band, setBand] = useState<number | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const data = useMemo(() => {
@@ -137,12 +141,26 @@ export function CommunityBuyerInsights({
     "#475569",
     "#65a30d",
   ];
+  const garageTypes = [
+    ...new Map<string,string>(
+      data.available
+        .filter((p) => p.garageType?.trim())
+        .map((p) => [p.garageType!.trim().toLowerCase(), p.garageType!.trim()]),
+    ).values(),
+  ].sort((a, b) => a.localeCompare(b));
+  const filterInputClass =
+    "mt-1 block w-full min-w-0 rounded-lg bg-[#f7f8f9] px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-800 dark:text-white";
   const maximumCount = Math.max(1, ...data.bins.map((b) => b.count));
   const filtered = data.priced
     .filter(
       (p) =>
         (!budget || Number(p.listPrice) <= Number(budget)) &&
         (!bedrooms || (p.beds != null && Number(p.beds) >= Number(bedrooms))) &&
+        (!bathrooms ||
+          (p.baths != null && Number(p.baths) >= Number(bathrooms))) &&
+        (!minArea || (p.size != null && Number(p.size) >= Number(minArea))) &&
+        (!maxArea || (p.size != null && Number(p.size) <= Number(maxArea))) &&
+        (!garage || p.garageType?.trim().toLowerCase() === garage) &&
         (band == null ||
           (Number(p.listPrice) >= bands[band].min &&
             Number(p.listPrice) < bands[band].max)),
@@ -448,7 +466,7 @@ export function CommunityBuyerInsights({
                         key={name}
                         role="button"
                         tabIndex={0}
-                        aria-label={`${name}: ${count} homes (${Math.round((count / mixTotal) * 100)}%)`}
+                        aria-label={`${name}: ${count} ${count === 1 ? "home" : "homes"}`}
                         cx="60"
                         cy="60"
                         r="44"
@@ -470,7 +488,7 @@ export function CommunityBuyerInsights({
                         className="cursor-pointer transition-[stroke-width] motion-reduce:transition-none"
                       >
                         <title>
-                          {name}: {count} homes
+                          {name}: {count} {count === 1 ? "home" : "homes"}
                         </title>
                       </circle>
                     );
@@ -510,7 +528,7 @@ export function CommunityBuyerInsights({
                       <span>{name}</span>
                     </span>
                     <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-300">
-                      {count} · {Math.round((count / mixTotal) * 100)}%
+                      {count} {count === 1 ? "home" : "homes"}
                     </span>
                   </button>
                 ))}
@@ -540,11 +558,12 @@ export function CommunityBuyerInsights({
                 Your shortlist starts here
               </h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Lowest-priced active and pending homes matching your
-                budget.
+                Lowest-priced active and pending homes matching your budget.
               </p>
             </div>
-            <label className="text-xs font-medium">
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <label className="min-w-0 text-xs font-medium">
               Maximum listing price
               <input
                 type="number"
@@ -555,26 +574,86 @@ export function CommunityBuyerInsights({
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
                 placeholder="No maximum"
-                className="mt-1 block w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                className={filterInputClass}
               />
             </label>
+            <label className="min-w-0 text-xs font-medium">
+              Bedrooms
+              <select
+                aria-label="Minimum bedrooms"
+                value={bedrooms}
+                onChange={(e) => setBedrooms(e.target.value)}
+                className={filterInputClass}
+              >
+                <option value="">Any bedrooms</option>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n}+ bedrooms
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="min-w-0 text-xs font-medium">
+              Bathrooms
+              <select
+                aria-label="Minimum bathrooms"
+                value={bathrooms}
+                onChange={(e) => setBathrooms(e.target.value)}
+                className={filterInputClass}
+              >
+                <option value="">Any bathrooms</option>
+                {[1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n}+ bathrooms
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="min-w-0 text-xs font-medium">
+              Minimum area (sq. ft.)
+              <input
+                type="number"
+                min="0"
+                step="100"
+                inputMode="numeric"
+                aria-label="Minimum living area"
+                value={minArea}
+                onChange={(e) => setMinArea(e.target.value)}
+                placeholder="No minimum"
+                className={filterInputClass}
+              />
+            </label>
+            <label className="min-w-0 text-xs font-medium">
+              Maximum area (sq. ft.)
+              <input
+                type="number"
+                min="0"
+                step="100"
+                inputMode="numeric"
+                aria-label="Maximum living area"
+                value={maxArea}
+                onChange={(e) => setMaxArea(e.target.value)}
+                placeholder="No maximum"
+                className={filterInputClass}
+              />
+            </label>
+            <label className="min-w-0 text-xs font-medium">
+              Garage type
+              <select
+                aria-label="Garage type"
+                value={garage}
+                onChange={(e) => setGarage(e.target.value)}
+                className={filterInputClass}
+              >
+                <option value="">Any garage</option>
+                {garageTypes.map((name) => (
+                  <option key={name.toLowerCase()} value={name.toLowerCase()}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-          <label className="mt-3 inline-flex items-center gap-2 text-xs font-medium">
-            Bedrooms
-            <select
-              aria-label="Minimum bedrooms"
-              value={bedrooms}
-              onChange={(e) => setBedrooms(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
-            >
-              <option value="">Any bedrooms</option>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option value={n} key={n}>
-                  {n}+ bedrooms
-                </option>
-              ))}
-            </select>
-          </label>
           <div className="my-4 flex flex-wrap gap-x-6 gap-y-2 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
             <span>
               Starting from <strong>{money(cheapest)}</strong>
@@ -589,7 +668,13 @@ export function CommunityBuyerInsights({
               {filtered.length === 1 ? "home" : "homes"}
               {band != null ? ` · ${bands[band].label}` : ""}
             </span>
-            {(budget || band != null || bedrooms) && (
+            {(budget ||
+              band != null ||
+              bedrooms ||
+              bathrooms ||
+              minArea ||
+              maxArea ||
+              garage) && (
               <button
                 type="button"
                 className="font-semibold text-emerald-700 underline dark:text-emerald-300"
@@ -597,13 +682,22 @@ export function CommunityBuyerInsights({
                   setBudget("");
                   setBand(null);
                   setBedrooms("");
+                  setBathrooms("");
+                  setMinArea("");
+                  setMaxArea("");
+                  setGarage("");
                 }}
               >
-                Clear budget filters
+                Clear filters
               </button>
             )}
           </div>
-          <div aria-label="Matching property shortlist" role="group" tabIndex={0} className="max-h-64 overflow-y-auto overscroll-contain pr-2 divide-y divide-slate-100 dark:divide-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500">
+          <div
+            aria-label="Matching property shortlist"
+            role="group"
+            tabIndex={0}
+            className="max-h-64 overflow-y-auto overscroll-contain pr-2 divide-y divide-slate-100 dark:divide-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
+          >
             {filtered.map((p) => (
               <button
                 key={p.id}
@@ -623,7 +717,8 @@ export function CommunityBuyerInsights({
                   </span>
                   <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
                     {p.beds ?? "—"} beds · {p.baths ?? "—"} baths ·{" "}
-                    {p.size ? Number(p.size).toLocaleString() : "—"} sq. ft.
+                    {p.size ? Number(p.size).toLocaleString() : "—"} sq. ft. ·{" "}
+                    {p.garageType || "—"}
                   </span>
                 </span>
                 <span className="text-sm font-bold">
