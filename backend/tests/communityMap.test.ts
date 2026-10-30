@@ -6,6 +6,7 @@ import {
   communityMunicipality,
   groupMapLocations,
   distanceMeters,
+  pointWithinMapBoundary,
 } from "../shared/communityMap.js";
 test("map locations reject missing or invalid coordinates", () => {
   for (const [lat, lng] of [
@@ -45,4 +46,32 @@ test("screen-space groups expose every listing without moving any source lot pos
   assert.deepEqual(groupMapLocations([...points].reverse(), 14), groups);
   assert.equal(groups.flatMap((group) => group.items).length, 4);
   assert(distanceMeters(points[0], points[3]) > 10000);
+});
+
+test("amenities are classified against polygon boundaries, holes and separate islands", () => {
+  const ring = [
+    { lat: 0, lng: 0 },
+    { lat: 0, lng: 10 },
+    { lat: 10, lng: 10 },
+    { lat: 10, lng: 0 },
+    { lat: 0, lng: 0 },
+  ];
+  const hole = [
+    { lat: 4, lng: 4 },
+    { lat: 4, lng: 6 },
+    { lat: 6, lng: 6 },
+    { lat: 6, lng: 4 },
+    { lat: 4, lng: 4 },
+  ];
+  const island = ring.map((point) => ({
+    lat: point.lat + 20,
+    lng: point.lng + 20,
+  }));
+  const paths = [[ring, hole], [island]];
+  assert.equal(pointWithinMapBoundary({ lat: 2, lng: 2 }, paths), true);
+  assert.equal(pointWithinMapBoundary({ lat: 5, lng: 5 }, paths), false);
+  assert.equal(pointWithinMapBoundary({ lat: 0, lng: 5 }, paths), true);
+  assert.equal(pointWithinMapBoundary({ lat: 25, lng: 25 }, paths), true);
+  assert.equal(pointWithinMapBoundary({ lat: 15, lng: 15 }, paths), false);
+  assert.equal(pointWithinMapBoundary({ lat: 2, lng: 2 }, []), false);
 });
