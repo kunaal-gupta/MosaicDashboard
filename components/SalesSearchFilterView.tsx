@@ -1,3 +1,4 @@
+import {MapSearchPropertyTile} from './MapSearchPropertyTile';
 import {GroupedSearchPins} from './GroupedSearchPins';
 import {locateSearchItems} from './geocodeSearchItems';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -429,7 +430,7 @@ const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | nul
 
 
     return (
-        <div className="flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:h-[calc(100vh-64px)] lg:flex-row lg:overflow-hidden animate-fade-in relative">
+        <div className="flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:min-h-0 lg:h-[calc(100dvh-80px)] lg:flex-row lg:overflow-hidden animate-fade-in relative">
 
             {isLoading && (
               <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/90 dark:bg-slate-950/90 backdrop-blur">
@@ -474,93 +475,9 @@ const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | nul
                      </div>
                 </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-slate-100/70 p-3 sm:p-4 dark:bg-slate-950">
-              <div className="space-y-3">
-                {visibleSales.map(item => (
-                  <div
-                    key={item.id}
-                    onClick={() => {
-                      const community = COMMUNITIES.find(c => c.id === item.communityId);
-                      if (community) {
-                        onSelectCommunity(community, item.id);
-                        mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
-                        mapRef.current?.setZoom(16);
-                      }
-                    }}
-                    className="group relative cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-xl hover:shadow-slate-200/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-pink-500/50 dark:hover:shadow-black/30"
-                  >
-                    <div className="mb-1 flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="mb-1 block text-[10px] font-black uppercase tracking-[0.18em] text-pink-600 dark:text-pink-400">
-                          {item.community}
-                        </span>
-
-                          <h4 className="flex items-center gap-2 font-serif font-bold text-m text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
-                              <span>{item.address}</span>
-                              <PropertyClassBadge propertyClass={item.propertyClass} />
-                          </h4>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2">
-                        <button
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onToggleFavorite?.(item.id, 'ANALYTICS');
-                          }}
-                          className="rounded-full p-1.5 text-rose-500 transition-colors hover:bg-rose-50 dark:hover:bg-rose-500/10"
-                          title="Add to favorites"
-                        >
-                          <Heart
-                            className={`h-5 w-5 ${favoriteKeySet?.has(`ANALYTICS:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`}
-                          />
-                        </button>
-
-                        <span className="inline-flex items-center rounded-full bg-[#ef4444] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white dark:border-slate-700">
-                          Sold
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mb-4 grid gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        {item.buildingType}
-
-                      </div>
-
-
-                      {/*<div className="flex flex-wrap items-center gap-x-4 gap-y-2">*/}
-                      {/*  <span>{item.garageType}</span>*/}
-                      {/*</div>*/}
-                    </div>
-
-                    <div className="flex flex-col gap-2 border-slate-100 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                            <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                            <span className="text-xs font-bold text-slate-700 dark:text-black">  {item.beds ?? '—'}</span>
-                        </div>
-
-                       <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                            <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                            <span className="text-xs font-bold text-slate-700 dark:text-black">{item.baths ?? '—'}</span>
-                        </div>
-                        <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                            <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                            <span className="text-xs font-bold text-slate-700 dark:text-black">{formatValue(item.size)}</span>
-                        </div>
-                      </div>
-
-                      <div className="text-left sm:text-right">
-                        <span className="block text-[11px] font-bold text-slate-400 line-through decoration-slate-400/70">
-                          {typeof item.listPrice === 'number' ? `$${item.listPrice.toLocaleString()}` : '—'}
-                        </span>
-                        <span className="block text-xl font-black tracking-tight text-slate-950 dark:text-white">
-                          {typeof item.soldPrice === 'number' ? `$${item.soldPrice.toLocaleString()}` : '—'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-slate-100/70 p-3 dark:bg-slate-950">
+              <div className="space-y-2.5">
+                {visibleSales.map(item=><MapSearchPropertyTile key={item.id} item={item} community={COMMUNITIES.find(community=>community.id===item.communityId)?.name||item.community||''} analytics isFavorite={favoriteKeySet?.has('ANALYTICS'+':'+item.id)??false} onFavorite={()=>onToggleFavorite?.(item.id,'ANALYTICS')} onOpen={()=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community)onSelectCommunity?.(community,item.id);}} />)}
 
                 {visibleSales.length === 0 && (
                   <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/70 py-16 text-slate-400 dark:border-slate-700 dark:bg-slate-900/60">
