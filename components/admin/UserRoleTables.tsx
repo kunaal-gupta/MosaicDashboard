@@ -2,9 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { User } from "../../types";
 type Props = {
   users: User[];
-  onEdit: (user: User) => void;
-  onDeleteUser: (user: User) => void;
-  onOpenInsights: (user: User) => void;
+  renderInsights: (user: User, close: () => void) => React.ReactNode;
 };
 const columns = [
   ["name", "Name"],
@@ -18,8 +16,15 @@ const columns = [
 type SortKey = (typeof columns)[number][0];
 const activityDate = (value?: string) =>
   value && Number.isFinite(Date.parse(value))
-    ? new Date(value).toLocaleString()
-    : "Not recorded";
+    ? new Date(value).toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      })
+    : "—";
 function RoleTable({
   title,
   users,
@@ -61,28 +66,68 @@ function RoleTable({
       a.id.localeCompare(b.id)
     );
   });
+  const theme =
+    title === "Superadmins"
+      ? {
+          border: "border-violet-200 dark:border-violet-800",
+          header: "bg-violet-50 dark:bg-violet-950/40",
+          text: "text-violet-900 dark:text-violet-200",
+          badge:
+            "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200",
+          body: "bg-violet-50/20 dark:bg-violet-950/10",
+        }
+      : title === "Agents"
+        ? {
+            border: "border-emerald-200 dark:border-emerald-800",
+            header: "bg-emerald-50 dark:bg-emerald-950/40",
+            text: "text-emerald-900 dark:text-emerald-200",
+            badge:
+              "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200",
+            body: "bg-emerald-50/20 dark:bg-emerald-950/10",
+          }
+        : title === "Clients"
+          ? {
+              border: "border-sky-200 dark:border-sky-800",
+              header: "bg-sky-50 dark:bg-sky-950/40",
+              text: "text-sky-900 dark:text-sky-200",
+              badge:
+                "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200",
+              body: "bg-sky-50/20 dark:bg-sky-950/10",
+            }
+          : {
+              border: "border-slate-200 dark:border-slate-700",
+              header: "bg-slate-50 dark:bg-slate-800",
+              text: "text-slate-900 dark:text-slate-100",
+              badge:
+                "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
+              body: "",
+            };
   return (
     <section
       aria-label={title}
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
+      className={`overflow-hidden rounded-2xl border bg-white shadow-sm dark:bg-slate-900 ${theme.border}`}
     >
-      <header className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
-        <h4 className="font-bold text-slate-900 dark:text-white">
+      <header
+        className={`flex items-center justify-between gap-3 border-b px-5 py-4 ${theme.border} ${theme.header}`}
+      >
+        <h4 className={`font-bold ${theme.text}`}>
           {title}{" "}
-          <span className="ml-2 rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <span
+            className={`ml-2 rounded-full px-2 py-1 text-xs ${theme.badge}`}
+          >
             {users.length}
           </span>
         </h4>
         <span className="text-xs text-slate-600 dark:text-slate-300">
-          Select a user to manage
+          Select a user for insights
         </span>
       </header>
       <div className="overflow-x-auto">
         <table
           aria-label={title}
-          className="w-full min-w-[1000px] text-left text-sm"
+          className="w-full min-w-[1000px] text-left text-[15px]"
         >
-          <thead className="bg-slate-50 text-xs uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <thead className={`text-xs uppercase ${theme.header} ${theme.text}`}>
             <tr>
               {columns.map(([key, label]) => (
                 <th
@@ -122,7 +167,9 @@ function RoleTable({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody
+            className={`divide-y divide-slate-100 dark:divide-slate-800 ${theme.body}`}
+          >
             {sorted.map((user) => (
               <tr
                 key={user.id}
@@ -155,7 +202,7 @@ function RoleTable({
                       </span>
                     )}
                     <span>
-                      <span className="block font-semibold text-slate-900 dark:text-white">
+                      <span className="block text-base font-bold text-slate-900 dark:text-white">
                         {user.name}
                       </span>
                       <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
@@ -165,7 +212,9 @@ function RoleTable({
                   </button>
                 </td>
                 <td className="px-4 py-4">
-                  <span className="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold dark:bg-slate-800">
+                  <span
+                    className={`whitespace-nowrap rounded-full px-3 py-1 text-sm font-bold ${theme.badge}`}
+                  >
                     {user.role}
                   </span>
                 </td>
@@ -176,20 +225,21 @@ function RoleTable({
                   <span
                     className={
                       user.status === "Active"
-                        ? "font-semibold text-emerald-700 dark:text-emerald-300"
-                        : "text-slate-600 dark:text-slate-300"
+                        ? "text-[15px] font-bold text-emerald-700 dark:text-emerald-300"
+                        : "text-[15px] font-bold text-slate-600 dark:text-slate-300"
                     }
                   >
                     {user.status}
                   </span>
                 </td>
-                <td className="px-4 py-4 text-xs">
-                  {user.isActive ? (
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                <td className="px-4 py-4 text-sm">
+                  <span className="block whitespace-nowrap">
+                    {activityDate(user.lastActive)}
+                  </span>
+                  {user.isActive && (
+                    <span className="mt-1 block text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                       Active now
                     </span>
-                  ) : (
-                    activityDate(user.lastActive)
                   )}
                 </td>
               </tr>
@@ -205,12 +255,7 @@ function RoleTable({
     </section>
   );
 }
-export function UserRoleTables({
-  users,
-  onEdit,
-  onDeleteUser,
-  onOpenInsights,
-}: Props) {
+export function UserRoleTables({ users, renderInsights }: Props) {
   const [selectedId, setSelectedId] = useState<string>();
   const selected = users.find((user) => user.id === selectedId);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -231,12 +276,6 @@ export function UserRoleTables({
       title: role === "Admin" ? "Administrators" : role,
       roles: [role],
     });
-  const act = (callback: (user: User) => void) => {
-    if (!selected) return;
-    dialog.current?.close();
-    setSelectedId(undefined);
-    callback(selected);
-  };
   return (
     <div className="space-y-5">
       {groups.map((group) => (
@@ -249,7 +288,9 @@ export function UserRoleTables({
       ))}
       <dialog
         ref={dialog}
-        aria-labelledby="user-actions-title"
+        aria-label={
+          selected ? `Insights for ${selected.name}` : "User insights"
+        }
         onCancel={(event) => {
           event.preventDefault();
           setSelectedId(undefined);
@@ -266,64 +307,9 @@ export function UserRoleTables({
               setSelectedId(undefined);
           }
         }}
-        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+        className="m-auto max-h-[90vh] overflow-y-auto w-[calc(100%-2rem)] max-w-6xl rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       >
-        {selected && (
-          <>
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 id="user-actions-title" className="text-xl font-bold">
-                  {selected.name}
-                </h3>
-                <p className="mt-1 break-all text-sm text-slate-600 dark:text-slate-300">
-                  {selected.email}
-                </p>
-              </div>
-              <button
-                type="button"
-                autoFocus
-                onClick={() => setSelectedId(undefined)}
-                aria-label="Close user actions"
-                className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                Close
-              </button>
-            </div>
-            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-              {[
-                selected.role,
-                selected.company,
-                selected.title,
-                selected.status,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            <div className="mt-6 grid gap-3">
-              <button
-                type="button"
-                onClick={() => act(onOpenInsights)}
-                className="rounded-xl bg-emerald-700 px-4 py-3 text-left text-sm font-semibold text-white hover:bg-emerald-800"
-              >
-                View user activity & insights
-              </button>
-              <button
-                type="button"
-                onClick={() => act(onEdit)}
-                className="rounded-xl border border-slate-300 px-4 py-3 text-left text-sm font-semibold hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800"
-              >
-                Edit user
-              </button>
-              <button
-                type="button"
-                onClick={() => act(onDeleteUser)}
-                className="rounded-xl border border-rose-200 px-4 py-3 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950"
-              >
-                Delete user
-              </button>
-            </div>
-          </>
-        )}
+        {selected && renderInsights(selected, () => setSelectedId(undefined))}
       </dialog>
     </div>
   );
