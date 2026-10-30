@@ -7,6 +7,7 @@ import { Header } from './components/Header';
 import { PropertySearchBar, propertyMatchesQuery } from './components/PropertySearchBar';
 import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
+import { CommunityInsights } from './components/CommunityInsights';
 import { InventoryDetail } from './components/InventoryDetail';
 import { SearchFilterView } from './components/SearchFilterView';
 import { LegalFooter } from './components/LegalFooter';
@@ -1280,7 +1281,7 @@ const handleSearchByCommunity = () => {
     return null;
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
-  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header communities={scopedCommunities.inventory.map(item=>({name:item.name,count:item.inventoryCount}))} onCommunitySelect={name=>navigateTo(`/inventory?${new URLSearchParams({community:name,view:'tiles'})}`)} modelCount={modelCount} isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onInviteClient={() => navigateTo('/admin/invite-center')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
+  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount}))} onCommunitySelect={name=>navigateTo(buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles'))} modelCount={modelCount} isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onInviteClient={() => navigateTo('/admin/invite-center')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
         if(m==='HOME')navigateTo('/');
         if(m==='SEARCH')navigateTo(buildSearchPath(dashboardType));
         if(m==='FAVORITES')navigateTo('/my-properties');
@@ -1301,8 +1302,8 @@ const handleSearchByCommunity = () => {
     <div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col transition-colors duration-300">
         <Header
-            communities={scopedCommunities.inventory.map(item=>({name:item.name,count:item.inventoryCount}))}
-            onCommunitySelect={name=>navigateTo(`/inventory?${new URLSearchParams({community:name,view:'tiles'})}`)}
+            communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount}))}
+            onCommunitySelect={name=>navigateTo(buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles'))}
             modelCount={modelCount}
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
             onAdminClick={() => navigateTo('/admin')} onInviteClient={() => navigateTo('/admin/invite-center')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout}
@@ -1430,7 +1431,9 @@ const handleSearchByCommunity = () => {
               />
             )
           ) : selectedCommunity ? (
-            dashboardType === 'INVENTORY' ?
+            <div>
+            {!selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) && <CommunityInsights showMap={route.view!=='map'} onPropertyLink={handlePropertyLink} community={selectedCommunity} inventory={scopedCommunities.inventory.some(c=>c.name===selectedCommunity.name) ? inventoryData[selectedCommunity.name] || [] : []} sales={scopedCommunities.analytics.some(c=>c.name===selectedCommunity.name) ? analyticsData[selectedCommunity.name] || [] : []} />}
+            <div id="community-listings" className="scroll-mt-24">{dashboardType === 'INVENTORY' ?
                 <InventoryDetail
                     community={selectedCommunity}
                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
@@ -1461,7 +1464,7 @@ const handleSearchByCommunity = () => {
                      initialResultsLayout={route.view}
                      onResultsLayoutChange={handleDetailResultsLayoutChange}
                      highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
-                     onPropertyLink={handlePropertyLink} />
+                     onPropertyLink={handlePropertyLink} />}</div></div>
           ) : (
             <>
               {/* Specialized Hero Content */}
