@@ -35,7 +35,7 @@ export function MapSearchPropertyTile({
     <article
       aria-label={`Property ${item.address}`}
       onClick={onOpen}
-      className="grid cursor-pointer grid-cols-[132px_minmax(0,1fr)] sm:grid-cols-[148px_minmax(0,1fr)] gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900"
+      className="grid cursor-pointer grid-cols-[160px_minmax(0,1fr)] sm:grid-cols-[176px_minmax(0,1fr)] gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900"
     >
       <div className="min-w-0">
         <ListingGallery

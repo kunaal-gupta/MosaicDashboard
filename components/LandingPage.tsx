@@ -38,7 +38,7 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
 );
 
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center relative overflow-hidden p-6">
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center relative overflow-visible p-6">
             {/* Background Effects */}
             <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
                 <div className="absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-brand-primary opacity-10 rounded-full blur-[120px] animate-pulse-slow"></div>
