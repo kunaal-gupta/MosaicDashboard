@@ -8,7 +8,7 @@ import { Header } from './components/Header';
 import { PropertySearchBar, propertyMatchesQuery } from './components/PropertySearchBar';
 import { AgentCard } from './components/AgentCard';
 import { InventoryMap } from './components/InventoryMap';
-import { CommunityInsights, type CommunityProfileSection } from './components/CommunityInsights';
+import { CommunityInsights } from './components/CommunityInsights';
 import { InventoryDetail } from './components/InventoryDetail';
 import { SearchFilterView } from './components/SearchFilterView';
 import { LegalFooter } from './components/LegalFooter';
@@ -135,7 +135,6 @@ const Dashboard: React.FC = () => {
   const [sortBy, setSortBy] = useState<string>('name');
   
   const [selectedCommunity, setSelectedCommunity] = useState<Community | null>(null);
-  const [communitySection,setCommunitySection]=useState<{community:string;section:CommunityProfileSection}>({community:"",section:"overview"});
   const [selectedClusterName, setSelectedClusterName] = useState<string | null>(null);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | undefined>(undefined);
   const [searchDetailInventoryData, setSearchDetailInventoryData] = useState<InventoryItem[] | null>(null);
@@ -1451,9 +1450,9 @@ const handleSearchByCommunity = () => {
               />
             )
           ) : selectedCommunity ? (
-            <div className={route.communityProfile ? 'bg-slate-100 dark:bg-slate-950' : undefined}>
-            {route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) && <CommunityInsights activeSection={communitySection.community===selectedCommunity.name ? communitySection.section : "overview"} onSectionChange={section=>setCommunitySection({community:selectedCommunity.name,section})} onPropertyLink={handlePropertyLink} community={selectedCommunity} inventory={scopedCommunities.inventory.some(c=>c.name===selectedCommunity.name) ? inventoryData[selectedCommunity.name] || [] : []} sales={scopedCommunities.analytics.some(c=>c.name===selectedCommunity.name) ? analyticsData[selectedCommunity.name] || [] : []} />}
-            {(!route.communityProfile || selectedPropertyId || (communitySection.community===selectedCommunity.name && communitySection.section==="listings")) && <div id="community-listings" className={route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) ? "community-embedded-listings mx-3 mb-8 scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mx-6 lg:mx-auto lg:w-[calc(100%-3rem)] lg:max-w-[1552px] dark:border-slate-700 dark:bg-slate-900" : "scroll-mt-24"}>{dashboardType === 'INVENTORY' ?
+            <div className={route.communityProfile && !selectedPropertyId ? 'community-profile-content bg-[#f7f8f9] dark:bg-slate-950' : undefined}>
+            {route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) && <CommunityInsights onBack={()=>navigateTo(dashboardType==='ANALYTICS'?'/analytics':'/inventory')} onPropertyLink={handlePropertyLink} community={selectedCommunity} inventory={scopedCommunities.inventory.some(c=>c.name===selectedCommunity.name) ? inventoryData[selectedCommunity.name] || [] : []} sales={scopedCommunities.analytics.some(c=>c.name===selectedCommunity.name) ? analyticsData[selectedCommunity.name] || [] : []} />}
+            <div id="community-listings" className={route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) ? "community-embedded-listings mx-3 mb-8 scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mx-6 lg:mx-auto lg:w-[calc(100%-3rem)] lg:max-w-[1232px] dark:border-slate-700 dark:bg-slate-900" : "scroll-mt-24"}>{dashboardType === 'INVENTORY' ?
                 <InventoryDetail
                     community={selectedCommunity}
                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
@@ -1484,7 +1483,7 @@ const handleSearchByCommunity = () => {
                      initialResultsLayout={route.view}
                      onResultsLayoutChange={handleDetailResultsLayoutChange}
                      highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
-                     onPropertyLink={handlePropertyLink} />}</div>}</div>
+                     onPropertyLink={handlePropertyLink} />}</div></div>
           ) : (
             <>
               {/* Specialized Hero Content */}

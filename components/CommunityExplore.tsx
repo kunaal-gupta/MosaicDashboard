@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   Building2,
   MapPin,
@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { Community, InventoryItem, SalesItem } from "../types";
 import type { PublicModel } from "../backend/services/modelCatalogue";
+import { CarouselLoader } from "./CarouselLoader";
 import { ListingGallery } from "./ListingGallery";
 import { normalizeMediaName as normalized } from "./api/useListingGallery";
 import { distanceMeters } from "../backend/shared/communityMap";
@@ -57,6 +58,41 @@ const placeAppearance = {
 };
 const select =
   "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white";
+function DeferredCommunityGallery({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") {
+      setReady(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setReady(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "300px" },
+    );
+    if (ref.current) observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={ref}>
+      {ready ? (
+        children
+      ) : (
+        <div
+          className="relative h-[420px] overflow-hidden rounded-2xl bg-slate-950 sm:h-[620px]"
+          aria-label="Model photos load as you scroll"
+        >
+          <CarouselLoader />
+        </div>
+      )}
+    </div>
+  );
+}
 export function CommunityExplore({
   community,
   inventory,
@@ -75,11 +111,9 @@ export function CommunityExplore({
     [placeError, setPlaceError] = useState(false),
     [revision, setRevision] = useState(0);
   const [builder, setBuilder] = useState(""),
-    [type, setType] = useState(""),
-    [visibleDesigns, setVisibleDesigns] = useState(3);
+    [type, setType] = useState("");
   const [category, setCategory] = useState(""),
-    [search, setSearch] = useState(""),
-    [visiblePlaces, setVisiblePlaces] = useState(12);
+    [search, setSearch] = useState("");
   const [updated, setUpdated] = useState<string | null>(null),
     [truncated, setTruncated] = useState(false);
   useEffect(() => {
@@ -90,43 +124,49 @@ export function CommunityExplore({
     setModelError(false);
     setPlaceError(false);
     void Promise.allSettled([
-      fetch("/api/models", { signal: controller.signal })
-        .then(async (r) => {
-          if (!r.ok) throw Error();
-          const result = await r.json();
-          if (!Array.isArray(result)) throw Error();
-          if (!controller.signal.aborted) setModels(result);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setModelError(true);
-        }),
-      fetch(
-        `/api/community-amenities/${encodeURIComponent(community.id)}?radius=8000`,
-        { signal: controller.signal },
-      )
-        .then(async (r) => {
-          if (!r.ok) throw Error();
-          const result = await r.json();
-          if (!Array.isArray(result.places)) throw Error();
-          if (!controller.signal.aborted) {
-            setPlaces(
-              result.places.filter(
-                (p: Place) =>
-                  p.name && Number.isFinite(p.lat) && Number.isFinite(p.lng),
-              ),
-            );
-            setUpdated(result.lastUpdated || null);
-            setTruncated(Boolean(result.truncated));
-          }
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setPlaceError(true);
-        }),
+      section !== "places"
+        ? fetch("/api/models", { signal: controller.signal })
+            .then(async (r) => {
+              if (!r.ok) throw Error();
+              const result = await r.json();
+              if (!Array.isArray(result)) throw Error();
+              if (!controller.signal.aborted) setModels(result);
+            })
+            .catch(() => {
+              if (!controller.signal.aborted) setModelError(true);
+            })
+        : Promise.resolve(),
+      section !== "designs"
+        ? fetch(
+            `/api/community-amenities/${encodeURIComponent(community.id)}?radius=8000`,
+            { signal: controller.signal },
+          )
+            .then(async (r) => {
+              if (!r.ok) throw Error();
+              const result = await r.json();
+              if (!Array.isArray(result.places)) throw Error();
+              if (!controller.signal.aborted) {
+                setPlaces(
+                  result.places.filter(
+                    (p: Place) =>
+                      p.name &&
+                      Number.isFinite(p.lat) &&
+                      Number.isFinite(p.lng),
+                  ),
+                );
+                setUpdated(result.lastUpdated || null);
+                setTruncated(Boolean(result.truncated));
+              }
+            })
+            .catch(() => {
+              if (!controller.signal.aborted) setPlaceError(true);
+            })
+        : Promise.resolve(),
     ]).then(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [community.id, revision]);
+  }, [community.id, revision, section]);
   const homes = useMemo<(InventoryItem | SalesItem)[]>(
     () => [
       ...new Map<string, InventoryItem | SalesItem>(
@@ -266,7 +306,6 @@ export function CommunityExplore({
                   aria-pressed={builder === name}
                   onClick={() => {
                     setBuilder(builder === name ? "" : name);
-                    setVisibleDesigns(3);
                   }}
                   className={`rounded-xl border p-4 text-left transition hover:border-emerald-500 hover:shadow-sm ${builder === name ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950" : "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"}`}
                 >
@@ -304,7 +343,6 @@ export function CommunityExplore({
                 aria-pressed={type === name}
                 onClick={() => {
                   setType(type === name ? "" : name);
-                  setVisibleDesigns(3);
                 }}
                 className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${type === name ? "border-sky-400 bg-sky-50 text-sky-900 dark:bg-sky-950 dark:text-sky-200" : "border-slate-200 text-slate-600 hover:border-sky-400 dark:border-slate-600 dark:text-slate-300"}`}
               >
@@ -330,7 +368,6 @@ export function CommunityExplore({
                 onClick={() => {
                   setBuilder("");
                   setType("");
-                  setVisibleDesigns(3);
                 }}
                 className="text-xs font-semibold text-emerald-700 underline dark:text-emerald-300"
               >
@@ -354,20 +391,22 @@ export function CommunityExplore({
             </p>
           )}
           <div className="mt-4 space-y-6">
-            {designs.slice(0, visibleDesigns).map((d) => (
+            {designs.map((d) => (
               <article
                 key={d.key}
                 aria-label={`${d.builder} ${d.model} model gallery`}
                 className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700"
               >
-                <ListingGallery
-                  model={d.model}
-                  modelHref={d.modelHref}
-                  interior={d.interior}
-                  builderName={d.builder}
-                  address={`${d.model} model gallery`}
-                  media={d.media}
-                />
+                <DeferredCommunityGallery>
+                  <ListingGallery
+                    model={d.model}
+                    modelHref={d.modelHref}
+                    interior={d.interior}
+                    builderName={d.builder}
+                    address={`${d.model} model gallery`}
+                    media={d.media}
+                  />
+                </DeferredCommunityGallery>
                 <div className="p-4">
                   <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                     {d.builder}
@@ -412,16 +451,6 @@ export function CommunityExplore({
               No models are recorded for this selection.
             </p>
           )}
-          {designs.length > visibleDesigns && (
-            <button
-              type="button"
-              onClick={() => setVisibleDesigns((n) => n + 3)}
-              className="mt-4 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-800"
-            >
-              Show more model galleries ({designs.length - visibleDesigns}{" "}
-              remaining)
-            </button>
-          )}
         </div>
       )}
       {section !== "designs" && (
@@ -445,46 +474,45 @@ export function CommunityExplore({
               Reload saved places
             </button>
           </div>
-          <div className="my-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              aria-pressed={!category}
-              onClick={() => {
-                setCategory("");
-                setVisiblePlaces(12);
-              }}
-              className={`${select} ${!category ? "ring-1 ring-emerald-500" : ""}`}
-            >
-              All places · {places.length}
-            </button>
-            {categories.map(([key, label]) => (
+          <div className="my-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                key={key}
-                aria-pressed={category === key}
+                aria-pressed={!category}
                 onClick={() => {
-                  setCategory(key);
-                  setVisiblePlaces(12);
+                  setCategory("");
                 }}
-                className={`${select} ${category === key ? "ring-1 ring-emerald-500" : ""}`}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${!category ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
               >
-                {label} · {places.filter((p) => p.category === key).length}
+                All places · {places.length}
               </button>
-            ))}
+              {categories.map(([key, label]) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={category === key}
+                  onClick={() => {
+                    setCategory(key);
+                  }}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${category === key ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
+                >
+                  {label} · {places.filter((p) => p.category === key).length}
+                </button>
+              ))}
+            </div>
+            <label className="relative block min-w-[200px] max-w-sm flex-1">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                aria-label="Search nearby places"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                }}
+                placeholder="Search a place or address"
+                className={`${select} w-full pl-9`}
+              />
+            </label>
           </div>
-          <label className="relative block max-w-md">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              aria-label="Search nearby places"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setVisiblePlaces(12);
-              }}
-              placeholder="Search a place or address"
-              className={`${select} w-full pl-9`}
-            />
-          </label>
           {loading && (
             <p
               role="status"
@@ -502,7 +530,7 @@ export function CommunityExplore({
               places; the map can still use its live places fallback.
             </p>
           )}
-          <div className="mt-5 space-y-4">
+          <div className="mt-4 space-y-2">
             {categories
               .filter(([key]) => !category || category === key)
               .map(([key, label]) => {
@@ -513,110 +541,93 @@ export function CommunityExplore({
                   <section
                     key={key}
                     aria-label={`${label} nearby`}
-                    className="rounded-2xl border border-slate-100 bg-white p-5 sm:p-6 dark:border-slate-700 dark:bg-slate-900"
+                    className="grid gap-3 py-3 md:grid-cols-[180px_minmax(0,1fr)]"
                   >
-                    <div className="mb-5 flex items-center gap-3">
+                    <div className="flex items-center gap-2 md:items-start">
                       <span
-                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${tone}`}
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tone}`}
                       >
-                        <Icon size={21} />
+                        <Icon size={16} />
                       </span>
                       <div>
-                        <h3 className="font-semibold">
-                          {label} nearby{" "}
+                        <h3 className="text-sm font-semibold">
+                          {label}{" "}
                           <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
-                            {rows.length} saved
+                            {rows.length}
                           </span>
                         </h3>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          {key === "school"
-                            ? "School assignments and eligibility should be independently verified."
-                            : "Select a place for its location and directions on Google Maps."}
-                        </p>
                       </div>
                     </div>
-                    {key === "school" &&
-                      ["jrHighSchool", "srHighSchool"].map((field, index) => {
-                        const names = [
-                          ...new Set<string>(
-                            homes.flatMap((p) =>
-                              (
-                                p[field as "jrHighSchool" | "srHighSchool"] ||
-                                ""
-                              )
-                                .split(",")
-                                .map((name) => name.trim())
-                                .filter(Boolean),
+                    <div className="min-w-0">
+                      {key === "school" &&
+                        ["jrHighSchool", "srHighSchool"].map((field, index) => {
+                          const names = [
+                            ...new Set<string>(
+                              homes.flatMap((p) =>
+                                (
+                                  p[field as "jrHighSchool" | "srHighSchool"] ||
+                                  ""
+                                )
+                                  .split(",")
+                                  .map((name) => name.trim())
+                                  .filter(Boolean),
+                              ),
                             ),
-                          ),
-                        ];
-                        if (!names.length) return null;
-                        return (
-                          <div
-                            key={field}
-                            className="mb-4 border-b border-slate-100 pb-4 dark:border-slate-800"
-                          >
-                            <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                              {index ? "Senior high" : "Junior high"} · Listed
-                              with homes
-                            </h4>
-                            <div className="flex flex-wrap gap-2">
-                              {names.map((name) => (
-                                <a
-                                  key={name}
-                                  href={`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${name}, Alberta, Canada` })}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className={`rounded-full px-3 py-2 text-sm font-medium transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${index ? "bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200" : tone}`}
-                                >
-                                  {name}
-                                </a>
-                              ))}
+                          ];
+                          if (!names.length) return null;
+                          return (
+                            <div key={field} className="mb-3">
+                              <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                {index ? "Senior high" : "Junior high"} · Listed
+                                with homes
+                              </h4>
+                              <div className="flex flex-wrap gap-1.5">
+                                {names.map((name) => (
+                                  <a
+                                    key={name}
+                                    href={`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${name}, Alberta, Canada` })}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`rounded-full px-2.5 py-1.5 text-xs font-medium transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${index ? "bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200" : tone}`}
+                                  >
+                                    {name}
+                                  </a>
+                                ))}
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
-                    {rows.length > 0 && key === "school" && (
-                      <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                        Saved nearby schools · All levels
-                      </h4>
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      {rows.slice(0, visiblePlaces).map((p) => {
-                        const detail = `${p.address || "Address unavailable"} · ${((p.distanceMeters ?? distanceMeters(community, p)) / 1000).toFixed(1)} km from community centre`;
-                        return (
-                          <a
-                            key={p.id}
-                            title={detail}
-                            aria-label={`${p.name} · ${detail}`}
-                            href={`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${p.lat},${p.lng}` })}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`group relative inline-flex rounded-full px-3 py-2 text-sm font-medium transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${tone}`}
-                          >
-                            <span>{p.name}</span>
-                            <span className="pointer-events-none invisible absolute bottom-full left-0 z-20 mb-2 w-56 max-w-[75vw] rounded-lg bg-slate-900 p-2 text-xs leading-5 text-white opacity-0 shadow-lg group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 dark:bg-slate-100 dark:text-slate-900">
-                              {detail}
-                            </span>
-                          </a>
-                        );
-                      })}
+                          );
+                        })}
+                      {rows.length > 0 && key === "school" && (
+                        <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          Saved nearby schools · All levels
+                        </h4>
+                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        {rows.map((p) => {
+                          const detail = `${p.address || "Address unavailable"} · ${((p.distanceMeters ?? distanceMeters(community, p)) / 1000).toFixed(1)} km from community centre`;
+                          return (
+                            <a
+                              key={p.id}
+                              title={detail}
+                              aria-label={`${p.name} · ${detail}`}
+                              href={`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${p.lat},${p.lng}` })}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`group relative inline-flex max-w-full rounded-full px-2.5 py-1.5 text-xs font-medium transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${tone}`}
+                            >
+                              <span className="min-w-0 break-words">
+                                {p.name}
+                              </span>
+                            </a>
+                          );
+                        })}
+                      </div>
+                      {!rows.length && !loading && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          No saved nearby records for this category yet.
+                        </p>
+                      )}
                     </div>
-                    {!rows.length && !loading && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        No saved nearby records for this category yet.
-                      </p>
-                    )}
-                    {rows.length > visiblePlaces && (
-                      <button
-                        type="button"
-                        onClick={() => setVisiblePlaces((n) => n + 12)}
-                        className="mt-4 text-xs font-semibold text-emerald-700 underline dark:text-emerald-300"
-                      >
-                        Show more {label.toLowerCase()} (
-                        {rows.length - visiblePlaces} remaining)
-                      </button>
-                    )}
                   </section>
                 );
               })}

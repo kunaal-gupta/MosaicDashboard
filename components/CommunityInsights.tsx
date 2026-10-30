@@ -1,4 +1,13 @@
-import React, { useMemo, useState, useId } from "react";
+import React, { useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  Home,
+  Clock3,
+  CheckCircle2,
+  DollarSign,
+  Ruler,
+  Timer,
+} from "lucide-react";
 import { CommunityBuyerInsights } from "./CommunityBuyerInsights";
 import { CommunityExplore } from "./CommunityExplore";
 import { CommunityPhotos } from "./CommunityPhotos";
@@ -21,31 +30,26 @@ const median = (values: number[], allowZero = false) => {
     ? (sorted[mid] + sorted[Math.floor((sorted.length - 1) / 2)]) / 2
     : null;
 };
-export type CommunityProfileSection =
-  "overview" | "market" | "designs" | "nearby" | "listings";
 export function CommunityInsights({
   community,
   inventory,
   sales,
   onPropertyLink,
-  activeSection,
-  onSectionChange,
+  onBack,
 }: {
   community: Community;
   inventory: InventoryItem[];
   sales: SalesItem[];
   onPropertyLink?: (id: string) => void;
-  activeSection?: CommunityProfileSection;
-  onSectionChange?: (section: CommunityProfileSection) => void;
+  onBack?: () => void;
 }) {
-  const [localSection, setLocalSection] =
-    useState<CommunityProfileSection>("overview");
-  const tabPrefix = useId();
-  const section = activeSection || localSection;
-  const changeSection = (value: CommunityProfileSection) => {
-    setLocalSection(value);
-    onSectionChange?.(value);
-  };
+  const jumpTo = (section: string) =>
+    document
+      .getElementById(
+        section === "listings" ? "community-listings" : `community-${section}`,
+      )
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const metricIcons = [Home, Clock3, CheckCircle2, DollarSign, Ruler, Timer];
   const data = useMemo(() => {
     const active = inventory.filter((p) => p.status === "Active");
     const sold = sales.filter((p) => p.status === "Sold");
@@ -96,7 +100,7 @@ export function CommunityInsights({
   const [activeMetric, setActiveMetric] = useState<number | null>(null);
 
   const metricPrefix = `community-${community.id.replace(/[^a-zA-Z0-9-]/g, "")}`;
-  const tabs: [CommunityProfileSection, string][] = [
+  const sections: [string, string][] = [
     ["overview", "Overview"],
     ["market", "Market insights"],
     ["designs", "Models & interiors"],
@@ -106,274 +110,214 @@ export function CommunityInsights({
   return (
     <section
       aria-label={`${community.name} community insights`}
-      className="mx-auto w-full max-w-[1600px] px-4 py-6 font-sans text-slate-900 sm:px-6 dark:text-slate-100"
+      className="mx-auto w-full max-w-7xl px-4 py-6 font-sans text-slate-900 sm:px-6 dark:text-slate-100"
     >
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex flex-wrap items-end justify-between gap-5 border-b border-slate-100 bg-slate-950 px-6 py-7 text-white sm:px-8 dark:border-slate-800">
+      <button
+        type="button"
+        onClick={
+          onBack ||
+          (() => {
+            window.location.href = "/inventory";
+          })
+        }
+        className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-slate-500 transition hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300"
+      >
+        <ArrowLeft size={16} />
+        All communities
+      </button>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-cyan-200">
-              Discover the neighbourhood
+            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
+              Community
             </p>
-            <h1 className="mt-1.5 text-3xl font-bold tracking-tight sm:text-4xl lg:text-[2.65rem]">
+            <h1 className="mt-2 font-serif text-3xl font-bold sm:text-4xl">
               {community.name}
             </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
-              Homes, designs and local life. Explore one section at a time.
-            </p>
           </div>
           <button
             type="button"
-            onClick={() => changeSection("listings")}
-            className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-cyan-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"
+            onClick={() => jumpTo("listings")}
+            className="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-500"
           >
             Explore listings ↗
           </button>
         </div>
-        <div
-          role="tablist"
+        <nav
           aria-label="Community profile sections"
-          className="flex overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 dark:border-slate-700 dark:bg-slate-900"
+          className="sticky top-16 z-30 flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur md:top-20 dark:border-slate-700 dark:bg-slate-900/95"
         >
-          {tabs.map(([id, label], index) => (
-            <button
+          {sections.map(([id, label]) => (
+            <a
               key={id}
-              id={`${tabPrefix}-${id}`}
-              type="button"
-              role="tab"
-              aria-selected={section === id}
-              aria-controls={`${tabPrefix}-panel`}
-              tabIndex={section === id ? 0 : -1}
-              onClick={() => changeSection(id)}
-              onKeyDown={(e) => {
-                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key))
-                  return;
-                e.preventDefault();
-                const next =
-                  e.key === "Home"
-                    ? 0
-                    : e.key === "End"
-                      ? tabs.length - 1
-                      : (index +
-                          (e.key === "ArrowRight" ? 1 : tabs.length - 1)) %
-                        tabs.length;
-                changeSection(tabs[next][0]);
-                document
-                  .getElementById(`${tabPrefix}-${tabs[next][0]}`)
-                  ?.focus();
-              }}
-              className={`shrink-0 whitespace-nowrap border-b-2 px-4 py-4 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-emerald-500 ${section === id ? "border-emerald-600 text-emerald-800 dark:border-emerald-400 dark:text-emerald-200" : "border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"}`}
+              href={
+                id === "listings"
+                  ? "#community-listings"
+                  : id === "designs"
+                    ? "#community-designs-section"
+                    : `#community-${id}`
+              }
+              className="shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-emerald-200"
             >
               {label}
-            </button>
+            </a>
           ))}
-        </div>
-        <div
-          id={`${tabPrefix}-panel`}
-          role="tabpanel"
-          aria-labelledby={`${tabPrefix}-${section}`}
-          className="p-4 sm:p-6"
-        >
-          {section === "overview" && (
-            <>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-                {metrics.map(([label, value], index) => (
-                  <button
-                    type="button"
-                    key={label}
-                    aria-label={`${label}: ${value}`}
-                    aria-expanded={activeMetric === index}
-                    onClick={() =>
-                      setActiveMetric(activeMetric === index ? null : index)
-                    }
-                    onBlur={() => setActiveMetric(null)}
-                    aria-describedby={`${metricPrefix}-${index}`}
-                    className="group relative text-left motion-safe:active:scale-[0.98] motion-safe:hover:-translate-y-0.5 active:bg-emerald-50 dark:active:bg-emerald-950 rounded-xl border border-slate-200 bg-slate-50 p-4 transition hover:border-emerald-400 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 dark:border-slate-700 dark:bg-slate-800"
-                  >
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      {label}
-                    </p>
-                    <p className="mt-2 text-xl font-bold tabular-nums">
-                      {value}
-                    </p>
-                    <span
-                      role="tooltip"
-                      id={`${metricPrefix}-${index}`}
-                      className={`${activeMetric === index ? "visible opacity-100" : "invisible opacity-0"} absolute left-0 top-full z-40 mt-2 w-64 max-w-full rounded-xl bg-slate-900 p-3 text-xs leading-5 text-white shadow-xl group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 dark:bg-slate-100 dark:text-slate-900`}
-                    >
-                      {metricHelp[index]}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <CommunityPhotos community={community} />
-              <div className="mt-6 grid gap-3 md:grid-cols-3">
-                {(
-                  [
-                    [
-                      "market",
-                      "Understand the market",
-                      "Explore recorded prices, sales activity and home mix.",
-                    ],
-                    [
-                      "designs",
-                      "Find your home design",
-                      "Compare builders, models and interior galleries.",
-                    ],
-                    [
-                      "nearby",
-                      "Get to know the area",
-                      "See schools, everyday places and the neighbourhood map.",
-                    ],
-                  ] as [CommunityProfileSection, string, string][]
-                ).map(([id, title, description]) => (
-                  <button
-                    type="button"
-                    key={id}
-                    onClick={() => changeSection(id)}
-                    className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-left transition hover:border-emerald-400 hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
-                  >
-                    <span className="flex items-center justify-between text-sm font-semibold">
-                      {title}
-                      <span aria-hidden="true">↗</span>
-                    </span>
-                    <span className="mt-2 block text-xs leading-5 text-slate-500 dark:text-slate-300">
-                      {description}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <p className="mt-5 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                Figures reflect the homes and recorded sales available to your
-                account. They do not represent the entire market.
-              </p>
-            </>
-          )}
-          {section === "market" && (
-            <>
-              <CommunityBuyerInsights
-                inventory={inventory}
-                sales={sales}
-                onPropertyLink={onPropertyLink}
-                onBrowseListings={() => {
-                  changeSection("listings");
-                  requestAnimationFrame(() =>
-                    document
-                      .getElementById("community-listings")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                  );
-                }}
-              />
-              <div className="mt-5">
-                {" "}
-                <details
-                  id="community-history"
-                  className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900"
+        </nav>
+        <div className="space-y-7">
+          <section id="community-overview" className="scroll-mt-40">
+            <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-3 md:grid-cols-3 xl:grid-cols-6 dark:border-slate-700 dark:bg-slate-900">
+              {metrics.map(([label, value], index) => (
+                <button
+                  type="button"
+                  key={label}
+                  aria-label={`${label}: ${value}`}
+                  aria-expanded={activeMetric === index}
+                  onClick={() =>
+                    setActiveMetric(activeMetric === index ? null : index)
+                  }
+                  onBlur={() => setActiveMetric(null)}
+                  aria-describedby={`${metricPrefix}-${index}`}
+                  className="group relative flex items-start gap-3 rounded-xl p-3 text-left transition-all duration-300 motion-safe:hover:-translate-y-1 motion-safe:hover:scale-[1.02] hover:bg-emerald-50 hover:shadow-lg dark:hover:bg-emerald-900/20 motion-safe:active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
                 >
-                  <summary className="cursor-pointer font-semibold">
-                    Historical sales insights · {data.months.length} recorded{" "}
-                    {data.months.length === 1 ? "month" : "months"}
-                  </summary>
-                  <p className="my-3 text-xs text-slate-600 dark:text-slate-300">
-                    Recorded Radar sales only. Months without recorded sales are
-                    omitted; these figures do not represent the entire market.
-                  </p>
-                  <div className="max-h-64 overflow-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead className="sticky top-0 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        <tr>
-                          {[
-                            "Month",
-                            "Sales",
-                            "Median sold price",
-                            "Median $ / sq. ft.",
-                          ].map((s) => (
-                            <th key={s} className="p-2 font-semibold">
-                              {s}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.months.map(([month, rows]) => (
-                          <tr
-                            key={month}
-                            className="border-b border-slate-100 dark:border-slate-800"
-                          >
-                            <td className="p-2">
-                              {new Date(
-                                `${month}-15T12:00:00Z`,
-                              ).toLocaleDateString("en-CA", {
-                                month: "short",
-                                year: "numeric",
-                                timeZone: "UTC",
-                              })}
-                            </td>
-                            <td className="p-2">{rows.length}</td>
-                            <td className="p-2">
-                              {money(
-                                median(rows.map((p) => Number(p.soldPrice))),
-                              )}
-                            </td>
-                            <td className="p-2">
-                              {money(
-                                median(
-                                  rows
-                                    .filter((p) => Number(p.size) > 0)
-                                    .map(
-                                      (p) =>
-                                        Number(p.soldPrice) / Number(p.size),
-                                    ),
-                                ),
-                              )}
-                            </td>
-                          </tr>
+                  {React.createElement(metricIcons[index], {
+                    className:
+                      "h-5 w-5 shrink-0 text-emerald-700 transition-transform duration-300 motion-safe:group-hover:scale-125 dark:text-emerald-400",
+                    "aria-hidden": true,
+                  })}
+                  <span className="min-w-0">
+                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                      {label}
+                    </span>
+                    <span className="mt-1 block text-sm font-bold tabular-nums">
+                      {value}
+                    </span>
+                  </span>
+                  <span
+                    role="tooltip"
+                    id={`${metricPrefix}-${index}`}
+                    className={`${activeMetric === index ? "visible opacity-100" : "invisible opacity-0"} absolute left-0 top-full z-40 mt-2 w-64 max-w-full rounded-xl bg-slate-900 p-3 text-xs leading-5 text-white shadow-xl group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 dark:bg-slate-100 dark:text-slate-900`}
+                  >
+                    {metricHelp[index]}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <CommunityPhotos community={community} />
+          </section>
+          <section id="community-market" className="scroll-mt-40">
+            <CommunityBuyerInsights
+              inventory={inventory}
+              sales={sales}
+              onPropertyLink={onPropertyLink}
+              onBrowseListings={() => jumpTo("listings")}
+            />
+            <div className="mt-5">
+              <section
+                id="community-history"
+                className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900"
+              >
+                <h2 className="font-semibold">
+                  Historical sales insights · {data.months.length} recorded{" "}
+                  {data.months.length === 1 ? "month" : "months"}
+                </h2>
+                <p className="my-3 text-xs text-slate-600 dark:text-slate-300">
+                  Recorded Radar sales only. Months without recorded sales are
+                  omitted; these figures do not represent the entire market.
+                </p>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="sticky top-0 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <tr>
+                        {[
+                          "Month",
+                          "Sales",
+                          "Median sold price",
+                          "Median $ / sq. ft.",
+                        ].map((s) => (
+                          <th key={s} className="p-2 font-semibold">
+                            {s}
+                          </th>
                         ))}
-                      </tbody>
-                    </table>
-                    {!data.months.length && (
-                      <p className="py-5 text-sm text-slate-600 dark:text-slate-300">
-                        No dated sales history is available within your access.
-                      </p>
-                    )}
-                  </div>
-                </details>
-              </div>
-            </>
-          )}
-          {section === "designs" && (
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.months.map(([month, rows]) => (
+                        <tr
+                          key={month}
+                          className="border-b border-slate-100 dark:border-slate-800"
+                        >
+                          <td className="p-2">
+                            {new Date(
+                              `${month}-15T12:00:00Z`,
+                            ).toLocaleDateString("en-CA", {
+                              month: "short",
+                              year: "numeric",
+                              timeZone: "UTC",
+                            })}
+                          </td>
+                          <td className="p-2">{rows.length}</td>
+                          <td className="p-2">
+                            {money(
+                              median(rows.map((p) => Number(p.soldPrice))),
+                            )}
+                          </td>
+                          <td className="p-2">
+                            {money(
+                              median(
+                                rows
+                                  .filter((p) => Number(p.size) > 0)
+                                  .map(
+                                    (p) => Number(p.soldPrice) / Number(p.size),
+                                  ),
+                              ),
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!data.months.length && (
+                    <p className="py-5 text-sm text-slate-600 dark:text-slate-300">
+                      No dated sales history is available within your access.
+                    </p>
+                  )}
+                </div>
+              </section>
+            </div>
+          </section>
+          <div id="community-designs-section" className="scroll-mt-40">
             <CommunityExplore
               community={community}
               inventory={inventory}
               sales={sales}
               section="designs"
             />
-          )}
-          {section === "nearby" && (
-            <>
-              <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
-                <CommunityPropertyMap
-                  community={community}
-                  items={inventory.length ? inventory : sales}
-                  mode={inventory.length ? "inventory" : "analytics"}
-                  onPropertyLink={onPropertyLink}
-                />
-              </div>
-              <CommunityExplore
+          </div>
+          <section id="community-nearby" className="scroll-mt-40">
+            <CommunityExplore
+              community={community}
+              inventory={inventory}
+              sales={sales}
+              section="places"
+            />
+            <h2 className="mb-4 text-xl font-semibold">
+              Community map & nearby places
+            </h2>
+            <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
+              <CommunityPropertyMap
                 community={community}
-                inventory={inventory}
-                sales={sales}
-                section="places"
+                items={inventory.length ? inventory : sales}
+                mode={inventory.length ? "inventory" : "analytics"}
+                onPropertyLink={onPropertyLink}
               />
-            </>
-          )}
-          {section === "listings" && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <h2 className="font-semibold">Homes in {community.name}</h2>
-              <span className="text-slate-500 dark:text-slate-400">
-                Switch between list, tiles and map below.
-              </span>
             </div>
-          )}
+          </section>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <h2 className="font-semibold">Homes in {community.name}</h2>
+            <span className="text-slate-500 dark:text-slate-400">
+              Switch between list, tiles and map below.
+            </span>
+          </div>
         </div>
       </div>
     </section>
