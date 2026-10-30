@@ -29,9 +29,15 @@ export const communityMunicipality = (name: string) => {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
-  return key === "cherot"
+  return [
+    "cherot",
+    "erin ridge",
+    "nouveau",
+    "jensen lakes",
+    "riverside",
+  ].includes(key)
     ? "St. Albert"
-    : key === "cambrian"
+    : ["cambrian", "hearthstone (strathcona)", "hillshire"].includes(key)
       ? "Sherwood Park"
       : "";
 };

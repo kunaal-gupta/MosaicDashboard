@@ -1,3 +1,5 @@
+import {GroupedSearchPins} from './GroupedSearchPins';
+import {locateSearchItems} from './geocodeSearchItems';
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
@@ -25,6 +27,7 @@ interface SearchFilterViewProps {
 
 // Extension to InventoryItem to include location for map placement
 interface ExtendedInventoryItem extends InventoryItem {
+  accuracy?: string;
   lat: number;
   lng: number;
   communityId: string;
@@ -341,17 +344,7 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
-const COMMUNITY_CITY_MAP: Record<string, string> = {
-  erin_ridge: "St. Albert",
-  nouveau: "St. Albert",
-  jensen_lakes: "St. Albert",
-  cherot: "St. Albert",
-  riverside: "St. Albert",
 
-  cambrian: "Sherwood Park",
-  hearthstone: "Sherwood Park",
-  hillshire: "Sherwood Park",
-};
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
     const { isLoaded } = useLoadScript({
@@ -427,74 +420,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       baths: [...new Set(allInventory.map(item => item.baths).filter((v): v is number => v !== null))].sort((a,b) => a-b),
     }), [allInventory]);
 
-    useEffect(() => {
-      if (!isLoaded || allInventory.length === 0) return;
-
-      const geocoder = new google.maps.Geocoder();
-      let cancelled = false;
-
-      const runGeocoding = async () => {
-        setIsLoading(true);
-
-        const results: ExtendedInventoryItem[] = [];
-
-        for (const item of allInventory) {
-          const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
-
-          const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
-          const cacheKey = `sales-geo:${fullAddress}`;
-
-          const cached = localStorage.getItem(cacheKey);
-
-          if (cached) {
-            const coords = JSON.parse(cached);
-
-            results.push({
-              ...item,
-              lat: coords.lat,
-              lng: coords.lng,
-            });
-
-            continue;
-          }
-
-          try {
-            const response = await geocoder.geocode({ address: fullAddress });
-            const location = response.results[0]?.geometry.location;
-
-            if (!location) {
-              console.warn("No geocode result:", fullAddress);
-              continue;
-            }
-
-            const coords = {
-              lat: location.lat(),
-              lng: location.lng(),
-            };
-
-            localStorage.setItem(cacheKey, JSON.stringify(coords));
-
-            results.push({
-              ...item,
-              ...coords,
-            });
-          } catch (error) {
-            console.warn("Geocode failed:", fullAddress, error);
-          }
-        }
-
-        if (!cancelled) {
-          setGeocodedInventory(results);
-          setIsLoading(false);
-        }
-      };
-
-      runGeocoding();
-
-      return () => {
-        cancelled = true;
-      };
-    }, [isLoaded, allInventory]);
+    useEffect(()=>{if(!isLoaded)return;let cancelled=false;setIsLoading(true);void locateSearchItems(allInventory,()=>cancelled).then(results=>{if(!cancelled){setGeocodedInventory(results);setIsLoading(false);}});return()=>{cancelled=true;};},[isLoaded,allInventory]);
 
   const getMonthsToPossession = (possession: string): number | null => {
       const p = possession.toLowerCase();
@@ -516,6 +442,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       return null;
   };
 const mapRef = useRef<google.maps.Map | null>(null);
+const [mapZoom,setMapZoom]=useState(12);
 const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
 const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
 const hoverCloseTimerRef = useRef<number | null>(null);
@@ -820,7 +747,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
     map.setZoom(10);
     syncVisibleMapBounds();
   }}
-  onIdle={syncVisibleMapBounds}
+  onIdle={()=>{syncVisibleMapBounds();setMapZoom(mapRef.current?.getZoom()||12);}}
   onClick={handleMapClick}
   onMouseMove={handleMapMouseMove}
   onDblClick={finishPolygonDrawing}
@@ -856,25 +783,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                   />
                 )}
 
-                {filteredInventory.map((item) => (
-                    // console.log(item.lat, item.lng)
-                  <Marker
-                    key={item.id}
-                    position={{ lat: item.lat, lng: item.lng }}
-                      optimized={true}   // 🔥 THIS FIXES FLOATING/JITTER
-                    onMouseOver={() => openPinPreview(item.id)}
-                    onMouseOut={scheduleClosePinPreview}
-                    onClick={() => {
-                      const community = COMMUNITIES.find(c => c.id === item.communityId);
-                      if (community) {
-                        onSelectCommunity?.(community, item.id);
-
-                        mapRef.current?.panTo({ lat: item.lat, lng: item.lng }); // smooth move
-                        mapRef.current?.setZoom(16); // smooth zoom-in
-                      }
-                    }}
-                  />
-                ))}
+                <GroupedSearchPins items={filteredInventory} zoom={mapZoom}  onPreview={id=>{if(id)openPinPreview(id);else setHoveredPinId(null);}} onLeave={scheduleClosePinPreview} onSelect={item=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community){onSelectCommunity?.(community,item.id);mapRef.current?.panTo({lat:item.lat,lng:item.lng});mapRef.current?.setZoom(16);}}} />
 {hoveredPinId &&
   (() => {
     const item = filteredInventory.find(
@@ -910,7 +819,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                 </p>
 
                 <p className="mt-0.5 line-clamp-2 text-sm font-bold leading-snug text-slate-900">
-                  {item.address}
+                  {item.address}{item.accuracy==='approximate' && <span className="mt-1 block text-xs text-amber-700">Approximate map location · not a confirmed lot</span>}
                 </p>
               </div>
             </div>

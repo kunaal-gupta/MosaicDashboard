@@ -157,6 +157,12 @@ export function CommunityPropertyMap({
   const [geocoding, setGeocoding] = useState(false);
   const [places, setPlaces] = useState<Place[]>([]);
   const [loadingPlaces, setLoadingPlaces] = useState(false);
+  const [amenitySource, setAmenitySource] = useState<{
+    name: string;
+    limit: number;
+    updated?: string;
+    stale?: boolean;
+  }>({ name: "Google Places", limit: 20 });
   const [failedCategories, setFailedCategories] = useState<Category[]>([]);
   const [shown, setShown] = useState<Set<Category>>(
     () => new Set(CATEGORIES.map((item) => item.key)),
@@ -198,6 +204,7 @@ export function CommunityPropertyMap({
     selection?.type === "group"
       ? groups.find((group) => group.id === selection.id)
       : undefined;
+  useEffect(()=>setGroupPage(0),[selectedGroup?.id,selectedGroup?.items.length]);
   const selectedPlace =
     selection?.type === "place"
       ? places.find(
@@ -473,6 +480,54 @@ export function CommunityPropertyMap({
     setLoadingPlaces(true);
     const load = async () => {
       try {
+        try {
+          const response = await withTimeout(
+            fetch(
+              `/api/community-amenities/${encodeURIComponent(community.id)}?radius=${Math.floor(radius)}`,
+              { cache: "no-cache" },
+            ),
+            3000,
+          );
+          if (response.ok) {
+            const saved = await response.json();
+            const cached: Place[] = Array.isArray(saved.places)
+              ? saved.places.flatMap((item: any) => {
+                  const point = validMapPoint(item.lat, item.lng);
+                  return point &&
+                    CATEGORIES.some(
+                      (category) => category.key === item.category,
+                    )
+                    ? [
+                        {
+                          id: item.id,
+                          name: item.name,
+                          address: item.address || "",
+                          category: item.category,
+                          ...point,
+                          url: `https://www.google.com/maps/search/?api=1&query=${point.lat},${point.lng}`,
+                        },
+                      ]
+                    : [];
+                })
+              : [];
+            if (saved.lastUpdated && cached.length) {
+              if (!cancelled) {
+                setPlaces(cached);
+                setAmenitySource({
+                  name: "OpenStreetMap",
+                  limit: 50,
+                  updated: saved.lastUpdated,
+                  stale: saved.stale,
+                });
+              }
+              return;
+            }
+          }
+        } catch {
+          /* Existing live Places search remains available if saved data cannot load. */
+        }
+        if (!cancelled) setAmenitySource({ name: "Google Places", limit: 20 });
+
         const { Place, SearchNearbyRankPreference } =
           (await google.maps.importLibrary(
             "places",
@@ -547,6 +602,36 @@ export function CommunityPropertyMap({
       cancelled = true;
     };
   }, [isLoaded, boundaryDone, name, center, radius]);
+
+  useEffect(() => {
+    const position = google.maps.ControlPosition?.BOTTOM_RIGHT;
+    if (
+      !map ||
+      amenitySource.name !== "OpenStreetMap" ||
+      position === undefined ||
+      !map.controls?.[position]
+    )
+      return;
+    const controls = map.controls[position];
+    const attribution = document.createElement("a");
+    attribution.href = "https://www.openstreetmap.org/copyright";
+    attribution.target = "_blank";
+    attribution.rel = "noopener noreferrer";
+    attribution.textContent = "© OpenStreetMap contributors";
+    Object.assign(attribution.style, {
+      background: "white",
+      color: "#334155",
+      fontSize: "11px",
+      padding: "3px 6px",
+      margin: "0 8px 4px",
+      textDecoration: "underline",
+    });
+    controls.push(attribution);
+    return () => {
+      for (let index = controls.getLength() - 1; index >= 0; index--)
+        if (controls.getAt(index) === attribution) controls.removeAt(index);
+    };
+  }, [map, amenitySource.name]);
 
   const fitCommunity = (includeNearby = false) => {
     if (!map) return;
@@ -902,8 +987,8 @@ export function CommunityPropertyMap({
               Homes · numbered circles group nearby homes
             </div>
             <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-300">
-              Within ~{(radius / 1000).toFixed(1)} km · up to 20 nearest per
-              category
+              Within ~{(radius / 1000).toFixed(1)} km · up to{" "}
+              {amenitySource.limit} nearest per category
             </p>
             <div className="mt-2 space-y-1">
               {CATEGORIES.map((category) => (
@@ -971,6 +1056,28 @@ export function CommunityPropertyMap({
           {approximate > 0
             ? "Approximate locations are explicitly identified."
             : ""}
+        </p>
+        <p>
+          {amenitySource.name === "OpenStreetMap" ? (
+            <>
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
+                © OpenStreetMap contributors
+              </a>{" "}
+              · Saved places
+              {amenitySource.updated
+                ? ` · Updated ${new Date(amenitySource.updated).toLocaleDateString()}`
+                : ""}
+              {amenitySource.stale ? " · Refresh overdue" : ""}. Coverage may be
+              incomplete.
+            </>
+          ) : (
+            "Nearby places supplied by Google Places."
+          )}
         </p>
         {failedCategories.length > 0 && (
           <p className="text-amber-800 dark:text-amber-300">

@@ -2287,6 +2287,7 @@ if (maxPrice !== '') {
   }, [totalPages]);
 
   const renderPaginationControls = () => {
+    if (resultsLayout === 'map') return null;
     const startItem = filteredInventory.length === 0 ? 0 : (currentPage - 1) * effectiveItemsPerPage + 1;
     const endItem = Math.min(currentPage * effectiveItemsPerPage, filteredInventory.length);
 

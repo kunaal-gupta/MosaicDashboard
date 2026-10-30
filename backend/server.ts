@@ -1,5 +1,8 @@
-// src/server.ts
 import './env.js'; // Must load before services read server configuration.
+import {CommunityAmenityService} from './services/communityAmenities.js';
+import {createCommunityAmenitiesRouter} from './routes/createCommunityAmenitiesRouter.js';
+import {requireAuth,requireSuperAdmin} from './middleware/auth.js';
+// src/server.ts
 import agentClientsRoutes from './routes/agentClientsRoutes.js';
 import { adminNotifications } from './services/adminNotifications.js';
 
@@ -174,6 +177,8 @@ const startServer = async () => {
     app.use('/api/admin-notifications', adminNotificationsRoutes);
     app.use('/api/admin-overview', adminOverviewRoutes);
     app.use('/api/auth', authRoutes);
+    const communityAmenities=new CommunityAmenityService(pool);
+    app.use('/api/community-amenities',createCommunityAmenitiesRouter(pool,communityAmenities,requireAuth,requireSuperAdmin));
     app.use('/api/inventory', inventoryRoutes);
     app.use('/api/models', modelRoutes);
     app.use('/api/analytics', analyticsRoutes);
@@ -194,6 +199,7 @@ const startServer = async () => {
     const PORT = Number(process.env.PORT || 3001);
 
     app.listen(PORT, '0.0.0.0', () => {
+      communityAmenities.start();
       console.log(`🔥 SERVER LISTENING ON ${PORT}`);
       const notifications = async () => {
         try { await adminNotifications.dailyReport(); }

@@ -1,3 +1,4 @@
+import {CommunityAmenities} from './CommunityAmenities';
 import React, { useEffect, useState } from "react";
 import { ActiveUsers, type useAdminOverview } from "./ActiveUsers";
 
@@ -618,6 +619,7 @@ export function RadarOverview({
           <p className="py-4 text-sm">No administrator accounts found.</p>
         )}
       </section>
+      <CommunityAmenities />
     </div>
   );
 }
