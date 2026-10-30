@@ -1,6 +1,6 @@
 import { canAccessInviteModule } from "../backend/shared/invitePermissions";
 import { createPortal } from "react-dom";
-import React, { useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useConfig } from "../contexts/ConfigContext";
 import { User } from "../types";
 
@@ -57,6 +57,10 @@ export const Header: React.FC<HeaderProps> = ({
   onCommunitySelect,
   onPropertySearch,
 }) => {
+  const [compactHeader, setCompactHeader] = useState(true);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const logoRef = useRef<HTMLDivElement>(null);
+  const desktopRef = useRef<HTMLDivElement>(null);
   const communityMenu = (mobile = false) =>
     communities.length > 0 && (
       <details
@@ -68,10 +72,19 @@ export const Header: React.FC<HeaderProps> = ({
           className={
             mobile
               ? "cursor-pointer px-4 py-3 text-base font-medium"
-              : "cursor-pointer rounded-lg px-2 py-2 text-xs font-medium hover:bg-slate-800 xl:text-sm"
+              : "flex shrink-0 cursor-pointer list-none items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-800 [&::-webkit-details-marker]:hidden"
           }
         >
           Communities
+          <svg
+            aria-hidden="true"
+            className="inline-block h-3.5 w-3.5 shrink-0"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+          >
+            <path strokeWidth="1.5" d="m5 7 5 5 5-5" />
+          </svg>
         </summary>
         <div
           className={
@@ -81,7 +94,10 @@ export const Header: React.FC<HeaderProps> = ({
           }
         >
           {[...communities]
-            .sort((a, b) => a.name.localeCompare(b.name))
+            .sort(
+              (a, b) =>
+                (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name),
+            )
             .map((community) => (
               <a
                 key={community.name}
@@ -172,8 +188,60 @@ export const Header: React.FC<HeaderProps> = ({
   );
   const inviteClient = onInviteClient || onAdminClick;
   const navButtonClass = (path: typeof activePath) =>
-    `whitespace-nowrap px-2 xl:px-3 py-2 rounded-full transition-all ${activePath === path ? "bg-white/15 text-white shadow-inner" : "hover:bg-white/10 hover:text-white"}`;
+    `shrink-0 whitespace-nowrap px-3 py-2 rounded-lg transition-all ${activePath === path ? "bg-white/15 text-white shadow-inner" : "hover:bg-white/10 hover:text-white"}`;
   const isGuest = !user;
+  useLayoutEffect(() => {
+    const measure = () => {
+      const row = rowRef.current,
+        logo = logoRef.current,
+        desktop = desktopRef.current;
+      if (!row || !logo || !desktop) return;
+      const previous = desktop.getAttribute("style");
+      Object.assign(desktop.style, {
+        display: "flex",
+        position: "absolute",
+        visibility: "hidden",
+        width: "max-content",
+        minWidth: "max-content",
+        flex: "none",
+      });
+      const required = desktop.scrollWidth + logo.scrollWidth + 24;
+      if (previous === null) desktop.removeAttribute("style");
+      else desktop.setAttribute("style", previous);
+      setCompactHeader(window.innerWidth < 1024 || required > row.clientWidth);
+    };
+    measure();
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(measure)
+        : null;
+    if (rowRef.current) observer?.observe(rowRef.current);
+    if (logoRef.current) observer?.observe(logoRef.current);
+    window.addEventListener("resize", measure);
+    let active = true;
+    document.fonts?.ready.then(() => {
+      if (active) measure();
+    });
+    return () => {
+      active = false;
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [
+    showNav,
+    currentDashboard,
+    user?.role,
+    user?.accessScope?.permissions,
+    config.logoUrl,
+    communities.length,
+    modelCount,
+    hotlistCount,
+    quickPossessionCount,
+    priceDropsCount,
+  ]);
+  useEffect(() => {
+    if (!compactHeader) setIsMenuOpen(false);
+  }, [compactHeader]);
   const LockIcon = ({ className = "w-5 h-5" }: { className?: string }) => (
     <svg
       className={className}
@@ -206,7 +274,7 @@ export const Header: React.FC<HeaderProps> = ({
 
     return (
       <span
-        className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded-full border px-2 text-[11px] font-black leading-none shadow-sm ${toneClass}`}
+        className={`inline-flex shrink-0 min-h-5 min-w-5 items-center justify-center rounded-full border px-1.5 text-[10px] font-black leading-none shadow-sm ${toneClass}`}
       >
         {exact ? count.toLocaleString() : count > 99 ? "99+" : count}
       </span>
@@ -217,9 +285,13 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="always-dark-header dark bg-slate-950/95 backdrop-blur-xl shadow-lg shadow-slate-950/20 border-b border-slate-800 sticky top-0 z-50 transition-colors duration-300">
       {" "}
       <div className="w-full px-3 sm:px-4 lg:px-6">
-        <div className="flex h-16 justify-between md:h-20">
+        <div
+          ref={rowRef}
+          className="relative flex h-16 items-center justify-between gap-4 md:h-20"
+        >
           <div
-            className="flex min-w-0 items-center cursor-pointer group"
+            ref={logoRef}
+            className="flex shrink-0 items-center cursor-pointer group"
             onClick={() => onNavigate && onNavigate("HOME")}
           >
             <div className="flex-shrink-0 flex items-center gap-3">
@@ -227,7 +299,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <img
                   src={config.logoUrl}
                   alt={config.companyName}
-                  className="h-11 max-w-[170px] w-auto object-contain sm:h-14 sm:max-w-[240px] md:h-16 lg:max-w-[170px] xl:max-w-[210px]"
+                  className="h-10 max-w-[120px] w-auto object-contain sm:h-12 sm:max-w-[170px]"
                 />
               ) : (
                 <div className="relative w-12 h-10 transition-transform group-hover:scale-105 duration-300">
@@ -243,12 +315,15 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          <div className="hidden lg:flex min-w-0 flex-1 items-center gap-3 pl-4 xl:gap-5 xl:pl-6">
-            <div className="flex min-w-0 flex-1 items-center justify-center gap-3 xl:gap-5">
+          <div
+            ref={desktopRef}
+            className={`${compactHeader ? "hidden" : "flex"} min-w-0 flex-1 items-center gap-5 pl-3`}
+          >
+            <div className="flex min-w-max flex-1 items-center justify-center">
               {showNav && (
                 <nav
                   aria-label="Main navigation"
-                  className="flex gap-0.5 text-xs xl:text-sm font-medium text-slate-300"
+                  className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-slate-300"
                 >
                   {/*<button onClick={() => onNavigate && onNavigate('HOME')} className={navButtonClass('LANDING')}>Home</button>*/}
                   <button
@@ -329,7 +404,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div
               role="group"
               aria-label="Account controls"
-              className={`flex shrink-0 items-center gap-4 ${showNav ? "pl-6 border-l border-slate-800" : ""} h-8 my-auto`}
+              className={`flex shrink-0 items-center gap-3 whitespace-nowrap ${showNav ? "pl-5 border-l border-slate-800" : ""} my-auto`}
             >
               {currentDashboard && onSwitchDashboard && (
                 <div className="flex bg-slate-900 rounded-lg p-1 ring-1 ring-slate-800">
@@ -412,7 +487,7 @@ export const Header: React.FC<HeaderProps> = ({
                   {canInviteClients && (
                     <button
                       onClick={inviteClient}
-                      className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-colors"
+                      className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition-colors"
                     >
                       Invite client
                     </button>
@@ -441,7 +516,9 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:hidden">
+          <div
+            className={`${compactHeader ? "flex" : "hidden"} shrink-0 items-center gap-1 sm:gap-3`}
+          >
             {!user && (
               <button
                 type="button"
@@ -522,8 +599,8 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
       {/*<div className="md:hidden"><PropertySearch mobile /></div>*/}
       {/* Mobile Menu */}
-      {isMenuOpen && (
-        <div className="lg:hidden max-h-[calc(100vh-4rem)] overflow-y-auto bg-slate-950 border-t border-slate-800 animate-slide-up">
+      {isMenuOpen && compactHeader && (
+        <div className="max-h-[calc(100vh-4rem)] overflow-y-auto bg-slate-950 border-t border-slate-800 animate-slide-up">
           <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
             {showNav && (
               <>

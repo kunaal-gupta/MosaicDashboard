@@ -1,3 +1,4 @@
+import {MapSearchPropertyTile} from './MapSearchPropertyTile';
 import {GroupedSearchPins} from './GroupedSearchPins';
 import {locateSearchItems} from './geocodeSearchItems';
 
@@ -136,7 +137,7 @@ interface DualRangeWithInputsProps {
         Math.min(Math.max(v, lo), hi);
 
       return (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
 
           {/* Slider */}
           <div className="relative w-full">
@@ -596,7 +597,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
 
 
   return (
-    <div className="flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:h-[calc(100vh-64px)] lg:flex-row lg:overflow-hidden animate-fade-in relative">
+    <div className="flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:min-h-0 lg:h-[calc(100dvh-80px)] lg:flex-row lg:overflow-hidden animate-fade-in relative">
         {isLoading && (
               <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/90 dark:bg-slate-950/90 backdrop-blur">
                 <div className="flex flex-col items-center gap-6 animate-fade-in">
@@ -644,74 +645,9 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
             </div>
 
             {/* List */}
-            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 bg-white dark:bg-slate-900">
-                <div className="space-y-4">
-                    {visibleInventory.map(item => (
-                        <div
-                            key={item.id}
-                            onClick={() => {
-                              const community = COMMUNITIES.find(c => c.id === item.communityId);
-                              if (community) onSelectCommunity?.(community, item.id);
-                            }}
-                            className="group relative bg-white dark:bg-slate-800 p-5 rounded-2xl dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-emerald-900/5 hover:border-emerald-500/50 transition-all duration-300 cursor-pointer"
-                        >
-                            <div className="-mx-1 -mt-1"><ListingGallery compact builderName={item.propertyBuilder} model={item.model} interior={item.interiors} address={item.address} onPhotoClick={() => { const community = COMMUNITIES.find(c => c.id === item.communityId); if (community) onSelectCommunity?.(community, item.id); }} /></div>
-                            <div className="flex justify-between items-start mb-1">
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
-                                    {COMMUNITIES.find(c => c.id === item.communityId)?.name}
-                                </span>
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            onToggleFavorite?.(item.id, 'INVENTORY');
-                                        }}
-                                        className="p-1.5 rounded-full hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors"
-                                        title="Add to favorites"
-                                    >
-                                        <Heart strokeWidth={3.00}
-                                            className={`w-5 h-5 text-rose-600 ${favoriteKeySet?.has(`INVENTORY:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`}
-                                        />
-                                    </button>
-                                    <span className={propertyStatusBadgeClass(item.status, 'px-3 py-1 text-[12px]')}>
-                                        {formatPropertyStatusLabel(item.status)}
-                                    </span>
-                                </div>
-                            </div>
-                            <h4 className="flex items-center gap-2 font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
-                              <span>{item.address}</span>
-                              <PropertyClassBadge propertyClass={item.propertyClass} />
-                            </h4>
-
-                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
-                               {item.buildingType}
-                            </p>
-
-                            {/*// --- Icons ---*/}
-
-                            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                                    <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                                        <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-black">  {item.beds ?? '—'}</span>
-                                    </div>
-                                    <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                                        <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-black">{item.baths ?? '—'}</span>
-                                    </div>
-                                    <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                                        <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-black">{formatValue(item.size)}</span>
-                                    </div>
-                                </div>
-
-                                <div className="text-right">
-                                    <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{formatPrice(item.listPrice)}</span>
-                                    <div className="mt-1 flex justify-end"><PriceDeltaBadge item={item} /></div>
-                                </div>
-                            </div>
-                        </div>
-                    ))}
+            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 bg-white dark:bg-slate-900">
+                <div className="space-y-2.5">
+                    {visibleInventory.map(item=><MapSearchPropertyTile key={item.id} item={item} community={COMMUNITIES.find(community=>community.id===item.communityId)?.name||item.community||''} extra={<PriceDeltaBadge item={item}/>} isFavorite={favoriteKeySet?.has('INVENTORY'+':'+item.id)??false} onFavorite={()=>onToggleFavorite?.(item.id,'INVENTORY')} onOpen={()=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community)onSelectCommunity?.(community,item.id);}} />)}
                     {visibleInventory.length === 0 && (
                         <div className="flex flex-col items-center justify-center py-16 text-slate-400">
                             <svg className="w-12 h-12 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>

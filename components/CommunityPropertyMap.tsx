@@ -172,7 +172,7 @@ export function CommunityPropertyMap({
     type: "property" | "group" | "place";
     id: string;
   } | null>(null);
-  const [includeNearby, setIncludeNearby] = useState(false);
+  const [includeNearby, setIncludeNearby] = useState(true);
   const [legendOpen, setLegendOpen] = useState(false);
   const [groupPage, setGroupPage] = useState(0);
   const fitted = useRef("");
@@ -185,19 +185,8 @@ export function CommunityPropertyMap({
     () => groupMapLocations(locations, zoom, 42),
     [locations, zoom],
   );
-  const radius = useMemo(
-    () =>
-      Math.min(
-        8000,
-        Math.max(
-          3000,
-          ...(boundary?.paths.flat(2) || []).map(
-            (point) => distanceMeters(center, point) + 1500,
-          ),
-        ),
-      ),
-    [boundary, center],
-  );
+  // Match stored coverage: nearby amenities are available within 8 km, while the viewport stays focused on the outline.
+  const radius = 8000;
   const hasOutline = Boolean(boundary?.paths.length);
   const insideLabel =
     boundary?.approximate || boundary?.label.includes("parent neighbourhood")
@@ -258,7 +247,7 @@ export function CommunityPropertyMap({
   useEffect(() => {
     setSelection(null);
     setPlaces([]);
-    setIncludeNearby(false);
+    setIncludeNearby(true);
     setGroupPage(0);
     setLegendOpen(window.matchMedia("(min-width:640px)").matches);
     fitted.current = "";
@@ -702,7 +691,8 @@ export function CommunityPropertyMap({
       points.forEach((point) => bounds.extend(point));
       map.fitBounds(bounds, { top: 36, right: 36, bottom: 36, left: 36 });
       const listener = google.maps.event.addListenerOnce(map, "idle", () => {
-        if (!boundary?.paths.length && (map.getZoom() || 14) > 17) map.setZoom(17);
+        if (!boundary?.paths.length && (map.getZoom() || 14) > 17)
+          map.setZoom(17);
         listener.remove();
       });
     } else {
@@ -1163,8 +1153,12 @@ export function CommunityPropertyMap({
         </p>
         {hasOutline && insidePlaces.length === 0 && !loadingPlaces && (
           <p>
-            No mapped amenities were found inside this outline. Enable nearby
-            places to see surrounding options; map coverage may be incomplete.
+            No mapped amenities were found inside this outline.{" "}
+            {includeNearby
+              ? nearbyPlaces.length
+                ? "Nearby places are shown; use Fit nearby places to bring them into view."
+                : "No nearby matches were returned; coverage may be incomplete."
+              : "Enable nearby places to see surrounding options."}
           </p>
         )}
         <p>

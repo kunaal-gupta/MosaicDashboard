@@ -1,3 +1,4 @@
+import {PropertyResultsToolbar} from './PropertyResultsToolbar';
 import { SimilarProperties } from './SimilarProperties';
 import { SchoolTags } from './SchoolTags';
 import { ListingQuickActions } from './ListingQuickActions';
@@ -1940,8 +1941,9 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     };
   }, [showHotlistActions]);
 
-  const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
-  const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
+  const [listPageSize,setListPageSize]=useState<number|'all'>(25);
+  const [tilePageSize,setTilePageSize]=useState<number|'all'>(6);
+
   const [currentPage, setCurrentPage] = useState(1);
 
     // State for Filters
@@ -1974,6 +1976,9 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
   const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || 'tiles');
+  const itemsPerPage=resultsLayout==='tiles'?tilePageSize:listPageSize;
+  const setItemsPerPage=resultsLayout==='tiles'?setTilePageSize:setListPageSize;
+  const pageSizeOptions:(number|'all')[]=resultsLayout==='tiles'?[6,12,24,'all']:[25,50,100,'all'];
   const changeResultsLayout = (layout: 'list' | 'tiles' | 'map') => {
     setResultsLayout(layout);
     onResultsLayoutChange?.(layout);
@@ -2287,54 +2292,9 @@ if (maxPrice !== '') {
   }, [totalPages]);
 
   const renderPaginationControls = () => {
-    if (resultsLayout === 'map') return null;
-    const startItem = filteredInventory.length === 0 ? 0 : (currentPage - 1) * effectiveItemsPerPage + 1;
-    const endItem = Math.min(currentPage * effectiveItemsPerPage, filteredInventory.length);
-
-    return (
-      <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-y border-slate-200 dark:border-slate-700 flex flex-col gap-3 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-        <span>
-          Showing {startItem}–{endItem} of {filteredInventory.length} properties
-        </span>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300">
-            Properties per page
-            <select
-              value={itemsPerPage}
-              onChange={(event) => setItemsPerPage(event.target.value === 'all' ? 'all' : Number(event.target.value))}
-              className="rounded border border-slate-200 bg-white px-2 py-1 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              {pageSizeOptions.map((option) => (
-                <option key={option} value={option}>{option === 'all' ? 'All' : option}</option>
-              ))}
-            </select>
-          </label>
-
-          <button
-            type="button"
-            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-          >
-            Previous
-          </button>
-
-          <span className="px-2 py-1 font-medium">
-            Page {currentPage} of {totalPages}
-          </span>
-
-          <button
-            type="button"
-            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-            disabled={currentPage === totalPages}
-            className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      </div>
-    );
+    if(resultsLayout==='map')return null;
+    return <PropertyResultsToolbar total={filteredInventory.length} page={currentPage} pageSize={itemsPerPage} options={pageSizeOptions} onPage={setCurrentPage} onPageSize={setItemsPerPage}
+      sortValue={sortConfig?`${sortConfig.key}:${sortConfig.direction}`:''} onSort={resultsLayout==='tiles'?value=>{const[key,direction]=value.split(':');setSortConfig(value?{key:key as SortKey,direction:direction as 'asc'|'desc'}:null);setCurrentPage(1);}:undefined} sortOptions={[{value:'',label:'Default order'},...([{key:'size',label:'Area'},{key:'price',label:'Price'},{key:'beds',label:'Beds'},{key:'baths',label:'Baths'}] as const).flatMap(option=>[{value:`${option.key}:asc`,label:`${option.label}: low to high`},{value:`${option.key}:desc`,label:`${option.label}: high to low`}])]} />;
   };
 
 
@@ -3742,19 +3702,6 @@ details.forEach((detail, index) => {
     </th>
   );
 
-  const renderTileSortButton = (label: string, sortKey: SortKey) => (
-    <button
-      type="button"
-      onClick={() => handleSort(sortKey)}
-      className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-black uppercase tracking-wider transition ${sortConfig?.key === sortKey ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm dark:border-emerald-400 dark:bg-emerald-500/10 dark:text-emerald-200' : 'border-slate-200 bg-white/80 text-slate-500 hover:border-emerald-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-emerald-500 dark:hover:text-white'}`}
-    >
-      {label}
-      <SortIcon
-        active={sortConfig?.key === sortKey}
-        direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
-      />
-    </button>
-  );
 
   const selectedProperty = initialExpandedPropertyId
     ? inventoryData.find((item) => item.id === initialExpandedPropertyId)
@@ -4565,13 +4512,7 @@ details.forEach((detail, index) => {
             <CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
           ) : resultsLayout === 'tiles' ? (
               <div className="bg-slate-200 dark:bg-slate-900">
-              <div className="flex flex-wrap items-center gap-2 border-b border-white/70 p-4 dark:border-slate-800">
-                <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
-                {renderTileSortButton('Size', 'size')}
-                {renderTileSortButton('Price', 'price')}
-                {renderTileSortButton('Beds', 'beds')}
-                {renderTileSortButton('Bath', 'baths')}
-              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
                 {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
                   <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} hotlistKeySet={hotlistKeySet} onToggleHotlist={onToggleHotlist} hasNotes={notePropertyIdSet.has(item.id)} notes={notesByPropertyId[item.id] ?? []} onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />

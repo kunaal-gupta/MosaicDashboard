@@ -14,8 +14,16 @@ Validation uses pure map grouping/location tests plus mocked Google Maps/Places 
 
 ## Amenities within the outline
 
-Community maps classify amenity coordinates against the loaded Polygon/MultiPolygon, including polygon holes and separate islands. All returned saved points inside the outline are shown before any outside results; nearby outside points are opt-in and limited to the nearest 20 per category. The legend reports inside and nearby counts separately. Parent-neighbourhood and approximate outlines use the label Inside shown area rather than claiming an exact subdivision boundary. Coordinates never move to make an amenity appear inside.
+Community maps classify amenity coordinates against the loaded Polygon/MultiPolygon, including polygon holes and separate islands. All returned saved points inside the outline are shown before any outside results; nearby outside points are visible by default, can be toggled off, and are limited to the nearest 20 per category. The legend reports inside and nearby counts separately. Parent-neighbourhood and approximate outlines use the label Inside shown area rather than claiming an exact subdivision boundary. Coordinates never move to make an amenity appear inside.
 
 Saved-place reads no longer discard points after the nearest 50 in each category. They return the catalogue community's cached points within the requested radius, with an overall 5,000-point response safety limit and a truncation flag. This prevents closer outside points from hiding known inside amenities. The existing Google Places fallback remains limited by its provider result count and coverage is not exhaustive.
 
 The initial/reset viewport fits the community outline alone (or property locations when no outline exists), with tight padding. Nearby places and outlying property coordinates do not widen that initial view. Fit nearby places explicitly reveals the nearby layer and fits the displayed amenities. Native wheel zoom and pointer dragging are enabled without requiring a modifier key.
+
+## Nearby layer and navigation density
+
+Nearby places are visible by default and use the same 8 km radius as the saved coverage table. Inside and nearby counts remain separate, every returned inside point is retained, and the outside display remains bounded to the closest 20 per category. The initial/reset viewport still fits the region; Fit nearby places reveals outlying amenities. Hiding nearby places remains available.
+
+The header measures its intrinsic navigation/account/brand width and switches to the compact menu before controls collide. It rechecks resize, logo loading, font readiness, role/module changes and count changes. The Communities menu uses nonwrapping text and a custom chevron and sorts by listing count descending, with alphabetical ties.
+
+Inventory and analytics Map Search share compact horizontal property tiles retaining the gallery, status, price, bed/bath/area data, favorite and property navigation. At desktop size, three fit vertically beside the map. Community tile pages default to six records in three desktop columns (two rows), with independent list and tile page-size preferences. A shared compact results toolbar replaces the separate pagination and sort rows; table sorting remains available in list view.

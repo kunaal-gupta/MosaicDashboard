@@ -72,6 +72,7 @@ export function ListingGallery({
   interior,
   address = 'Property',
   compact = false,
+  inset = false,
   onPhotoClick,
   media: suppliedMedia,
   builderName
@@ -80,6 +81,7 @@ export function ListingGallery({
   interior?: string | null;
   address?: string;
   compact?: boolean;
+  inset?: boolean;
   onPhotoClick?: () => void;
   media?: ListingMedia;
   builderName?: string | null;
@@ -228,7 +230,7 @@ export function ListingGallery({
       aria-roledescription="carousel"
       className={
         compact
-          ? 'relative -mx-4 -mt-4 mb-4 overflow-hidden rounded-t-2xl bg-slate-900'
+          ? inset ? 'relative overflow-hidden rounded-lg bg-slate-900' : 'relative -mx-4 -mt-4 mb-4 overflow-hidden rounded-t-2xl bg-slate-900'
           : 'overflow-hidden rounded-[1.75rem] bg-slate-950 shadow-xl shadow-slate-900/10'
       }
       onClick={(event) => event.stopPropagation()}
