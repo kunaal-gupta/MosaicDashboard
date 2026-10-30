@@ -1,4 +1,6 @@
 import './env.js'; // Must load before services read server configuration.
+import {cleanAnonymousUsage} from './services/anonymousUsage.js';
+import {createAnonymousUsageRouter} from './routes/createAnonymousUsageRouter.js';
 import {CommunityAmenityService} from './services/communityAmenities.js';
 import {createCommunityAmenitiesRouter} from './routes/createCommunityAmenitiesRouter.js';
 import {requireAuth,requireSuperAdmin} from './middleware/auth.js';
@@ -175,6 +177,7 @@ const startServer = async () => {
     // IMPORTANT: routes mounted WITHOUT /api
     // server.ts
     app.use('/api/admin-notifications', adminNotificationsRoutes);
+    app.use('/api/anonymous-usage',createAnonymousUsageRouter(pool,requireAuth));
     app.use('/api/admin-overview', adminOverviewRoutes);
     app.use('/api/auth', authRoutes);
     const communityAmenities=new CommunityAmenityService(pool);
@@ -200,6 +203,8 @@ const startServer = async () => {
 
     app.listen(PORT, '0.0.0.0', () => {
       communityAmenities.start();
+      const pruneUsage=()=>cleanAnonymousUsage(pool).catch(()=>console.error('Anonymous usage retention cleanup failed'));
+      void pruneUsage();setInterval(()=>void pruneUsage(),24*60*60*1000);
       console.log(`🔥 SERVER LISTENING ON ${PORT}`);
       const notifications = async () => {
         try { await adminNotifications.dailyReport(); }

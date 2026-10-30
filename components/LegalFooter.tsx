@@ -1,3 +1,4 @@
+import { AnalyticsConsent } from "./AnalyticsConsent";
 import React, { useMemo, useState } from 'react';
 
 interface LegalFooterProps {
@@ -25,7 +26,8 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({ isDarkMode }) => {
           <p className="text-xs text-slate-400">
             © {new Date().getFullYear()} RadarRE (radarre.tech). All rights reserved.
           </p>
-          <div className="flex items-center gap-4 text-sm">
+          <div className="flex flex-wrap items-center gap-4 text-sm">
+            <AnalyticsConsent/>
             <button
               onClick={() => openLegal('PRIVACY')}
               className="text-slate-300 hover:text-sky-300 font-semibold"
@@ -88,6 +90,7 @@ export const LegalFooter: React.FC<LegalFooterProps> = ({ isDarkMode }) => {
                 </>
               ) : (
                 <>
+                <section><h3 className="font-bold">Anonymous site usage</h3><p>With your permission, Radar records optional guest usage using random browser/session IDs, page and home views, search-use counts, visible-tab time, device category and referring site domain. It does not record names, emails, raw IP addresses or search text for analytics. Account-linked browsers and Do Not Track requests are excluded. You can decline, withdraw consent, delete this browser's records or download them in Analytics preferences. Retention follows Radar's configured policy, shown in those preferences. Inquiry contact details remain separate from analytics.</p></section>
                 {/*  <section><h3 className="font-bold">9. Privacy & Data Collection</h3><p>RadarRE may collect account information (name, email, company, role), login activity and usage metrics, and technical data such as IP address, browser type, and device information. Collected information is used to provide platform functionality, authenticate users, improve system performance, and maintain security. RadarRE does not sell personal information to third parties.</p></section>*/}
                 {/*  <section><h3 className="font-bold">10. Third-Party Services</h3><p>RadarRE may use cloud providers, mapping APIs, MLS/Paragon feeds, and analytics providers. Third parties may process limited technical information needed to deliver those services.</p></section>*/}
                 {/*  <section><h3 className="font-bold">11. Data Security & Retention</h3><p>RadarRE implements reasonable administrative, technical, and organizational safeguards. No system can guarantee absolute security. Data may be retained for operational, legal, or backup purposes.</p></section>*/}

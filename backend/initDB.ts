@@ -1,3 +1,4 @@
+import { ANONYMOUS_USAGE_SCHEMA } from './services/anonymousUsage.js';
 import { AMENITY_SCHEMA } from './services/communityAmenities.js';
 import { CLIENT_ACTIVITY_SCHEMA } from './services/clientActivitySchema.js';
 import { pool } from './db.js';
@@ -1052,6 +1053,7 @@ WHERE p.is_our_inventory IS TRUE;
 
 
     await client.query(CLIENT_ACTIVITY_SCHEMA);
+    await client.query(ANONYMOUS_USAGE_SCHEMA);
     await client.query(AMENITY_SCHEMA);
 
   } finally {
