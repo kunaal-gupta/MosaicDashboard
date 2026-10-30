@@ -1,3 +1,4 @@
+import { ClientPermissions } from "./ClientPermissions";
 import { ClientInquiries } from "./ClientInquiries";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
@@ -708,6 +709,7 @@ export function AgentClients({ onInvite }: { onInvite: () => void }) {
                   ))}
                 </dl>
               </div>
+              <ClientPermissions key={selected} relationshipId={selected} permissions={details.client.permissions} onSaved={()=>{loadDetail(selected);load();}} />
               <ClientInterestSummary details={details} />
               <ClientInquiries clientId={details.client.id} />
               {renderSaved("Client bookmarks / hotlist", details.hotlist)}

@@ -369,6 +369,27 @@ const Dashboard: React.FC = () => {
 }, []);
 
 
+    // Refresh linked-client scope while a session stays open, without resetting user preferences.
+    useEffect(() => {
+      if (currentUser?.role !== 'Builder/Client') return;
+      const controller = new AbortController();
+      const refreshScope = async () => {
+        const token = localStorage.getItem('mozaic_token');
+        if (!token || document.visibilityState === 'hidden') return;
+        try {
+          const response = await fetch('/api/auth/me', {headers:{Authorization:`Bearer ${token}`},cache:'no-store',signal:controller.signal});
+          if (!response.ok) return;
+          const user = await response.json();
+          if (controller.signal.aborted || localStorage.getItem('mozaic_token') !== token) return;
+          setCurrentUser(previous => previous?.id === user.id && JSON.stringify(previous.accessScope) !== JSON.stringify(user.accessScope) ? {...previous,accessScope:user.accessScope} : previous);
+        } catch { /* Retry on the next refresh or focus. */ }
+      };
+      const timer = window.setInterval(refreshScope,60_000);
+      window.addEventListener('focus',refreshScope);
+      document.addEventListener('visibilitychange',refreshScope);
+      return () => {controller.abort();window.clearInterval(timer);window.removeEventListener('focus',refreshScope);document.removeEventListener('visibilitychange',refreshScope);};
+    }, [currentUser?.id,currentUser?.role]);
+
     const agentSyncedRef = useRef(false);
     const dashboardContentRef = useRef<HTMLDivElement>(null);
 

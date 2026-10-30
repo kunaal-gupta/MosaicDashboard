@@ -1,3 +1,4 @@
+import { normalizeInvitePermissions } from "../shared/invitePermissions.js";
 import { Router, type RequestHandler } from "express";
 import type { Pool } from "pg";
 import {
@@ -144,6 +145,65 @@ export function createAgentClientsRouter(
       res
         .status(500)
         .json({ error: "Unable to load client inquiries. Please retry." });
+    }
+  });
+  router.patch("/:relationshipId/permissions", async (req, res) => {
+    const id = String(req.params.relationshipId);
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        id,
+      )
+    )
+      return void res.sendStatus(404);
+    const input = req.body?.permissions;
+    const flags = [
+      "inventoryAccess",
+      "analyticsAccess",
+      "quickPossessionAccess",
+      "promotionalsAccess",
+      "modelsAccess",
+    ];
+    if (
+      !input ||
+      typeof input !== "object" ||
+      flags.some((key) => typeof input[key] !== "boolean") ||
+      ["inventoryCommunities", "analyticsCommunities"].some(
+        (key) =>
+          !Array.isArray(input[key]) ||
+          input[key].length > 500 ||
+          input[key].some(
+            (value: unknown) => typeof value !== "string" || value.length > 160,
+          ),
+      )
+    )
+      return void res.status(400).json({ error: "Invalid client permissions" });
+    const permissions = normalizeInvitePermissions(input);
+    if (!flags.some((key) => input[key]))
+      return void res
+        .status(400)
+        .json({ error: "Enable at least one module for this client" });
+    try {
+      const result = await pool.query(
+        `UPDATE public.agent_client_access a SET permissions=$3::jsonb,updated_at=now()
+        WHERE relationship_id=$1 AND status='ACTIVE' AND ($2::text IS NULL OR agent_id=$2)
+        AND EXISTS (SELECT 1 FROM public.users u WHERE u.userid=a.client_id AND u.access_role='Builder/Client')
+        RETURNING permissions,updated_at AS "updatedAt"`,
+        [
+          id,
+          req.user!.role === "SuperAdmin" ? null : req.user!.id,
+          JSON.stringify(permissions),
+        ],
+      );
+      if (!result.rows[0])
+        return void res
+          .status(404)
+          .json({ error: "Client not found or access is no longer active" });
+      res.json(result.rows[0]);
+    } catch (error) {
+      console.error("Client permissions update failed", error);
+      res
+        .status(500)
+        .json({ error: "Unable to update client permissions. Please retry." });
     }
   });
   router.get("/:relationshipId", async (req, res) => {

@@ -159,6 +159,20 @@ test(
         )
       ).rows[0].relationship_id;
       assert.equal((await api(`/clients/${other}`)).status, 404);
+      const permissions={inventoryAccess:true,analyticsAccess:false,quickPossessionAccess:false,promotionalsAccess:true,modelsAccess:false,inventoryCommunities:['Keswick'],analyticsCommunities:[]};
+      const updatePermissions=(id:string,user='a',role='Agent',value:unknown=permissions)=>fetch(`http://127.0.0.1:${port}/clients/${id}/permissions`,{method:'PATCH',headers:{'x-user':user,'x-role':role,'Content-Type':'application/json'},body:JSON.stringify({permissions:value})});
+      assert.equal((await updatePermissions(other)).status,404);
+      assert.equal((await updatePermissions(own,'b')).status,404);
+      assert.equal((await updatePermissions(own,'c1','Builder/Client')).status,403);
+      assert.equal((await updatePermissions(own,'a','Agent',{...permissions,modelsAccess:'false'})).status,400);
+      assert.equal((await updatePermissions(own,'a','Agent',{...permissions,inventoryAccess:false,promotionalsAccess:false})).status,400);
+      const savedPermissions=await updatePermissions(own);
+      assert.equal(savedPermissions.status,200);
+      assert.deepEqual((await savedPermissions.json()).permissions,permissions);
+      assert.deepEqual((await (await api(`/clients/${own}`)).json()).client.permissions,permissions);
+      assert.equal((await updatePermissions(own,'a','Admin')).status,200);
+      assert.equal((await updatePermissions(other,'admin','SuperAdmin')).status,200);
+
       assert.equal((await api(`/clients/${own}`, "b")).status, 404);
       assert.equal(
         (await api(`/clients/${own}`, "admin", "SuperAdmin")).status,
@@ -361,6 +375,7 @@ test(
         "UPDATE agent_client_access SET status='REVOKED' WHERE client_id='c1'",
       );
       assert.equal((await api(`/clients/${own}`)).status, 404);
+      assert.equal((await updatePermissions(own)).status,404);
       assert.equal(
         (await (await api("/clients/inquiries")).json()).inquiries.length,
         0,
