@@ -1,3 +1,4 @@
+import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import {MapSearchPropertyTile} from './MapSearchPropertyTile';
 import {GroupedSearchPins} from './GroupedSearchPins';
 import {locateSearchItems} from './geocodeSearchItems';
@@ -9,7 +10,6 @@ import { useInventoryData } from "../components/api/useData";
 import {BedDouble, Bath, Heart, Ruler, MapPin, Pentagon, Square, X, Maximize2, Home, DollarSign, Search} from 'lucide-react';
 import {
   GoogleMap,
-  useLoadScript,
   Marker,
   InfoWindow,
   Polygon,
@@ -344,13 +344,10 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 );
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
-const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
 
 export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
-    const { isLoaded } = useLoadScript({
-      googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-        libraries: GOOGLE_LIBRARIES,    });
+    const { isLoaded } = useGoogleMapsApi();
     const [geocodedInventory, setGeocodedInventory] = useState<ExtendedInventoryItem[]>([]);
 
   // --- UI State ---
@@ -378,6 +375,9 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawingPath, setDrawingPath] = useState<{ lat: number; lng: number }[]>([]);
     const drawingPreviewRef = useRef<google.maps.Polygon | null>(null);
+    const drawingFrameRef=useRef<number|null>(null);
+    const pendingDrawingPath=useRef<{lat:number;lng:number}[]>([]);
+    useEffect(()=>()=>{if(drawingFrameRef.current!==null)cancelAnimationFrame(drawingFrameRef.current);},[]);
 
   // --- Reset Function ---
   const resetFilters = () => {
@@ -516,7 +516,10 @@ const boundsSyncFrameRef = useRef<number | null>(null);
     ];
 
     const updateDrawingPreview = (path: { lat: number; lng: number }[]) => {
-      drawingPreviewRef.current?.setPath(path);
+      pendingDrawingPath.current=path;
+      if(!path.length){if(drawingFrameRef.current!==null)cancelAnimationFrame(drawingFrameRef.current);drawingFrameRef.current=null;drawingPreviewRef.current?.setPath([]);return;}
+      if(drawingFrameRef.current!==null)return;
+      drawingFrameRef.current=requestAnimationFrame(()=>{drawingFrameRef.current=null;drawingPreviewRef.current?.setPath(pendingDrawingPath.current);});
     };
 
     const handleMapClick = (event: google.maps.MapMouseEvent) => {
@@ -549,10 +552,10 @@ const boundsSyncFrameRef = useRef<number | null>(null);
     };
 
     const handleMapMouseMove = (event: google.maps.MapMouseEvent) => {
-      if (drawingMode !== 'rectangle' || drawingPath.length === 0 || !event.latLng) return;
+      if (!drawingMode || drawingPath.length === 0 || !event.latLng) return;
 
       const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
-      updateDrawingPreview(rectangleFromBounds(drawingPath[0], point));
+      updateDrawingPreview(drawingMode === 'rectangle' ? rectangleFromBounds(drawingPath[0], point) : [...drawingPath,point]);
     };
 
     const finishPolygonDrawing = () => {

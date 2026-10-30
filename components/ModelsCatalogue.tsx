@@ -1,3 +1,4 @@
+import { InvalidUrl } from "./InvalidUrl";
 import {
   ModelCatalogueFilters,
   matchesModelFilters,
@@ -171,18 +172,7 @@ export function ModelsCatalogue({
         </button>
       </div>
     );
-  if (selectedModel && !selected)
-    return (
-      <div className="mx-auto max-w-xl p-8 text-slate-900 dark:text-white">
-        <h1 className="font-serif text-2xl font-bold">Model not found</h1>
-        <button
-          onClick={() => onSelectModel()}
-          className="mt-4 text-sm font-bold text-emerald-700"
-        >
-          Browse all models
-        </button>
-      </div>
-    );
+  if (selectedModel && !selected) return <InvalidUrl message="This model link does not match an available model. Check the link or browse the model catalogue." onBrowse={()=>onSelectModel()}/>;
   const matchingProperties = selected
     ? inventoryByModel.get(normalizeMediaName(selected.name)) || []
     : [];

@@ -47,3 +47,23 @@ The nearby directory lists saved OSM places within 8 km, with category counts, a
 Profiles are deliberately opt-in via the header's `profile=1` link; standard Inventory/Analytics community views retain their original listing screens. Embedded results have a constrained width and an inset border, and retain profile mode through layout changes. The header Admin entry is available to Agent/Admin/SuperAdmin and uses the existing role-authorized AdminPanel sections; Invite client remains in Invite Centre rather than the header.
 
 Home search suggestions open upward when there is more room above, size their scroll area to the viewport, and are no longer clipped by the landing page container. The search input itself does not move.
+
+## Showcase layout and shared Maps runtime
+
+Community profiles now open with a concise overview and switch between Overview, Market insights, Models & interiors, Nearby, and Listings tabs. Only the chosen panel is mounted. The map is always visible within Nearby rather than hidden in a disclosure. Listing layouts still preserve the selected list/tile/map route view. The typography follows the property showcase's existing brand font tokens and title scale. Metric cards provide one-line hover/focus/tap feedback rather than explanatory paragraphs.
+
+Model photo collections are grouped once per builder/model, with all interior groups supplied to the existing full-width ListingGallery. Interior tabs, thumbnail strips, photo counters and full-screen viewing are reused. Empty interior tabs retain a way back to All photos. Model heading and View model links open `/models?model=…` in a new tab. Three model galleries are initially shown, with further models available through Show more.
+
+Nearby places use separate category panels and compact coloured name tags. Recorded junior/senior-high assignments are separated from saved nearby schools of unknown level. School eligibility is not inferred. Each tag links to Google Maps, with its address and straight-line distance available on hover/focus. Category/search filters and further saved results remain available.
+
+All map views and community-photo lookup now use `useGoogleMapsApi`, with one stable useJsApiLoader configuration (`marker` and `places`). Mixing prior useLoadScript library sets could replace the Maps SDK while old Map instances were still mounted, causing duplicate-SDK, setMap and geocoder failures. Google text-search photo requests use a circle LocationBias (`center` and `radius`), not an unsupported bare lat/lng. A Places 403 is still an external API/key/billing restriction; optional photo failures do not block community profiles. Reload once after updating to discard any previously duplicated scripts.
+
+Inventory and Analytics drawing previews are imperative and coalesced to one write per animation frame. Both rectangle and polygon pointer previews avoid React updates until the user commits a vertex/shape. Analytics map-search result cards omit photo galleries entirely.
+
+## URL and hosted-status diagnostics
+
+Unknown paths, malformed view/empty detail parameters, invalid community/property links and unmatched model links now show Invalid URL without automatic Home redirection. Property deep links wait for inventory/analytics loading and distinguish a fetch failure from a missing listing. Valid model-to-property deep links are retained. Recovery buttons navigate only after the user chooses them.
+
+The hosted amenity status panel no longer renders unavailable coverage as 0 communities. It distinguishes HTTP 401/403, missing routes/HTML frontend fallbacks, backend unavailability and database initialization errors, and displays the endpoint/status with a relevant resolution. Refresh errors are separate from status polling, so a later status refresh does not erase a failed action. Server status responses expose safe diagnostic codes rather than database credentials or SQL details. A status response from the current backend always contains the community catalogue even before a successful import: an empty community table with a failed status request is not evidence that OpenStreetMap returned no places.
+
+Announcements are mounted again on Home and main application pages. They refresh every 30 seconds while visible and on focus/visibility changes; transient fetch errors retain displayed announcements. Popup IDs are tracked within a page visit to prevent refresh polling from reopening the same always-frequency popup repeatedly. The announcement drawer trigger sits below the page content at the lower-right rather than covering a banner's dismiss control.

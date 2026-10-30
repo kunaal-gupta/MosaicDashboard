@@ -164,9 +164,13 @@ export const useInventoryData = (analyticsToken?: string | null) => {
     Record<string, InventoryItem[]>
   >({});
 
+  const [inventoryLoading,setInventoryLoading]=useState(true);
+  const [inventoryError,setInventoryError]=useState(false);
+  const [analyticsLoading,setAnalyticsLoading]=useState(Boolean(analyticsToken));
+  const [analyticsError,setAnalyticsError]=useState(false);
   useEffect(() => {
     fetch("/api/inventory")
-      .then((res) => res.json())
+      .then((res) => {if(!res.ok)throw new Error("Unable to fetch inventory");return res.json();})
       .then((data) => {
         const normalizedAll = normalizeInventory(data);
         const inventoryOnly: Record<string, InventoryItem[]> = {};
@@ -182,15 +186,20 @@ export const useInventoryData = (analyticsToken?: string | null) => {
 
         setInventoryData(inventoryOnly);
       })
-      .catch(console.error);
+      .catch(()=>setInventoryError(true))
+      .finally(()=>setInventoryLoading(false));
   }, []);
 
   useEffect(() => {
     if (!analyticsToken) {
       setAnalyticsData({});
+      setAnalyticsLoading(false);
       return;
     }
 
+    let cancelled=false;
+    setAnalyticsLoading(true);
+    setAnalyticsError(false);
     fetch("/api/analytics", {
       headers: { Authorization: `Bearer ${analyticsToken}` },
     })
@@ -198,11 +207,11 @@ export const useInventoryData = (analyticsToken?: string | null) => {
         if (!res.ok) throw new Error("Unable to fetch analytics");
         return res.json();
       })
-      .then((data) => setAnalyticsData(normalizeInventory(data)))
+      .then((data) => {if(!cancelled)setAnalyticsData(normalizeInventory(data));})
       .catch((error) => {
-        console.error(error);
-        setAnalyticsData({});
-      });
+        if(!cancelled){setAnalyticsError(true);setAnalyticsData({});}
+      }).finally(()=>{if(!cancelled)setAnalyticsLoading(false);});
+    return()=>{cancelled=true;};
   }, [analyticsToken]);
 
   const communitiesWithInventory = useMemo<Community[]>(() => {
@@ -278,5 +287,6 @@ export const useInventoryData = (analyticsToken?: string | null) => {
     analyticsData,
     communitiesWithInventory,
     communitiesWithAnalytics,
+    inventoryLoading,inventoryError,analyticsLoading,analyticsError,
   };
 };

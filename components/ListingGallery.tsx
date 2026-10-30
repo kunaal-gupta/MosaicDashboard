@@ -75,7 +75,8 @@ export function ListingGallery({
   inset = false,
   onPhotoClick,
   media: suppliedMedia,
-  builderName
+  builderName,
+  modelHref
 }: {
   model?: string | null;
   interior?: string | null;
@@ -85,6 +86,7 @@ export function ListingGallery({
   onPhotoClick?: () => void;
   media?: ListingMedia;
   builderName?: string | null;
+  modelHref?: string;
 }) {
   const galleryElement=useRef<HTMLElement>(null);
   const [nearViewport,setNearViewport]=useState(!compact);
@@ -250,11 +252,15 @@ export function ListingGallery({
               A closer look
             </p>
             <h2 className="mt-1 text-lg font-semibold">
-              {model
+              {modelHref ? <a href={modelHref} target="_blank" rel="noopener noreferrer" className="hover:text-emerald-200 hover:underline">{model
                 ? !suppliedMedia && interior
                   ? `${model} · ${interior} interior`
                   : `${model} model gallery`
-                : 'Home gallery'}
+                : 'Home gallery'}</a> : (model
+                ? !suppliedMedia && interior
+                  ? `${model} · ${interior} interior`
+                  : `${model} model gallery`
+                : 'Home gallery')}
             </h2>
           </div>
           {!!photos.length && (
@@ -445,7 +451,7 @@ export function ListingGallery({
           </>
         )}
       </div>
-      {!compact && !!photos.length && (
+      {!compact && (!!photos.length || !!suppliedMedia?.galleries.length) && (
         <div className="space-y-3 px-4 py-4 sm:px-6">
           {suppliedMedia && (
             <div

@@ -15,9 +15,45 @@ const categories = [
   ["hospital", "Hospitals"],
   ["recreation", "Recreation"],
 ] as const;
+async function amenityResponse(response: Response, endpoint: string) {
+  const body = await response.text();
+  let payload: Record<string, unknown> | null = null;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    /* A hosted SPA fallback often returns index.html here. */
+  }
+  if (!response.ok) {
+    const advice =
+      response.status === 401
+        ? "Your session has expired. Sign in again."
+        : response.status === 403
+          ? "This action requires a SuperAdmin account."
+          : response.status === 404 || response.status === 405
+            ? "The hosted backend route is missing or /api is routed to the frontend. Deploy the latest backend and check the /api proxy."
+            : [502, 503, 504].includes(response.status)
+              ? "The hosted backend is unavailable. Check its health, startup logs and database connection."
+              : "Check the hosted backend logs and database initialization.";
+    const detail =
+      typeof payload?.error === "string" ? payload.error.slice(0, 300) : "";
+    const resolution =
+      typeof payload?.resolution === "string"
+        ? payload.resolution.slice(0, 400)
+        : "";
+    throw new Error(
+      `${endpoint} returned HTTP ${response.status}${detail ? ` · ${detail}` : ""}. ${resolution || advice}`,
+    );
+  }
+  if (!payload || typeof payload !== "object")
+    throw new Error(
+      `${endpoint} did not return JSON. Check the hosted /api proxy: it may be returning the frontend page instead of the backend.`,
+    );
+  return payload;
+}
 export function CommunityAmenities() {
   const [data, setData] = useState<Coverage | null>(null);
   const [error, setError] = useState("");
+  const [refreshError, setRefreshError] = useState("");
   const [sending, setSending] = useState(false);
   const auth = () => ({
     Authorization: `Bearer ${localStorage.getItem("mozaic_token") || ""}`,
@@ -28,14 +64,19 @@ export function CommunityAmenities() {
         headers: auth(),
         cache: "no-store",
       });
-      if (!res.ok) throw new Error("Unable to load saved amenity coverage");
-      const payload = await res.json();
+      const payload = await amenityResponse(res, "Amenity status API");
       if (!Array.isArray(payload.communities))
-        throw new Error("Unable to load saved amenity coverage");
-      setData(payload);
+        throw new Error(
+          "The hosted amenity status API returned an unexpected response. Deploy the matching frontend and backend versions.",
+        );
+      setData(payload as unknown as Coverage);
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Amenity status unavailable");
+      setError(
+        e instanceof Error && e.message !== "Failed to fetch"
+          ? e.message
+          : "The hosted amenity status API could not be reached. Check the backend deployment and /api proxy.",
+      );
     }
   };
   useEffect(() => {
@@ -45,18 +86,23 @@ export function CommunityAmenities() {
   }, []);
   const refresh = async () => {
     setSending(true);
+    setRefreshError("");
     try {
       const response = await fetch("/api/community-amenities/refresh", {
         method: "POST",
         headers: auth(),
       });
-      if (!response.ok) throw new Error("Unable to start amenity refresh");
+      await amenityResponse(response, "Amenity refresh API");
       setData((previous) =>
         previous ? { ...previous, running: true } : previous,
       );
       setTimeout(() => void load(), 1000);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Refresh failed");
+      setRefreshError(
+        e instanceof Error
+          ? e.message
+          : "The hosted amenity refresh API could not be reached. Check the backend deployment and /api proxy.",
+      );
     } finally {
       setSending(false);
     }
@@ -70,22 +116,27 @@ export function CommunityAmenities() {
         <div>
           <h3 className="text-lg font-bold">Community amenities</h3>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            {data?.placeCount ?? 0} saved places ·{" "}
-            {data?.communities.length ?? 0} communities · coverage within 8 km
+            {data
+              ? `${data.placeCount} saved places · ${data.communities.length} communities · coverage within 8 km`
+              : error
+                ? "Coverage unavailable · The hosted status API did not load"
+                : "Loading saved community coverage…"}
           </p>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-            Last successful refresh:{" "}
-            {data?.lastSuccessAt
-              ? new Date(data.lastSuccessAt).toLocaleString("en-US", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })
-              : "—"}{" "}
-            ·{" "}
-            {data?.running
-              ? `Import running${data.progress ? ` · ${data.progress.current} (${data.progress.completed}/${data.progress.total} complete)` : ""}`
-              : "Weekly automatic refresh"}
-          </p>
+          {data && (
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Last successful refresh:{" "}
+              {data?.lastSuccessAt
+                ? new Date(data.lastSuccessAt).toLocaleString("en-US", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })
+                : "—"}{" "}
+              ·{" "}
+              {data?.running
+                ? `Import running${data.progress ? ` · ${data.progress.current} (${data.progress.completed}/${data.progress.total} complete)` : ""}`
+                : "Weekly automatic refresh"}
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -96,15 +147,30 @@ export function CommunityAmenities() {
           {sending || data?.running ? "Refreshing…" : "Refresh all communities"}
         </button>
       </header>
-      {(error || data?.error) && (
+      {(error || refreshError) && (
+        <div
+          role="alert"
+          className="space-y-2 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+        >
+          {error && <p>{error}</p>}
+          {refreshError && <p>{refreshError}</p>}
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="font-semibold underline"
+          >
+            Retry status check
+          </button>
+        </div>
+      )}
+      {data?.error && (
         <p
           role="alert"
-          className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+          className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
         >
-          {error || data?.error} · Retry the refresh. Timeouts or memory limits
-          are Overpass query failures; HTTP/network errors may require allowing
-          backend access to overpass-api.de. Existing saved places are retained
-          on failure.
+          {data.error} · Existing saved places are retained. If this is an
+          OpenStreetMap HTTP/network failure, check backend access to
+          overpass-api.de; Overpass timeouts or memory errors can be retried.
         </p>
       )}
       <div className="max-h-80 overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
@@ -120,6 +186,18 @@ export function CommunityAmenities() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {!data && (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="px-3 py-5 text-slate-500 dark:text-slate-400"
+                >
+                  {error
+                    ? "Community coverage could not be loaded. Resolve the API error above, then retry the status check."
+                    : "Loading coverage…"}
+                </td>
+              </tr>
+            )}
             {data?.communities.map((community) => (
               <tr key={community.id}>
                 <th scope="row" className="px-3 py-2.5 font-semibold">

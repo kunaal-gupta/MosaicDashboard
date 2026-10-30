@@ -34,8 +34,10 @@ export function createCommunityAmenitiesRouter(
           ),
         })),
       });
-    } catch {
-      res.status(500).json({ error: "Unable to load amenity coverage" });
+    } catch(error) {
+      const code=error&&typeof error==='object'&&'code' in error?String(error.code):'';
+      console.error('Amenity coverage status failed', {code});
+      res.status(500).json({error:"Unable to load amenity coverage",code:code==='42P01'?'AMENITY_SCHEMA_NOT_READY':'AMENITY_DATABASE_ERROR',resolution:code==='42P01'?'Deploy the latest backend and run its database initialization against the hosted database.':code==='42501'?'The hosted database account lacks permission to read amenity tables. Check its database grants.':'Check the hosted backend database connection and startup logs.'});
     }
   });
   router.post("/refresh", requireAuth, requireSuperAdmin, (_req, res) => {

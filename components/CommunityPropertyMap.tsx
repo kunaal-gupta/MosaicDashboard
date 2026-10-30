@@ -1,10 +1,10 @@
+import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   GoogleMap,
   InfoWindow,
   Marker,
   Polygon,
-  useLoadScript,
 } from "@react-google-maps/api";
 import type { Community, InventoryItem, SalesItem } from "../types";
 import {
@@ -17,7 +17,6 @@ import {
   type MapPoint,
 } from "../backend/shared/communityMap";
 
-const LIBRARIES: ("marker" | "places")[] = ["marker", "places"];
 const DEFAULT_CENTER = { lat: 53.5273777, lng: -113.4967814 };
 type Item = InventoryItem | SalesItem;
 type Located = Item &
@@ -146,10 +145,7 @@ export function CommunityPropertyMap({
   mode: "inventory" | "analytics";
   onPropertyLink?: (id: string) => void;
 }) {
-  const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    libraries: LIBRARIES,
-  });
+  const { isLoaded, loadError } = useGoogleMapsApi();
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [zoom, setZoom] = useState(14);
   const [boundary, setBoundary] = useState<Boundary | null>(null);
