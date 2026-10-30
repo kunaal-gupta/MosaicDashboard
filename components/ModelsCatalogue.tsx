@@ -1,3 +1,4 @@
+import { useGuestSearch } from "./api/useAnonymousUsage";
 import { InvalidUrl } from "./InvalidUrl";
 import {
   ModelCatalogueFilters,
@@ -61,6 +62,7 @@ export function ModelsCatalogue({
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [search, setSearch] = useState("");
+  useGuestSearch(search);
   const [builder, setBuilder] = useState("");
   const [filters, setFilters] = useState<ModelFilters>({});
   const [sort, setSort] = useState("name");

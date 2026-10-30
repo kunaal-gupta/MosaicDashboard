@@ -1,3 +1,4 @@
+import { useAnonymousUsage } from "./components/api/useAnonymousUsage";
 import {canAccessInviteModule, type InviteModule} from './backend/shared/invitePermissions';
 import { trackClientView } from './components/api/clientActivity';
 import { ModelsCatalogue } from './components/ModelsCatalogue';
@@ -208,6 +209,7 @@ const Dashboard: React.FC = () => {
   }, [currentUser]);
 
   const [route, setRoute] = useState<AppRoute>(() => parseRoute());
+  useAnonymousUsage({ready:authChecked && (Boolean(currentUser) || (route.dashboardType!=='ANALYTICS' && (!route.propertyId || (!inventoryLoading && !inventoryError)))),user:currentUser,view:{page:route.page,community:route.community,propertyId:route.propertyId && Object.values(inventoryData).some(rows=>rows.some(row=>row.id===route.propertyId)) ? route.propertyId : undefined,model:route.model,searchText:route.query}});
   const [modelCount,setModelCount]=useState<number|null>(null);
   useEffect(()=>{
     const controller=new AbortController();

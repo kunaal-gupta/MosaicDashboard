@@ -82,3 +82,9 @@ SuperAdmins can find **Buildbase API**, **NHE Listing Export** (property listing
 Use **Admin → Floor Plans → Add Record / Edit** to manage each model's interior packages. Interior cards start collapsed and show their names and photo counts. Adding a package opens its editor. Each model supports up to 50 named interiors, each with an ordered collection of up to 500 photos, including selections of 50 photos in one action. Uploads are automatically split into requests of at most 20 files. Manual photos retain the 10 MB file limit.
 
 Restart the backend to run the additive `FLOOR_PLAN_INTERIORS_SCHEMA` migration from `initDB.ts`. It creates `floor_plans.interiors` as a non-null JSONB array, initializes older records to `[]`, and preserves existing model photos. Each entry has `{ id, name, photo_paths: string[] }`. Manual saves and NHE imports share validation and locking; unrelated edits preserve interiors, and removal cleans up only photos no longer used by the model or any remaining interior. The migration is safe to run repeatedly. The backend now explicitly declares the Sharp dependency used for gallery thumbnails.
+
+## Guest usage analytics
+
+SuperAdmin Overview includes opt-in guest traffic and usage. See
+[consent, retention, deployment and testing](backend/ANONYMOUS_USAGE.md).
+The 30-day default is an application policy, not a government-mandated period.
