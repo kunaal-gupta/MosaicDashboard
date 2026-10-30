@@ -176,3 +176,9 @@ textarea {
   top: auto;
   box-shadow: none;
 }
+
+/* Community profiles use open sections; keyboard focus and map outlines remain distinct. */
+.community-profile-content :is(.border, .border-2, .border-t, .border-b, .border-l, .border-r, .border-x, .border-y),
+.community-profile-content [class*="divide-"] > * + * {
+  border-width: 0 !important;
+}
