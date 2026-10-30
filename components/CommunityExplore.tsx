@@ -98,11 +98,13 @@ export function CommunityExplore({
   inventory,
   sales,
   section,
+  placesId = "community-places",
 }: {
   community: Community;
   inventory: InventoryItem[];
   sales: SalesItem[];
   section?: "designs" | "places";
+  placesId?: string;
 }) {
   const [models, setModels] = useState<PublicModel[]>([]),
     [places, setPlaces] = useState<Place[]>([]);
@@ -112,6 +114,8 @@ export function CommunityExplore({
     [revision, setRevision] = useState(0);
   const [builder, setBuilder] = useState(""),
     [type, setType] = useState("");
+  const [selectedDesignKey, setSelectedDesignKey] = useState("");
+  useEffect(() => setSelectedDesignKey(""), [community.id, builder, type]);
   const [category, setCategory] = useState(""),
     [search, setSearch] = useState("");
   const [updated, setUpdated] = useState<string | null>(null),
@@ -262,6 +266,8 @@ export function CommunityExplore({
           a.builder.localeCompare(b.builder) || a.model.localeCompare(b.model),
       );
   }, [homes, models, builder, type]);
+  const selectedDesign =
+    designs.find((design) => design.key === selectedDesignKey) || designs[0];
   const filteredPlaces = useMemo(
     () =>
       places
@@ -292,63 +298,79 @@ export function CommunityExplore({
             <Building2 size={20} className="text-emerald-600" />
             Builders & home designs
           </h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Builders and home types found in your accessible current and
-            historical listings. Select a builder to explore its designs.
-          </p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {builders.map((name) => {
-              const rows = homes.filter((p) => p.propertyBuilder === name);
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={builder === name}
-                  onClick={() => {
-                    setBuilder(builder === name ? "" : name);
-                  }}
-                  className={`rounded-xl border p-4 text-left transition hover:border-emerald-500 hover:shadow-sm ${builder === name ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950" : "border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"}`}
-                >
-                  <span className="block font-semibold">{name}</span>
-                  <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
-                    <span>
-                      {rows.filter((p) => p.status === "Active").length} active
+          <div className="mt-4 grid gap-5 sm:grid-cols-2">
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Builders
+              </h3>
+              <ul className="space-y-2">
+                {builders.map((name) => {
+                  const rows = homes.filter((p) => p.propertyBuilder === name);
+                  return (
+                    <li key={name} className="flex items-start gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="pt-1 text-emerald-600"
+                      >
+                        •
+                      </span>
+                      <button
+                        type="button"
+                        aria-pressed={builder === name}
+                        onClick={() => setBuilder(builder === name ? "" : name)}
+                        className={`rounded-md px-1 py-1 text-left text-sm transition hover:text-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 dark:hover:text-emerald-300 ${builder === name ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-slate-800 dark:text-slate-200"}`}
+                      >
+                        <span className="font-semibold">{name}</span>
+                        <span className="mt-0.5 block text-xs font-normal text-slate-500 dark:text-slate-400">
+                          {rows.filter((p) => p.status === "Active").length}{" "}
+                          active ·{" "}
+                          {rows.filter((p) => p.status === "Pending").length}{" "}
+                          pending ·{" "}
+                          {rows.filter((p) => p.status === "Sold").length} sold
+                          ·{" "}
+                          {
+                            new Set(rows.map((p) => p.model).filter(Boolean))
+                              .size
+                          }{" "}
+                          models
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {!builders.length && (
+                <p className="text-sm text-slate-500 dark:text-slate-400">—</p>
+              )}
+            </div>
+            <div>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Home types
+              </h3>
+              <ul className="space-y-2">
+                {types.map((name) => (
+                  <li key={name} className="flex items-start gap-2">
+                    <span aria-hidden="true" className="pt-1 text-emerald-600">
+                      •
                     </span>
-                    <span>
-                      {rows.filter((p) => p.status === "Pending").length}{" "}
-                      pending
-                    </span>
-                    <span>
-                      {rows.filter((p) => p.status === "Sold").length} sold
-                    </span>
-                    <span>
-                      {new Set(rows.map((p) => p.model).filter(Boolean)).size}{" "}
-                      models
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {!builders.length && (
-            <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
-              No builder names are recorded for these homes.
-            </p>
-          )}
-          <div className="mt-5 flex flex-wrap gap-2">
-            {types.map((name) => (
-              <button
-                type="button"
-                key={name}
-                aria-pressed={type === name}
-                onClick={() => {
-                  setType(type === name ? "" : name);
-                }}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${type === name ? "border-sky-400 bg-sky-50 text-sky-900 dark:bg-sky-950 dark:text-sky-200" : "border-slate-200 text-slate-600 hover:border-sky-400 dark:border-slate-600 dark:text-slate-300"}`}
-              >
-                {name} · {homes.filter((p) => p.buildingType === name).length}
-              </button>
-            ))}
+                    <button
+                      type="button"
+                      aria-pressed={type === name}
+                      onClick={() => setType(type === name ? "" : name)}
+                      className={`rounded-md px-1 py-1 text-left text-sm transition hover:text-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 dark:hover:text-emerald-300 ${type === name ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-slate-800 dark:text-slate-200"}`}
+                    >
+                      {name}
+                      <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
+                        {homes.filter((p) => p.buildingType === name).length}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {!types.length && (
+                <p className="text-sm text-slate-500 dark:text-slate-400">—</p>
+              )}
+            </div>
           </div>
           <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -357,7 +379,7 @@ export function CommunityExplore({
                 Models & interior photo collections
               </h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {designs.length} model galleries · Floor-plan design options may
+                {designs.length} floor plans · Floor-plan design options may
                 include interiors not currently listed here. Confirm
                 availability with your agent.
               </p>
@@ -390,40 +412,74 @@ export function CommunityExplore({
               </button>
             </p>
           )}
-          <div className="mt-4 space-y-6">
-            {designs.map((d) => (
+          {designs.length > 1 && (
+            <div
+              role="group"
+              aria-label="Choose floor plan gallery"
+              className="mt-4 flex flex-wrap gap-2"
+            >
+              {designs.map((design) => (
+                <button
+                  type="button"
+                  key={design.key}
+                  aria-label={`Show ${design.model} gallery by ${design.builder}`}
+                  aria-pressed={selectedDesign?.key === design.key}
+                  onClick={() => setSelectedDesignKey(design.key)}
+                  className={`rounded-full px-4 py-2 text-left text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${selectedDesign?.key === design.key ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"}`}
+                >
+                  <span>{design.model}</span>
+                  {designs.some(
+                    (other) =>
+                      other.key !== design.key &&
+                      normalized(other.model) === normalized(design.model),
+                  ) && (
+                    <span className="mt-0.5 block text-[10px] font-normal opacity-75">
+                      {design.builder}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+          <p role="status" className="sr-only">
+            {selectedDesign
+              ? `${selectedDesign.model} gallery by ${selectedDesign.builder}`
+              : "No matching floor plans"}
+          </p>
+          <div className="mt-4">
+            {selectedDesign && (
               <article
-                key={d.key}
-                aria-label={`${d.builder} ${d.model} model gallery`}
+                key={selectedDesign.key}
+                aria-label={`${selectedDesign.builder} ${selectedDesign.model} model gallery`}
                 className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700"
               >
                 <DeferredCommunityGallery>
                   <ListingGallery
-                    model={d.model}
-                    modelHref={d.modelHref}
-                    interior={d.interior}
-                    builderName={d.builder}
-                    address={`${d.model} model gallery`}
-                    media={d.media}
+                    model={selectedDesign.model}
+                    modelHref={selectedDesign.modelHref}
+                    interior={selectedDesign.interior}
+                    builderName={selectedDesign.builder}
+                    address={`${selectedDesign.model} model gallery`}
+                    media={selectedDesign.media}
                   />
                 </DeferredCommunityGallery>
                 <div className="p-4">
                   <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                    {d.builder}
+                    {selectedDesign.builder}
                   </p>
                   <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
                     <h4 className="font-semibold">
                       <a
-                        href={d.modelHref}
+                        href={selectedDesign.modelHref}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="hover:text-emerald-700 hover:underline dark:hover:text-emerald-300"
                       >
-                        {d.model}
+                        {selectedDesign.model}
                       </a>
                     </h4>
                     <a
-                      href={d.modelHref}
+                      href={selectedDesign.modelHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-slate-600 dark:text-emerald-300 dark:hover:bg-emerald-950"
@@ -432,19 +488,23 @@ export function CommunityExplore({
                     </a>
                   </div>
                   <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                    {d.type} · {d.rows.length} recorded{" "}
-                    {d.rows.length === 1 ? "home" : "homes"} in this model
+                    {selectedDesign.type} · {selectedDesign.rows.length}{" "}
+                    recorded{" "}
+                    {selectedDesign.rows.length === 1 ? "home" : "homes"} in
+                    this model
                   </p>
                   <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                     {[
                       ...new Set<string>(
-                        d.rows.map((p) => p.propertyStyle).filter(Boolean),
+                        selectedDesign.rows
+                          .map((p) => p.propertyStyle)
+                          .filter(Boolean),
                       ),
                     ].join(" · ") || "—"}
                   </p>
                 </div>
               </article>
-            ))}
+            )}
           </div>
           {!designs.length && (
             <p className="py-6 text-sm text-slate-500 dark:text-slate-400">
@@ -454,7 +514,7 @@ export function CommunityExplore({
         </div>
       )}
       {section !== "designs" && (
-        <div id="community-places" className={`${card} scroll-mt-24`}>
+        <div id={placesId} className={`${card} scroll-mt-24`}>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-xl font-bold">

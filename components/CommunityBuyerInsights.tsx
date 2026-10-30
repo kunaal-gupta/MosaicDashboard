@@ -55,8 +55,10 @@ export function CommunityBuyerInsights({
   const [band, setBand] = useState<number | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const data = useMemo(() => {
-    const active = inventory.filter((p) => p.status === "Active");
-    const priced = active.filter(
+    const available = inventory.filter(
+      (p) => p.status === "Active" || p.status === "Pending",
+    );
+    const priced = available.filter(
       (p) => Number.isFinite(Number(p.listPrice)) && Number(p.listPrice) > 0,
     );
     const map = new Map<string, SalesItem[]>();
@@ -80,7 +82,7 @@ export function CommunityBuyerInsights({
         price: median(rows.map((p) => Number(p.soldPrice))),
       }));
     return {
-      active,
+      available,
       priced,
       months,
       bins: bands.map((b) => ({
@@ -111,8 +113,8 @@ export function CommunityBuyerInsights({
     months.find((m) => m.key === selectedMonth) || points[points.length - 1];
   const groups = useMemo(() => {
     const map = new Map<string, number>();
-    for (const p of data.active.length
-      ? data.active
+    for (const p of data.available.length
+      ? data.available
       : sales.filter((p) => p.status === "Sold")) {
       const value =
         mix === "beds"
@@ -123,7 +125,7 @@ export function CommunityBuyerInsights({
       map.set(value, (map.get(value) || 0) + 1);
     }
     return [...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [data.active, mix, sales]);
+  }, [data.available, mix, sales]);
   const mixTotal = groups.reduce((sum, [, count]) => sum + count, 0);
   const selectedMix = groups.find(([name]) => name === highlightedMix);
   const mixColors = [
@@ -164,7 +166,7 @@ export function CommunityBuyerInsights({
           </p>
         </div>
         <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-          {data.active.length} active homes to explore
+          {data.available.length} active and pending homes to explore
         </span>
       </div>
       <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
@@ -357,7 +359,7 @@ export function CommunityBuyerInsights({
             What does your budget buy?
           </h3>
           <p className={`${muted} mt-1`}>
-            Select a price range to explore matching active homes.
+            Select a price range to explore matching active and pending homes.
           </p>
           <div className="mt-5 space-y-4">
             {data.bins.map((b, i) => (
@@ -385,8 +387,8 @@ export function CommunityBuyerInsights({
             ))}
           </div>
           <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-            {data.active.length - data.priced.length} active homes without a
-            listing price are excluded from budget comparisons.
+            {data.available.length - data.priced.length} active and pending
+            homes without a listing price are excluded from budget comparisons.
           </p>
         </div>
       </div>
@@ -394,7 +396,7 @@ export function CommunityBuyerInsights({
         <div className={card}>
           <h3 className="flex items-center gap-2 font-semibold">
             <Building2 size={18} className="text-violet-600" />
-            {data.active.length
+            {data.available.length
               ? "Available home mix"
               : "Recorded sold home mix"}
           </h3>
@@ -521,9 +523,9 @@ export function CommunityBuyerInsights({
           )}
 
           <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-            {data.active.length
-              ? "Active listings only."
-              : "Recorded sales only; no active homes are available within your access."}{" "}
+            {data.available.length
+              ? "Active and pending listings."
+              : "Recorded sales only; no active and pending homes are available within your access."}{" "}
             Unspecified attributes stay visible.
           </p>
         </div>
@@ -538,7 +540,8 @@ export function CommunityBuyerInsights({
                 Your shortlist starts here
               </h3>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Lowest-priced active homes matching your budget.
+                Lowest-priced active and pending homes matching your
+                budget.
               </p>
             </div>
             <label className="text-xs font-medium">
@@ -612,6 +615,11 @@ export function CommunityBuyerInsights({
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">
                     {p.address}
+                    <span
+                      className={`ml-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${p.status === "Pending" ? "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200" : "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"}`}
+                    >
+                      {p.status}
+                    </span>
                   </span>
                   <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
                     {p.beds ?? "—"} beds · {p.baths ?? "—"} baths ·{" "}
@@ -625,7 +633,8 @@ export function CommunityBuyerInsights({
             ))}
             {!filtered.length && (
               <p className={`${muted} py-6`}>
-                No priced active homes match these filters. Try a wider budget.
+                No priced active and pending homes match these filters. Try a
+                wider budget.
               </p>
             )}
           </div>
