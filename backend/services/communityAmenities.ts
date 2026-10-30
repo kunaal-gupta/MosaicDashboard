@@ -18,8 +18,15 @@ export type Amenity = {
 };
 export function parseAmenities(payload: unknown): Amenity[] {
   const data = payload as { elements?: unknown[]; remark?: string };
-  if (!data || !Array.isArray(data.elements) || data.remark)
-    throw new Error("OpenStreetMap returned an incomplete response");
+  if (data?.remark)
+    throw new Error(
+      `OpenStreetMap incomplete response: ${String(data.remark)
+        .replace(/<[^>]*>/g, "")
+        .replace(/\s+/g, " ")
+        .slice(0, 350)}`,
+    );
+  if (!data || !Array.isArray(data.elements))
+    throw new Error("OpenStreetMap returned invalid data (missing elements)");
   const places = new Map<string, Amenity>();
   const seen = new Set<string>();
   for (const raw of data.elements) {
@@ -89,17 +96,173 @@ export function parseAmenities(payload: unknown): Amenity[] {
   }
   return [...places.values()];
 }
-export function amenityQuery() {
-  const points = COMMUNITY_LOCATIONS;
-  const south = Math.min(...points.map((p) => p.lat)) - 0.075,
-    north = Math.max(...points.map((p) => p.lat)) + 0.075,
-    west = Math.min(...points.map((p) => p.lng)) - 0.13,
-    east = Math.max(...points.map((p) => p.lng)) + 0.13;
-  const box = `${south},${west},${north},${east}`;
-  return `[out:json][timeout:90][maxsize:33554432];(nwr["amenity"~"^(school|restaurant|hospital|community_centre)$"](${box});nwr["shop"="mall"](${box});nwr["leisure"~"^(sports_centre|recreation_ground|swimming_pool)$"](${box}););out center tags;`;
+export const AMENITY_BATCHES = [
+  { key: "school", label: "Schools", filter: '["amenity"="school"]' },
+  {
+    key: "restaurant",
+    label: "Restaurants",
+    filter: '["amenity"="restaurant"]',
+  },
+  { key: "mall", label: "Malls", filter: '["shop"="mall"]' },
+  { key: "hospital", label: "Hospitals", filter: '["amenity"="hospital"]' },
+  {
+    key: "recreation",
+    label: "Recreation centres",
+    filter: '["amenity"="community_centre"]',
+    extra: '["leisure"~"^(sports_centre|recreation_ground|swimming_pool)$"]',
+  },
+] as const;
+type Box = [number, number, number, number];
+const regionBox = (): Box => [
+  Math.min(...COMMUNITY_LOCATIONS.map((p) => p.lat)) - 0.075,
+  Math.min(...COMMUNITY_LOCATIONS.map((p) => p.lng)) - 0.13,
+  Math.max(...COMMUNITY_LOCATIONS.map((p) => p.lat)) + 0.075,
+  Math.max(...COMMUNITY_LOCATIONS.map((p) => p.lng)) + 0.13,
+];
+export function amenityQuery(category?: string, box: Box = regionBox()) {
+  const batches = category
+    ? AMENITY_BATCHES.filter((batch) => batch.key === category)
+    : AMENITY_BATCHES;
+  const selections = batches
+    .flatMap((batch) => [
+      batch.filter,
+      ...("extra" in batch ? [batch.extra] : []),
+    ])
+    .map((filter) => `nwr${filter}(${box.join(",")});`)
+    .join("");
+  return `[out:json][timeout:45][maxsize:134217728];(${selections});out center tags;`;
+}
+export type AmenityProgress = {
+  completed: number;
+  total: number;
+  current: string;
+};
+export async function fetchAmenityBatches(
+  fetcher: typeof fetch = fetch,
+  onProgress: (progress: AmenityProgress) => void = () => {},
+  wait: (ms: number) => Promise<void> = (ms) =>
+    new Promise((resolve) => setTimeout(resolve, ms)),
+) {
+  const deadline = Date.now() + 10 * 60000;
+  const collected = new Map<string, Amenity>();
+  const read = async (category: string, box: Box): Promise<Amenity[]> => {
+    const response = await fetcher("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "RadarCommunityAmenities/1.0 (+https://radarre.tech)",
+      },
+      body: new URLSearchParams({ data: amenityQuery(category, box) }),
+      signal: AbortSignal.timeout(55_000),
+    });
+    if (!response.ok)
+      throw new Error(`OpenStreetMap import failed (HTTP ${response.status})`);
+    if (!response.body) throw new Error("OpenStreetMap returned no data");
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let bytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.length;
+      if (bytes > 32 * 1024 * 1024) {
+        await reader.cancel();
+        throw new Error("OpenStreetMap query exceeded the size limit");
+      }
+      chunks.push(value);
+    }
+    let payload: unknown;
+    try {
+      payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    } catch {
+      throw new Error("OpenStreetMap returned invalid JSON");
+    }
+    return parseAmenities(payload).filter(
+      (place) => place.category === category,
+    );
+  };
+  const load = async (
+    category: string,
+    box: Box,
+    depth = 0,
+  ): Promise<Amenity[]> => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (Date.now() > deadline)
+        throw new Error(
+          "Amenity import exceeded its time limit; retry the refresh later",
+        );
+      try {
+        return await read(category, box);
+      } catch (error) {
+        lastError = error;
+        const message = error instanceof Error ? error.message : String(error);
+        if (attempt === 0 && !/HTTP (400|401|403|404)/.test(message)) {
+          await wait(1000);
+          continue;
+        }
+        break;
+      }
+    }
+    const message =
+      lastError instanceof Error ? lastError.message : String(lastError);
+    if (
+      depth < 1 &&
+      /timed? ?out|timeout|memory|size limit|HTTP (502|504)/i.test(
+        message,
+      )
+    ) {
+      const [south, west, north, east] = box,
+        lat = (south + north) / 2,
+        lng = (west + east) / 2;
+      const results: Amenity[] = [];
+      for (const tile of [
+        [south, west, lat, lng],
+        [south, lng, lat, east],
+        [lat, west, north, lng],
+        [lat, lng, north, east],
+      ] as Box[]) {
+        await wait(1000);
+        results.push(...(await load(category, tile, depth + 1)));
+      }
+      return results;
+    }
+    throw new Error(message);
+  };
+  for (let index = 0; index < AMENITY_BATCHES.length; index++) {
+    const batch = AMENITY_BATCHES[index];
+    onProgress({
+      completed: index,
+      total: AMENITY_BATCHES.length,
+      current: batch.label,
+    });
+    try {
+      const places = await load(batch.key, regionBox());
+      for (const place of places) collected.set(place.id, place);
+    } catch (error) {
+      throw new Error(
+        `${batch.label}: ${error instanceof Error ? error.message : "Import failed"}`,
+      );
+    }
+    onProgress({
+      completed: index + 1,
+      total: AMENITY_BATCHES.length,
+      current: batch.label,
+    });
+    if (index < AMENITY_BATCHES.length - 1) await wait(1000);
+  }
+  return [...collected.values()];
 }
 export class CommunityAmenityService {
   private running = false;
+  private progress: AmenityProgress = {
+    completed: 0,
+    total: 5,
+    current: "Waiting",
+  };
+  getProgress() {
+    return this.progress;
+  }
   constructor(
     private pool: Pool,
     private fetcher: typeof fetch = fetch,
@@ -110,6 +273,7 @@ export class CommunityAmenityService {
   async refresh() {
     if (this.running) return;
     this.running = true;
+    this.progress = { completed: 0, total: 5, current: "Starting" };
     const client = await this.pool.connect().catch((error) => {
       this.running = false;
       throw error;
@@ -123,39 +287,9 @@ export class CommunityAmenityService {
       await client.query(
         "UPDATE public.community_amenity_sync SET last_attempt_at=now(),last_error=NULL WHERE id=1",
       );
-      const response = await this.fetcher(
-        "https://overpass-api.de/api/interpreter",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "RadarCommunityAmenities/1.0 (+https://radarre.tech)",
-          },
-          body: new URLSearchParams({ data: amenityQuery() }),
-          signal: AbortSignal.timeout(100_000),
-        },
-      );
-      if (!response.ok)
-        throw new Error(
-          `OpenStreetMap import failed (HTTP ${response.status})`,
-        );
-      if (!response.body) throw new Error("OpenStreetMap returned no data");
-      const reader = response.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let bytes = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        bytes += value.length;
-        if (bytes > 32 * 1024 * 1024) {
-          await reader.cancel();
-          throw new Error("OpenStreetMap import exceeded the size limit");
-        }
-        chunks.push(value);
-      }
-      const places = parseAmenities(
-        JSON.parse(Buffer.concat(chunks).toString("utf8")),
-      );
+      const places = await fetchAmenityBatches(this.fetcher, (progress) => {
+        this.progress = progress;
+      });
       if (!places.length)
         throw new Error(
           "No usable amenities returned; existing saved places retained",

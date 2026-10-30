@@ -8,6 +8,7 @@ import {
   CommunityAmenityService,
   parseAmenities,
   amenityQuery,
+  fetchAmenityBatches,
 } from "../services/communityAmenities.js";
 import { createCommunityAmenitiesRouter } from "../routes/createCommunityAmenitiesRouter.js";
 import { COMMUNITY_LOCATIONS } from "../shared/communityLocations.js";
@@ -178,3 +179,51 @@ test(
     }
   },
 );
+
+test("Overpass resource remarks split an oversized category into smaller queries and deduplicate tile results", async () => {
+  const queries: string[] = [];
+  const progress: string[] = [];
+  let schoolCalls = 0;
+  const fetcher = (async (_url: unknown, options?: RequestInit) => {
+    const query = new URLSearchParams(String(options?.body)).get("data") || "";
+    queries.push(query);
+    if (query.includes('["amenity"="school"]') && ++schoolCalls <= 2)
+      return Response.json({
+        elements: [],
+        remark: "runtime error: Query timed out after 45 seconds",
+      });
+    return Response.json(fixture);
+  }) as typeof fetch;
+  const places = await fetchAmenityBatches(
+    fetcher,
+    (value) => progress.push(`${value.completed}:${value.current}`),
+    async () => {},
+  );
+  assert.equal(places.length, 5);
+  assert.equal(schoolCalls, 6);
+  assert.equal(queries.length, 10);
+  assert(queries.every((query) => query.includes("maxsize:134217728")));
+  assert(
+    !queries.some(
+      (query) =>
+        query.includes('["amenity"="school"]') &&
+        query.includes('["amenity"="hospital"]'),
+    ),
+  );
+  assert.equal(progress.at(-1), "5:Recreation centres");
+});
+test("Overpass errors retain their category and actual diagnostic detail", async () => {
+  const fetcher = (async () =>
+    Response.json({
+      elements: [],
+      remark: "runtime error: out of memory",
+    })) as typeof fetch;
+  await assert.rejects(
+    fetchAmenityBatches(
+      fetcher,
+      () => {},
+      async () => {},
+    ),
+    /Schools: OpenStreetMap incomplete response: runtime error: out of memory/,
+  );
+});

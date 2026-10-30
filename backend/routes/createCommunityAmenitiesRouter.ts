@@ -23,6 +23,7 @@ export function createCommunityAmenitiesRouter(
       res.json({
         ...sync.rows[0],
         running: service.isRunning(),
+        progress: service.getProgress(),
         communities: COMMUNITY_LOCATIONS.map((community) => ({
           id: community.id,
           name: community.name,

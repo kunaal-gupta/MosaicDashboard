@@ -13,3 +13,7 @@ Map search for both inventory and analytics now uses the shared screen-space gro
 Community map view hides the properties-per-page/pagination header because it renders all filtered homes. List and tile pagination remain unchanged.
 
 Validation: disposable PostgreSQL import/query/authorization/retention tests and map utility tests; mocked browser checks cover saved-cache preference without Places requests, attribution/fallback, admin coverage/refresh, inventory and analytics grouped pins and address drill-down, and map-vs-tile pagination. The managed workspace could not reach the live Overpass endpoint, so live community data has not been populated here. Deployment/startup performs that import and reports success or failure in Overview. No production data, live emails or API keys were accessed.
+
+## Overpass incomplete-response recovery
+
+Imports use five separate category queries with a 128 MiB Overpass working-memory allowance instead of the former all-category query capped at 32 MiB. Requests run sequentially with spacing. Each batch gets a bounded retry; timeout/memory/size failures may split into four smaller geographic areas. Results deduplicate by source ID across tiles. The whole import has a ten-minute deadline and no partial batch is committed. Current category/completed count appear in admin progress. Actual Overpass remark text is retained in error messages, with category context, so query resource failures are distinguishable from connectivity errors.

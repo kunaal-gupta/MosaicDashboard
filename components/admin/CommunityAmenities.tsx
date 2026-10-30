@@ -5,6 +5,7 @@ type Coverage = {
   error: string | null;
   placeCount: number;
   running: boolean;
+  progress?: { completed: number; total: number; current: string };
   communities: { id: string; name: string; counts: Record<string, number> }[];
 };
 const categories = [
@@ -80,7 +81,10 @@ export function CommunityAmenities() {
                   timeStyle: "short",
                 })
               : "—"}{" "}
-            · {data?.running ? "Import running" : "Weekly automatic refresh"}
+            ·{" "}
+            {data?.running
+              ? `Import running${data.progress ? ` · ${data.progress.current} (${data.progress.completed}/${data.progress.total} complete)` : ""}`
+              : "Weekly automatic refresh"}
           </p>
         </div>
         <button
@@ -97,8 +101,10 @@ export function CommunityAmenities() {
           role="alert"
           className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
         >
-          {error || data?.error} · Verify the backend can reach overpass-api.de,
-          then retry. Existing saved places are retained on failure.
+          {error || data?.error} · Retry the refresh. Timeouts or memory limits
+          are Overpass query failures; HTTP/network errors may require allowing
+          backend access to overpass-api.de. Existing saved places are retained
+          on failure.
         </p>
       )}
       <div className="max-h-80 overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
