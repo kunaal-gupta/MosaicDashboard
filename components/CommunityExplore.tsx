@@ -303,7 +303,7 @@ export function CommunityExplore({
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Builders
               </h3>
-              <ul className="space-y-2">
+              <ul aria-label="Builders" tabIndex={0} className="max-h-80 space-y-2 overflow-y-auto overscroll-contain pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500">
                 {builders.map((name) => {
                   const rows = homes.filter((p) => p.propertyBuilder === name);
                   return (
@@ -347,7 +347,7 @@ export function CommunityExplore({
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Home types
               </h3>
-              <ul className="space-y-2">
+              <ul aria-label="Home types" tabIndex={0} className="max-h-80 space-y-2 overflow-y-auto overscroll-contain pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500">
                 {types.map((name) => (
                   <li key={name} className="flex items-start gap-2">
                     <span aria-hidden="true" className="pt-1 text-emerald-600">
