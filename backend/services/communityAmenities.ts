@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS public.community_amenities(id TEXT PRIMARY KEY,name T
 CREATE TABLE IF NOT EXISTS public.community_amenity_links(community_id TEXT NOT NULL,amenity_id TEXT NOT NULL REFERENCES public.community_amenities(id) ON DELETE CASCADE,distance_m DOUBLE PRECISION NOT NULL,PRIMARY KEY(community_id,amenity_id));
 CREATE INDEX IF NOT EXISTS idx_community_amenities_distance ON public.community_amenity_links(community_id,distance_m);
 CREATE TABLE IF NOT EXISTS public.community_amenity_sync(id SMALLINT PRIMARY KEY CHECK(id=1),last_attempt_at TIMESTAMPTZ,last_success_at TIMESTAMPTZ,last_error TEXT,place_count INTEGER NOT NULL DEFAULT 0);
+ALTER TABLE public.community_amenity_sync ADD COLUMN IF NOT EXISTS last_updated_at TIMESTAMPTZ;
+ALTER TABLE public.community_amenity_sync ADD COLUMN IF NOT EXISTS category_status JSONB NOT NULL DEFAULT '{}';
 INSERT INTO public.community_amenity_sync(id) VALUES(1) ON CONFLICT DO NOTHING;`;
 export type Amenity = {
   id: string;
@@ -142,11 +144,20 @@ export async function fetchAmenityBatches(
   onProgress: (progress: AmenityProgress) => void = () => {},
   wait: (ms: number) => Promise<void> = (ms) =>
     new Promise((resolve) => setTimeout(resolve, ms)),
+  onBatch?: (
+    category: string,
+    places: Amenity[] | null,
+    error?: string,
+  ) => Promise<void>,
 ) {
   const deadline = Date.now() + 10 * 60000;
   const collected = new Map<string, Amenity>();
-  const read = async (category: string, box: Box): Promise<Amenity[]> => {
-    const response = await fetcher("https://overpass-api.de/api/interpreter", {
+  const read = async (
+    category: string,
+    box: Box,
+    endpoint: string,
+  ): Promise<Amenity[]> => {
+    const response = await fetcher(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -193,7 +204,13 @@ export async function fetchAmenityBatches(
           "Amenity import exceeded its time limit; retry the refresh later",
         );
       try {
-        return await read(category, box);
+        return await read(
+          category,
+          box,
+          attempt === 0
+            ? "https://overpass-api.de/api/interpreter"
+            : "https://overpass.kumi.systems/api/interpreter",
+        );
       } catch (error) {
         lastError = error;
         const message = error instanceof Error ? error.message : String(error);
@@ -208,9 +225,7 @@ export async function fetchAmenityBatches(
       lastError instanceof Error ? lastError.message : String(lastError);
     if (
       depth < 1 &&
-      /timed? ?out|timeout|memory|size limit|HTTP (502|504)/i.test(
-        message,
-      )
+      /timed? ?out|timeout|memory|size limit|HTTP (502|504)/i.test(message)
     ) {
       const [south, west, north, east] = box,
         lat = (south + north) / 2,
@@ -238,11 +253,12 @@ export async function fetchAmenityBatches(
     });
     try {
       const places = await load(batch.key, regionBox());
+      if (onBatch) await onBatch(batch.key, places);
       for (const place of places) collected.set(place.id, place);
     } catch (error) {
-      throw new Error(
-        `${batch.label}: ${error instanceof Error ? error.message : "Import failed"}`,
-      );
+      const message = `${batch.label}: ${error instanceof Error ? error.message : "Import failed"}`;
+      if (onBatch) await onBatch(batch.key, null, message);
+      else throw new Error(message);
     }
     onProgress({
       completed: index + 1,
@@ -266,6 +282,7 @@ export class CommunityAmenityService {
   constructor(
     private pool: Pool,
     private fetcher: typeof fetch = fetch,
+    private wait?: (ms: number) => Promise<void>,
   ) {}
   isRunning() {
     return this.running;
@@ -287,48 +304,79 @@ export class CommunityAmenityService {
       await client.query(
         "UPDATE public.community_amenity_sync SET last_attempt_at=now(),last_error=NULL WHERE id=1",
       );
-      const places = await fetchAmenityBatches(this.fetcher, (progress) => {
-        this.progress = progress;
-      });
-      if (!places.length)
-        throw new Error(
-          "No usable amenities returned; existing saved places retained",
-        );
-      const links = places.flatMap((place) =>
-        COMMUNITY_LOCATIONS.flatMap((community) => {
-          const distance = distanceMeters(community, place);
-          return distance <= 8000
-            ? [
-                {
-                  community_id: community.id,
-                  amenity_id: place.id,
-                  distance_m: distance,
-                },
-              ]
-            : [];
-        }),
+      const failures: string[] = [];
+      let completed = 0;
+      await fetchAmenityBatches(
+        this.fetcher,
+        (progress) => {
+          this.progress = progress;
+        },
+        this.wait,
+        async (category, places, error) => {
+          if (!places) {
+            failures.push(error || `${category} import failed`);
+            await client.query(
+              `UPDATE public.community_amenity_sync SET category_status=jsonb_set(category_status,ARRAY[$1::text],COALESCE(category_status->$1,'{}'::jsonb)||jsonb_build_object('error',$2::text,'lastAttemptAt',now())) WHERE id=1`,
+              [category, error],
+            );
+            return;
+          }
+          // An unexpectedly empty response must never erase an existing useful category.
+          const previous = await client.query(
+            "SELECT COUNT(*)::integer AS count FROM public.community_amenities WHERE category=$1",
+            [category],
+          );
+          if (!places.length && previous.rows[0].count > 0)
+            throw new Error(
+              "No usable points returned; existing category retained",
+            );
+          const links = places.flatMap((place) =>
+            COMMUNITY_LOCATIONS.flatMap((community) => {
+              const distance = distanceMeters(community, place);
+              return distance <= 8000
+                ? [
+                    {
+                      community_id: community.id,
+                      amenity_id: place.id,
+                      distance_m: distance,
+                    },
+                  ]
+                : [];
+            }),
+          );
+          await client.query("BEGIN");
+          try {
+            await client.query(
+              "DELETE FROM public.community_amenities WHERE category=$1 OR id=ANY($2::text[])",
+              [category, places.map((place) => place.id)],
+            );
+            await client.query(
+              `INSERT INTO public.community_amenities(id,name,category,address,lat,lng,source_url) SELECT id,name,category,address,lat,lng,source_url FROM jsonb_to_recordset($1::jsonb) AS x(id TEXT,name TEXT,category TEXT,address TEXT,lat DOUBLE PRECISION,lng DOUBLE PRECISION,source_url TEXT)`,
+              [JSON.stringify(places)],
+            );
+            await client.query(
+              `INSERT INTO public.community_amenity_links SELECT community_id,amenity_id,distance_m FROM jsonb_to_recordset($1::jsonb) AS x(community_id TEXT,amenity_id TEXT,distance_m DOUBLE PRECISION)`,
+              [JSON.stringify(links)],
+            );
+            await client.query(
+              `UPDATE public.community_amenity_sync SET last_updated_at=now(),place_count=(SELECT COUNT(*) FROM public.community_amenities),category_status=jsonb_set(category_status,ARRAY[$1::text],jsonb_build_object('lastSuccessAt',now(),'lastAttemptAt',now(),'count',$2::integer,'error',NULL)) WHERE id=1`,
+              [category, places.length],
+            );
+            await client.query("COMMIT");
+            completed++;
+          } catch (error) {
+            await client.query("ROLLBACK");
+            throw error;
+          }
+        },
       );
-      await client.query("BEGIN");
-      try {
-        await client.query("DELETE FROM public.community_amenity_links");
-        await client.query("DELETE FROM public.community_amenities");
-        await client.query(
-          `INSERT INTO public.community_amenities(id,name,category,address,lat,lng,source_url) SELECT id,name,category,address,lat,lng,source_url FROM jsonb_to_recordset($1::jsonb) AS x(id TEXT,name TEXT,category TEXT,address TEXT,lat DOUBLE PRECISION,lng DOUBLE PRECISION,source_url TEXT)`,
-          [JSON.stringify(places)],
+      if (failures.length)
+        throw new Error(
+          `Saved ${completed}/5 categories. ${failures.join(" · ")}`,
         );
-        await client.query(
-          `INSERT INTO public.community_amenity_links SELECT community_id,amenity_id,distance_m FROM jsonb_to_recordset($1::jsonb) AS x(community_id TEXT,amenity_id TEXT,distance_m DOUBLE PRECISION)`,
-          [JSON.stringify(links)],
-        );
-        await client.query(
-          "UPDATE public.community_amenity_sync SET last_success_at=now(),last_error=NULL,place_count=$1 WHERE id=1",
-          [places.length],
-        );
-        await client.query("COMMIT");
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      }
+      await client.query(
+        "UPDATE public.community_amenity_sync SET last_success_at=now(),last_error=NULL WHERE id=1",
+      );
     } catch (error) {
       if (locked)
         await client.query(
@@ -354,10 +402,11 @@ export class CommunityAmenityService {
     const tick = async () => {
       try {
         const { rows } = await this.pool.query(
-          "SELECT last_success_at,last_attempt_at FROM public.community_amenity_sync WHERE id=1",
+          "SELECT last_success_at,last_attempt_at,last_error FROM public.community_amenity_sync WHERE id=1",
         );
         const row = rows[0];
         if (
+          row?.last_error ||
           !row?.last_success_at ||
           Date.now() - new Date(row.last_success_at).getTime() > 7 * 86400000
         ) {

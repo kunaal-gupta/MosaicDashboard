@@ -204,7 +204,10 @@ export function CommunityPropertyMap({
     selection?.type === "group"
       ? groups.find((group) => group.id === selection.id)
       : undefined;
-  useEffect(()=>setGroupPage(0),[selectedGroup?.id,selectedGroup?.items.length]);
+  useEffect(
+    () => setGroupPage(0),
+    [selectedGroup?.id, selectedGroup?.items.length],
+  );
   const selectedPlace =
     selection?.type === "place"
       ? places.find(
@@ -479,6 +482,8 @@ export function CommunityPropertyMap({
     setFailedCategories([]);
     setLoadingPlaces(true);
     const load = async () => {
+      let savedPlaces: Place[] = [];
+      let liveCategories = CATEGORIES;
       try {
         try {
           const response = await withTimeout(
@@ -520,20 +525,35 @@ export function CommunityPropertyMap({
                   stale: saved.stale,
                 });
               }
-              return;
+              savedPlaces = cached;
+              liveCategories = CATEGORIES.filter((category) => {
+                const status = saved.categoryStatus?.[category.key];
+                return (
+                  status?.error ||
+                  (!status?.lastSuccessAt &&
+                    !saved.lastCompleteRefresh &&
+                    saved.categoryStatus)
+                );
+              });
+              if (!liveCategories.length) return;
             }
           }
         } catch {
           /* Existing live Places search remains available if saved data cannot load. */
         }
-        if (!cancelled) setAmenitySource({ name: "Google Places", limit: 20 });
+        if (!cancelled)
+          setAmenitySource((previous) =>
+            savedPlaces.length
+              ? { ...previous, name: "OpenStreetMap + Google Places" }
+              : { name: "Google Places", limit: 20 },
+          );
 
         const { Place, SearchNearbyRankPreference } =
           (await google.maps.importLibrary(
             "places",
           )) as google.maps.PlacesLibrary;
         const results = await Promise.all(
-          CATEGORIES.map(async (category) => {
+          liveCategories.map(async (category) => {
             try {
               const response = await withTimeout(
                 Place.searchNearby({
@@ -580,6 +600,13 @@ export function CommunityPropertyMap({
         );
         if (!cancelled) {
           const unique = new Map<string, Place>();
+          const replaced = new Set(
+            results
+              .filter((result) => !result.failed)
+              .map((result) => result.category),
+          );
+          for (const place of savedPlaces)
+            if (!replaced.has(place.category)) unique.set(place.id, place);
           for (const result of results)
             for (const place of result.places)
               if (!unique.has(place.id)) unique.set(place.id, place);
@@ -592,7 +619,7 @@ export function CommunityPropertyMap({
         }
       } catch {
         if (!cancelled)
-          setFailedCategories(CATEGORIES.map((category) => category.key));
+          setFailedCategories(liveCategories.map((category) => category.key));
       } finally {
         if (!cancelled) setLoadingPlaces(false);
       }
@@ -607,7 +634,7 @@ export function CommunityPropertyMap({
     const position = google.maps.ControlPosition?.BOTTOM_RIGHT;
     if (
       !map ||
-      amenitySource.name !== "OpenStreetMap" ||
+      !amenitySource.name.startsWith("OpenStreetMap") ||
       position === undefined ||
       !map.controls?.[position]
     )
@@ -1058,7 +1085,7 @@ export function CommunityPropertyMap({
             : ""}
         </p>
         <p>
-          {amenitySource.name === "OpenStreetMap" ? (
+          {amenitySource.name.startsWith("OpenStreetMap") ? (
             <>
               <a
                 href="https://www.openstreetmap.org/copyright"

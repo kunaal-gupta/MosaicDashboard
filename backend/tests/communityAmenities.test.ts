@@ -94,10 +94,20 @@ test(
       await db.query(AMENITY_SCHEMA);
       await db.query(AMENITY_SCHEMA);
       let fail = false;
-      const service = new CommunityAmenityService(db, (async () =>
-        fail
-          ? new Response("Unavailable", { status: 503 })
-          : Response.json(fixture)) as typeof fetch);
+      let hospitalFailure = false;
+      const service = new CommunityAmenityService(
+        db,
+        (async (_url: unknown, options?: RequestInit) => {
+          const query =
+            new URLSearchParams(String(options?.body)).get("data") || "";
+          return fail
+            ? new Response("Unavailable", { status: 503 })
+            : hospitalFailure && query.includes('["amenity"="hospital"]')
+              ? new Response("Bad gateway", { status: 502 })
+              : Response.json(fixture);
+        }) as typeof fetch,
+        async () => {},
+      );
       await service.refresh();
       assert.equal(service.isRunning(), false);
       assert.equal(
@@ -170,6 +180,33 @@ test(
       );
       assert(after.last_error.includes("503"));
       assert.equal((await (await api("/keswick")).json()).places.length, 5);
+      // A first-ever import must publish completed categories even when hospitals fail.
+      await db.query("DELETE FROM public.community_amenities");
+      await db.query(
+        "UPDATE public.community_amenity_sync SET last_success_at=NULL,last_updated_at=NULL,category_status='{}',place_count=0",
+      );
+      fail = false;
+      hospitalFailure = true;
+      await assert.rejects(service.refresh(), /Saved 4\/5 categories/);
+      const partial = await (await api("/keswick")).json();
+      assert.equal(partial.places.length, 4);
+      assert(partial.lastUpdated);
+      assert.equal(partial.lastCompleteRefresh, null);
+      assert(partial.categoryStatus.school.lastSuccessAt);
+      assert(partial.categoryStatus.hospital.error.includes("502"));
+      assert(
+        partial.places.some(
+          (place: { category: string }) => place.category === "recreation",
+        ),
+      );
+      const partialStatus = await (await api("/status", "SuperAdmin")).json();
+      assert.equal(partialStatus.placeCount, 4);
+      hospitalFailure = false;
+      await service.refresh();
+      const recovered = await (await api("/keswick")).json();
+      assert.equal(recovered.places.length, 5);
+      assert(recovered.lastCompleteRefresh);
+      assert.equal(recovered.categoryStatus.hospital.error, null);
     } finally {
       if (server)
         await new Promise<void>((resolve) => server!.close(() => resolve()));
@@ -226,4 +263,29 @@ test("Overpass errors retain their category and actual diagnostic detail", async
     ),
     /Schools: OpenStreetMap incomplete response: runtime error: out of memory/,
   );
+});
+
+test("a transient gateway error retries through the secondary Overpass endpoint", async () => {
+  const urls: string[] = [];
+  const fetcher = (async (url: unknown, options?: RequestInit) => {
+    const query = new URLSearchParams(String(options?.body)).get("data") || "";
+    urls.push(String(url));
+    if (
+      String(url).includes("overpass-api.de") &&
+      query.includes('["amenity"="hospital"]')
+    )
+      return new Response("Bad gateway", { status: 502 });
+    return Response.json(fixture);
+  }) as typeof fetch;
+  assert.equal(
+    (
+      await fetchAmenityBatches(
+        fetcher,
+        () => {},
+        async () => {},
+      )
+    ).length,
+    5,
+  );
+  assert(urls.some((url) => url.includes("overpass.kumi.systems")));
 });
