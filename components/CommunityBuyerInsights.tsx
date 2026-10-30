@@ -603,8 +603,8 @@ export function CommunityBuyerInsights({
               </button>
             )}
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {filtered.slice(0, 3).map((p) => (
+          <div aria-label="Matching property shortlist" role="group" tabIndex={0} className="max-h-64 overflow-y-auto overscroll-contain pr-2 divide-y divide-slate-100 dark:divide-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500">
+            {filtered.map((p) => (
               <button
                 key={p.id}
                 type="button"
