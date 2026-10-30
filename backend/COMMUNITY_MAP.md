@@ -38,9 +38,9 @@ Cherot is outside the Edmonton boundary dataset. It now queries an exact-name Op
 
 ## Buyer exploration panels
 
-The profile includes interactive monthly median-price and sales-count charts, history-period selection, clickable price distributions, bedroom/budget shortlists, and bedroom/type/builder mix charts. The mix can fall back to recorded sold homes when there is no active inventory; this is labelled explicitly. Zero recorded days on market remain valid. Metric hover/focus explanations describe source coverage and missing values.
+The profile includes interactive monthly median-price and sales-count charts, history-period selection, clickable price distributions, bedroom/budget shortlists, and bedroom/type/builder mix charts. The mix can fall back to recorded sold homes when there is no active or pending inventory; this is labelled explicitly. Zero recorded days on market remain valid. Metric hover/focus explanations describe source coverage and missing values.
 
-The builder directory deduplicates homes by property ID, with current inventory taking precedence over historical snapshots. It filters model/interior collections by builder and house type, and matches model names against the existing public catalogue with builder qualification. All named interior options remain accessible, including empty-photo options. Showing catalogue designs does not assert current availability. All matching models are listed on the page. Their photo carousels mount as they approach the viewport to avoid loading every image at once.
+The builder directory deduplicates homes by property ID, with current inventory taking precedence over historical snapshots. It filters model/interior collections by builder and house type, and matches model names against the existing public catalogue with builder qualification. All named interior options remain accessible, including empty-photo options. Showing catalogue designs does not assert current availability. All matching floor plans are listed as selection buttons; one photo carousel is mounted at a time and loads near the viewport.
 
 The nearby directory lists saved OSM places within 8 km, with category counts, address/name search, straight-line distances and Google Maps directions links. All saved places matching the selected category/search are shown as compact tags, without Show more controls. Existing map filters and live fallback remain available.
 
@@ -52,7 +52,7 @@ Home search suggestions open upward when there is more room above, size their sc
 
 Community profiles use a continuous single-page layout: overview metrics, market insights and full history, model galleries, compact nearby-place rows, map, and embedded listings. Navigation links scroll to mounted sections. No content is gated by tabs, disclosures or Show more controls. The overview shortcut cards and their disclaimer line have been removed. Listing layouts still preserve the selected list/tile/map route view. The typography follows the property showcase's existing brand font tokens and title scale. Metric cards provide one-line hover/focus/tap feedback rather than explanatory paragraphs.
 
-Model photo collections are grouped once per builder/model, with all interior groups supplied to the existing full-width ListingGallery. Interior tabs, thumbnail strips, photo counters and full-screen viewing are reused. Empty interior tabs retain a way back to All photos. Model heading and View model links open `/models?model=…` in a new tab. All model galleries are shown; photo content loads near the viewport without requiring a button.
+Model photo collections are grouped once per builder/model, with all interior groups supplied to the existing full-width ListingGallery. Interior tabs, thumbnail strips, photo counters and full-screen viewing are reused. Empty interior tabs retain a way back to All photos. Model heading and View model links open `/models?model=…` in a new tab. A single selected model gallery is shown, with buttons for switching floor plans. Interior tabs, counts and model links update with the selection.
 
 Nearby places use separate category panels and compact coloured name tags. Recorded junior/senior-high assignments are separated from saved nearby schools of unknown level. School eligibility is not inferred. Each tag links to Google Maps, with its address and straight-line distance available on hover/focus. Category/search filters and further saved results remain available.
 
@@ -69,3 +69,11 @@ The hosted amenity status panel no longer renders unavailable coverage as 0 comm
 Announcements are mounted again on Home and main application pages. They refresh every 30 seconds while visible and on focus/visibility changes; transient fetch errors retain displayed announcements. Popup IDs are tracked within a page visit to prevent refresh polling from reopening the same always-frequency popup repeatedly. The announcement drawer trigger sits below the page content at the lower-right rather than covering a banner's dismiss control.
 
 Community metrics match the listing showcase: neutral backgrounds, small emerald icons, compact values and brief hover/tap hints. The community-only styling removes visible borders while retaining keyboard focus outlines and geographic map boundaries. Nearby categories use tight label-and-tag rows; native tooltips and accessible labels retain addresses and distances without creating horizontal overflow.
+
+## Floor-plan selection and current listings
+
+Builders and home types use compact bullet lists with counts and the existing click-to-filter behaviour. The introductory builder paragraph is removed. Floor-plan buttons select a single builder-qualified gallery, reset image/interior selection when switching models, and retain new-tab model links. Duplicate model names show their builder to disambiguate. A one-model result does not show redundant selection controls.
+
+Standalone community inventory map views include the same saved-place directory below the map, including category/search filters, school names, tags, directions and counts. Their directory IDs are unique so a profile containing its own nearby section can also embed a map result view.
+
+Community counts, discovery filters, dropdown ordering and overview-map pins include both Active and Pending homes, so pending-only communities remain visible. Active/Pending card totals stay separate. Community budget comparisons, home mix and shortlists cover both statuses, with status labels on shortlist homes; existing active-home summary medians remain unchanged.

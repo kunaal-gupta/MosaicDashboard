@@ -505,8 +505,8 @@ const handleSearchByCommunity = () => {
     const filteredCommunities = useMemo(() => {
       let result = dashboardType === 'INVENTORY'
         ? scopedCommunities.inventory
-            .filter(c => c.inventoryCount > 0)
-            .map(c => ({ ...c, count: c.inventoryCount }))
+            .filter(c => c.inventoryCount + (c.pendingCount || 0) > 0)
+            .map(c => ({ ...c, count: c.inventoryCount + (c.pendingCount || 0) }))
         : scopedCommunities.analytics
             .map(c => ({ ...c, count: c.soldCount, total: c.totalCount }))
 
@@ -551,8 +551,8 @@ const handleSearchByCommunity = () => {
     const dashboardCommunities = useMemo<(Community & { count: number; total?: number })[]>(() => (
       dashboardType === 'INVENTORY'
         ? scopedCommunities.inventory
-            .filter((community) => community.inventoryCount > 0)
-            .map((community) => ({ ...community, count: community.inventoryCount }))
+            .filter((community) => community.inventoryCount + (community.pendingCount || 0) > 0)
+            .map((community) => ({ ...community, count: community.inventoryCount + (community.pendingCount || 0) }))
         : scopedCommunities.analytics
             .filter((community) => community.soldCount > 0)
             .map((community) => ({ ...community, count: community.soldCount, total: community.totalCount }))
@@ -1300,7 +1300,7 @@ const handleSearchByCommunity = () => {
     return null;
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
-  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount}))} onCommunitySelect={name=>navigateTo(`${buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles')}&profile=1`)} modelCount={modelCount} isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
+  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount + (item.pendingCount || 0)}))} onCommunitySelect={name=>navigateTo(`${buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles')}&profile=1`)} modelCount={modelCount} isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
         if(m==='HOME')navigateTo('/');
         if(m==='SEARCH')navigateTo(buildSearchPath(dashboardType));
         if(m==='FAVORITES')navigateTo('/my-properties');
@@ -1321,7 +1321,7 @@ const handleSearchByCommunity = () => {
     <div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col transition-colors duration-300">
         <Header
-            communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount}))}
+            communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount + (item.pendingCount || 0)}))}
             onCommunitySelect={name=>navigateTo(`${buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles')}&profile=1`)}
             modelCount={modelCount}
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
@@ -1720,7 +1720,7 @@ const handleSearchByCommunity = () => {
                                   <p className="font-black text-2xl text-slate-900 dark:text-white">
                                     {dashboardType === 'INVENTORY' ? (
                                       <>
-                                        {c.count}
+                                        {c.inventoryCount}
                                         <span className="text-base text-slate-500 dark:text-slate-500">
                                           {" "} / {c.pendingCount ?? 0}
                                         </span>

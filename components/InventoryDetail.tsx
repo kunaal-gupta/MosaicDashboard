@@ -54,6 +54,7 @@ import radarLogo from '../assets/Radar.png';
 import RohitLogo from '../assets/Rohit-Logo.png';
 import HappyPlanetLogo from '../assets/HappyPlanetLogo.jpg';
 import { getCommunityClusterName } from '../constants';
+import { CommunityExplore } from './CommunityExplore';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
 import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
@@ -4509,7 +4510,7 @@ details.forEach((detail, index) => {
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
           {renderPaginationControls()}
           {resultsLayout === 'map' ? (
-            <CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
+            <><CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} /><div className="community-profile-content"><CommunityExplore community={community} inventory={inventoryData} sales={[]} section="places" placesId={`map-community-places-${community.id}`} /></div></>
           ) : resultsLayout === 'tiles' ? (
               <div className="bg-slate-200 dark:bg-slate-900">
 
