@@ -1,3 +1,4 @@
+import {canAccessInviteModule, type InviteModule} from './backend/shared/invitePermissions';
 import { trackClientView } from './components/api/clientActivity';
 import { ModelsCatalogue } from './components/ModelsCatalogue';
 import React, {useState, useMemo, useEffect, useRef, useCallback} from 'react';
@@ -548,7 +549,8 @@ const handleSearchByCommunity = () => {
     ), [dashboardType, scopedCommunities]);
 
     const priceDropsInventoryProperties = useMemo<InventoryItem[]>(() => {
-      const allowedCommunities = new Set(scopedCommunities.inventory.map((community) => community.name));
+      const scope = currentUser?.accessScope?.permissions.inventoryCommunities;
+      const allowedCommunities = new Set(communitiesWithInventory.filter(community => !scope?.length || scope.includes(community.name)).map(community=>community.name));
 
       return Object.values(inventoryData)
         .flat()
@@ -568,13 +570,13 @@ const handleSearchByCommunity = () => {
           const bDrop = Number(b.previousListPrice) - Number(b.listPrice);
           return bDrop - aDrop;
         });
-    }, [inventoryData, scopedCommunities.inventory]);
+    }, [inventoryData, communitiesWithInventory, currentUser?.accessScope?.permissions.inventoryCommunities]);
 
     const allInventoryProperties = useMemo<InventoryItem[]>(() => Object.values(inventoryData).flat(), [inventoryData]);
 
     const quickPossessionInventoryProperties = useMemo<InventoryItem[]>(() => (
-      allInventoryProperties.filter((property) => isQuickPossession(property.possession, property.propertyBuilder))
-    ), [allInventoryProperties]);
+      allInventoryProperties.filter((property) => isQuickPossession(property.possession, property.propertyBuilder) && (!currentUser?.accessScope?.permissions.inventoryCommunities?.length || currentUser.accessScope.permissions.inventoryCommunities.includes(property.community)))
+    ), [allInventoryProperties, currentUser?.accessScope?.permissions.inventoryCommunities]);
 
     const hotlistInventoryProperties = useMemo<InventoryItem[]>(() => (
       allInventoryProperties.filter((property) => hotlistPropertyIdSet.has(property.id))
@@ -1161,6 +1163,8 @@ const handleSearchByCommunity = () => {
 
   useEffect(() => {
     if (!authChecked || currentUser?.role !== 'Builder/Client') return;
+    const module = ({QUICK_POSSESSION:'quickPossession',PRICE_DROPS:'promotionals',MODELS:'models'} as Record<string,InviteModule>)[route.page];
+    if (module && !canAccessInviteModule(currentUser.accessScope?.permissions,module)) return;
     const propertyId = route.propertyId || selectedPropertyId;
     const property = propertyId ? inventoryById.get(propertyId) || analyticsById.get(propertyId) : undefined;
     const community = property?.community || route.community || (selectedCommunity && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) ? selectedCommunity.name : undefined);
@@ -1251,6 +1255,11 @@ const handleSearchByCommunity = () => {
       }}
     />
   ) : null;
+
+  const restrictedModule = ({QUICK_POSSESSION:'quickPossession',PRICE_DROPS:'promotionals',MODELS:'models'} as Record<string,InviteModule>)[route.page];
+  if (restrictedModule && currentUser?.accessScope?.permissions && !canAccessInviteModule(currentUser.accessScope.permissions,restrictedModule)) {
+    return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><main className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950"><section className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"><h1 className="text-xl font-bold">Module access required</h1><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Your invitation does not include access to this module. Contact your agent to request access.</p><button type="button" onClick={()=>navigateTo('/')} className="mt-5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Back to home</button></section></main></div>);
+  }
 
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && !currentUser) {
     return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>

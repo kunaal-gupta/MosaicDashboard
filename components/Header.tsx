@@ -1,3 +1,4 @@
+import { canAccessInviteModule } from "../backend/shared/invitePermissions";
 import { createPortal } from "react-dom";
 import React, { useState } from "react";
 import { useConfig } from "../contexts/ConfigContext";
@@ -207,12 +208,20 @@ export const Header: React.FC<HeaderProps> = ({
                     </svg>
                     Map Search
                   </button>
-                  <button
-                    onClick={() => onNavigate && onNavigate("QUICK_POSSESSION")}
-                    className={`${navButtonClass("QUICK_POSSESSION")} flex items-center gap-2`}
-                  >
-                    Quick Possession <CountBadge count={quickPossessionCount} />
-                  </button>
+                  {canAccessInviteModule(
+                    user?.accessScope?.permissions,
+                    "quickPossession",
+                  ) && (
+                    <button
+                      onClick={() =>
+                        onNavigate && onNavigate("QUICK_POSSESSION")
+                      }
+                      className={`${navButtonClass("QUICK_POSSESSION")} flex items-center gap-2`}
+                    >
+                      Quick Possession{" "}
+                      <CountBadge count={quickPossessionCount} />
+                    </button>
+                  )}
                   <button
                     onClick={() => onNavigate && onNavigate("HOTLIST")}
                     className={`${navButtonClass("HOTLIST")} flex items-center gap-2`}
@@ -221,25 +230,35 @@ export const Header: React.FC<HeaderProps> = ({
                     {isGuest && <LockIcon className="h-4 w-4 text-amber-300" />}{" "}
                     {!isGuest && <CountBadge count={hotlistCount} />}
                   </button>
-                  <button
-                    onClick={() => onNavigate && onNavigate("PRICE_DROPS")}
-                    className={`${navButtonClass("PRICE_DROPS")} flex items-center gap-2`}
-                  >
-                    Promotionals{" "}
-                    <CountBadge count={priceDropsCount} tone="orange" />
-                  </button>
-                  <button
-                    aria-label={
-                      modelCount == null ? "Models" : `Models (${modelCount})`
-                    }
-                    onClick={() => onNavigate?.("MODELS")}
-                    className={`${navButtonClass("MODELS")} flex items-center gap-2`}
-                  >
-                    Models{" "}
-                    {modelCount != null && (
-                      <CountBadge count={modelCount} exact />
-                    )}
-                  </button>
+                  {canAccessInviteModule(
+                    user?.accessScope?.permissions,
+                    "promotionals",
+                  ) && (
+                    <button
+                      onClick={() => onNavigate && onNavigate("PRICE_DROPS")}
+                      className={`${navButtonClass("PRICE_DROPS")} flex items-center gap-2`}
+                    >
+                      Promotionals{" "}
+                      <CountBadge count={priceDropsCount} tone="orange" />
+                    </button>
+                  )}
+                  {canAccessInviteModule(
+                    user?.accessScope?.permissions,
+                    "models",
+                  ) && (
+                    <button
+                      aria-label={
+                        modelCount == null ? "Models" : `Models (${modelCount})`
+                      }
+                      onClick={() => onNavigate?.("MODELS")}
+                      className={`${navButtonClass("MODELS")} flex items-center gap-2`}
+                    >
+                      Models{" "}
+                      {modelCount != null && (
+                        <CountBadge count={modelCount} exact />
+                      )}
+                    </button>
+                  )}
                 </nav>
               )}
             </div>
@@ -457,16 +476,21 @@ export const Header: React.FC<HeaderProps> = ({
                     ? "Market Search"
                     : "Search"}
                 </button>
-                <button
-                  onClick={() => {
-                    onNavigate && onNavigate("QUICK_POSSESSION");
-                    setIsMenuOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-emerald-300 hover:bg-slate-800"
-                >
-                  <span>Quick Possession</span>
-                  <CountBadge count={quickPossessionCount} />
-                </button>
+                {canAccessInviteModule(
+                  user?.accessScope?.permissions,
+                  "quickPossession",
+                ) && (
+                  <button
+                    onClick={() => {
+                      onNavigate && onNavigate("QUICK_POSSESSION");
+                      setIsMenuOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-emerald-300 hover:bg-slate-800"
+                  >
+                    <span>Quick Possession</span>
+                    <CountBadge count={quickPossessionCount} />
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     onNavigate && onNavigate("HOTLIST");
@@ -478,33 +502,45 @@ export const Header: React.FC<HeaderProps> = ({
                     My Hotlist{" "}
                     {isGuest && <LockIcon className="h-4 w-4 text-amber-300" />}
                   </span>
-                  {!isGuest && <CountBadge count={hotlistCount} tone="orange" />}
-                </button>
-                <button
-                  onClick={() => {
-                    onNavigate && onNavigate("PRICE_DROPS");
-                    setIsMenuOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800"
-                >
-                  <span>Promotionals</span>
-                  <CountBadge count={priceDropsCount} tone="orange" />
-                </button>
-                <button
-                  onClick={() => {
-                    onNavigate?.("MODELS");
-                    setIsMenuOpen(false);
-                  }}
-                  aria-label={
-                    modelCount == null ? "Models" : `Models (${modelCount})`
-                  }
-                  className="flex w-full items-center justify-between rounded-lg px-4 py-3 text-base font-medium text-slate-200 hover:bg-slate-800"
-                >
-                  <span>Models</span>
-                  {modelCount != null && (
-                    <CountBadge count={modelCount} exact />
+                  {!isGuest && (
+                    <CountBadge count={hotlistCount} tone="orange" />
                   )}
                 </button>
+                {canAccessInviteModule(
+                  user?.accessScope?.permissions,
+                  "promotionals",
+                ) && (
+                  <button
+                    onClick={() => {
+                      onNavigate && onNavigate("PRICE_DROPS");
+                      setIsMenuOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between px-4 py-3 rounded-lg text-base font-medium text-orange-300 hover:bg-slate-800"
+                  >
+                    <span>Promotionals</span>
+                    <CountBadge count={priceDropsCount} tone="orange" />
+                  </button>
+                )}
+                {canAccessInviteModule(
+                  user?.accessScope?.permissions,
+                  "models",
+                ) && (
+                  <button
+                    onClick={() => {
+                      onNavigate?.("MODELS");
+                      setIsMenuOpen(false);
+                    }}
+                    aria-label={
+                      modelCount == null ? "Models" : `Models (${modelCount})`
+                    }
+                    className="flex w-full items-center justify-between rounded-lg px-4 py-3 text-base font-medium text-slate-200 hover:bg-slate-800"
+                  >
+                    <span>Models</span>
+                    {modelCount != null && (
+                      <CountBadge count={modelCount} exact />
+                    )}
+                  </button>
+                )}
               </>
             )}
 

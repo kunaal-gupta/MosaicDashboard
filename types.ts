@@ -241,6 +241,9 @@ export interface User {
     permissions: {
       inventoryAccess: boolean;
       analyticsAccess: boolean;
+  quickPossessionAccess?: boolean;
+  promotionalsAccess?: boolean;
+  modelsAccess?: boolean;
       inventoryCommunities: string[];
       analyticsCommunities: string[];
     };

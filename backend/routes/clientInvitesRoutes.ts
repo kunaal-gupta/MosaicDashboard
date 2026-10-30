@@ -1,3 +1,4 @@
+import { normalizeInvitePermissions as normalizePermissions } from '../shared/invitePermissions.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireInviteOwner } from '../middleware/inviteOwner.js';
 import { Router } from 'express';
@@ -8,29 +9,6 @@ import { upload } from '../middleware/upload.js';
 
 const router = Router();
 router.use((_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
-
-const normalizePermissions = (input: any) => {
-  const inventoryAccess = Boolean(input?.inventoryAccess ?? true);
-  const analyticsAccess = Boolean(input?.analyticsAccess ?? false);
-
-  const normalizeList = (value: any) => {
-    if (!Array.isArray(value)) return [];
-    const cleaned = value
-      .map((item) => String(item || '').trim())
-      .filter(Boolean);
-    return Array.from(new Set(cleaned));
-  };
-
-  const inventoryCommunities = normalizeList(input?.inventoryCommunities);
-  const analyticsCommunities = normalizeList(input?.analyticsCommunities);
-
-  return {
-    inventoryAccess,
-    analyticsAccess,
-    inventoryCommunities: inventoryAccess ? inventoryCommunities : [],
-    analyticsCommunities: analyticsAccess ? analyticsCommunities : [],
-  };
-};
 
 const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
@@ -189,7 +167,7 @@ router.post('/', requireAuth, requireInviteOwner, async (req, res) => {
     }
 
     const permissions = normalizePermissions(req.body.permissions);
-    if (!permissions.inventoryAccess && !permissions.analyticsAccess) {
+    if (!permissions.inventoryAccess && !permissions.analyticsAccess && !permissions.quickPossessionAccess && !permissions.promotionalsAccess && !permissions.modelsAccess) {
       return res.status(400).json({ message: 'At least one access scope must be enabled' });
     }
 

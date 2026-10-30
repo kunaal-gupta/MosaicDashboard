@@ -2,6 +2,9 @@ const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('moza
 export type InvitePermissions = {
   inventoryAccess: boolean;
   analyticsAccess: boolean;
+  quickPossessionAccess?: boolean;
+  promotionalsAccess?: boolean;
+  modelsAccess?: boolean;
   inventoryCommunities: string[];
   analyticsCommunities: string[];
 };
