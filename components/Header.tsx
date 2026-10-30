@@ -31,6 +31,8 @@ interface HeaderProps {
   hotlistCount?: number;
   priceDropsCount?: number;
   modelCount?: number | null;
+  communities?: { name: string; count?: number }[];
+  onCommunitySelect?: (name: string) => void;
   onPropertySearch?: (query: string) => void;
 }
 
@@ -51,8 +53,68 @@ export const Header: React.FC<HeaderProps> = ({
   hotlistCount = 0,
   priceDropsCount = 0,
   modelCount = null,
+  communities = [],
+  onCommunitySelect,
   onPropertySearch,
 }) => {
+  const communityMenu = (mobile = false) =>
+    communities.length > 0 && (
+      <details
+        className={
+          mobile ? "rounded-lg text-slate-200" : "relative text-slate-300"
+        }
+      >
+        <summary
+          className={
+            mobile
+              ? "cursor-pointer px-4 py-3 text-base font-medium"
+              : "cursor-pointer rounded-lg px-2 py-2 text-xs font-medium hover:bg-slate-800 xl:text-sm"
+          }
+        >
+          Communities
+        </summary>
+        <div
+          className={
+            mobile
+              ? "mx-3 mb-3 max-h-72 overflow-y-auto rounded-xl bg-slate-800 p-2"
+              : "absolute right-0 top-full z-50 mt-2 max-h-80 w-72 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-xl"
+          }
+        >
+          {[...communities]
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((community) => (
+              <a
+                key={community.name}
+                href={`/inventory?${new URLSearchParams({ community: community.name, view: "tiles" })}`}
+                onClick={(event) => {
+                  if (
+                    onCommunitySelect &&
+                    !event.metaKey &&
+                    !event.ctrlKey &&
+                    !event.shiftKey &&
+                    !event.altKey
+                  ) {
+                    event.preventDefault();
+                    onCommunitySelect(community.name);
+                    setIsMenuOpen(false);
+                    event.currentTarget
+                      .closest("details")
+                      ?.removeAttribute("open");
+                  }
+                }}
+                className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-100 hover:bg-slate-700 focus-visible:bg-slate-700"
+              >
+                <span>{community.name}</span>
+                {community.count != null && (
+                  <span className="text-xs text-slate-400">
+                    {community.count}
+                  </span>
+                )}
+              </a>
+            ))}
+        </div>
+      </details>
+    );
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [propertyQuery, setPropertyQuery] = useState("");
   const { config } = useConfig();
@@ -259,6 +321,7 @@ export const Header: React.FC<HeaderProps> = ({
                       )}
                     </button>
                   )}
+                  {communityMenu()}
                 </nav>
               )}
             </div>
@@ -541,6 +604,7 @@ export const Header: React.FC<HeaderProps> = ({
                     )}
                   </button>
                 )}
+                {communityMenu(true)}
               </>
             )}
 

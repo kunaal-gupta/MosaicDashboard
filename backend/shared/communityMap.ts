@@ -1,0 +1,97 @@
+export type MapPoint = { lat: number; lng: number };
+export function validMapPoint(lat: unknown, lng: unknown): MapPoint | null {
+  if (lat == null || lng == null || lat === "" || lng === "") return null;
+  const a = Number(lat),
+    b = Number(lng);
+  return Number.isFinite(a) &&
+    Number.isFinite(b) &&
+    Math.abs(a) <= 85 &&
+    Math.abs(b) <= 180 &&
+    (a !== 0 || b !== 0)
+    ? { lat: a, lng: b }
+    : null;
+}
+export const boundaryCandidates = (name: string) => {
+  const key = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  return key === "starling south"
+    ? [name, "Starling"]
+    : key === "woodhaven"
+      ? [name, "Edgemont"]
+      : [name];
+};
+export const communityMunicipality = (name: string) => {
+  const key = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  return key === "cherot"
+    ? "St. Albert"
+    : key === "cambrian"
+      ? "Sherwood Park"
+      : "";
+};
+export function distanceMeters(a: MapPoint, b: MapPoint) {
+  const rad = Math.PI / 180;
+  const dlat = (b.lat - a.lat) * rad,
+    dlng = (b.lng - a.lng) * rad;
+  const h =
+    Math.sin(dlat / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dlng / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+}
+/** Groups within a screen-space radius, rather than moving homes to invented lot coordinates. */
+export function groupMapLocations<T extends MapPoint & { id: string }>(
+  items: T[],
+  zoom: number,
+  radius = 36,
+) {
+  const scale = 256 * 2 ** zoom;
+  const project = (p: MapPoint) => {
+    const sin = Math.sin((p.lat * Math.PI) / 180);
+    return {
+      x: ((p.lng + 180) / 360) * scale,
+      y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale,
+    };
+  };
+  const groups: {
+    id: string;
+    lat: number;
+    lng: number;
+    items: T[];
+    x: number;
+    y: number;
+  }[] = [];
+  const cells = new Map<string, typeof groups>();
+  for (const item of [...items].sort((a, b) => a.id.localeCompare(b.id))) {
+    const { x, y } = project(item),
+      cx = Math.floor(x / radius),
+      cy = Math.floor(y / radius);
+    let found: (typeof groups)[number] | undefined;
+    for (let dx = -1; dx <= 1 && !found; dx++)
+      for (let dy = -1; dy <= 1 && !found; dy++)
+        found = cells
+          .get(`${cx + dx}:${cy + dy}`)
+          ?.find((group) => Math.hypot(group.x - x, group.y - y) < radius);
+    if (found) {
+      found.items.push(item);
+    } else {
+      const group = {
+        id: item.id,
+        lat: item.lat,
+        lng: item.lng,
+        items: [item],
+        x,
+        y,
+      };
+      groups.push(group);
+      const key = `${cx}:${cy}`;
+      cells.set(key, [...(cells.get(key) || []), group]);
+    }
+  }
+  return groups.map(({ x: _x, y: _y, ...group }) => group);
+}
