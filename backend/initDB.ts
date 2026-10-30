@@ -1,3 +1,4 @@
+import { AMENITY_SCHEMA } from './services/communityAmenities.js';
 import { CLIENT_ACTIVITY_SCHEMA } from './services/clientActivitySchema.js';
 import { pool } from './db.js';
 import { FLOOR_PLAN_INTERIORS_SCHEMA } from './services/floorPlanInteriorsSchema.js';
@@ -1051,6 +1052,7 @@ WHERE p.is_our_inventory IS TRUE;
 
 
     await client.query(CLIENT_ACTIVITY_SCHEMA);
+    await client.query(AMENITY_SCHEMA);
 
   } finally {
     client.release();

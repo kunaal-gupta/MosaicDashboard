@@ -1,3 +1,5 @@
+import {GroupedSearchPins} from './GroupedSearchPins';
+import {locateSearchItems} from './geocodeSearchItems';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
@@ -34,6 +36,7 @@ const isWithinMapBounds = (item: { lat: number; lng: number }, bounds: google.ma
 
 
 interface ExtendedSalesItem extends SalesItem {
+    accuracy?: string;
     lat: number;
     lng: number;
     communityId: string;
@@ -156,17 +159,7 @@ const IconDoor = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
-const COMMUNITY_CITY_MAP: Record<string, string> = {
-  erin_ridge: "St. Albert",
-  nouveau: "St. Albert",
-  jensen_lakes: "St. Albert",
-  cherot: "St. Albert",
-  riverside: "St. Albert",
 
-  cambrian: "Sherwood Park",
-  hearthstone: "Sherwood Park",
-  hillshire: "Sherwood Park",
-};
 
 const formatValue = (value: number | null | undefined) => {
   if (value === null || value === undefined) return '—';
@@ -279,76 +272,7 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
       baths: [...new Set(allSales.map(item => item.baths).filter((v): v is number => v !== null))].sort((a,b) => a-b),
     }), [allSales]);
 
-    useEffect(() => {
-      if (!isLoaded || allSales.length === 0) return;
-
-      const geocoder = new google.maps.Geocoder();
-      let cancelled = false;
-
-      const runGeocoding = async () => {
-        setIsLoading(true);
-
-        const results: ExtendedSalesItem[] = [];
-
-        for (const item of allSales) {
-        const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
-
-        const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
-        const cacheKey = `sales-geo:${fullAddress}`;
-
-          const cached = localStorage.getItem(cacheKey);
-
-          if (cached) {
-            const coords = JSON.parse(cached);
-
-            results.push({
-              ...item,
-              community: item.communityName,
-              lat: coords.lat,
-              lng: coords.lng,
-            });
-
-            continue;
-          }
-
-          try {
-            const response = await geocoder.geocode({ address: fullAddress });
-            const location = response.results[0]?.geometry.location;
-
-            if (!location) {
-              console.warn("No geocode result:", fullAddress);
-              continue;
-            }
-
-            const coords = {
-              lat: location.lat(),
-              lng: location.lng(),
-            };
-
-            localStorage.setItem(cacheKey, JSON.stringify(coords));
-
-            results.push({
-              ...item,
-              community: item.communityName,
-              ...coords,
-            });
-          } catch (error) {
-            console.warn("Geocode failed:", fullAddress, error);
-          }
-        }
-
-        if (!cancelled) {
-          setGeocodedSales(results);
-          setIsLoading(false);
-        }
-      };
-
-      runGeocoding();
-
-      return () => {
-        cancelled = true;
-      };
-    }, [isLoaded, allSales]);
+    useEffect(()=>{if(!isLoaded)return;let cancelled=false;setIsLoading(true);void locateSearchItems(allSales,()=>cancelled).then(results=>{if(!cancelled){setGeocodedSales(results);setIsLoading(false);}});return()=>{cancelled=true;};},[isLoaded,allSales]);
 
 
     const filtered = useMemo(() => geocodedSales.filter(item => {
@@ -383,7 +307,8 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
 
 
     const mapRef = useRef<google.maps.Map | null>(null);
-    const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
+    const [mapZoom,setMapZoom]=useState(12);
+const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
     const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
     const hoverCloseTimerRef = useRef<number | null>(null);
     const boundsSyncFrameRef = useRef<number | null>(null);
@@ -672,7 +597,7 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
                       map.setZoom(10);
                       syncVisibleMapBounds();
                     }}
-                    onIdle={syncVisibleMapBounds}
+                    onIdle={()=>{syncVisibleMapBounds();setMapZoom(mapRef.current?.getZoom()||12);}}
                     onClick={handleMapClick}
                     onMouseMove={handleMapMouseMove}
                     onDblClick={finishPolygonDrawing}
@@ -708,30 +633,14 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
                       />
                     )}
 
-                    {filtered.map((item) => (
-                      <Marker
-                        key={item.id}
-                        position={{ lat: item.lat, lng: item.lng }}
-                        optimized={true}
-                        onMouseOver={() => openPinPreview(item.id)}
-                        onMouseOut={scheduleClosePinPreview}
-                        onClick={() => {
-                          const community = COMMUNITIES.find(c => c.id === item.communityId);
-                          if (community) {
-                            onSelectCommunity(community, item.id);
-                            mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
-                            mapRef.current?.setZoom(16);
-                          }
-                        }}
-                      />
-                    ))}
+                    <GroupedSearchPins items={filtered} zoom={mapZoom} analytics onPreview={id=>{if(id)openPinPreview(id);else setHoveredPinId(null);}} onLeave={scheduleClosePinPreview} onSelect={item=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community){onSelectCommunity?.(community,item.id);mapRef.current?.panTo({lat:item.lat,lng:item.lng});mapRef.current?.setZoom(16);}}} />
                     {hoveredPinId && (() => {
                       const item = filtered.find((pin) => pin.id === hoveredPinId);
                       if (!item) return null;
                       return (
                         <InfoWindow position={{ lat: item.lat, lng: item.lng }} options={{ disableAutoPan: true }} onCloseClick={() => setHoveredPinId(null)}>
                           <div onMouseEnter={() => openPinPreview(item.id)} onMouseLeave={scheduleClosePinPreview} className="min-w-[240px] max-w-[280px] rounded-2xl bg-white p-1 text-slate-900">
-                            <div className="mb-2 flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-pink-600" /><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-pink-600">{item.community}</p><p className="text-sm font-bold leading-snug">{item.address}</p></div></div>
+                            <div className="mb-2 flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-pink-600" /><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-pink-600">{item.community}</p><p className="text-sm font-bold leading-snug">{item.address}{item.accuracy==='approximate' && <span className="mt-1 block text-xs text-amber-700">Approximate map location · not a confirmed lot</span>}</p></div></div>
                             <div className="grid grid-cols-4 gap-2 text-xs"><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛏 {item.beds ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛁 {item.baths ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">📐 {item.size ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">⏱ {item.dom ?? '—'}</span></div>
                             <div className="mt-2 grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-100 px-3 py-2"><p className="text-[9px] font-black uppercase tracking-widest text-slate-500">List</p><p className="text-sm font-black">{formatCurrency(item.listPrice)}</p></div><div className="rounded-xl bg-pink-600 px-3 py-2 text-white"><p className="text-[9px] font-black uppercase tracking-widest text-pink-100">Sold</p><p className="text-sm font-black">{formatCurrency(item.soldPrice)}</p></div></div>
                           </div>
