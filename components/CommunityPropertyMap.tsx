@@ -12,6 +12,7 @@ import {
   communityMunicipality,
   distanceMeters,
   groupMapLocations,
+  pointWithinMapBoundary,
   validMapPoint,
   type MapPoint,
 } from "../backend/shared/communityMap";
@@ -171,6 +172,7 @@ export function CommunityPropertyMap({
     type: "property" | "group" | "place";
     id: string;
   } | null>(null);
+  const [includeNearby, setIncludeNearby] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [groupPage, setGroupPage] = useState(0);
   const fitted = useRef("");
@@ -196,6 +198,45 @@ export function CommunityPropertyMap({
       ),
     [boundary, center],
   );
+  const hasOutline = Boolean(boundary?.paths.length);
+  const insideLabel =
+    boundary?.approximate || boundary?.label.includes("parent neighbourhood")
+      ? "Inside shown area"
+      : "Inside community";
+  const insidePlaces = useMemo(
+    () =>
+      boundary
+        ? places.filter((place) =>
+            pointWithinMapBoundary(place, boundary.paths),
+          )
+        : [],
+    [places, boundary],
+  );
+  const nearbyPlaces = useMemo(
+    () =>
+      boundary
+        ? places.filter(
+            (place) => !pointWithinMapBoundary(place, boundary.paths),
+          )
+        : places,
+    [places, boundary],
+  );
+  const displayPlaces = useMemo(
+    () => [
+      ...insidePlaces,
+      ...(includeNearby || !hasOutline
+        ? CATEGORIES.flatMap((category) =>
+            nearbyPlaces
+              .filter((place) => place.category === category.key)
+              .sort(
+                (a, b) => distanceMeters(center, a) - distanceMeters(center, b),
+              )
+              .slice(0, 20),
+          )
+        : []),
+    ],
+    [insidePlaces, nearbyPlaces, includeNearby, hasOutline, center],
+  );
   const selectedProperty =
     selection?.type === "property"
       ? locations.find((item) => item.id === selection.id)
@@ -204,16 +245,20 @@ export function CommunityPropertyMap({
     selection?.type === "group"
       ? groups.find((group) => group.id === selection.id)
       : undefined;
-  useEffect(()=>setGroupPage(0),[selectedGroup?.id,selectedGroup?.items.length]);
+  useEffect(
+    () => setGroupPage(0),
+    [selectedGroup?.id, selectedGroup?.items.length],
+  );
   const selectedPlace =
     selection?.type === "place"
-      ? places.find(
+      ? displayPlaces.find(
           (place) => place.id === selection.id && shown.has(place.category),
         )
       : undefined;
   useEffect(() => {
     setSelection(null);
     setPlaces([]);
+    setIncludeNearby(false);
     setGroupPage(0);
     setLegendOpen(window.matchMedia("(min-width:640px)").matches);
     fitted.current = "";
@@ -515,7 +560,7 @@ export function CommunityPropertyMap({
                 setPlaces(cached);
                 setAmenitySource({
                   name: "OpenStreetMap",
-                  limit: 50,
+                  limit: 5000,
                   updated: saved.lastUpdated,
                   stale: saved.stale,
                 });
@@ -637,17 +682,27 @@ export function CommunityPropertyMap({
     if (!map) return;
     const bounds = new google.maps.LatLngBounds();
     const points = [
-      ...(boundary?.paths.flat(2) || []),
-      ...locations,
+      ...(boundary?.paths.length ? boundary.paths.flat(2) : locations),
       ...(includeNearby
-        ? places.filter((place) => shown.has(place.category))
+        ? [
+            ...insidePlaces,
+            ...CATEGORIES.flatMap((category) =>
+              nearbyPlaces
+                .filter((place) => place.category === category.key)
+                .sort(
+                  (a, b) =>
+                    distanceMeters(center, a) - distanceMeters(center, b),
+                )
+                .slice(0, 20),
+            ),
+          ].filter((place) => shown.has(place.category))
         : []),
     ];
     if (points.length) {
       points.forEach((point) => bounds.extend(point));
-      map.fitBounds(bounds, { top: 100, right: 50, bottom: 80, left: 50 });
+      map.fitBounds(bounds, { top: 36, right: 36, bottom: 36, left: 36 });
       const listener = google.maps.event.addListenerOnce(map, "idle", () => {
-        if ((map.getZoom() || 14) > 17) map.setZoom(17);
+        if (!boundary?.paths.length && (map.getZoom() || 14) > 17) map.setZoom(17);
         listener.remove();
       });
     } else {
@@ -702,7 +757,10 @@ export function CommunityPropertyMap({
             {locations.length} of {items.length} homes mapped
             {approximate
               ? ` · ${approximate} approximate locations`
-              : ""} · {places.length} nearby places
+              : ""} ·{" "}
+            {hasOutline
+              ? `${insidePlaces.length} inside outline · ${nearbyPlaces.length} nearby`
+              : `${places.length} nearby places`}
           </p>
         </div>
         <button
@@ -714,7 +772,10 @@ export function CommunityPropertyMap({
         </button>
         <button
           type="button"
-          onClick={() => fitCommunity(true)}
+          onClick={() => {
+            setIncludeNearby(true);
+            fitCommunity(true);
+          }}
           className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200"
         >
           Fit nearby places
@@ -730,7 +791,9 @@ export function CommunityPropertyMap({
             streetViewControl: false,
             fullscreenControl: true,
             clickableIcons: false,
-            gestureHandling: "cooperative",
+            gestureHandling: "greedy",
+            draggable: true,
+            scrollwheel: true,
             styles: [
               {
                 featureType: "poi",
@@ -800,7 +863,7 @@ export function CommunityPropertyMap({
               }}
             />
           ))}
-          {places
+          {displayPlaces
             .filter((place) => shown.has(place.category))
             .map((place) => {
               const config = CATEGORIES.find(
@@ -810,7 +873,7 @@ export function CommunityPropertyMap({
                 <Marker
                   key={place.id}
                   position={place}
-                  title={`${config.label} · ${place.name}`}
+                  title={`${config.label} · ${place.name} · ${boundary && pointWithinMapBoundary(place, boundary.paths) ? insideLabel : "Nearby, outside outline"}`}
                   zIndex={400}
                   icon={{
                     url: iconUrl(config.color, config.path),
@@ -954,6 +1017,12 @@ export function CommunityPropertyMap({
                   }
                 </p>
                 <h4 className="mt-1 text-sm font-bold">{selectedPlace.name}</h4>
+                <p className="mt-1 text-xs font-semibold text-emerald-800">
+                  {boundary &&
+                  pointWithinMapBoundary(selectedPlace, boundary.paths)
+                    ? insideLabel
+                    : "Nearby, outside outline"}
+                </p>
                 <p className="mt-2 text-xs text-slate-600">
                   {selectedPlace.address}
                 </p>
@@ -982,13 +1051,36 @@ export function CommunityPropertyMap({
             <span aria-hidden="true">{legendOpen ? "−" : "+"}</span>
           </button>
           <div className={legendOpen ? "mt-3" : "hidden"}>
+            {hasOutline && (
+              <div className="mb-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+                <p className="font-semibold">
+                  {insideLabel}: {insidePlaces.length} places
+                </p>
+                <button
+                  type="button"
+                  aria-pressed={includeNearby}
+                  onClick={() => {
+                    setIncludeNearby((value) => !value);
+                    setSelection(null);
+                  }}
+                  className="mt-2 w-full rounded-md border border-emerald-200 px-2 py-1.5 text-left font-semibold dark:border-emerald-800"
+                >
+                  {includeNearby
+                    ? "Hide nearby places"
+                    : "Include nearby places"}{" "}
+                  · {nearbyPlaces.length}
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center gap-2 text-xs font-semibold">
               <img src={HOME_ICON} alt="" className="h-7 w-6" />
               Homes · numbered circles group nearby homes
             </div>
             <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-300">
-              Within ~{(radius / 1000).toFixed(1)} km · up to{" "}
-              {amenitySource.limit} nearest per category
+              {hasOutline
+                ? "Mapped places inside the outline first; optional nearest 20 outside per category."
+                : `Nearby places within ~${(radius / 1000).toFixed(1)} km.`}
             </p>
             <div className="mt-2 space-y-1">
               {CATEGORIES.map((category) => (
@@ -1016,13 +1108,32 @@ export function CommunityPropertyMap({
                     {category.label}
                   </span>
                   <span>
-                    {loadingPlaces
-                      ? "…"
-                      : failedCategories.includes(category.key)
-                        ? "Unavailable"
-                        : places.filter(
-                            (place) => place.category === category.key,
-                          ).length}
+                    {loadingPlaces ? (
+                      "…"
+                    ) : failedCategories.includes(category.key) ? (
+                      "Unavailable"
+                    ) : (
+                      <span className="text-right">
+                        {hasOutline && (
+                          <strong className="block text-emerald-800 dark:text-emerald-300">
+                            {
+                              insidePlaces.filter(
+                                (place) => place.category === category.key,
+                              ).length
+                            }{" "}
+                            inside
+                          </strong>
+                        )}
+                        <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                          {
+                            nearbyPlaces.filter(
+                              (place) => place.category === category.key,
+                            ).length
+                          }{" "}
+                          nearby
+                        </span>
+                      </span>
+                    )}
                   </span>
                 </button>
               ))}
@@ -1050,6 +1161,12 @@ export function CommunityPropertyMap({
               ? "Area boundary unavailable"
               : "Loading community outline…")}
         </p>
+        {hasOutline && insidePlaces.length === 0 && !loadingPlaces && (
+          <p>
+            No mapped amenities were found inside this outline. Enable nearby
+            places to see surrounding options; map coverage may be incomplete.
+          </p>
+        )}
         <p>
           Home icons mark properties; numbers represent grouped homes. Zoom in
           or select a group to inspect each address.{" "}

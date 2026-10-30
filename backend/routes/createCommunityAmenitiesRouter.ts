@@ -62,7 +62,7 @@ export function createCommunityAmenitiesRouter(
           "SELECT last_success_at FROM public.community_amenity_sync WHERE id=1",
         ),
         pool.query(
-          `SELECT * FROM (SELECT a.id,a.name,a.category,a.address,a.lat,a.lng,a.source_url AS "sourceUrl",l.distance_m AS "distanceMeters",ROW_NUMBER() OVER(PARTITION BY a.category ORDER BY l.distance_m,a.id) AS rank,COUNT(*) OVER(PARTITION BY a.category)::integer AS "categoryTotal" FROM public.community_amenity_links l JOIN public.community_amenities a ON a.id=l.amenity_id WHERE l.community_id=$1 AND l.distance_m<=$2) x WHERE rank<=50 ORDER BY category,"distanceMeters"`,
+          `SELECT * FROM (SELECT a.id,a.name,a.category,a.address,a.lat,a.lng,a.source_url AS "sourceUrl",l.distance_m AS "distanceMeters",ROW_NUMBER() OVER(PARTITION BY a.category ORDER BY l.distance_m,a.id) AS rank,COUNT(*) OVER(PARTITION BY a.category)::integer AS "categoryTotal" FROM public.community_amenity_links l JOIN public.community_amenities a ON a.id=l.amenity_id WHERE l.community_id=$1 AND l.distance_m<=$2) x ORDER BY category,"distanceMeters" LIMIT 5001`,
           [community.id, radius],
         ),
       ]);
@@ -77,7 +77,8 @@ export function createCommunityAmenitiesRouter(
           !sync.rows[0]?.last_success_at ||
           Date.now() - new Date(sync.rows[0].last_success_at).getTime() >
             8 * 86400000,
-        places: places.rows,
+        places: places.rows.slice(0, 5000),
+        truncated: places.rows.length > 5000,
       });
     } catch {
       res.status(503).json({ error: "Saved amenities unavailable" });

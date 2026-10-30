@@ -101,3 +101,41 @@ export function groupMapLocations<T extends MapPoint & { id: string }>(
   }
   return groups.map(({ x: _x, y: _y, ...group }) => group);
 }
+
+/** Point-in-polygon with holes, separate polygon islands, and edge inclusion. */
+export function pointWithinMapBoundary(
+  point: MapPoint,
+  polygons: MapPoint[][][],
+): boolean {
+  const ringContains = (ring: MapPoint[]) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[j],
+        b = ring[i];
+      const cross =
+        (point.lng - a.lng) * (b.lat - a.lat) -
+        (point.lat - a.lat) * (b.lng - a.lng);
+      if (
+        Math.abs(cross) < 1e-10 &&
+        point.lat >= Math.min(a.lat, b.lat) - 1e-10 &&
+        point.lat <= Math.max(a.lat, b.lat) + 1e-10 &&
+        point.lng >= Math.min(a.lng, b.lng) - 1e-10 &&
+        point.lng <= Math.max(a.lng, b.lng) + 1e-10
+      )
+        return true;
+      if (
+        a.lat > point.lat !== b.lat > point.lat &&
+        point.lng <
+          ((b.lng - a.lng) * (point.lat - a.lat)) / (b.lat - a.lat) + a.lng
+      )
+        inside = !inside;
+    }
+    return inside;
+  };
+  return polygons.some(
+    (polygon) =>
+      polygon.length > 0 &&
+      ringContains(polygon[0]) &&
+      !polygon.slice(1).some(ringContains),
+  );
+}

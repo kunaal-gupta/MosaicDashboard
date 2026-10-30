@@ -11,3 +11,11 @@ Nearby places use the existing Places API (New): schools, restaurants, shopping 
 The main header's Communities dropdown lists alphabetically scoped inventory communities and links to `/inventory?community=...&view=tiles`, on desktop and mobile. Ordinary clicks use existing SPA navigation, and modified clicks retain normal link behavior.
 
 Validation uses pure map grouping/location tests plus mocked Google Maps/Places browser fixtures and the real App dropdown flow. The managed environment only allows package/GitHub network destinations; live municipal/Google responses were not fetched or verified, and no API key was read or printed. Runtime availability depends on the configured Maps and Places APIs.
+
+## Amenities within the outline
+
+Community maps classify amenity coordinates against the loaded Polygon/MultiPolygon, including polygon holes and separate islands. All returned saved points inside the outline are shown before any outside results; nearby outside points are opt-in and limited to the nearest 20 per category. The legend reports inside and nearby counts separately. Parent-neighbourhood and approximate outlines use the label Inside shown area rather than claiming an exact subdivision boundary. Coordinates never move to make an amenity appear inside.
+
+Saved-place reads no longer discard points after the nearest 50 in each category. They return the catalogue community's cached points within the requested radius, with an overall 5,000-point response safety limit and a truncation flag. This prevents closer outside points from hiding known inside amenities. The existing Google Places fallback remains limited by its provider result count and coverage is not exhaustive.
+
+The initial/reset viewport fits the community outline alone (or property locations when no outline exists), with tight padding. Nearby places and outlying property coordinates do not widen that initial view. Fit nearby places explicitly reveals the nearby layer and fits the displayed amenities. Native wheel zoom and pointer dragging are enabled without requiring a modifier key.

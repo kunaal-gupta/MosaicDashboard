@@ -170,6 +170,20 @@ test(
       );
       assert(after.last_error.includes("503"));
       assert.equal((await (await api("/keswick")).json()).places.length, 5);
+      await db.query(
+        `INSERT INTO public.community_amenities(id,name,category,address,lat,lng,source_url) SELECT 'extra-'||n,'School '||n,'school','',53.42,-113.64,'https://www.openstreetmap.org/' FROM generate_series(1,60)n`,
+      );
+      await db.query(
+        `INSERT INTO public.community_amenity_links SELECT 'keswick','extra-'||n,100+n FROM generate_series(1,60)n`,
+      );
+      const allNearby = await (await api("/keswick?radius=3000")).json();
+      assert.equal(
+        allNearby.places.filter(
+          (place: { category: string }) => place.category === "school",
+        ).length,
+        61,
+      );
+      assert.equal(allNearby.truncated, false);
     } finally {
       if (server)
         await new Promise<void>((resolve) => server!.close(() => resolve()));
