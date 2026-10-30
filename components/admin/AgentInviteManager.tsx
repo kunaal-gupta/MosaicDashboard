@@ -9,6 +9,9 @@ type PermissionTarget = 'inventoryCommunities' | 'analyticsCommunities';
 const initialPermissions: InvitePermissions = {
   inventoryAccess: true,
   analyticsAccess: false,
+  quickPossessionAccess: true,
+  promotionalsAccess: true,
+  modelsAccess: true,
   inventoryCommunities: [],
   analyticsCommunities: [],
 };
@@ -107,7 +110,7 @@ export const AgentInviteManager: React.FC<{ user: User; companies: string[] }> =
   useEffect(() => { loadInvites(); }, [user.id]);
 
   const canSubmit = useMemo(
-    () => Boolean(email.trim()) && Boolean(clientName.trim()) && Boolean(inviteAccessRole) && (permissions.inventoryAccess || permissions.analyticsAccess),
+    () => Boolean(email.trim()) && Boolean(clientName.trim()) && Boolean(inviteAccessRole) && (permissions.inventoryAccess || permissions.analyticsAccess || permissions.quickPossessionAccess || permissions.promotionalsAccess || permissions.modelsAccess),
     [email, clientName, inviteAccessRole, permissions]
   );
 
@@ -282,6 +285,9 @@ export const AgentInviteManager: React.FC<{ user: User; companies: string[] }> =
                   />
                 </div>
               ))}
+            </div>
+            <div className="grid gap-4 lg:grid-cols-3">
+              {([{key:'quickPossessionAccess',label:'Quick Possession',description:'Browse homes available for quick possession.'},{key:'promotionalsAccess',label:'Promotionals',description:'Browse promotional listings and price reductions.'},{key:'modelsAccess',label:'Models',description:'Browse models, floor plans and their listings.'}] as const).map(module => <div key={module.key} className="rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-700 dark:bg-slate-800/40"><div className="flex items-center justify-between gap-3"><h6 className="text-sm font-bold text-slate-900 dark:text-white">{module.label}</h6><button type="button" role="switch" aria-label={`${module.label} access`} aria-checked={Boolean(permissions[module.key])} onClick={()=>setPermissions(previous=>({...previous,[module.key]:!previous[module.key]}))} className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full ${permissions[module.key] ? 'bg-emerald-700' : 'bg-slate-300 dark:bg-slate-600'}`}><span className={`h-4 w-4 rounded-full bg-white transition-transform ${permissions[module.key] ? 'translate-x-6' : 'translate-x-1'}`} /></button></div><p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{module.description}</p></div>)}
             </div>
           </div>
 

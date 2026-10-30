@@ -1,3 +1,4 @@
+import {canAccessInviteModule} from '../backend/shared/invitePermissions';
 import React, { useEffect, useMemo, useState } from 'react';
 import { acceptInvite, validateInvite } from './api/clientInvites';
 
@@ -52,6 +53,9 @@ const [isScopeOpen, setIsScopeOpen] = useState(false);
           ? invite.permissions.analyticsCommunities.join(', ')
           : 'All communities'
       });
+    }
+    for (const [module,label] of [['quickPossession','Quick Possession'],['promotionals','Promotionals'],['models','Models']] as const) {
+      if (canAccessInviteModule(invite.permissions,module)) items.push({label,list:'Enabled'});
     }
     return items;
   }, [invite]);

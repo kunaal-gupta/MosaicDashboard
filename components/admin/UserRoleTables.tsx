@@ -125,7 +125,7 @@ function RoleTable({
       <div className="overflow-x-auto">
         <table
           aria-label={title}
-          className="w-full min-w-[1000px] text-left text-[15px]"
+          className="w-full min-w-[1000px] text-left text-sm"
         >
           <thead className={`text-xs uppercase ${theme.header} ${theme.text}`}>
             <tr>
@@ -202,7 +202,7 @@ function RoleTable({
                       </span>
                     )}
                     <span>
-                      <span className="block text-base font-bold text-slate-900 dark:text-white">
+                      <span className="block font-semibold text-slate-900 dark:text-white">
                         {user.name}
                       </span>
                       <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
@@ -213,7 +213,7 @@ function RoleTable({
                 </td>
                 <td className="px-4 py-4">
                   <span
-                    className={`whitespace-nowrap rounded-full px-3 py-1 text-sm font-bold ${theme.badge}`}
+                    className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${theme.badge}`}
                   >
                     {user.role}
                   </span>
@@ -225,8 +225,8 @@ function RoleTable({
                   <span
                     className={
                       user.status === "Active"
-                        ? "text-[15px] font-bold text-emerald-700 dark:text-emerald-300"
-                        : "text-[15px] font-bold text-slate-600 dark:text-slate-300"
+                        ? "font-semibold text-emerald-700 dark:text-emerald-300"
+                        : "font-semibold text-slate-600 dark:text-slate-300"
                     }
                   >
                     {user.status}
