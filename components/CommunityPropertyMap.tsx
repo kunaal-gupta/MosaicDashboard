@@ -267,7 +267,7 @@ export function CommunityPropertyMap({
         return;
       }
       let result: Boundary | null = null;
-      for (const candidate of boundaryCandidates(name)) {
+      for (const candidate of (communityMunicipality(name) ? [] : boundaryCandidates(name))) {
         if (cancelled) break;
         const query = new URLSearchParams({
           $select: "descriptive_name,geometry_multipolygon",
@@ -300,11 +300,28 @@ export function CommunityPropertyMap({
           /* Continue to the parent neighbourhood or geocoder extent. */
         }
       }
+      // Edmonton's dataset does not cover St. Albert. Prefer an actual mapped polygon.
+      if (!result && !cancelled && normalize(name) === 'cherot') {
+        try {
+          const query = new URLSearchParams({q:'Chérot, St. Albert, Alberta, Canada',format:'geojson',polygon_geojson:'1',limit:'5'});
+          const response = await withTimeout(fetch(`https://nominatim.openstreetmap.org/search?${query}`, {signal:controller.signal}), 6000);
+          if (response.ok) {
+            const data = await response.json();
+            for (const feature of data.features || []) {
+              const paths = toPaths(feature.geometry);
+              const points = paths.flat(2);
+              if (normalize((feature.properties?.display_name || '').split(',')[0]).trim() !== 'cherot' || !points.length || !points.every(point=>distanceMeters(center, point)<10000)) continue;
+              result = {paths, label:'Chérot neighbourhood outline · © OpenStreetMap contributors · ODbL', approximate:false};
+              break;
+            }
+          }
+        } catch { /* Fall back to the explicitly labelled Google area extent. */ }
+      }
       if (!result && !cancelled) {
         try {
           const response = await withTimeout(
             new google.maps.Geocoder().geocode({
-              address: [name, communityMunicipality(name), "Alberta", "Canada"]
+              address: [normalize(name) === "cherot" ? "Chérot" : name, communityMunicipality(name), "Alberta", "Canada"]
                 .filter(Boolean)
                 .join(", "),
               region: "CA",

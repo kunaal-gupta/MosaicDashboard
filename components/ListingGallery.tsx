@@ -397,14 +397,14 @@ export function ListingGallery({
                 </button>
               ))}
             </div>
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/65 to-transparent" />
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-2 text-white sm:inset-x-5 sm:bottom-5">
-              <span className="max-w-[70%] truncate rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-[10px] font-semibold backdrop-blur">
+            <div className={`pointer-events-none absolute inset-x-0 bottom-0 ${inset ? "h-8" : "h-28"} bg-gradient-to-t from-black/65 to-transparent`} />
+            <div className={`pointer-events-none absolute flex items-end justify-between gap-2 text-white ${inset ? "inset-x-1 bottom-1" : "inset-x-3 bottom-3 sm:inset-x-5 sm:bottom-5"}`}>
+              {!inset && <span className="max-w-[70%] truncate rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-[10px] font-semibold backdrop-blur">
                 {current?.label === 'Model photos' ? 'Model photos' : `${current?.label}`}
-              </span>
+              </span>}
               <span
                 aria-live="polite"
-                className="rounded-full bg-black/45 px-3 py-1.5 text-[10px] font-semibold tabular-nums backdrop-blur"
+                className={`rounded-full bg-black/45 text-[10px] font-semibold tabular-nums backdrop-blur ${inset ? "ml-auto px-1.5 py-0.5" : "px-3 py-1.5"}`}
               >
                 {index + 1} / {photos.length}
               </span>
@@ -415,7 +415,7 @@ export function ListingGallery({
                   type="button"
                   onClick={() => go(index - 1)}
                   aria-label="Previous photo"
-                  className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-white/90 text-slate-900 shadow transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+                  className={`absolute ${inset ? "left-1 h-6 w-6" : "left-3 h-9 w-9"} top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-white/90 text-slate-900 shadow transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400`}
                 >
                   <ArrowLeft size={17} />
                 </button>
@@ -423,7 +423,7 @@ export function ListingGallery({
                   type="button"
                   onClick={() => go(index + 1)}
                   aria-label="Next photo"
-                  className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-white/90 text-slate-900 shadow transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+                  className={`absolute ${inset ? "right-1 h-6 w-6" : "right-3 h-9 w-9"} top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-white/90 text-slate-900 shadow transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400`}
                 >
                   <ArrowRight size={17} />
                 </button>

@@ -1,5 +1,5 @@
 import { canAccessInviteModule } from "../backend/shared/invitePermissions";
-import { createPortal } from "react-dom";
+
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useConfig } from "../contexts/ConfigContext";
 import { User } from "../types";
@@ -101,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({
             .map((community) => (
               <a
                 key={community.name}
-                href={`/inventory?${new URLSearchParams({ community: community.name, view: "tiles" })}`}
+                href={`/${currentDashboard === "ANALYTICS" ? "analytics" : "inventory"}?${new URLSearchParams({ community: community.name, view: new URLSearchParams(window.location.search).get("view") || "tiles" })}`}
                 onClick={(event) => {
                   if (
                     onCommunitySelect &&
@@ -188,7 +188,7 @@ export const Header: React.FC<HeaderProps> = ({
   );
   const inviteClient = onInviteClient || onAdminClick;
   const navButtonClass = (path: typeof activePath) =>
-    `shrink-0 whitespace-nowrap px-3 py-2 rounded-lg transition-all ${activePath === path ? "bg-white/15 text-white shadow-inner" : "hover:bg-white/10 hover:text-white"}`;
+    `shrink-0 whitespace-nowrap px-2 py-2 rounded-lg transition-all ${activePath === path ? "bg-white/15 text-white shadow-inner" : "hover:bg-white/10 hover:text-white"}`;
   const isGuest = !user;
   useLayoutEffect(() => {
     const measure = () => {
@@ -299,7 +299,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <img
                   src={config.logoUrl}
                   alt={config.companyName}
-                  className="h-10 max-w-[120px] w-auto object-contain sm:h-12 sm:max-w-[170px]"
+                  className="h-10 max-w-[120px] w-auto object-contain sm:h-12 sm:max-w-[140px]"
                 />
               ) : (
                 <div className="relative w-12 h-10 transition-transform group-hover:scale-105 duration-300">
@@ -317,13 +317,13 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div
             ref={desktopRef}
-            className={`${compactHeader ? "hidden" : "flex"} min-w-0 flex-1 items-center gap-5 pl-3`}
+            className={`${compactHeader ? "hidden" : "flex"} min-w-0 flex-1 items-center gap-2 pl-2`}
           >
             <div className="flex min-w-max flex-1 items-center justify-center">
               {showNav && (
                 <nav
                   aria-label="Main navigation"
-                  className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-slate-300"
+                  className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs font-medium text-slate-300"
                 >
                   {/*<button onClick={() => onNavigate && onNavigate('HOME')} className={navButtonClass('LANDING')}>Home</button>*/}
                   <button
@@ -404,7 +404,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div
               role="group"
               aria-label="Account controls"
-              className={`flex shrink-0 items-center gap-3 whitespace-nowrap ${showNav ? "pl-5 border-l border-slate-800" : ""} my-auto`}
+              className={`flex shrink-0 items-center gap-3 whitespace-nowrap ${showNav ? "pl-2 border-l border-slate-800" : ""} my-auto`}
             >
               {currentDashboard && onSwitchDashboard && (
                 <div className="flex bg-slate-900 rounded-lg p-1 ring-1 ring-slate-800">
@@ -484,6 +484,7 @@ export const Header: React.FC<HeaderProps> = ({
               )}
               {user && (
                 <div className="flex items-center gap-2">
+                  {user.role === "SuperAdmin" && <button type="button" onClick={onAdminClick} className="rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Admin</button>}
                   {canInviteClients && (
                     <button
                       onClick={inviteClient}
@@ -519,6 +520,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div
             className={`${compactHeader ? "flex" : "hidden"} shrink-0 items-center gap-1 sm:gap-3`}
           >
+            {user?.role === "SuperAdmin" && <button type="button" onClick={onAdminClick} className="rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Admin</button>}
             {!user && (
               <button
                 type="button"
@@ -757,17 +759,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       )}
-      {user?.role === "SuperAdmin" &&
-        createPortal(
-          <button
-            type="button"
-            onClick={onAdminClick}
-            className="fixed bottom-24 right-4 z-40 rounded-full border border-slate-600 bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-xl hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 lg:bottom-6 lg:right-6"
-          >
-            Admin
-          </button>,
-          document.body,
-        )}
+
     </header>
   );
 };

@@ -27,3 +27,11 @@ Nearby places are visible by default and use the same 8 km radius as the saved c
 The header measures its intrinsic navigation/account/brand width and switches to the compact menu before controls collide. It rechecks resize, logo loading, font readiness, role/module changes and count changes. The Communities menu uses nonwrapping text and a custom chevron and sorts by listing count descending, with alphabetical ties.
 
 Inventory and analytics Map Search share compact horizontal property tiles retaining the gallery, status, price, bed/bath/area data, favorite and property navigation. At desktop size, three fit vertically beside the map. Community tile pages default to six records in three desktop columns (two rows), with independent list and tile page-size preferences. A shared compact results toolbar replaces the separate pagination and sort rows; table sorting remains available in list view.
+
+## Community profiles
+
+Community dashboard URLs (`/inventory?community=…&view=tiles`, and analytics equivalents) now include current scoped inventory metrics and recorded monthly sold medians. History uses dated Radar sales available to the current account; it is not a complete regional market history. Property showcases hide this profile so their media remain the focus. Existing list/tile/map controls and deep links remain in use, and the Communities dropdown preserves the current view and dashboard while dropping community-specific filters.
+
+An expandable profile map uses the existing boundary, amenity and property-pin implementation. Community photographs come from a matching nearby Google Places neighbourhood result, retain photographer credits, are not persisted, and show an unavailable state when there is no match/API access. They never substitute property interior photographs for neighbourhood photographs.
+
+Cherot is outside the Edmonton boundary dataset. It now queries an exact-name OpenStreetMap polygon before using the labelled Google viewport fallback; other non-Edmonton communities skip the irrelevant Edmonton query. Polygon responses must stay near the configured community location. If no polygon or viewport is provided, the map continues to explicitly report that the boundary is unavailable rather than inventing an outline.
