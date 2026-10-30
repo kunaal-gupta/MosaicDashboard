@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
+  ArrowLeft,
   Home,
   Clock3,
   CheckCircle2,
@@ -34,11 +35,13 @@ export function CommunityInsights({
   inventory,
   sales,
   onPropertyLink,
+  onBack,
 }: {
   community: Community;
   inventory: InventoryItem[];
   sales: SalesItem[];
   onPropertyLink?: (id: string) => void;
+  onBack?: () => void;
 }) {
   const jumpTo = (section: string) =>
     document
@@ -109,6 +112,19 @@ export function CommunityInsights({
       aria-label={`${community.name} community insights`}
       className="mx-auto w-full max-w-7xl px-4 py-6 font-sans text-slate-900 sm:px-6 dark:text-slate-100"
     >
+      <button
+        type="button"
+        onClick={
+          onBack ||
+          (() => {
+            window.location.href = "/inventory";
+          })
+        }
+        className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-slate-500 transition hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300"
+      >
+        <ArrowLeft size={16} />
+        All communities
+      </button>
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-5">
           <div>
