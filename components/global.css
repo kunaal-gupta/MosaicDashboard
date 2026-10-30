@@ -164,3 +164,15 @@ textarea {
 .announcement-ticker { display: inline-block; min-width: 100%; animation: announcement-scroll 22s linear infinite; }
 .announcement-ticker:hover { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .announcement-ticker { animation: none; text-align: center; } }
+
+/* Community results are an inset panel within the profile, with shared list/tile/map controls. */
+.community-embedded-listings > div {
+  min-height: 0;
+  background: transparent;
+  padding-bottom: 1rem;
+}
+.community-embedded-listings > div > .sticky {
+  position: relative;
+  top: auto;
+  box-shadow: none;
+}

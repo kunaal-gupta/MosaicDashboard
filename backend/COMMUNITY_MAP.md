@@ -30,8 +30,20 @@ Inventory and analytics Map Search share compact horizontal property tiles retai
 
 ## Community profiles
 
-Community dashboard URLs (`/inventory?community=…&view=tiles`, and analytics equivalents) now include current scoped inventory metrics and recorded monthly sold medians. History uses dated Radar sales available to the current account; it is not a complete regional market history. Property showcases hide this profile so their media remain the focus. Existing list/tile/map controls and deep links remain in use, and the Communities dropdown preserves the current view and dashboard while dropping community-specific filters.
+Community profile URLs (`/inventory?community=…&view=tiles&profile=1`, and analytics equivalents), opened from the header Communities menu, include current scoped inventory metrics and recorded monthly sold medians. History uses dated Radar sales available to the current account; it is not a complete regional market history. Property showcases hide this profile so their media remain the focus. Existing list/tile/map controls and deep links remain in use, and the Communities dropdown preserves the current view and dashboard while dropping community-specific filters.
 
-An expandable profile map uses the existing boundary, amenity and property-pin implementation. Community photographs come from a matching nearby Google Places neighbourhood result, retain photographer credits, are not persisted, and show an unavailable state when there is no match/API access. They never substitute property interior photographs for neighbourhood photographs.
+An always-visible profile map uses the existing boundary, amenity and property-pin implementation. Community photographs first try geotagged Wikimedia Commons media within 1.5 km, with author and open-licence credits, then a matching nearby Google Places neighbourhood result. Nearby Commons images are explicitly labelled as nearby. Photos are not persisted and the section stays hidden without suitable images. They never substitute property interior photographs for neighbourhood photographs.
 
 Cherot is outside the Edmonton boundary dataset. It now queries an exact-name OpenStreetMap polygon before using the labelled Google viewport fallback; other non-Edmonton communities skip the irrelevant Edmonton query. Polygon responses must stay near the configured community location. If no polygon or viewport is provided, the map continues to explicitly report that the boundary is unavailable rather than inventing an outline.
+
+## Buyer exploration panels
+
+The profile includes interactive monthly median-price and sales-count charts, history-period selection, clickable price distributions, bedroom/budget shortlists, and bedroom/type/builder mix charts. The mix can fall back to recorded sold homes when there is no active inventory; this is labelled explicitly. Zero recorded days on market remain valid. Metric hover/focus explanations describe source coverage and missing values.
+
+The builder directory deduplicates homes by property ID, with current inventory taking precedence over historical snapshots. It filters model/interior collections by builder and house type, and matches model names against the existing public catalogue with builder qualification. All named interior options remain accessible, including empty-photo options. Showing catalogue designs does not assert current availability. Six collections are initially mounted, with further collections available through Show more.
+
+The nearby directory lists saved OSM places within 8 km, with category counts, address/name search, straight-line distances and Google Maps directions links. Twelve results are initially rendered, with further results available through Show more. Existing map filters and live fallback remain available.
+
+Profiles are deliberately opt-in via the header's `profile=1` link; standard Inventory/Analytics community views retain their original listing screens. Embedded results have a constrained width and an inset border, and retain profile mode through layout changes. The header Admin entry is available to Agent/Admin/SuperAdmin and uses the existing role-authorized AdminPanel sections; Invite client remains in Invite Centre rather than the header.
+
+Home search suggestions open upward when there is more room above, size their scroll area to the viewport, and are no longer clipped by the landing page container. The search input itself does not move.

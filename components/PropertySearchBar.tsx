@@ -51,6 +51,7 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
   const [isSearching, setIsSearching] = useState(false);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const [popup,setPopup]=useState({above:false,height:420});
   const inputId = useId();
   const listId = useId();
 
@@ -102,6 +103,12 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
 
   const showResults = open && query.trim().length >= 1;
 
+  useEffect(()=>{
+    if(!showResults)return;
+    const position=()=>{const rect=rootRef.current?.getBoundingClientRect();if(!rect)return;const viewportBottom=(window.visualViewport?.height||window.innerHeight)+(window.visualViewport?.offsetTop||0);const below=viewportBottom-rect.bottom-16;const above=rect.top-96;const opensAbove=below<300&&above>below;setPopup({above:opensAbove,height:Math.max(100,Math.min(420,opensAbove?above:below))});};
+    position();window.addEventListener('resize',position);window.addEventListener('scroll',position,true);window.visualViewport?.addEventListener('resize',position);
+    return()=>{window.removeEventListener('resize',position);window.removeEventListener('scroll',position,true);window.visualViewport?.removeEventListener('resize',position);};
+  },[showResults]);
   return (
     <div ref={rootRef} className={`relative mt-10 w-full max-w-3xl text-left ${showResults ? 'z-[70]' : 'z-10'}`}>
       <div className="mb-3 flex items-center justify-between px-1">
@@ -138,7 +145,7 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
       </form>
 
       {showResults && (
-        <div id={listId} className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-[80] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-slate-950/5 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+        <div id={listId} style={{...(popup.above?{bottom:"calc(100% + 0.5rem)"}:{top:"calc(100% + 0.5rem)"}),maxHeight:popup.height}} className="absolute left-0 right-0 z-[80] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-slate-950/5 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
           {isSearching ? (
             <div className="flex items-center justify-center gap-3 px-5 py-8 text-sm font-semibold text-slate-500 dark:text-slate-300"><span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-emerald-500" />Searching all property details…</div>
           ) : matches.length ? (
@@ -147,7 +154,7 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{matches.length.toLocaleString()} matched {matches.length === 1 ? 'property' : 'properties'}</span>
               <button type="button" onClick={() => { setOpen(false); onViewAll(matches, query.trim()); }} className="text-xs font-bold text-emerald-600 transition hover:text-emerald-700 dark:text-emerald-400">View all matches →</button>
             </div>
-            <ul className="max-h-[360px] overflow-y-auto overscroll-contain p-2 [scrollbar-gutter:stable]" role="listbox">
+            <ul style={{maxHeight:Math.max(48,popup.height-56)}} className="overflow-y-auto overscroll-contain p-2 [scrollbar-gutter:stable]" role="listbox">
               {matches.map((property, index) => {
                 const matchedDetail = getMatchedDetail(property, query.trim());
                 return (

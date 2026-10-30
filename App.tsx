@@ -145,7 +145,7 @@ const Dashboard: React.FC = () => {
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
   const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'MODELS' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string; model?: string; query?: string };
+  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'MODELS' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; communityProfile?: boolean; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string; model?: string; query?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -174,8 +174,8 @@ const Dashboard: React.FC = () => {
         dashboardType: params.get('dashboard') === 'analytics' ? 'ANALYTICS' : 'INVENTORY',
       };
     }
-    if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, query: params.get('q') || undefined, view };
-    if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, query: params.get('q') || undefined, view };
+    if (path === '/analytics') return { communityProfile: params.get('profile') === '1', page: 'DASHBOARD', dashboardType: 'ANALYTICS', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, query: params.get('q') || undefined, view };
+    if (path === '/inventory') return { communityProfile: params.get('profile') === '1', page: 'DASHBOARD', dashboardType: 'INVENTORY', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, query: params.get('q') || undefined, view };
 
     return { page: 'LANDING' };
   }, []);
@@ -253,6 +253,7 @@ const Dashboard: React.FC = () => {
   const buildDashboardPath = useCallback((type: 'INVENTORY' | 'ANALYTICS', community?: string, propertyId?: string, view?: 'list' | 'tiles' | 'map', preserveFilters = false) => {
     const params = new URLSearchParams();
     if (preserveFilters && typeof window !== 'undefined') {
+      if (new URLSearchParams(window.location.search).get('profile') === '1') params.set('profile', '1');
       new URLSearchParams(window.location.search).forEach((value, key) => {
         if (key.startsWith('filter.')) params.append(key, value);
       });
@@ -1281,7 +1282,7 @@ const handleSearchByCommunity = () => {
     return null;
   }
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
-  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount}))} onCommunitySelect={name=>navigateTo(buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles'))} modelCount={modelCount} isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onInviteClient={() => navigateTo('/admin/invite-center')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
+  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount}))} onCommunitySelect={name=>navigateTo(`${buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles')}&profile=1`)} modelCount={modelCount} isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
         if(m==='HOME')navigateTo('/');
         if(m==='SEARCH')navigateTo(buildSearchPath(dashboardType));
         if(m==='FAVORITES')navigateTo('/my-properties');
@@ -1303,10 +1304,10 @@ const handleSearchByCommunity = () => {
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col transition-colors duration-300">
         <Header
             communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount}))}
-            onCommunitySelect={name=>navigateTo(buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles'))}
+            onCommunitySelect={name=>navigateTo(`${buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles')}&profile=1`)}
             modelCount={modelCount}
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
-            onAdminClick={() => navigateTo('/admin')} onInviteClient={() => navigateTo('/admin/invite-center')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout}
+            onAdminClick={() => navigateTo('/admin')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout}
             showNav={route.page !== 'SHARED_HOTLIST'} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
 
@@ -1431,9 +1432,9 @@ const handleSearchByCommunity = () => {
               />
             )
           ) : selectedCommunity ? (
-            <div>
-            {!selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) && <CommunityInsights showMap={route.view!=='map'} onPropertyLink={handlePropertyLink} community={selectedCommunity} inventory={scopedCommunities.inventory.some(c=>c.name===selectedCommunity.name) ? inventoryData[selectedCommunity.name] || [] : []} sales={scopedCommunities.analytics.some(c=>c.name===selectedCommunity.name) ? analyticsData[selectedCommunity.name] || [] : []} />}
-            <div id="community-listings" className="scroll-mt-24">{dashboardType === 'INVENTORY' ?
+            <div className={route.communityProfile ? 'bg-slate-50 dark:bg-slate-950' : undefined}>
+            {route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) && <CommunityInsights showMap={route.view!=='map'} onPropertyLink={handlePropertyLink} community={selectedCommunity} inventory={scopedCommunities.inventory.some(c=>c.name===selectedCommunity.name) ? inventoryData[selectedCommunity.name] || [] : []} sales={scopedCommunities.analytics.some(c=>c.name===selectedCommunity.name) ? analyticsData[selectedCommunity.name] || [] : []} />}
+            <div id="community-listings" className={route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) ? "community-embedded-listings mx-3 mb-8 scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mx-6 lg:mx-auto lg:w-[calc(100%-3rem)] lg:max-w-[1552px] dark:border-slate-700 dark:bg-slate-900" : "scroll-mt-24"}>{dashboardType === 'INVENTORY' ?
                 <InventoryDetail
                     community={selectedCommunity}
                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}

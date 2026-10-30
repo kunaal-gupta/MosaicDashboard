@@ -10,7 +10,6 @@ interface HeaderProps {
   onNavigate?: (mode: string) => void;
   user: User | null;
   onAdminClick: () => void;
-  onInviteClient?: () => void;
   onLogin?: () => void;
   onLogout: () => void;
   showNav?: boolean;
@@ -42,7 +41,6 @@ export const Header: React.FC<HeaderProps> = ({
   onNavigate,
   user,
   onAdminClick,
-  onInviteClient,
   onLogin,
   onLogout,
   showNav = true,
@@ -101,7 +99,15 @@ export const Header: React.FC<HeaderProps> = ({
             .map((community) => (
               <a
                 key={community.name}
-                href={`/${currentDashboard === "ANALYTICS" ? "analytics" : "inventory"}?${new URLSearchParams({ community: community.name, view: new URLSearchParams(window.location.search).get("view") || "tiles" })}`}
+                href={`/${currentDashboard === "ANALYTICS" ? "analytics" : "inventory"}?${new URLSearchParams(
+                  {
+                    community: community.name,
+                    profile: "1",
+                    view:
+                      new URLSearchParams(window.location.search).get("view") ||
+                      "tiles",
+                  },
+                )}`}
                 onClick={(event) => {
                   if (
                     onCommunitySelect &&
@@ -183,10 +189,9 @@ export const Header: React.FC<HeaderProps> = ({
     </svg>
   );
 
-  const canInviteClients = Boolean(
+  const canOpenAdmin = Boolean(
     user && ["Agent", "Admin", "SuperAdmin"].includes(user.role),
   );
-  const inviteClient = onInviteClient || onAdminClick;
   const navButtonClass = (path: typeof activePath) =>
     `shrink-0 whitespace-nowrap px-2 py-2 rounded-lg transition-all ${activePath === path ? "bg-white/15 text-white shadow-inner" : "hover:bg-white/10 hover:text-white"}`;
   const isGuest = !user;
@@ -484,15 +489,16 @@ export const Header: React.FC<HeaderProps> = ({
               )}
               {user && (
                 <div className="flex items-center gap-2">
-                  {user.role === "SuperAdmin" && <button type="button" onClick={onAdminClick} className="rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Admin</button>}
-                  {canInviteClients && (
+                  {canOpenAdmin && (
                     <button
-                      onClick={inviteClient}
-                      className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition-colors"
+                      type="button"
+                      onClick={onAdminClick}
+                      className="rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
                     >
-                      Invite client
+                      Admin
                     </button>
                   )}
+
                   <button
                     onClick={onLogout}
                     className="text-slate-400 hover:text-red-400 p-2 rounded-full transition-colors"
@@ -520,7 +526,15 @@ export const Header: React.FC<HeaderProps> = ({
           <div
             className={`${compactHeader ? "flex" : "hidden"} shrink-0 items-center gap-1 sm:gap-3`}
           >
-            {user?.role === "SuperAdmin" && <button type="button" onClick={onAdminClick} className="rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Admin</button>}
+            {canOpenAdmin && (
+              <button
+                type="button"
+                onClick={onAdminClick}
+                className="rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+              >
+                Admin
+              </button>
+            )}
             {!user && (
               <button
                 type="button"
@@ -530,15 +544,7 @@ export const Header: React.FC<HeaderProps> = ({
                 Login
               </button>
             )}
-            {canInviteClients && (
-              <button
-                type="button"
-                onClick={inviteClient}
-                className="rounded-full bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-              >
-                Invite client
-              </button>
-            )}
+
             <button
               onClick={toggleTheme}
               className="p-2 rounded-full text-slate-400 hover:bg-white/10 transition-colors"
@@ -723,17 +729,7 @@ export const Header: React.FC<HeaderProps> = ({
                     {user.name}
                   </div>
                 </div>
-                {canInviteClients && (
-                  <button
-                    onClick={() => {
-                      inviteClient();
-                      setIsMenuOpen(false);
-                    }}
-                    className="block w-full text-left px-4 py-3 rounded-lg text-sm font-bold text-emerald-300 bg-emerald-900/30 mb-2"
-                  >
-                    Invite client
-                  </button>
-                )}
+
                 <button
                   onClick={() => {
                     onLogout();
@@ -759,7 +755,6 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       )}
-
     </header>
   );
 };
