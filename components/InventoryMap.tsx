@@ -1,6 +1,6 @@
+import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import React, {useEffect, useRef, useState} from 'react';
 import { Community } from '../types';
-import {useLoadScript} from "@react-google-maps/api";
 
 interface InventoryMapProps {
   onSelectCommunity: (community: Community) => void;
@@ -19,7 +19,6 @@ const MARKER_COLORS = {
   low: '#0284c7'
 };
 
-const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
 
 const getMarkerColor = (inventoryCount: number) => {
   if (inventoryCount >= 30) return MARKER_COLORS.high;
@@ -33,10 +32,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
   const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
   const [mapReady, setMapReady] = useState(false);
-  const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    libraries: GOOGLE_LIBRARIES,
-  });
+  const { isLoaded, loadError } = useGoogleMapsApi();
 
   useEffect(() => {
     if (!isLoaded || !mapContainerRef.current || mapRef.current) return;

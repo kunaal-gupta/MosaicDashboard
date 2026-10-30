@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { Bell, ChevronRight, Megaphone, X } from 'lucide-react';
 import { Announcement } from '../types';
 
@@ -19,26 +19,31 @@ export const AnnouncementCenter: React.FC<{ path: string }> = ({ path }) => {
   const [items, setItems] = useState<Announcement[]>([]);
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const shownPopups=useRef(new Set<string>());
   const [popup, setPopup] = useState<Announcement | null>(null);
 
   useEffect(() => {
-    fetch(`/api/announcements?path=${encodeURIComponent(path)}`)
-      .then(response => response.ok ? response.json() : [])
-      .then((data: Announcement[]) => setItems(data))
-      .catch(() => setItems([]));
+    let cancelled=false;
+    shownPopups.current.clear();
+    setItems([]);
+    setPopup(null);
+    const load=()=>{if(document.visibilityState==='hidden')return;void fetch(`/api/announcements?path=${encodeURIComponent(path)}`,{cache:'no-store'}).then(async response=>{if(!response.ok)return null;const data=await response.json();return Array.isArray(data)?data:null;}).then(data=>{if(!cancelled&&data)setItems(data);}).catch(()=>{/* Retain announcements already displayed on a transient network failure. */});};
+    load();const timer=window.setInterval(load,30000);window.addEventListener('focus',load);document.addEventListener('visibilitychange',load);
+    return()=>{cancelled=true;clearInterval(timer);window.removeEventListener('focus',load);document.removeEventListener('visibilitychange',load);};
   }, [path]);
 
   useEffect(() => {
-    const next = items.find(item => item.display === 'popup' && canAutoShow(item));
-    if (next) { markSeen(next); setPopup(next); }
-  }, [items]);
+    if(popup)return;
+    const next = items.find(item => item.display === 'popup' && !shownPopups.current.has(item.id) && canAutoShow(item));
+    if (next) { shownPopups.current.add(next.id);markSeen(next);setPopup(next); }
+  }, [items,popup]);
 
   const bars = useMemo(() => items.filter(item => item.display !== 'popup' && !dismissed.has(item.id) && canAutoShow(item)), [items, dismissed]);
   const dismiss = (item: Announcement) => { markSeen(item); setDismissed(previous => new Set(previous).add(item.id)); };
 
   return <>
     <button onClick={() => setOpen(true)} aria-label={`View announcements (${items.length})`}
-      className="fixed right-3 top-[4.6rem] z-[55] flex h-10 items-center gap-2 rounded-full border border-white/15 bg-slate-900/95 px-3 text-white shadow-xl backdrop-blur transition hover:-translate-y-0.5 hover:bg-slate-800 md:right-5 md:top-[5.6rem]">
+      className="fixed right-3 bottom-24 z-[55] flex h-10 items-center gap-2 rounded-full border border-white/15 bg-slate-900/95 px-3 text-white shadow-xl backdrop-blur transition hover:-translate-y-0.5 hover:bg-slate-800 md:right-5 md:bottom-5">
       <Bell className="h-4 w-4 text-emerald-300"/><span className="hidden text-xs font-bold sm:inline">Announcements</span>
       {items.length > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-400 px-1 text-[10px] font-black text-slate-950">{items.length}</span>}
     </button>

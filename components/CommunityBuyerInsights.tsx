@@ -37,13 +37,16 @@ export function CommunityBuyerInsights({
   inventory,
   sales,
   onPropertyLink,
+  onBrowseListings,
 }: {
   inventory: InventoryItem[];
   sales: SalesItem[];
   onPropertyLink?: (id: string) => void;
+  onBrowseListings?: () => void;
 }) {
   const [trend, setTrend] = useState<"price" | "sales">("price");
   const [period, setPeriod] = useState("12");
+  const [highlightedMix, setHighlightedMix] = useState<string | null>(null);
   const [mix, setMix] = useState<"beds" | "buildingType" | "propertyBuilder">(
     "beds",
   );
@@ -97,7 +100,7 @@ export function CommunityBuyerInsights({
     period === "all" ? data.months : data.months.slice(-Number(period));
   const points = months.filter((m) => trend === "sales" || m.price != null);
   const maximum = Math.max(
-    1,
+    trend === "sales" ? 2 : 1,
     ...points.map((m) => (trend === "sales" ? m.count : Number(m.price))),
   );
   const firstTime = months.length ? Date.parse(`${months[0].key}-01`) : 0;
@@ -121,6 +124,17 @@ export function CommunityBuyerInsights({
     }
     return [...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [data.active, mix, sales]);
+  const mixTotal = groups.reduce((sum, [, count]) => sum + count, 0);
+  const selectedMix = groups.find(([name]) => name === highlightedMix);
+  const mixColors = [
+    "#0d9488",
+    "#7c3aed",
+    "#0284c7",
+    "#d97706",
+    "#db2777",
+    "#475569",
+    "#65a30d",
+  ];
   const maximumCount = Math.max(1, ...data.bins.map((b) => b.count));
   const filtered = data.priced
     .filter(
@@ -396,48 +410,116 @@ export function CommunityBuyerInsights({
                 key={key}
                 type="button"
                 aria-pressed={mix === key}
-                onClick={() => setMix(key)}
+                onClick={() => {
+                  setMix(key);
+                  setHighlightedMix(null);
+                }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${mix === key ? "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}
               >
                 {label}
               </button>
             ))}
           </div>
-          <div className="max-h-56 space-y-3 overflow-auto pr-1">
-            {groups.map(([name, count]) => (
-              <div key={name}>
-                <div className="mb-1.5 flex justify-between gap-3 text-xs">
-                  <span className="font-medium">{name}</span>
-                  <span className="shrink-0 text-slate-500 dark:text-slate-400">
-                    {count} ·{" "}
-                    {Math.round(
-                      (count /
-                        Math.max(
-                          1,
-                          data.active.length ||
-                            sales.filter((p) => p.status === "Sold").length,
-                        )) *
-                        100,
-                    )}
-                    %
+          {groups.length ? (
+            <div className="grid items-center gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
+              <div className="relative mx-auto h-40 w-40">
+                <svg
+                  viewBox="0 0 120 120"
+                  className="h-full w-full"
+                  role="group"
+                  aria-label="Home mix donut chart"
+                >
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="44"
+                    fill="none"
+                    strokeWidth="14"
+                    className="stroke-slate-100 dark:stroke-slate-800"
+                  />
+                  {groups.map(([name, count], index) => {
+                    const before = groups
+                      .slice(0, index)
+                      .reduce((sum, [, n]) => sum + n, 0);
+                    return (
+                      <circle
+                        key={name}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${name}: ${count} homes (${Math.round((count / mixTotal) * 100)}%)`}
+                        cx="60"
+                        cy="60"
+                        r="44"
+                        fill="none"
+                        stroke={mixColors[index % mixColors.length]}
+                        strokeWidth={selectedMix?.[0] === name ? 18 : 14}
+                        strokeDasharray={`${(count / mixTotal) * 276.46} 276.46`}
+                        strokeDashoffset={(-before / mixTotal) * 276.46}
+                        transform="rotate(-90 60 60)"
+                        onMouseEnter={() => setHighlightedMix(name)}
+                        onFocus={() => setHighlightedMix(name)}
+                        onClick={() => setHighlightedMix(name)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setHighlightedMix(name);
+                          }
+                        }}
+                        className="cursor-pointer transition-[stroke-width] motion-reduce:transition-none"
+                      >
+                        <title>
+                          {name}: {count} homes
+                        </title>
+                      </circle>
+                    );
+                  })}
+                </svg>
+                <div
+                  className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+                  aria-live="polite"
+                >
+                  <strong className="text-2xl font-bold tabular-nums">
+                    {selectedMix?.[1] ?? mixTotal}
+                  </strong>
+                  <span className="mt-1 max-w-24 text-[10px] leading-4 text-slate-500 dark:text-slate-300">
+                    {selectedMix?.[0] || "Recorded homes"}
                   </span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  <div
-                    className="h-full rounded-full bg-violet-500"
-                    style={{
-                      width: `${(count / Math.max(1, data.active.length || sales.filter((p) => p.status === "Sold").length)) * 100}%`,
-                    }}
-                  />
-                </div>
               </div>
-            ))}
-            {!groups.length && (
-              <p className={muted}>
-                No active homes are available within your access.
-              </p>
-            )}
-          </div>
+              <div className="max-h-56 space-y-1 overflow-auto pr-1">
+                {groups.map(([name, count], index) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={selectedMix?.[0] === name}
+                    onClick={() =>
+                      setHighlightedMix(highlightedMix === name ? null : name)
+                    }
+                    onMouseEnter={() => setHighlightedMix(name)}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-xs transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 dark:hover:bg-slate-800"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: mixColors[index % mixColors.length],
+                        }}
+                      />
+                      <span>{name}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-300">
+                      {count} · {Math.round((count / mixTotal) * 100)}%
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className={muted}>
+              No home attributes are available within your access yet.
+            </p>
+          )}
+
           <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
             {data.active.length
               ? "Active listings only."
@@ -549,6 +631,12 @@ export function CommunityBuyerInsights({
           </div>
           <a
             href="#community-listings"
+            onClick={(event) => {
+              if (onBrowseListings) {
+                event.preventDefault();
+                onBrowseListings();
+              }
+            }}
             className="mt-3 inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
           >
             Browse all community listings ↓

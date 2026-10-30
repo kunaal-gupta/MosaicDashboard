@@ -35,19 +35,23 @@ export function MapSearchPropertyTile({
     <article
       aria-label={`Property ${item.address}`}
       onClick={onOpen}
-      className="grid cursor-pointer grid-cols-[160px_minmax(0,1fr)] sm:grid-cols-[176px_minmax(0,1fr)] gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900"
+      className={`${analytics ? "grid grid-cols-1 gap-2" : "grid grid-cols-[160px_minmax(0,1fr)] sm:grid-cols-[176px_minmax(0,1fr)] gap-3"} cursor-pointer rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900`}
     >
       <div className="min-w-0">
-        <ListingGallery
-          compact
-          inset
-          builderName={item.propertyBuilder}
-          model={item.model}
-          interior={item.interiors}
-          address={item.address}
-          onPhotoClick={onOpen}
-        />
-        <div className="mt-2 flex items-center justify-between gap-1">
+        {!analytics && (
+          <ListingGallery
+            compact
+            inset
+            builderName={item.propertyBuilder}
+            model={item.model}
+            interior={item.interiors}
+            address={item.address}
+            onPhotoClick={onOpen}
+          />
+        )}
+        <div
+          className={`${analytics ? "" : "mt-2"} flex items-center justify-between gap-1`}
+        >
           <span
             className={propertyStatusBadgeClass(
               item.status,

@@ -1,11 +1,10 @@
+import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import React, { useEffect, useState } from "react";
-import { useLoadScript } from "@react-google-maps/api";
 import type { Community } from "../types";
 import {
   communityMunicipality,
   distanceMeters,
 } from "../backend/shared/communityMap";
-const LIBRARIES: ("marker" | "places")[] = ["marker", "places"];
 const normalize = (s: string) =>
   s
     .normalize("NFD")
@@ -26,10 +25,7 @@ type Photo = {
   credits: { displayName: string; uri?: string }[];
 };
 export function CommunityPhotos({ community }: { community: Community }) {
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    libraries: LIBRARIES,
-  });
+  const { isLoaded } = useGoogleMapsApi();
   const [state, setState] = useState<{
     name: string;
     photos: Photo[];
@@ -119,7 +115,10 @@ export function CommunityPhotos({ community }: { community: Community }) {
             textQuery: `${community.name} neighbourhood ${communityMunicipality(community.name) || "Edmonton"} Alberta Canada`,
             fields: ["displayName", "location", "photos"],
             maxResultCount: 3,
-            locationBias: { lat: community.lat, lng: community.lng },
+            locationBias: {
+              center: { lat: community.lat, lng: community.lng },
+              radius: 8000,
+            },
           });
           const place = response.places?.find(
             (p) =>
