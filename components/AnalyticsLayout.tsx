@@ -1,18 +1,22 @@
 import React, { useId, useState } from 'react';
-import { BarChart3, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { BarChart3, MapPin, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 export function AnalyticsLayout({
   title,
   sidebar,
+  sidebarLabel = 'analytics',
+  storageKey = 'radar-analytics-collapsed',
   children
 }: {
   title: string;
   sidebar: React.ReactNode;
+  sidebarLabel?: string;
+  storageKey?: string;
   children: React.ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(() => {
     try {
-      return sessionStorage.getItem('radar-analytics-collapsed') === 'true';
+      return sessionStorage.getItem(storageKey) === 'true';
     } catch {
       return false;
     }
@@ -21,7 +25,7 @@ export function AnalyticsLayout({
   const toggle = () =>
     setCollapsed((value) => {
       try {
-        sessionStorage.setItem('radar-analytics-collapsed', String(!value));
+        sessionStorage.setItem(storageKey, String(!value));
       } catch {
         /* Optional preference storage. */
       }
@@ -29,7 +33,7 @@ export function AnalyticsLayout({
     });
   return (
     <div
-      className={`grid items-start gap-4 ${collapsed ? 'lg:grid-cols-[44px_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(240px,20fr)_minmax(0,80fr)]'}`}
+      className={`grid items-start gap-4 ${collapsed ? 'lg:grid-cols-[44px_minmax(0,1fr)]' : sidebarLabel === 'analytics' ? 'lg:grid-cols-[minmax(240px,20fr)_minmax(0,80fr)]' : 'lg:grid-cols-[minmax(320px,32fr)_minmax(0,68fr)]'}`}
     >
       <aside
         aria-label={title}
@@ -45,12 +49,13 @@ export function AnalyticsLayout({
         >
           {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
           <span className={collapsed ? 'lg:hidden' : 'flex-1 text-left'}>
-            {collapsed ? 'Show analytics' : 'Hide analytics'}
+            {collapsed ? `Show ${sidebarLabel}` : `Hide ${sidebarLabel}`}
+
           </span>
           {collapsed && (
             <>
-              <BarChart3 size={16} className="hidden text-emerald-600 lg:block" />
-              <span className="hidden py-2 lg:block [writing-mode:vertical-rl]">Analytics</span>
+              {sidebarLabel === 'analytics' ? <BarChart3 size={16} className="hidden text-emerald-600 lg:block" /> : <MapPin size={16} className="hidden text-emerald-600 lg:block" />}
+              <span className="hidden py-2 lg:block [writing-mode:vertical-rl]">{sidebarLabel === 'analytics' ? 'Analytics' : 'Nearby places'}</span>
             </>
           )}
         </button>
