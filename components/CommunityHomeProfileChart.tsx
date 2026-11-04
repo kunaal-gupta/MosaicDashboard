@@ -73,7 +73,7 @@ export function CommunityHomeProfileChart({ mix, status }: {
               <span className="mt-1 max-w-24 text-[10px] leading-4 text-slate-500 dark:text-slate-300">{selected?.[0] || 'Stored homes'}</span>
             </div>
           </div>
-          <div className="max-h-56 space-y-1 overflow-auto pr-1">
+          <div className="community-chart-legend max-h-56 space-y-1 overflow-auto pr-1">
             {groups.map(([name, count], index) => (
               <button key={name} type="button" aria-pressed={selected?.[0] === name}
                 onClick={() => setHighlight(highlight === name ? null : name)} onMouseEnter={() => setHighlight(name)}

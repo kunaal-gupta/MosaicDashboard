@@ -76,6 +76,7 @@ interface InventoryDetailProps {
   onPropertyLink?: (propertyId: string) => void;
   onCloseProperty?: () => void;
   initialResultsLayout?: 'list' | 'tiles' | 'map';
+  tilesOnly?: boolean;
   initialStatusFilter?: InventoryItem['status'][];
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
   highlightQuery?: string;
@@ -1914,7 +1915,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, tilesOnly = false, showSharedHotlistProfessionalCard = false }) => {
   const [shareStatus, setShareStatus] = useState('');
   const [showHotlistShare, setShowHotlistShare] = useState(false);
   const [showHotlistActions, setShowHotlistActions] = useState(false);
@@ -1978,7 +1979,8 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [isSharingPdf, setIsSharingPdf] = useState(false);
   const [mapToolbarTarget, setMapToolbarTarget] = useState<HTMLDivElement | null>(null);
   const [mapAmenityFilter, setMapAmenityFilter] = useState({ category: ['school', 'restaurant', 'mall', 'hospital', 'recreation'] as string[], search: '', visible: true });
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || 'tiles');
+  const [preferredResultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || 'tiles');
+  const resultsLayout = tilesOnly ? 'tiles' : preferredResultsLayout;
   const itemsPerPage=resultsLayout==='tiles'?tilePageSize:listPageSize;
   const setItemsPerPage=resultsLayout==='tiles'?setTilePageSize:setListPageSize;
   const pageSizeOptions:(number|'all')[]=resultsLayout==='tiles'?[6,12,24,'all']:[25,50,100,'all'];
@@ -4099,7 +4101,7 @@ details.forEach((detail, index) => {
                     ) : null}
                   </div>
                 ) : null}
-                <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
+                {!tilesOnly && <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
                   <button
                     type="button"
                     onClick={() => changeResultsLayout('list')}
@@ -4124,7 +4126,7 @@ details.forEach((detail, index) => {
                     </button>
                   ) : null}
 
-                </div>
+                </div>}
                 <button
                   onClick={() => setShowFilters(!showFilters)}
                   className={`flex-1 md:flex-none flex items-center justify-center px-4 py-2 border rounded-lg text-sm font-medium transition-all hover:shadow-md active:scale-95 ${showFilters ? 'bg-slate-100 border-slate-300 dark:bg-slate-800 dark:border-slate-500' : 'border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'} text-slate-700 dark:text-slate-200`}

@@ -1471,7 +1471,8 @@ const handleSearchByCommunity = () => {
                     hotlistKeySet={hotlistPropertyIdSet}
                     onToggleHotlist={handleToggleHotlist}
                     onToggleFavorite={handleToggleFavorite}
-                    initialResultsLayout={route.view}
+                    tilesOnly={Boolean(route.communityProfile && !selectedPropertyId)}
+                     initialResultsLayout={route.communityProfile && !selectedPropertyId ? 'tiles' : route.view}
                     initialStatusFilter={route.page === 'ACTIVE_HOMES' ? ['Active'] : undefined}
                     onResultsLayoutChange={handleDetailResultsLayoutChange}
                     highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
@@ -1488,7 +1489,8 @@ const handleSearchByCommunity = () => {
                      currentUser={currentUser}
                      favoriteKeySet={favoriteKeySet}
                      onToggleFavorite={handleToggleFavorite}
-                     initialResultsLayout={route.view}
+                     tilesOnly={Boolean(route.communityProfile && !selectedPropertyId)}
+                     initialResultsLayout={route.communityProfile && !selectedPropertyId ? 'tiles' : route.view}
                      onResultsLayoutChange={handleDetailResultsLayoutChange}
                      highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
                      onPropertyLink={handlePropertyLink} />}</div></div>

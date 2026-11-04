@@ -194,7 +194,7 @@ export function CommunityInsights({
             </div>
             <CommunityPhotos community={community} />
           </section>
-          <section id="community-market" className="scroll-mt-40">
+          <section id="community-market" className="community-chart-section scroll-mt-40">
             <p className="mb-3 text-xs text-slate-600 dark:text-slate-300">Market metrics cover all stored, non-hidden homes in this community, across all recorded dates. Listings below reflect available Radar inventory.</p>
             {marketError ? <p role="alert" className="mb-3 text-sm">Unable to load recorded market data. <button type="button" className="underline" onClick={()=>setMarketRetry(n=>n+1)}>Retry</button></p> : !allMarket && <p role="status" className="mb-3 text-sm">Loading recorded market data…</p>}
             <CommunityBuyerInsights
@@ -329,7 +329,7 @@ export function CommunityInsights({
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <h2 className="font-semibold">Homes in {community.name}</h2>
             <span className="text-slate-500 dark:text-slate-400">
-              Switch between list, tiles and map below.
+              Browse community listings below.
             </span>
           </div>
         </div>

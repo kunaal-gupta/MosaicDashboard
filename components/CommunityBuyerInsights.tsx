@@ -362,7 +362,7 @@ export function CommunityBuyerInsights({
                 onClick={() => setBand(band === i ? null : i)}
                 className={`block w-full rounded-lg p-2 text-left transition ${band === i ? "bg-sky-50 ring-1 ring-sky-300 dark:bg-sky-950 dark:ring-sky-700" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}
               >
-                <span className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold">
+                <span className="community-chart-legend mb-2 flex items-center justify-between gap-2 text-xs font-semibold">
                   <span>{b.label}</span>
                   <span className="text-slate-600 dark:text-slate-300">
                     {b.count} {b.count === 1 ? "home" : "homes"}
@@ -480,7 +480,7 @@ export function CommunityBuyerInsights({
                   </span>
                 </div>
               </div>
-              <div className="max-h-56 space-y-1 overflow-auto pr-1">
+              <div className="community-chart-legend max-h-56 space-y-1 overflow-auto pr-1">
                 {groups.map(([name, count], index) => (
                   <button
                     key={name}
