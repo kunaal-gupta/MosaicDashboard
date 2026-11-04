@@ -54,7 +54,7 @@ export function AnalyticsLayout({
   return (
     <div
       ref={viewportRef}
-      className={`grid items-start gap-4 ${mapLayout ? 'community-map-viewport lg:h-[var(--community-map-height,75svh)] lg:items-stretch lg:overflow-hidden' : ''} ${collapsed ? 'lg:grid-cols-[44px_minmax(0,1fr)]' : sidebarLabel === 'analytics' ? 'lg:grid-cols-[minmax(240px,20fr)_minmax(0,80fr)]' : 'lg:grid-cols-[minmax(320px,32fr)_minmax(0,68fr)]'}`}
+      className={`grid items-start gap-4 ${mapLayout ? 'community-map-viewport lg:h-[var(--community-map-height,75svh)] lg:items-stretch lg:overflow-hidden' : ''} ${collapsed ? 'lg:grid-cols-[44px_minmax(0,1fr)]' : sidebarLabel === 'analytics' ? 'lg:grid-cols-[minmax(240px,20fr)_minmax(0,80fr)]' : 'lg:grid-cols-[minmax(300px,35fr)_minmax(0,65fr)]'}`}
     >
       <aside
         aria-label={title}

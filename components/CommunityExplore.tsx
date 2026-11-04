@@ -93,10 +93,9 @@ export function CommunityExplore({
     [modelError, setModelError] = useState(false),
     [placeError, setPlaceError] = useState(false),
     [revision, setRevision] = useState(0);
-  const [builder, setBuilder] = useState(""),
-    [type, setType] = useState("");
+  const [builder, setBuilder] = useState("");
   const [selectedDesignKey, setSelectedDesignKey] = useState("");
-  useEffect(() => setSelectedDesignKey(""), [community.id, builder, type]);
+  useEffect(() => setSelectedDesignKey(""), [community.id, builder]);
   const [category, setCategory] = useState(""),
     [search, setSearch] = useState("");
   const [amenitiesVisible, setAmenitiesVisible] = useState(true);
@@ -175,22 +174,12 @@ export function CommunityExplore({
       ].sort((a, b) => a.localeCompare(b)),
     [homes],
   );
-  const types = useMemo(
-    () =>
-      [
-        ...new Set<string>(
-          homes.map((p) => p.buildingType).filter((s): s is string => !!s),
-        ),
-      ].sort((a, b) => a.localeCompare(b)),
-    [homes],
-  );
   const designs = useMemo(() => {
     const groups = new Map<string, typeof homes>();
     for (const p of homes) {
       if (
         !p.model ||
-        (builder && p.propertyBuilder !== builder) ||
-        (type && p.buildingType !== type)
+        (builder && p.propertyBuilder !== builder)
       )
         continue;
       const key = JSON.stringify([
@@ -250,7 +239,7 @@ export function CommunityExplore({
         (a, b) =>
           a.builder.localeCompare(b.builder) || a.model.localeCompare(b.model),
       );
-  }, [homes, models, builder, type]);
+  }, [homes, models, builder]);
   const selectedDesign =
     designs.find((design) => design.key === selectedDesignKey) || designs[0];
   const filteredPlaces = useMemo(
@@ -290,31 +279,22 @@ export function CommunityExplore({
           )}</>
   );
   const categoryControls = (
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                aria-pressed={!category}
-                onClick={() => {
-                  setCategory("");
-                }}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${!category ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
-              >
-                All places · {places.length}
-              </button>
-              {categories.map(([key, label]) => (
-                <button
-                  type="button"
-                  key={key}
-                  aria-pressed={category === key}
-                  onClick={() => {
-                    setCategory(key);
-                  }}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${category === key ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
-                >
-                  {label} · {places.filter((p) => p.category === key).length}
-                </button>
-              ))}
-            </div>
+    <div className="amenity-category-buttons" role="group" aria-label="Filter amenity category">
+      <button type="button" data-category="all" aria-pressed={!category} onClick={() => setCategory("")}
+        className="amenity-category-button">
+        <span>All places</span><span className="amenity-category-count">{places.length}</span>
+      </button>
+      {categories.map(([key, label]) => {
+        const { Icon } = placeAppearance[key];
+        return (
+          <button type="button" key={key} data-category={key} aria-pressed={category === key}
+            onClick={() => setCategory(key)} className="amenity-category-button">
+            <Icon size={14} aria-hidden="true" />
+            <span>{label}</span><span className="amenity-category-count">{places.filter(place => place.category === key).length}</span>
+          </button>
+        );
+      })}
+    </div>
   );
   return (
     <section
@@ -324,7 +304,7 @@ export function CommunityExplore({
       {toolbarTarget && createPortal(
         <div className="rounded-xl border border-slate-200 bg-white/95 p-2 text-slate-800 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 dark:text-white">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 [&_label]:mt-0 [&_label]:text-xs [&_button]:text-xs">{reloadControl}{visibilityControl}</div>
-          <div className="mt-1 [&_button]:px-2 [&_button]:py-1 [&_button]:text-[11px]">{categoryControls}</div>
+          <div className="mt-2">{categoryControls}</div>
         </div>, toolbarTarget,
       )}
       {section !== "places" && (
@@ -333,11 +313,15 @@ export function CommunityExplore({
             <Building2 size={20} className="text-emerald-600" />
             Builders & home designs
           </h2>
-          <div className="mt-4 grid gap-5 sm:grid-cols-2">
-            <div>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Builders
-              </h3>
+          <details key={community.id} className="group mt-4 rounded-xl border border-slate-200 dark:border-slate-700">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 [&::-webkit-details-marker]:hidden">
+              <Building2 size={16} className="text-emerald-600" aria-hidden="true" />
+              <span>Builders</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-300">{builders.length}</span>
+              {builder && <span className="min-w-0 truncate text-xs font-normal text-emerald-700 dark:text-emerald-300">{builder}</span>}
+              <span aria-hidden="true" className="ml-auto text-slate-400 transition-transform group-open:rotate-180">⌄</span>
+            </summary>
+            <div className="px-4 pb-4">
               <ul aria-label="Builders" tabIndex={0} className="max-h-80 space-y-2 overflow-y-auto overscroll-contain pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500">
                 {builders.map((name) => {
                   const rows = homes.filter((p) => p.propertyBuilder === name);
@@ -378,35 +362,7 @@ export function CommunityExplore({
                 <p className="text-sm text-slate-500 dark:text-slate-400">—</p>
               )}
             </div>
-            <div>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Home types
-              </h3>
-              <ul aria-label="Home types" tabIndex={0} className="max-h-80 space-y-2 overflow-y-auto overscroll-contain pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500">
-                {types.map((name) => (
-                  <li key={name} className="flex items-start gap-2">
-                    <span aria-hidden="true" className="pt-1 text-emerald-600">
-                      •
-                    </span>
-                    <button
-                      type="button"
-                      aria-pressed={type === name}
-                      onClick={() => setType(type === name ? "" : name)}
-                      className={`rounded-md px-1 py-1 text-left text-sm transition hover:text-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 dark:hover:text-emerald-300 ${type === name ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-slate-800 dark:text-slate-200"}`}
-                    >
-                      {name}
-                      <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
-                        {homes.filter((p) => p.buildingType === name).length}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {!types.length && (
-                <p className="text-sm text-slate-500 dark:text-slate-400">—</p>
-              )}
-            </div>
-          </div>
+          </details>
           <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h3 className="flex items-center gap-2 font-semibold">
@@ -419,16 +375,15 @@ export function CommunityExplore({
                 availability with your agent.
               </p>
             </div>
-            {(builder || type) && (
+            {builder && (
               <button
                 type="button"
                 onClick={() => {
                   setBuilder("");
-                  setType("");
                 }}
                 className="text-xs font-semibold text-emerald-700 underline dark:text-emerald-300"
               >
-                Show all builders & home types
+                Show all builders
               </button>
             )}
           </div>

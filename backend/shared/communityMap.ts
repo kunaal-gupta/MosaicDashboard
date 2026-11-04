@@ -17,11 +17,18 @@ export const boundaryCandidates = (name: string) => {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
-  return key === "starling south"
-    ? [name, "Starling"]
-    : key === "woodhaven"
-      ? [name, "Edgemont"]
-      : [name];
+  const aliases: Record<string, string[]> = {
+    "starling south": ["Starling"],
+    woodhaven: ["Edgemont"],
+    chapelle: ["Chappelle"],
+    "kinglet gardens": ["Kinglet"],
+    kinglet: ["Kinglet Gardens"],
+    "glenridding ravine": ["Glenridding Ravines"],
+    "river edge": ["River's Edge", "Rivers Edge"],
+    upland: ["The Uplands", "Uplands"],
+    "hawks ridge": ["Hawks Ridge"],
+  };
+  return [name, ...(aliases[key] || [])];
 };
 export const communityMunicipality = (name: string) => {
   const key = name
