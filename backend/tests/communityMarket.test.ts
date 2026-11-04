@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Pool} from 'pg';
+import {COMMUNITY_MARKET_QUERY} from '../routes/createCommunityMarketHandler.js';
+
+// Run against a disposable PostgreSQL database, never production.
+const url=process.env.ADMIN_NOTIFICATION_TEST_DATABASE_URL;
+test('community aggregates include old sales and all sources without duplicate snapshots or private details',{skip:!url},async()=>{
+ const pool=new Pool({connectionString:url});const client=await pool.connect();
+ try{
+  await client.query('BEGIN');
+  await client.query('CREATE TEMP TABLE properties(property_id text,size numeric,beds int,building_type text,property_builder text,is_hidden boolean,community text); CREATE TEMP TABLE transactions(transaction_id text,property_id text,status text,list_price numeric,sold_price numeric,sold_date timestamp,dom int,updated_on timestamp)');
+  await client.query(`INSERT INTO properties VALUES ('old',1000,3,'Detached','Builder A',false,'Keswick'),('new',2000,4,'Duplex','Builder B',false,'Keswick'),('hidden',1000,3,'Detached','Builder A',true,'Keswick'),('other',1000,3,'Detached','Builder A',false,'Other'),('no-date',1000,3,'Detached','Builder A',false,'Keswick');
+   INSERT INTO transactions VALUES ('a','old','Active',300000,null,null,null,'2020-01-01'),('b','old','Sold',300000,280000,'2020-02-01',0,'2020-02-01'),('c','old','Sold',300000,300000,'2020-02-01',10,'2020-02-02'),('d','new','Active',500000,null,null,null,'2026-01-01'),('e','hidden','Sold',1,1,'2020-02-01',1,'2020-02-01'),('f','other','Sold',1,1,'2020-02-01',1,'2020-02-01'),('g','no-date','Sold',1,null,null,null,'2020-01-01')`);
+  const {rows:[r]}=await client.query(COMMUNITY_MARKET_QUERY,[['Keswick']]);
+  assert.equal(r.active,1);assert.equal(r.sold,2);assert.equal(r.price,500000);assert.equal(r.area,2000);assert.equal(r.days,10);
+  assert.deepEqual(r.months,[{key:'2020-02',count:1,price:300000,perFoot:300}]);
+  assert.deepEqual(r.mix.beds,[['3 bedrooms',2],['4 bedrooms',1]]);
+  assert(!JSON.stringify(r).includes('property_id'));
+  // Relisting must not erase a historical sale; a later resale is another sale.
+  await client.query(`INSERT INTO transactions VALUES
+   ('h','old','Sold',400000,400000,'2024-06-01',12,'2024-06-01'),
+   ('i','old','Sold',400000,420000,'2024-06-01',12,'2024-06-02'),
+   ('j','old','Active',600000,null,null,null,'2026-02-01'),
+   ('k','new','Sold',500000,500000,'2020-02-10',8,'2020-02-10')`);
+  const history=(await client.query(COMMUNITY_MARKET_QUERY,[['Keswick']])).rows[0];
+  assert.equal(history.active,2);
+  assert.deepEqual(history.months,[
+   {key:'2020-02',count:2,price:400000,perFoot:275},
+   {key:'2024-06',count:1,price:420000,perFoot:420},
+  ]);
+  // Sales with missing prices contribute to volume, but not median prices.
+  await client.query(`INSERT INTO transactions VALUES
+   ('l','no-date','Sold',null,null,'2020-02-11',null,'2026-03-01')`);
+  const missingPrice=(await client.query(COMMUNITY_MARKET_QUERY,[['Keswick']])).rows[0];
+  assert.equal(missingPrice.months[0].count,3);
+  assert.equal(missingPrice.months[0].price,400000);
+  const empty=(await client.query(COMMUNITY_MARKET_QUERY,[['Unknown']])).rows[0];assert.equal(empty.sold,0);assert.equal(empty.price,null);assert.deepEqual(empty.months,[]);
+ }finally{await client.query('ROLLBACK');client.release();await pool.end();}
+});

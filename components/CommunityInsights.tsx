@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Home,
@@ -21,15 +21,6 @@ const money = (value: number | null) =>
         currency: "CAD",
         maximumFractionDigits: 0,
       });
-const median = (values: number[], allowZero = false) => {
-  const sorted = values
-    .filter((n) => Number.isFinite(n) && (allowZero ? n >= 0 : n > 0))
-    .sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length
-    ? (sorted[mid] + sorted[Math.floor((sorted.length - 1) / 2)]) / 2
-    : null;
-};
 export function CommunityInsights({
   community,
   inventory,
@@ -43,6 +34,18 @@ export function CommunityInsights({
   onPropertyLink?: (id: string) => void;
   onBack?: () => void;
 }) {
+  const [market, setMarket] = useState<{community:string;mix:Record<string,[string,number][]>;active:number;pending:number;sold:number;price:number|null;area:number|null;days:number|null;months:{key:string;count:number;price:number|null;perFoot:number|null}[]} | null>(null);
+  const [marketError,setMarketError]=useState(false);
+  const [marketRetry,setMarketRetry]=useState(0);
+  useEffect(()=>{
+    const controller=new AbortController();setMarket(null);setMarketError(false);
+    fetch(`/api/inventory/community-market?${new URLSearchParams({community:community.name})}`,{signal:controller.signal})
+      .then(r=>{if(!r.ok)throw new Error('Market data unavailable');return r.json();})
+      .then(data=>setMarket({...data,community:community.name}))
+      .catch(()=>{if(!controller.signal.aborted)setMarketError(true);});
+    return ()=>controller.abort();
+  },[community.name,marketRetry]);
+  const allMarket=market?.community===community.name?market:null;
   const jumpTo = (section: string) =>
     document
       .getElementById(
@@ -50,42 +53,19 @@ export function CommunityInsights({
       )
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   const metricIcons = [Home, Clock3, CheckCircle2, DollarSign, Ruler, Timer];
-  const data = useMemo(() => {
-    const active = inventory.filter((p) => p.status === "Active");
-    const sold = sales.filter((p) => p.status === "Sold");
-    const months = new Map<string, SalesItem[]>();
-    for (const p of sold) {
-      if (!p.soldDate) continue;
-      const date = new Date(p.soldDate);
-      if (!Number.isFinite(date.getTime())) continue;
-      const key = date.toISOString().slice(0, 7);
-      months.set(key, [...(months.get(key) || []), p]);
-    }
-    return {
-      active,
-      sold,
-      months: [...months].sort(([a], [b]) => b.localeCompare(a)),
-      price: median(active.map((p) => Number(p.listPrice))),
-      area: median(active.map((p) => Number(p.size))),
-      days: median(
-        sold.filter((p) => p.dom != null).map((p) => Number(p.dom)),
-        true,
-      ),
-    };
-  }, [inventory, sales]);
   const metrics = [
-    ["Active listings", data.active.length],
+    ["Active listings", allMarket?.active ?? "—"],
     [
       "Pending listings",
-      inventory.filter((p) => p.status === "Pending").length,
+      allMarket?.pending ?? "—",
     ],
-    ["Recorded sales", data.sold.length],
-    ["Median listing price", money(data.price)],
+    ["Recorded sales", allMarket?.sold ?? "—"],
+    ["Median listing price", money(allMarket?.price ?? null)],
     [
       "Median living area",
-      data.area ? `${Math.round(data.area).toLocaleString()} sq. ft.` : "—",
+      allMarket?.area ? `${Math.round(allMarket.area).toLocaleString()} sq. ft.` : "—",
     ],
-    ["Median days to sell", data.days == null ? "—" : Math.round(data.days)],
+    ["Median days to sell", allMarket?.days == null ? "—" : Math.round(allMarket.days)],
   ];
   const metricHelp = [
     "Currently available homes.",
@@ -93,7 +73,7 @@ export function CommunityInsights({
     "Sold homes recorded in Radar.",
     "Middle listing price of active homes.",
     "Middle living area of active homes.",
-    data.days == null
+    allMarket?.days == null
       ? "No recorded days-on-market data."
       : "Middle recorded time to sell.",
   ];
@@ -205,9 +185,14 @@ export function CommunityInsights({
             <CommunityPhotos community={community} />
           </section>
           <section id="community-market" className="scroll-mt-40">
+            <p className="mb-3 text-xs text-slate-600 dark:text-slate-300">Market metrics cover all stored, non-hidden homes in this community, across all recorded dates. Listings below reflect available Radar inventory.</p>
+            {marketError ? <p role="alert" className="mb-3 text-sm">Unable to load recorded market data. <button type="button" className="underline" onClick={()=>setMarketRetry(n=>n+1)}>Retry</button></p> : !allMarket && <p role="status" className="mb-3 text-sm">Loading recorded market data…</p>}
             <CommunityBuyerInsights
               inventory={inventory}
               sales={sales}
+              marketMonths={allMarket?.months ?? []}
+              marketMix={allMarket?.mix ?? {}}
+              marketStatus={marketError ? "Market data is temporarily unavailable. Use Retry above." : !allMarket ? "Loading recorded market data…" : undefined}
               onPropertyLink={onPropertyLink}
               onBrowseListings={() => jumpTo("listings")}
             />
@@ -217,8 +202,8 @@ export function CommunityInsights({
                 className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900"
               >
                 <h2 className="font-semibold">
-                  Historical sales insights · {data.months.length} recorded{" "}
-                  {data.months.length === 1 ? "month" : "months"}
+                  Historical sales insights · {(allMarket?.months.length ?? 0)} recorded{" "}
+                  {(allMarket?.months.length ?? 0) === 1 ? "month" : "months"}
                 </h2>
                 <p className="my-3 text-xs text-slate-600 dark:text-slate-300">
                   Recorded Radar sales only. Months without recorded sales are
@@ -241,7 +226,7 @@ export function CommunityInsights({
                       </tr>
                     </thead>
                     <tbody>
-                      {data.months.map(([month, rows]) => (
+                      {(allMarket?.months ?? []).slice().reverse().map(({key:month,count,price,perFoot}) => (
                         <tr
                           key={month}
                           className="border-b border-slate-100 dark:border-slate-800"
@@ -255,30 +240,20 @@ export function CommunityInsights({
                               timeZone: "UTC",
                             })}
                           </td>
-                          <td className="p-2">{rows.length}</td>
+                          <td className="p-2">{count}</td>
                           <td className="p-2">
-                            {money(
-                              median(rows.map((p) => Number(p.soldPrice))),
-                            )}
+                            {money(price)}
                           </td>
                           <td className="p-2">
-                            {money(
-                              median(
-                                rows
-                                  .filter((p) => Number(p.size) > 0)
-                                  .map(
-                                    (p) => Number(p.soldPrice) / Number(p.size),
-                                  ),
-                              ),
-                            )}
+                            {money(perFoot)}
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                  {!data.months.length && (
+                  {allMarket && !allMarket.months.length && (
                     <p className="py-5 text-sm text-slate-600 dark:text-slate-300">
-                      No dated sales history is available within your access.
+                      No dated sales history has been recorded for this community.
                     </p>
                   )}
                 </div>
