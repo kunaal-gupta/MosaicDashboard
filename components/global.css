@@ -182,3 +182,23 @@ textarea {
 .community-profile-content [class*="divide-"] > * + * {
   border-width: 0 !important;
 }
+
+/* Keep map category controls distinct, including inside compact overlays. */
+.amenity-category-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.amenity-category-button {
+  --amenity-ink: #065f46; --amenity-bg: #ecfdf5;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  flex: 0 0 auto; padding: 7px 10px; border: 1px solid currentColor;
+  border-radius: 9px; background: var(--amenity-bg); color: var(--amenity-ink);
+  font-size: 11px; line-height: 1.4; font-weight: 600; white-space: nowrap;
+  cursor: pointer; transition: box-shadow 150ms, transform 150ms;
+}
+.amenity-category-button[data-category="school"] { --amenity-ink: #075985; --amenity-bg: #f0f9ff; }
+.amenity-category-button[data-category="restaurant"] { --amenity-ink: #9a3412; --amenity-bg: #fff7ed; }
+.amenity-category-button[data-category="mall"] { --amenity-ink: #5b21b6; --amenity-bg: #f5f3ff; }
+.amenity-category-button[data-category="hospital"] { --amenity-ink: #9f1239; --amenity-bg: #fff1f2; }
+.amenity-category-button[data-category="recreation"] { --amenity-ink: #115e59; --amenity-bg: #f0fdfa; }
+.amenity-category-button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--amenity-ink); }
+.amenity-category-button:hover { transform: translateY(-1px); }
+.amenity-category-button:focus-visible { outline: 2px solid var(--amenity-ink); outline-offset: 3px; }
+.amenity-category-count { border-radius: 5px; background: rgb(255 255 255 / 75%); padding: 1px 5px; font-variant-numeric: tabular-nums; }

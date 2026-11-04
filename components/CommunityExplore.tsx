@@ -290,31 +290,22 @@ export function CommunityExplore({
           )}</>
   );
   const categoryControls = (
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                aria-pressed={!category}
-                onClick={() => {
-                  setCategory("");
-                }}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${!category ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
-              >
-                All places · {places.length}
-              </button>
-              {categories.map(([key, label]) => (
-                <button
-                  type="button"
-                  key={key}
-                  aria-pressed={category === key}
-                  onClick={() => {
-                    setCategory(key);
-                  }}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${category === key ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
-                >
-                  {label} · {places.filter((p) => p.category === key).length}
-                </button>
-              ))}
-            </div>
+    <div className="amenity-category-buttons" role="group" aria-label="Filter amenity category">
+      <button type="button" data-category="all" aria-pressed={!category} onClick={() => setCategory("")}
+        className="amenity-category-button">
+        <span>All places</span><span className="amenity-category-count">{places.length}</span>
+      </button>
+      {categories.map(([key, label]) => {
+        const { Icon } = placeAppearance[key];
+        return (
+          <button type="button" key={key} data-category={key} aria-pressed={category === key}
+            onClick={() => setCategory(key)} className="amenity-category-button">
+            <Icon size={14} aria-hidden="true" />
+            <span>{label}</span><span className="amenity-category-count">{places.filter(place => place.category === key).length}</span>
+          </button>
+        );
+      })}
+    </div>
   );
   return (
     <section
@@ -324,7 +315,7 @@ export function CommunityExplore({
       {toolbarTarget && createPortal(
         <div className="rounded-xl border border-slate-200 bg-white/95 p-2 text-slate-800 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 dark:text-white">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 [&_label]:mt-0 [&_label]:text-xs [&_button]:text-xs">{reloadControl}{visibilityControl}</div>
-          <div className="mt-1 [&_button]:px-2 [&_button]:py-1 [&_button]:text-[11px]">{categoryControls}</div>
+          <div className="mt-2">{categoryControls}</div>
         </div>, toolbarTarget,
       )}
       {section !== "places" && (
