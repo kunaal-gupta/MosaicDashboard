@@ -13,15 +13,29 @@ export function CommunityHomeProfileChart({ mix, status }: {
   status?: string;
 }) {
   const [dimension, setDimension] = useState<(typeof dimensions)[number]['key']>('garageType');
+  const [valueMode, setValueMode] = useState<'count' | 'percent'>('count');
   const [highlight, setHighlight] = useState<string | null>(null);
   const groups = mix?.[dimension] ?? [];
   const total = groups.reduce((sum, [, count]) => sum + count, 0);
   const selected = groups.find(([name]) => name === highlight);
   const Icon = dimensions.find(item => item.key === dimension)!.Icon;
-  const percentage = (count: number) => count > 0 && count / total * 100 < 1 ? '<1%' : `${Math.round(count / total * 100)}%`;
+  const percentage = (count: number) => total > 0 && count > 0 && count / total * 100 < 1 ? '<1%' : `${total > 0 ? Math.round(count / total * 100) : 0}%`;
+  const formatValue = (count: number) => valueMode === 'percent' ? percentage(count) : count.toLocaleString();
   return (
     <div id="community-budget" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 scroll-mt-24">
-      <h3 className="flex items-center gap-2 font-semibold"><Icon size={18} className="text-emerald-600" />Community home profiles</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 font-semibold"><Icon size={18} className="text-emerald-600" />Community home profiles</h3>
+        <div role="group" aria-label="Chart value display" className="inline-flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+          {([['count', 'Count'], ['percent', '%']] as const).map(([mode, label]) => (
+            <button key={mode} type="button" aria-pressed={valueMode === mode}
+              aria-label={mode === 'count' ? 'Show home counts' : 'Show percentages'}
+              onClick={() => setValueMode(mode)}
+              className={`rounded-md px-3 py-1 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${valueMode === mode ? 'bg-white text-emerald-800 shadow-sm dark:bg-slate-700 dark:text-emerald-200' : 'text-slate-600 dark:text-slate-300'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Explore garage types, floor areas and bedroom counts across stored homes.</p>
       <div className="my-4 flex flex-wrap gap-2" role="group" aria-label="Home profile dimension">
         {dimensions.map(({ key, label }) => (
@@ -41,7 +55,7 @@ export function CommunityHomeProfileChart({ mix, status }: {
                 const before = groups.slice(0, index).reduce((sum, [, n]) => sum + n, 0);
                 return (
                   <circle key={name} role="button" tabIndex={0} aria-pressed={selected?.[0] === name}
-                    aria-label={`${name}: ${count} homes, ${percentage(count)}`}
+                    aria-label={`${name}: ${formatValue(count)}${valueMode === 'count' ? ' homes' : ''}`}
                     cx="60" cy="60" r="44" fill="none" stroke={colors[index % colors.length]}
                     strokeWidth={selected?.[0] === name ? 18 : 14}
                     strokeDasharray={`${count / total * 276.46} 276.46`} strokeDashoffset={-before / total * 276.46}
@@ -49,13 +63,13 @@ export function CommunityHomeProfileChart({ mix, status }: {
                     onClick={() => setHighlight(highlight === name ? null : name)}
                     onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setHighlight(highlight === name ? null : name); } }}
                     className="cursor-pointer transition-[stroke-width] motion-reduce:transition-none">
-                    <title>{name}: {count.toLocaleString()} homes · {percentage(count)}</title>
+                    <title>{name}: {formatValue(count)}{valueMode === 'count' ? ' homes' : ''}</title>
                   </circle>
                 );
               })}
             </svg>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center" aria-live="polite">
-              <strong className="text-2xl font-bold tabular-nums">{(selected?.[1] ?? total).toLocaleString()}</strong>
+              <strong className="text-2xl font-bold tabular-nums">{formatValue(selected?.[1] ?? total)}</strong>
               <span className="mt-1 max-w-24 text-[10px] leading-4 text-slate-500 dark:text-slate-300">{selected?.[0] || 'Stored homes'}</span>
             </div>
           </div>
@@ -65,7 +79,7 @@ export function CommunityHomeProfileChart({ mix, status }: {
                 onClick={() => setHighlight(highlight === name ? null : name)} onMouseEnter={() => setHighlight(name)}
                 className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-xs transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 dark:hover:bg-slate-800">
                 <span className="inline-flex min-w-0 items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colors[index % colors.length] }} /><span>{name}</span></span>
-                <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-300">{count.toLocaleString()} · {percentage(count)}</span>
+                <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-300">{formatValue(count)}</span>
               </button>
             ))}
           </div>
