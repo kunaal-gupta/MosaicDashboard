@@ -1,3 +1,4 @@
+import { orderHomeProfileGroups } from "./utils/homeProfileOrder";
 import React, { useState } from 'react';
 import { CarFront, Ruler, BedDouble } from 'lucide-react';
 
@@ -15,7 +16,7 @@ export function CommunityHomeProfileChart({ mix, status }: {
   const [dimension, setDimension] = useState<(typeof dimensions)[number]['key']>('garageType');
   const [valueMode, setValueMode] = useState<'count' | 'percent'>('count');
   const [highlight, setHighlight] = useState<string | null>(null);
-  const groups = mix?.[dimension] ?? [];
+  const groups = orderHomeProfileGroups(mix?.[dimension] ?? [], dimension);
   const total = groups.reduce((sum, [, count]) => sum + count, 0);
   const selected = groups.find(([name]) => name === highlight);
   const Icon = dimensions.find(item => item.key === dimension)!.Icon;
