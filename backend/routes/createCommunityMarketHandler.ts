@@ -7,7 +7,7 @@ import {resolveCommunityName} from '../services/communityMatcher.js';
 // Repeated sync snapshots of the same property and sale date count once.
 export const COMMUNITY_MARKET_QUERY = `
 WITH homes AS (
- SELECT p.size,p.beds,p.building_type,p.property_builder, t.* FROM properties p
+ SELECT p.size,p.beds,p.garage_type,p.building_type,p.property_builder, t.* FROM properties p
  JOIN LATERAL (
   SELECT status,list_price,sold_price,sold_date,dom FROM transactions
   WHERE property_id=p.property_id ORDER BY updated_on DESC,transaction_id DESC LIMIT 1
@@ -38,7 +38,13 @@ SELECT
  (SELECT COALESCE(json_object_agg(dimension, groups),'{}'::json) FROM (
   SELECT dimension,json_agg(json_build_array(name,count) ORDER BY count DESC,name) AS groups FROM (
    SELECT dimension,name,count(*)::int AS count FROM homes
-   CROSS JOIN LATERAL (VALUES ('beds',COALESCE(beds::text || ' bedrooms','Unspecified')),('buildingType',COALESCE(NULLIF(trim(building_type),''),'Unspecified')),('propertyBuilder',COALESCE(NULLIF(trim(property_builder),''),'Unspecified'))) dims(dimension,name)
+   CROSS JOIN LATERAL (VALUES ('beds',COALESCE(beds::text || ' bedrooms','Unspecified')),('buildingType',COALESCE(NULLIF(trim(building_type),''),'Unspecified')),('propertyBuilder',COALESCE(NULLIF(trim(property_builder),''),'Unspecified')),
+    ('garageType',COALESCE(NULLIF(trim(garage_type),''),'Unspecified')),
+    ('floorArea',CASE WHEN size IS NULL OR size<=0 THEN 'Unspecified'
+      WHEN size<1500 THEN 'Under 1,500 sq. ft.'
+      WHEN size<2000 THEN '1,500–1,999 sq. ft.'
+      WHEN size<2500 THEN '2,000–2,499 sq. ft.'
+      ELSE '2,500+ sq. ft.' END)) dims(dimension,name)
    WHERE lower(status) IN ('active','pending','sold') GROUP BY dimension,name
   ) grouped GROUP BY dimension
  ) dimensions) AS mix

@@ -1,3 +1,4 @@
+import { AnalyticsLayout } from "./AnalyticsLayout";
 import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -7,8 +8,8 @@ import {
   DollarSign,
   Ruler,
   Timer,
-  BarChart3,
-  CalendarDays,
+  CarFront,
+  BedDouble,
 } from "lucide-react";
 import { CommunityBuyerInsights } from "./CommunityBuyerInsights";
 import { CommunityExplore } from "./CommunityExplore";
@@ -36,6 +37,8 @@ export function CommunityInsights({
   onPropertyLink?: (id: string) => void;
   onBack?: () => void;
 }) {
+  const [mapFilter, setMapFilter] = useState({ category: '', search: '', visible: true });
+  const [mapToolbarTarget, setMapToolbarTarget] = useState<HTMLDivElement | null>(null);
   const [market, setMarket] = useState<{community:string;mix:Record<string,[string,number][]>;active:number;pending:number;sold:number;price:number|null;area:number|null;days:number|null;months:{key:string;count:number;price:number|null;perFoot:number|null}[]} | null>(null);
   const [marketError,setMarketError]=useState(false);
   const [marketRetry,setMarketRetry]=useState(0);
@@ -49,34 +52,10 @@ export function CommunityInsights({
   },[community.name,marketRetry]);
   const allMarket=market?.community===community.name?market:null;
   const recordedMonths = allMarket?.months ?? [];
-  const latestMonth = recordedMonths.at(-1);
-  const busiestMonth = recordedMonths.reduce<(typeof recordedMonths)[number] | undefined>(
-    (best, month) => !best || month.count >= best.count ? month : best,
-    undefined,
-  );
-  const monthLabel = (key: string) => new Date(`${key}-15T12:00:00Z`).toLocaleDateString(
-    "en-CA", { month: "short", year: "numeric", timeZone: "UTC" },
-  );
-  const busiestMonthTies = recordedMonths.filter(month => month.count === busiestMonth?.count).length;
-  const historyHighlights = [
-    {
-      label: "Recorded sales", icon: BarChart3, badge: "All history",
-      value: recordedMonths.reduce((total, month) => total + month.count, 0).toLocaleString(),
-      detail: `Across ${recordedMonths.length.toLocaleString()} recorded months`,
-      note: "Sales with a recorded sale date",
-    },
-    {
-      label: "Latest median sale price", icon: DollarSign, badge: latestMonth ? monthLabel(latestMonth.key) : "Latest month",
-      value: latestMonth?.price == null ? "Not available" : money(latestMonth.price),
-      detail: latestMonth ? `${latestMonth.count.toLocaleString()} recorded ${latestMonth.count === 1 ? "sale" : "sales"} this month` : "No recorded month yet",
-      note: latestMonth?.price == null ? "Sale prices are not recorded for this month" : "Median of recorded sale prices",
-    },
-    {
-      label: "Peak sales activity", icon: CalendarDays, badge: "Monthly high",
-      value: busiestMonth ? monthLabel(busiestMonth.key) : "Not available",
-      detail: busiestMonth ? `${busiestMonth.count.toLocaleString()} recorded ${busiestMonth.count === 1 ? "sale" : "sales"}` : "No dated sales yet",
-      note: busiestMonthTies > 1 ? `Tied across ${busiestMonthTies} months · most recent shown` : "Highest monthly sales count",
-    },
+  const homeBreakdowns = [
+    { key: "garageType", label: "Garage types", Icon: CarFront },
+    { key: "floorArea", label: "Floor area", Icon: Ruler },
+    { key: "beds", label: "Bedrooms", Icon: BedDouble },
   ];
   const jumpTo = (section: string) =>
     document
@@ -241,24 +220,30 @@ export function CommunityInsights({
                   Recorded Radar sales only. Months without recorded sales are
                   omitted; these figures do not represent the entire market.
                 </p>
-                {allMarket && recordedMonths.length > 0 && (
-                  <div className="mb-4 grid gap-3 sm:grid-cols-3">
-                    {historyHighlights.map(({ label, value, detail, note, icon: Icon, badge }) => (
-                      <article key={label} aria-label={label} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-                          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                            <Icon size={19} strokeWidth={1.75} aria-hidden="true" />
-                          </span>
-                          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">{badge}</span>
-                        </div>
-                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</h3>
-                        <p className={`mt-2 break-words font-semibold tracking-tight text-slate-950 dark:text-white ${value === "Not available" ? "text-2xl" : "text-3xl"} tabular-nums`}>{value}</p>
-                        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{detail}</p>
-                        <p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500 dark:border-slate-800 dark:text-slate-400">{note}</p>
-                      </article>
-                    ))}
+                {allMarket && (
+                  <div className="community-home-breakdowns">
+                    {homeBreakdowns.map(({ key, label, Icon }) => {
+                      const groups = allMarket.mix[key] || [];
+                      const total = groups.reduce((sum, [, count]) => sum + count, 0);
+                      return (
+                        <article key={key} className="community-home-breakdown" aria-label={label}>
+                          <h3><Icon size={15} aria-hidden="true" />{label}</h3>
+                          <p className="community-home-breakdown-caption">{total.toLocaleString()} stored homes</p>
+                          <div className="community-home-breakdown-rows" tabIndex={0} role="region" aria-label={`${label} distribution`}>
+                            {groups.map(([name, count]) => (
+                              <div key={name} className="community-home-breakdown-row">
+                                <div><span>{name}</span><span>{count.toLocaleString()} · {total ? Math.round(count / total * 100) : 0}%</span></div>
+                                <div className="community-home-breakdown-track" aria-hidden="true"><span style={{ width: `${total ? count / total * 100 : 0}%` }} /></div>
+                              </div>
+                            ))}
+                            {!groups.length && <p className="community-home-breakdown-caption">No home data recorded.</p>}
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                 )}
+                <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">Home profiles include stored active, pending and sold homes across all dates. Each home counts once; missing details appear as Unspecified.</p>
                 {recordedMonths.length > 0 && <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Newest months first · Scroll to explore the full history</p>}
                 <div
                   role="region"
@@ -326,24 +311,38 @@ export function CommunityInsights({
               section="designs"
             />
           </div>
-          <section id="community-nearby" className="scroll-mt-40">
-            <CommunityExplore
-              community={community}
-              inventory={inventory}
-              sales={sales}
-              section="places"
-            />
-            <h2 className="mb-4 text-xl font-semibold">
-              Community map & nearby places
-            </h2>
-            <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
-              <CommunityPropertyMap
-                community={community}
-                items={inventory.length ? inventory : sales}
-                mode={inventory.length ? "inventory" : "analytics"}
-                onPropertyLink={onPropertyLink}
-              />
-            </div>
+          <section id="community-nearby" className="scroll-mt-40" aria-label="Community map and nearby places">
+            <AnalyticsLayout
+              key={community.id}
+              title="Everyday places nearby"
+              sidebarLabel="nearby places"
+              storageKey="radar-community-profile-places-collapsed"
+              sidebar={
+                <CommunityExplore
+                  key={community.id}
+                  compact
+                  toolbarTarget={mapToolbarTarget}
+                  onMapFilterChange={setMapFilter}
+                  community={community}
+                  inventory={inventory}
+                  sales={sales}
+                  section="places"
+                  placesId={`profile-community-places-${community.id}`}
+                />
+              }
+            >
+              <div className="relative min-w-0 overflow-hidden lg:h-full">
+                <div ref={setMapToolbarTarget} className="absolute left-2 right-16 top-2 z-20 max-h-[35%] overflow-y-auto sm:right-20" />
+                <CommunityPropertyMap
+                  plain
+                  amenityFilter={mapFilter}
+                  community={community}
+                  items={inventory.length ? inventory : sales}
+                  mode={inventory.length ? "inventory" : "analytics"}
+                  onPropertyLink={onPropertyLink}
+                />
+              </div>
+            </AnalyticsLayout>
           </section>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <h2 className="font-semibold">Homes in {community.name}</h2>
