@@ -203,6 +203,17 @@ textarea {
 .amenity-category-button:focus-visible { outline: 2px solid var(--amenity-ink); outline-offset: 3px; }
 .amenity-category-count { border-radius: 5px; background: rgb(255 255 255 / 16%); padding: 1px 3px; font-variant-numeric: tabular-nums; }
 
-.community-sales-history-table { font-family: inherit; font-size: 15px; line-height: 1.6; }
-.community-sales-history-table th { font-family: inherit; font-size: 14px; line-height: 1.5; font-weight: 600; padding: 14px 12px; }
-.community-sales-history-table td { font-family: inherit; font-size: 15px; font-weight: 400; padding: 12px; }
+/* Shared chart typography follows the budget chart's heading/body font roles. */
+.community-chart-section { font-family: var(--font-body, sans-serif); }
+.community-chart-section h3,
+.community-chart-section #community-history > h2 {
+  font-family: var(--font-heading, sans-serif);
+  font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -.02em;
+}
+.community-chart-section p.mt-1 { font-family: var(--font-body, sans-serif); font-size: 14px; line-height: 20px; }
+.community-chart-section svg text { font-family: var(--font-body, sans-serif); }
+.community-chart-legend,
+.community-chart-legend button { font-family: var(--font-body, sans-serif); font-size: 14px; line-height: 20px; font-weight: 600; }
+.community-sales-history-table { font-family: var(--font-body, sans-serif); font-size: 14px; line-height: 1.6; }
+.community-sales-history-table th { font-family: var(--font-body, sans-serif); font-size: 14px; line-height: 1.5; font-weight: 600; padding: 14px 12px; }
+.community-sales-history-table td { font-family: var(--font-body, sans-serif); font-size: 14px; font-weight: 500; padding: 12px; }
