@@ -1099,6 +1099,12 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'DASHBOARD') {
+      // Community summaries are public even when linked from analytics.
+      if (route.dashboardType === 'ANALYTICS' && !currentUser && route.communityProfile && route.community && !route.propertyId) {
+        const publicProfile = new URLSearchParams({ community: route.community, profile: '1', view: route.view || 'tiles' });
+        navigateTo(`/inventory?${publicProfile}`, { replace: true });
+        return;
+      }
       if (route.dashboardType === 'ANALYTICS' && !currentUser) {
         setAuthPrompt({
           title: '',

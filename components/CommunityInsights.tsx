@@ -46,6 +46,20 @@ export function CommunityInsights({
     return ()=>controller.abort();
   },[community.name,marketRetry]);
   const allMarket=market?.community===community.name?market:null;
+  const recordedMonths = allMarket?.months ?? [];
+  const latestMonth = recordedMonths.at(-1);
+  const busiestMonth = recordedMonths.reduce<(typeof recordedMonths)[number] | undefined>(
+    (best, month) => !best || month.count >= best.count ? month : best,
+    undefined,
+  );
+  const monthLabel = (key: string) => new Date(`${key}-15T12:00:00Z`).toLocaleDateString(
+    "en-CA", { month: "short", year: "numeric", timeZone: "UTC" },
+  );
+  const historyHighlights = [
+    { label: "Total recorded sales", value: recordedMonths.reduce((total, month) => total + month.count, 0).toLocaleString(), detail: "Across all dated sales" },
+    { label: "Latest median sold price", value: money(latestMonth?.price ?? null), detail: latestMonth ? `${monthLabel(latestMonth.key)} · ${latestMonth.count.toLocaleString()} sales` : "No recorded month yet" },
+    { label: "Busiest recorded month", value: busiestMonth ? monthLabel(busiestMonth.key) : "—", detail: busiestMonth ? `${busiestMonth.count.toLocaleString()} sales · latest month shown if tied` : "No dated sales yet" },
+  ];
   const jumpTo = (section: string) =>
     document
       .getElementById(
@@ -209,9 +223,28 @@ export function CommunityInsights({
                   Recorded Radar sales only. Months without recorded sales are
                   omitted; these figures do not represent the entire market.
                 </p>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="sticky top-0 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                {allMarket && recordedMonths.length > 0 && (
+                  <div className="mb-4 grid gap-3 sm:grid-cols-3">
+                    {historyHighlights.map(({ label, value, detail }) => (
+                      <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
+                        <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
+                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{detail}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {recordedMonths.length > 0 && <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Newest months first · Scroll to explore the full history</p>}
+                <div
+                  role="region"
+                  aria-label="Historical monthly sales"
+                  tabIndex={0}
+                  className="max-h-96 overflow-auto rounded-lg border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700"
+                  style={{ scrollbarGutter: "stable" }}
+                >
+                  <table className="w-full min-w-[520px] text-left text-sm tabular-nums">
+                    <caption className="sr-only">Monthly recorded sales, median sold price and median price per square foot in {community.name}, newest first.</caption>
+                    <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       <tr>
                         {[
                           "Month",
@@ -229,7 +262,7 @@ export function CommunityInsights({
                       {(allMarket?.months ?? []).slice().reverse().map(({key:month,count,price,perFoot}) => (
                         <tr
                           key={month}
-                          className="border-b border-slate-100 dark:border-slate-800"
+                          className="border-b border-slate-100 even:bg-slate-50/60 hover:bg-emerald-50/50 dark:border-slate-800 dark:even:bg-slate-800/30 dark:hover:bg-emerald-950/30"
                         >
                           <td className="p-2">
                             {new Date(
