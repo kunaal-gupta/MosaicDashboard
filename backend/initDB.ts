@@ -1,3 +1,4 @@
+import { BUILDBASE_ANNOUNCEMENT_SCHEMA } from './services/buildbaseFailureAnnouncements.js';
 import { ANONYMOUS_USAGE_SCHEMA } from './services/anonymousUsage.js';
 import { AMENITY_SCHEMA } from './services/communityAmenities.js';
 import { CLIENT_ACTIVITY_SCHEMA } from './services/clientActivitySchema.js';
@@ -1026,6 +1027,7 @@ WHERE p.is_our_inventory IS TRUE;
       CREATE INDEX IF NOT EXISTS idx_announcements_schedule
       ON public.announcements(is_active, starts_at, expires_at);
     `);
+    await client.query(BUILDBASE_ANNOUNCEMENT_SCHEMA);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.nhe_api_call_logs (

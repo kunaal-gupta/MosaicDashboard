@@ -3,7 +3,7 @@ import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 
 const router = Router();
-const selectFields = `announcement_id AS id, title, message, display, frequency,
+const selectFields = `announcement_id AS id, title, message, display, frequency, automation_key AS "automationKey",
   starts_at AS "startsAt", expires_at AS "expiresAt", pages, is_active AS "isActive",
   created_at AS "createdAt", updated_at AS "updatedAt"`;
 const validDisplays = ['banner', 'ticker', 'popup'];
