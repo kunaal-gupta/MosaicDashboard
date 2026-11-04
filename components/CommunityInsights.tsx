@@ -228,7 +228,7 @@ export function CommunityInsights({
                   className="max-h-96 overflow-auto rounded-lg border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700"
                   style={{ scrollbarGutter: "stable" }}
                 >
-                  <table className="community-sales-history-table w-full min-w-[1150px] text-left text-xs tabular-nums">
+                  <table className="community-sales-history-table w-full min-w-[1300px] text-left text-base tabular-nums">
                     <caption className="sr-only">Monthly recorded sales, prices, floor area, bedrooms, bathrooms and days to sell in {community.name}, newest first.</caption>
                     <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       <tr>
