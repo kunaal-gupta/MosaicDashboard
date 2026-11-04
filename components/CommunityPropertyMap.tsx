@@ -140,11 +140,13 @@ export function CommunityPropertyMap({
   mode,
   onPropertyLink,
   amenityFilter,
+  plain = false,
 }: {
   community: Community;
   items: Item[];
   mode: "inventory" | "analytics";
   onPropertyLink?: (id: string) => void;
+  plain?: boolean;
   amenityFilter?: { category: string; search: string; visible: boolean };
 }) {
   const { isLoaded, loadError } = useGoogleMapsApi();
@@ -755,9 +757,9 @@ export function CommunityPropertyMap({
   return (
     <section
       aria-label={`${name} community map`}
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
+      className={plain ? "h-full overflow-hidden bg-white dark:bg-slate-900" : "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"}
     >
-      <header className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-700">
+      {!plain && <header className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-700">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
             {name} · Neighbourhood map
@@ -789,8 +791,8 @@ export function CommunityPropertyMap({
         >
           Fit nearby places
         </button>
-      </header>
-      <div className="relative h-[clamp(220px,calc(100svh-26rem),440px)]">
+      </header>}
+      <div className={plain ? "relative h-[60svh] lg:h-full" : "relative h-[clamp(220px,calc(100svh-26rem),440px)]"}>
         <GoogleMap
           center={center}
           zoom={14}
@@ -1162,7 +1164,7 @@ export function CommunityPropertyMap({
           </p>
         )}
       </div>
-      <footer className="space-y-1 border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
+      {!plain && <footer className="space-y-1 border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
         <p>
           <span className="mr-2 inline-block h-2 w-5 rounded bg-emerald-700" />
           {boundary?.label ||
@@ -1215,7 +1217,7 @@ export function CommunityPropertyMap({
             incomplete; try reopening the map.
           </p>
         )}
-      </footer>
+      </footer>}
     </section>
   );
 }
