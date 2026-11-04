@@ -1,3 +1,4 @@
+import { orderHomeProfileGroups } from "./utils/homeProfileOrder";
 import { CommunityHomeProfileChart } from "./CommunityHomeProfileChart";
 import React, { useMemo, useState } from "react";
 import {
@@ -116,7 +117,7 @@ export function CommunityBuyerInsights({
   const selected =
     months.find((m) => m.key === selectedMonth) || points[points.length - 1];
   const groups = useMemo(() => {
-    if (marketMix) return marketMix[mix] ?? [];
+    if (marketMix) return orderHomeProfileGroups(marketMix[mix] ?? [], mix);
     const map = new Map<string, number>();
     for (const p of data.available.length
       ? data.available
@@ -129,7 +130,7 @@ export function CommunityBuyerInsights({
           : String(p[mix] || "Unspecified");
       map.set(value, (map.get(value) || 0) + 1);
     }
-    return [...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return orderHomeProfileGroups([...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), mix);
   }, [data.available, mix, sales, marketMix]);
   const mixTotal = groups.reduce((sum, [, count]) => sum + count, 0);
   const selectedMix = groups.find(([name]) => name === highlightedMix);
