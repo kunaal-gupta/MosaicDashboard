@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { BarChart3, MapPin, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 export function AnalyticsLayout({
@@ -21,6 +21,26 @@ export function AnalyticsLayout({
       return false;
     }
   });
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const mapLayout = sidebarLabel !== 'analytics';
+  useEffect(() => {
+    if (!mapLayout || !viewportRef.current) return;
+    const element = viewportRef.current;
+    const resize = () => {
+      const height = Math.max(240, window.innerHeight - Math.max(0, element.getBoundingClientRect().top));
+      element.style.setProperty('--community-map-height', `${height}px`);
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    if (element.parentElement) observer.observe(element.parentElement);
+    window.addEventListener('resize', resize);
+    window.addEventListener('scroll', resize, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('scroll', resize);
+    };
+  }, [mapLayout]);
   const id = useId();
   const toggle = () =>
     setCollapsed((value) => {
@@ -33,11 +53,12 @@ export function AnalyticsLayout({
     });
   return (
     <div
-      className={`grid items-start gap-4 ${collapsed ? 'lg:grid-cols-[44px_minmax(0,1fr)]' : sidebarLabel === 'analytics' ? 'lg:grid-cols-[minmax(240px,20fr)_minmax(0,80fr)]' : 'lg:grid-cols-[minmax(320px,32fr)_minmax(0,68fr)]'}`}
+      ref={viewportRef}
+      className={`grid items-start gap-4 ${mapLayout ? 'community-map-viewport lg:h-[var(--community-map-height,75svh)] lg:items-stretch lg:overflow-hidden' : ''} ${collapsed ? 'lg:grid-cols-[44px_minmax(0,1fr)]' : sidebarLabel === 'analytics' ? 'lg:grid-cols-[minmax(240px,20fr)_minmax(0,80fr)]' : 'lg:grid-cols-[minmax(320px,32fr)_minmax(0,68fr)]'}`}
     >
       <aside
         aria-label={title}
-        className={`min-w-0 lg:sticky lg:top-24 lg:overflow-y-auto lg:overscroll-contain [scrollbar-width:thin] ${sidebarLabel === 'analytics' ? 'lg:max-h-[calc(100vh-7rem)]' : 'max-h-[280px] overflow-y-auto overscroll-contain lg:max-h-[clamp(300px,calc(100svh-20rem),540px)]'}`}
+        className={`min-w-0 lg:sticky lg:top-24 lg:overflow-y-auto lg:overscroll-contain [scrollbar-width:thin] ${sidebarLabel === 'analytics' ? 'lg:max-h-[calc(100vh-7rem)]' : 'max-h-[280px] overflow-y-auto overscroll-contain lg:static lg:h-full lg:max-h-none'}`}
       >
         <button
           type="button"

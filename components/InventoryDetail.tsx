@@ -1976,6 +1976,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
+  const [mapAmenityFilter, setMapAmenityFilter] = useState({ category: '', search: '', visible: true });
   const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || 'tiles');
   const itemsPerPage=resultsLayout==='tiles'?tilePageSize:listPageSize;
   const setItemsPerPage=resultsLayout==='tiles'?setTilePageSize:setListPageSize;
@@ -4443,7 +4444,7 @@ details.forEach((detail, index) => {
           storageKey={resultsLayout === 'map' ? 'radar-nearby-places-collapsed' : undefined}
           sidebar={resultsLayout === 'map' ? (
             <div className="community-profile-content">
-              <CommunityExplore compact key={community.id} community={community} inventory={inventoryData} sales={[]} section="places" placesId={`map-community-places-${community.id}`} />
+              <CommunityExplore onMapFilterChange={setMapAmenityFilter} compact key={community.id} community={community} inventory={inventoryData} sales={[]} section="places" placesId={`map-community-places-${community.id}`} />
             </div>
           ) : <>
 
@@ -4515,11 +4516,11 @@ details.forEach((detail, index) => {
         {/* Results */}
         </>}>
 
-          <section className="min-w-0" aria-label="Property results">
-        <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
+          <section className={resultsLayout === 'map' ? "min-w-0 lg:h-full" : "min-w-0"} aria-label="Property results">
+        <div className={resultsLayout === 'map' ? "h-full overflow-hidden bg-white dark:bg-slate-900" : "bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0"}>
           {renderPaginationControls()}
           {resultsLayout === 'map' ? (
-            <CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
+            <CommunityPropertyMap plain amenityFilter={mapAmenityFilter} community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
           ) : resultsLayout === 'tiles' ? (
               <div className="bg-slate-200 dark:bg-slate-900">
 

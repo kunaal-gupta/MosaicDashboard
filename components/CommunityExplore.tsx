@@ -100,6 +100,7 @@ export function CommunityExplore({
   section,
   placesId = "community-places",
   compact = false,
+  onMapFilterChange,
 }: {
   community: Community;
   inventory: InventoryItem[];
@@ -107,6 +108,7 @@ export function CommunityExplore({
   section?: "designs" | "places";
   placesId?: string;
   compact?: boolean;
+  onMapFilterChange?: (filter: { category: string; search: string; visible: boolean }) => void;
 }) {
   const [models, setModels] = useState<PublicModel[]>([]),
     [places, setPlaces] = useState<Place[]>([]);
@@ -120,6 +122,10 @@ export function CommunityExplore({
   useEffect(() => setSelectedDesignKey(""), [community.id, builder, type]);
   const [category, setCategory] = useState(""),
     [search, setSearch] = useState("");
+  const [amenitiesVisible, setAmenitiesVisible] = useState(true);
+  useEffect(() => {
+    onMapFilterChange?.({ category, search, visible: amenitiesVisible });
+  }, [category, search, amenitiesVisible, onMapFilterChange]);
   const [updated, setUpdated] = useState<string | null>(null),
     [truncated, setTruncated] = useState(false);
   useEffect(() => {
@@ -536,6 +542,12 @@ export function CommunityExplore({
               Reload saved places
             </button>
           </div>
+          {onMapFilterChange && (
+            <label className="mt-3 flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+              <input type="checkbox" checked={amenitiesVisible} onChange={event => setAmenitiesVisible(event.target.checked)} className="h-4 w-4 accent-emerald-600" />
+              Show amenities on map
+            </label>
+          )}
           <div className="my-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1.5">
               <button

@@ -139,11 +139,15 @@ export function CommunityPropertyMap({
   items,
   mode,
   onPropertyLink,
+  amenityFilter,
+  plain = false,
 }: {
   community: Community;
   items: Item[];
   mode: "inventory" | "analytics";
   onPropertyLink?: (id: string) => void;
+  plain?: boolean;
+  amenityFilter?: { category: string; search: string; visible: boolean };
 }) {
   const { isLoaded, loadError } = useGoogleMapsApi();
   const [map, setMap] = useState<google.maps.Map | null>(null);
@@ -234,10 +238,14 @@ export function CommunityPropertyMap({
     () => setGroupPage(0),
     [selectedGroup?.id, selectedGroup?.items.length],
   );
+  const matchesAmenityFilter = (place: Place) => amenityFilter
+    ? amenityFilter.visible && (!amenityFilter.category || place.category === amenityFilter.category)
+      && `${place.name} ${place.address || ""}`.toLowerCase().includes(amenityFilter.search.trim().toLowerCase())
+    : shown.has(place.category);
   const selectedPlace =
     selection?.type === "place"
       ? displayPlaces.find(
-          (place) => place.id === selection.id && shown.has(place.category),
+          (place) => place.id === selection.id && matchesAmenityFilter(place),
         )
       : undefined;
   useEffect(() => {
@@ -697,7 +705,7 @@ export function CommunityPropertyMap({
                 )
                 .slice(0, 20),
             ),
-          ].filter((place) => shown.has(place.category))
+          ].filter(matchesAmenityFilter)
         : []),
     ];
     if (points.length) {
@@ -749,9 +757,9 @@ export function CommunityPropertyMap({
   return (
     <section
       aria-label={`${name} community map`}
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
+      className={plain ? "h-full overflow-hidden bg-white dark:bg-slate-900" : "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"}
     >
-      <header className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-700">
+      {!plain && <header className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-700">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
             {name} · Neighbourhood map
@@ -783,8 +791,8 @@ export function CommunityPropertyMap({
         >
           Fit nearby places
         </button>
-      </header>
-      <div className="relative h-[clamp(220px,calc(100svh-26rem),440px)]">
+      </header>}
+      <div className={plain ? "relative h-[60svh] lg:h-full" : "relative h-[clamp(220px,calc(100svh-26rem),440px)]"}>
         <GoogleMap
           center={center}
           zoom={14}
@@ -867,7 +875,7 @@ export function CommunityPropertyMap({
             />
           ))}
           {displayPlaces
-            .filter((place) => shown.has(place.category))
+            .filter(matchesAmenityFilter)
             .map((place) => {
               const config = CATEGORIES.find(
                 (category) => category.key === place.category,
@@ -1043,7 +1051,7 @@ export function CommunityPropertyMap({
             </InfoWindow>
           )}
         </GoogleMap>
-        <aside className="absolute bottom-6 left-3 z-10 max-h-[calc(100%-3rem)] w-[250px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-3 text-slate-900 shadow-lg backdrop-blur dark:border-slate-600 dark:bg-slate-900/95 dark:text-white">
+        {!amenityFilter && <aside className="absolute bottom-6 left-3 z-10 max-h-[calc(100%-3rem)] w-[250px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-3 text-slate-900 shadow-lg backdrop-blur dark:border-slate-600 dark:bg-slate-900/95 dark:text-white">
           <button
             type="button"
             aria-expanded={legendOpen}
@@ -1142,7 +1150,7 @@ export function CommunityPropertyMap({
               ))}
             </div>
           </div>
-        </aside>
+        </aside>}
         {(geocoding || boundaryDone !== name || loadingPlaces) && (
           <p
             role="status"
@@ -1156,7 +1164,7 @@ export function CommunityPropertyMap({
           </p>
         )}
       </div>
-      <footer className="space-y-1 border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
+      {!plain && <footer className="space-y-1 border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
         <p>
           <span className="mr-2 inline-block h-2 w-5 rounded bg-emerald-700" />
           {boundary?.label ||
@@ -1209,7 +1217,7 @@ export function CommunityPropertyMap({
             incomplete; try reopening the map.
           </p>
         )}
-      </footer>
+      </footer>}
     </section>
   );
 }
