@@ -1,14 +1,11 @@
+import { amenityAppearance as placeAppearance } from "./amenityAppearance";
+import { createPortal } from "react-dom";
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   Building2,
   MapPin,
   Search,
   Sofa,
-  GraduationCap,
-  Utensils,
-  ShoppingBag,
-  Hospital,
-  Dumbbell,
 } from "lucide-react";
 import type { Community, InventoryItem, SalesItem } from "../types";
 import type { PublicModel } from "../backend/services/modelCatalogue";
@@ -34,28 +31,6 @@ const categories = [
 ] as const;
 const card =
   "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900";
-const placeAppearance = {
-  school: {
-    Icon: GraduationCap,
-    tone: "bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
-  },
-  restaurant: {
-    Icon: Utensils,
-    tone: "bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-200",
-  },
-  mall: {
-    Icon: ShoppingBag,
-    tone: "bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
-  },
-  hospital: {
-    Icon: Hospital,
-    tone: "bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-200",
-  },
-  recreation: {
-    Icon: Dumbbell,
-    tone: "bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200",
-  },
-};
 const select =
   "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white";
 function DeferredCommunityGallery({ children }: { children: React.ReactNode }) {
@@ -101,6 +76,7 @@ export function CommunityExplore({
   placesId = "community-places",
   compact = false,
   onMapFilterChange,
+  toolbarTarget,
 }: {
   community: Community;
   inventory: InventoryItem[];
@@ -108,6 +84,7 @@ export function CommunityExplore({
   section?: "designs" | "places";
   placesId?: string;
   compact?: boolean;
+  toolbarTarget?: HTMLElement | null;
   onMapFilterChange?: (filter: { category: string; search: string; visible: boolean }) => void;
 }) {
   const [models, setModels] = useState<PublicModel[]>([]),
@@ -295,11 +272,61 @@ export function CommunityExplore({
         ),
     [places, category, search, community],
   );
+  const reloadControl = (
+            <button
+              type="button"
+              onClick={() => setRevision((n) => n + 1)}
+              className="text-xs font-semibold text-emerald-700 underline dark:text-emerald-300"
+            >
+              Reload saved places
+            </button>
+  );
+  const visibilityControl = (
+    <>{onMapFilterChange && (
+            <label className="mt-3 flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+              <input type="checkbox" checked={amenitiesVisible} onChange={event => setAmenitiesVisible(event.target.checked)} className="h-4 w-4 accent-emerald-600" />
+              Show amenities on map
+            </label>
+          )}</>
+  );
+  const categoryControls = (
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                aria-pressed={!category}
+                onClick={() => {
+                  setCategory("");
+                }}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${!category ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
+              >
+                All places · {places.length}
+              </button>
+              {categories.map(([key, label]) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={category === key}
+                  onClick={() => {
+                    setCategory(key);
+                  }}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${category === key ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
+                >
+                  {label} · {places.filter((p) => p.category === key).length}
+                </button>
+              ))}
+            </div>
+  );
   return (
     <section
       aria-label="Community builders, interiors and nearby places"
       className="mt-6 space-y-5"
     >
+      {toolbarTarget && createPortal(
+        <div className="rounded-xl border border-slate-200 bg-white/95 p-2 text-slate-800 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 dark:text-white">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 [&_label]:mt-0 [&_label]:text-xs [&_button]:text-xs">{reloadControl}{visibilityControl}</div>
+          <div className="mt-1 [&_button]:px-2 [&_button]:py-1 [&_button]:text-[11px]">{categoryControls}</div>
+        </div>, toolbarTarget,
+      )}
       {section !== "places" && (
         <div id="community-designs" className={`${card} scroll-mt-24`}>
           <h2 className="flex items-center gap-2 text-xl font-bold">
@@ -534,46 +561,11 @@ export function CommunityExplore({
                 · Straight-line distances.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setRevision((n) => n + 1)}
-              className="text-xs font-semibold text-emerald-700 underline dark:text-emerald-300"
-            >
-              Reload saved places
-            </button>
+            {!toolbarTarget && reloadControl}
           </div>
-          {onMapFilterChange && (
-            <label className="mt-3 flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
-              <input type="checkbox" checked={amenitiesVisible} onChange={event => setAmenitiesVisible(event.target.checked)} className="h-4 w-4 accent-emerald-600" />
-              Show amenities on map
-            </label>
-          )}
+          {!toolbarTarget && visibilityControl}
           <div className="my-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                aria-pressed={!category}
-                onClick={() => {
-                  setCategory("");
-                }}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${!category ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
-              >
-                All places · {places.length}
-              </button>
-              {categories.map(([key, label]) => (
-                <button
-                  type="button"
-                  key={key}
-                  aria-pressed={category === key}
-                  onClick={() => {
-                    setCategory(key);
-                  }}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 ${category === key ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
-                >
-                  {label} · {places.filter((p) => p.category === key).length}
-                </button>
-              ))}
-            </div>
+            {!toolbarTarget && categoryControls}
             <label className="relative block min-w-[200px] max-w-sm flex-1">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input
@@ -612,12 +604,12 @@ export function CommunityExplore({
                 if (search && !rows.length) return null;
                 const { Icon, tone } = placeAppearance[key];
                 return (
-                  <section
+                  <details
                     key={key}
                     aria-label={`${label} nearby`}
-                    className={`grid gap-3 py-3 ${compact ? "" : "md:grid-cols-[180px_minmax(0,1fr)]"}`}
+                    className="group rounded-xl border border-slate-200 p-3 dark:border-slate-700"
                   >
-                    <div className="flex items-center gap-2 md:items-start">
+                    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500 [&::-webkit-details-marker]:hidden">
                       <span
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tone}`}
                       >
@@ -631,8 +623,9 @@ export function CommunityExplore({
                           </span>
                         </h3>
                       </div>
-                    </div>
-                    <div className="min-w-0">
+                      <span aria-hidden="true" className="ml-auto text-slate-400 transition-transform group-open:rotate-180">⌄</span>
+                    </summary>
+                    <div className="mt-3 min-w-0">
                       {key === "school" &&
                         ["jrHighSchool", "srHighSchool"].map((field, index) => {
                           const names = [
@@ -702,7 +695,7 @@ export function CommunityExplore({
                         </p>
                       )}
                     </div>
-                  </section>
+                  </details>
                 );
               })}
           </div>

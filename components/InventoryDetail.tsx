@@ -1976,6 +1976,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
+  const [mapToolbarTarget, setMapToolbarTarget] = useState<HTMLDivElement | null>(null);
   const [mapAmenityFilter, setMapAmenityFilter] = useState({ category: '', search: '', visible: true });
   const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || 'tiles');
   const itemsPerPage=resultsLayout==='tiles'?tilePageSize:listPageSize;
@@ -4444,7 +4445,7 @@ details.forEach((detail, index) => {
           storageKey={resultsLayout === 'map' ? 'radar-nearby-places-collapsed' : undefined}
           sidebar={resultsLayout === 'map' ? (
             <div className="community-profile-content">
-              <CommunityExplore onMapFilterChange={setMapAmenityFilter} compact key={community.id} community={community} inventory={inventoryData} sales={[]} section="places" placesId={`map-community-places-${community.id}`} />
+              <CommunityExplore toolbarTarget={mapToolbarTarget} onMapFilterChange={setMapAmenityFilter} compact key={community.id} community={community} inventory={inventoryData} sales={[]} section="places" placesId={`map-community-places-${community.id}`} />
             </div>
           ) : <>
 
@@ -4520,7 +4521,10 @@ details.forEach((detail, index) => {
         <div className={resultsLayout === 'map' ? "h-full overflow-hidden bg-white dark:bg-slate-900" : "bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0"}>
           {renderPaginationControls()}
           {resultsLayout === 'map' ? (
-            <CommunityPropertyMap plain amenityFilter={mapAmenityFilter} community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
+            <div className="relative h-full">
+              <div ref={setMapToolbarTarget} className="absolute left-2 right-16 top-2 z-20 max-h-[35%] overflow-y-auto sm:right-20" />
+              <CommunityPropertyMap plain amenityFilter={mapAmenityFilter} community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
+            </div>
           ) : resultsLayout === 'tiles' ? (
               <div className="bg-slate-200 dark:bg-slate-900">
 

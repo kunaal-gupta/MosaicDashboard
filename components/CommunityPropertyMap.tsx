@@ -1,3 +1,4 @@
+import { amenityAppearance } from "./amenityAppearance";
 import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -887,7 +888,7 @@ export function CommunityPropertyMap({
                   title={`${config.label} · ${place.name} · ${boundary && pointWithinMapBoundary(place, boundary.paths) ? insideLabel : "Nearby, outside outline"}`}
                   zIndex={400}
                   icon={{
-                    url: iconUrl(config.color, config.path),
+                    url: amenityAppearance[config.key].pinUrl,
                     scaledSize: new google.maps.Size(28, 34),
                     anchor: new google.maps.Point(14, 33),
                   }}
@@ -1112,7 +1113,7 @@ export function CommunityPropertyMap({
                 >
                   <span className="flex items-center gap-2">
                     <img
-                      src={iconUrl(category.color, category.path)}
+                      src={amenityAppearance[category.key].pinUrl}
                       alt=""
                       className="h-7 w-6"
                     />
