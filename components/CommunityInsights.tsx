@@ -329,7 +329,7 @@ export function CommunityInsights({
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <h2 className="font-semibold">Homes in {community.name}</h2>
             <span className="text-slate-500 dark:text-slate-400">
-              Switch between list, tiles and map below.
+              Browse community listings below.
             </span>
           </div>
         </div>
