@@ -1,3 +1,4 @@
+import { selectCommunityBoundary, boundaryToken } from "../backend/shared/communityBoundaries";
 import { amenityAppearance } from "./amenityAppearance";
 import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -32,6 +33,15 @@ type Place = MapPoint & {
 };
 type Boundary = { paths: MapPoint[][][]; label: string; approximate: boolean };
 const boundaryCache = new Map<string, Boundary>();
+let municipalBoundaries: Promise<unknown> | null = null;
+function loadMunicipalBoundaries() {
+  if (!municipalBoundaries) {
+    municipalBoundaries = fetch('https://data.edmonton.ca/resource/65fr-66s6.geojson?$limit=2000', { signal: AbortSignal.timeout(12000) })
+      .then(response => { if (!response.ok) throw new Error('Municipal boundaries unavailable'); return response.json(); })
+      .catch(error => { municipalBoundaries = null; throw error; });
+  }
+  return municipalBoundaries;
+}
 const coordinateCache = new Map<
   string,
   MapPoint & { accuracy: Located["accuracy"]; cachedAt: number }
@@ -272,51 +282,29 @@ export function CommunityPropertyMap({
         return;
       }
       let result: Boundary | null = null;
-      for (const candidate of (communityMunicipality(name) ? [] : boundaryCandidates(name))) {
-        if (cancelled) break;
-        const query = new URLSearchParams({
-          $select: "descriptive_name,geometry_multipolygon",
-          $where: `upper(descriptive_name) = '${candidate.toUpperCase().replace(/'/g, "''")}'`,
-          $limit: "1",
-        });
+      if (!communityMunicipality(name)) {
         try {
-          const response = await withTimeout(
-            fetch(
-              `https://data.edmonton.ca/resource/65fr-66s6.geojson?${query}`,
-              { signal: controller.signal },
-            ),
-            6000,
-          );
-          if (!response.ok) throw new Error("Boundary unavailable");
-          const data = await response.json();
-          const paths = toPaths(data.features?.[0]?.geometry);
-          if (paths.length) {
-            result = {
-              paths,
-              label:
-                candidate === name
-                  ? "City of Edmonton neighbourhood boundary"
-                  : `${candidate} parent neighbourhood · City of Edmonton`,
-              approximate: false,
-            };
-            break;
-          }
-        } catch {
-          /* Continue to the parent neighbourhood or geocoder extent. */
-        }
+          const data = await loadMunicipalBoundaries();
+          const match = selectCommunityBoundary(data, name, center);
+          if (match) result = {
+            paths: match.paths,
+            label: match.parent ? `${match.name} parent neighbourhood · City of Edmonton` : 'City of Edmonton neighbourhood boundary',
+            approximate: false,
+          };
+        } catch { /* Continue with other mapped polygon sources and geocoder extent. */ }
       }
       // Edmonton's dataset does not cover St. Albert. Prefer an actual mapped polygon.
-      if (!result && !cancelled && normalize(name) === 'cherot') {
+      if (!result && !cancelled) {
         try {
-          const query = new URLSearchParams({q:'Chérot, St. Albert, Alberta, Canada',format:'geojson',polygon_geojson:'1',limit:'5'});
+          const query = new URLSearchParams({q:[normalize(name) === 'cherot' ? 'Chérot' : name, communityMunicipality(name) || 'Edmonton', 'Alberta', 'Canada'].join(', '),format:'geojson',polygon_geojson:'1',limit:'5'});
           const response = await withTimeout(fetch(`https://nominatim.openstreetmap.org/search?${query}`, {signal:controller.signal}), 6000);
           if (response.ok) {
             const data = await response.json();
             for (const feature of data.features || []) {
               const paths = toPaths(feature.geometry);
               const points = paths.flat(2);
-              if (normalize((feature.properties?.display_name || '').split(',')[0]).trim() !== 'cherot' || !points.length || !points.every(point=>distanceMeters(center, point)<10000)) continue;
-              result = {paths, label:'Chérot neighbourhood outline · © OpenStreetMap contributors · ODbL', approximate:false};
+              if (!boundaryCandidates(name).some(candidate => boundaryToken((feature.properties?.display_name || '').split(',')[0]) === boundaryToken(candidate)) || !points.length || !points.every(point=>distanceMeters(center, point)<10000)) continue;
+              result = {paths, label:`${name} neighbourhood outline · © OpenStreetMap contributors · ODbL`, approximate:false};
               break;
             }
           }
@@ -340,7 +328,7 @@ export function CommunityPropertyMap({
           );
           const found = response.results.find(
             (item) =>
-              normalize(item.formatted_address).includes(normalize(name)) &&
+              boundaryCandidates(name).some(candidate => boundaryToken(item.formatted_address).includes(boundaryToken(candidate))) &&
               distanceMeters(center, {
                 lat: item.geometry.location.lat(),
                 lng: item.geometry.location.lng(),
