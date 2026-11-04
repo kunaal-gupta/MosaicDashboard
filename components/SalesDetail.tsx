@@ -22,6 +22,7 @@ interface SalesDetailProps {
   onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void;
   onPropertyLink?: (propertyId: string) => void;
   initialResultsLayout?: 'list' | 'tiles' | 'map';
+  tilesOnly?: boolean;
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
   highlightQuery?: string;
 }
@@ -985,7 +986,7 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
 };
 
 
-export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery }) => {
+export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, tilesOnly = false }) => {
   const [searchTerm, setSearchTerm] = useState(() => readAnalyticsFilterValue('search'));
   const [communityFilter, setCommunityFilter] = useState<string[]>(() => readAnalyticsFilterValues('community'));
   const [minPrice, setMinPrice] = useState(() => readAnalyticsFilterValue('minPrice'));
@@ -1009,9 +1010,10 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [showFilters, setShowFilters] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => initialResultsLayout
+  const [preferredResultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => initialResultsLayout
     ? (initialResultsLayout === 'tiles' ? 'tiles' : 'list')
     : 'tiles');
+  const resultsLayout = tilesOnly ? 'tiles' : preferredResultsLayout;
   const changeResultsLayout = (layout: 'list' | 'tiles') => {
     setResultsLayout(layout);
     onResultsLayoutChange?.(layout);
@@ -1722,10 +1724,10 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
               </div>
             </div>
             <div className="flex flex-wrap gap-3 w-full md:w-auto">
-                <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">
+                {!tilesOnly && <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">
                   <button type="button" onClick={() => changeResultsLayout('list')} className={`hidden md:inline-flex px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
                   <button type="button" onClick={() => changeResultsLayout('tiles')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Tiles</button>
-                </div>
+                </div>}
                 <button
                   onClick={() => setShowFilters(v => !v)}
                   className={`
