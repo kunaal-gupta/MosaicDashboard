@@ -158,7 +158,7 @@ export function CommunityPropertyMap({
   mode: "inventory" | "analytics";
   onPropertyLink?: (id: string) => void;
   plain?: boolean;
-  amenityFilter?: { category: string; search: string; visible: boolean };
+  amenityFilter?: { category: string[]; search: string; visible: boolean };
 }) {
   const { isLoaded, loadError } = useGoogleMapsApi();
   const [map, setMap] = useState<google.maps.Map | null>(null);
@@ -250,7 +250,7 @@ export function CommunityPropertyMap({
     [selectedGroup?.id, selectedGroup?.items.length],
   );
   const matchesAmenityFilter = (place: Place) => amenityFilter
-    ? amenityFilter.visible && (!amenityFilter.category || place.category === amenityFilter.category)
+    ? amenityFilter.visible && amenityFilter.category.includes(place.category)
       && `${place.name} ${place.address || ""}`.toLowerCase().includes(amenityFilter.search.trim().toLowerCase())
     : shown.has(place.category);
   const selectedPlace =

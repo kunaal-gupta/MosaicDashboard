@@ -85,7 +85,7 @@ export function CommunityExplore({
   placesId?: string;
   compact?: boolean;
   toolbarTarget?: HTMLElement | null;
-  onMapFilterChange?: (filter: { category: string; search: string; visible: boolean }) => void;
+  onMapFilterChange?: (filter: { category: string[]; search: string; visible: boolean }) => void;
 }) {
   const [models, setModels] = useState<PublicModel[]>([]),
     [places, setPlaces] = useState<Place[]>([]);
@@ -96,7 +96,7 @@ export function CommunityExplore({
   const [builder, setBuilder] = useState("");
   const [selectedDesignKey, setSelectedDesignKey] = useState("");
   useEffect(() => setSelectedDesignKey(""), [community.id, builder]);
-  const [category, setCategory] = useState(""),
+  const [category, setCategory] = useState<string[]>(['school', 'restaurant', 'mall', 'hospital', 'recreation']),
     [search, setSearch] = useState("");
   const [amenitiesVisible, setAmenitiesVisible] = useState(true);
   useEffect(() => {
@@ -247,7 +247,7 @@ export function CommunityExplore({
       places
         .filter(
           (p) =>
-            (!category || p.category === category) &&
+            category.includes(p.category) &&
             (!search ||
               `${p.name} ${p.address || ""}`
                 .toLowerCase()
@@ -280,16 +280,16 @@ export function CommunityExplore({
   );
   const categoryControls = (
     <div className="amenity-category-buttons" role="group" aria-label="Filter amenity category">
-      <button type="button" data-category="all" aria-pressed={!category} onClick={() => setCategory("")}
+      <button type="button" data-category="all" aria-pressed={category.length === categories.length} onClick={() => setCategory(['school', 'restaurant', 'mall', 'hospital', 'recreation'])}
         className="amenity-category-button">
         <span>All places</span><span className="amenity-category-count">{places.length}</span>
       </button>
       {categories.map(([key, label]) => {
         const { Icon } = placeAppearance[key];
         return (
-          <button type="button" key={key} data-category={key} aria-pressed={category === key}
-            onClick={() => setCategory(key)} className="amenity-category-button">
-            <Icon size={14} aria-hidden="true" />
+          <button type="button" key={key} data-category={key} aria-pressed={category.includes(key)}
+            onClick={() => setCategory(previous => previous.includes(key) ? previous.filter(item => item !== key) : [...previous, key])} className="amenity-category-button">
+            <Icon size={12} aria-hidden="true" />
             <span>{label}</span><span className="amenity-category-count">{places.filter(place => place.category === key).length}</span>
           </button>
         );
@@ -553,7 +553,7 @@ export function CommunityExplore({
           )}
           <div className="mt-4 space-y-2">
             {categories
-              .filter(([key]) => !category || category === key)
+              .filter(([key]) => category.includes(key))
               .map(([key, label]) => {
                 const rows = filteredPlaces.filter((p) => p.category === key);
                 if (search && !rows.length) return null;

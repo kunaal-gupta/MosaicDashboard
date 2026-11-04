@@ -1,8 +1,8 @@
+import { CommunityHomeProfileChart } from "./CommunityHomeProfileChart";
 import React, { useMemo, useState } from "react";
 import {
   Building2,
   ChartColumn,
-  Home,
   SlidersHorizontal,
   TrendingUp,
 } from "lucide-react";
@@ -56,12 +56,6 @@ export function CommunityBuyerInsights({
   const [mix, setMix] = useState<"beds" | "buildingType" | "propertyBuilder">(
     "beds",
   );
-  const [budget, setBudget] = useState("");
-  const [bedrooms, setBedrooms] = useState("");
-  const [bathrooms, setBathrooms] = useState("");
-  const [minArea, setMinArea] = useState("");
-  const [maxArea, setMaxArea] = useState("");
-  const [garage, setGarage] = useState("");
   const [band, setBand] = useState<number | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const data = useMemo(() => {
@@ -148,34 +142,7 @@ export function CommunityBuyerInsights({
     "#475569",
     "#65a30d",
   ];
-  const garageTypes = [
-    ...new Map<string,string>(
-      data.available
-        .filter((p) => p.garageType?.trim())
-        .map((p) => [p.garageType!.trim().toLowerCase(), p.garageType!.trim()]),
-    ).values(),
-  ].sort((a, b) => a.localeCompare(b));
-  const filterInputClass =
-    "mt-1 block w-full min-w-0 rounded-lg bg-[#f7f8f9] px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-800 dark:text-white";
   const maximumCount = Math.max(1, ...data.bins.map((b) => b.count));
-  const filtered = data.priced
-    .filter(
-      (p) =>
-        (!budget || Number(p.listPrice) <= Number(budget)) &&
-        (!bedrooms || (p.beds != null && Number(p.beds) >= Number(bedrooms))) &&
-        (!bathrooms ||
-          (p.baths != null && Number(p.baths) >= Number(bathrooms))) &&
-        (!minArea || (p.size != null && Number(p.size) >= Number(minArea))) &&
-        (!maxArea || (p.size != null && Number(p.size) <= Number(maxArea))) &&
-        (!garage || p.garageType?.trim().toLowerCase() === garage) &&
-        (band == null ||
-          (Number(p.listPrice) >= bands[band].min &&
-            Number(p.listPrice) < bands[band].max)),
-    )
-    .sort((a, b) => Number(a.listPrice) - Number(b.listPrice));
-  const cheapest = data.priced.length
-    ? Math.min(...data.priced.map((p) => Number(p.listPrice)))
-    : null;
   return (
     <section aria-label="Buyer insights" className="mt-6 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -554,205 +521,7 @@ export function CommunityBuyerInsights({
             Unspecified attributes stay visible.
           </p>
         </div>
-        <div
-          id="community-budget"
-          className={`${card} relative scroll-mt-24 overflow-hidden`}
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="flex items-center gap-2 font-semibold">
-                <Home size={18} className="text-emerald-600" />
-                Your shortlist starts here
-              </h3>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Lowest-priced active and pending homes matching your budget.
-              </p>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <label className="min-w-0 text-xs font-medium">
-              Maximum listing price
-              <input
-                type="number"
-                min="0"
-                step="25000"
-                inputMode="numeric"
-                aria-label="Maximum listing price"
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-                placeholder="No maximum"
-                className={filterInputClass}
-              />
-            </label>
-            <label className="min-w-0 text-xs font-medium">
-              Bedrooms
-              <select
-                aria-label="Minimum bedrooms"
-                value={bedrooms}
-                onChange={(e) => setBedrooms(e.target.value)}
-                className={filterInputClass}
-              >
-                <option value="">Any bedrooms</option>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {n}+ bedrooms
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="min-w-0 text-xs font-medium">
-              Bathrooms
-              <select
-                aria-label="Minimum bathrooms"
-                value={bathrooms}
-                onChange={(e) => setBathrooms(e.target.value)}
-                className={filterInputClass}
-              >
-                <option value="">Any bathrooms</option>
-                {[1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {n}+ bathrooms
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="min-w-0 text-xs font-medium">
-              Minimum area (sq. ft.)
-              <input
-                type="number"
-                min="0"
-                step="100"
-                inputMode="numeric"
-                aria-label="Minimum living area"
-                value={minArea}
-                onChange={(e) => setMinArea(e.target.value)}
-                placeholder="No minimum"
-                className={filterInputClass}
-              />
-            </label>
-            <label className="min-w-0 text-xs font-medium">
-              Maximum area (sq. ft.)
-              <input
-                type="number"
-                min="0"
-                step="100"
-                inputMode="numeric"
-                aria-label="Maximum living area"
-                value={maxArea}
-                onChange={(e) => setMaxArea(e.target.value)}
-                placeholder="No maximum"
-                className={filterInputClass}
-              />
-            </label>
-            <label className="min-w-0 text-xs font-medium">
-              Garage type
-              <select
-                aria-label="Garage type"
-                value={garage}
-                onChange={(e) => setGarage(e.target.value)}
-                className={filterInputClass}
-              >
-                <option value="">Any garage</option>
-                {garageTypes.map((name) => (
-                  <option key={name.toLowerCase()} value={name.toLowerCase()}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="my-4 flex flex-wrap gap-x-6 gap-y-2 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
-            <span>
-              Starting from <strong>{money(cheapest)}</strong>
-            </span>
-            <span>
-              Median listing $ / sq. ft. <strong>{money(data.perFoot)}</strong>
-            </span>
-          </div>
-          <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <span aria-live="polite">
-              {filtered.length} matching{" "}
-              {filtered.length === 1 ? "home" : "homes"}
-              {band != null ? ` · ${bands[band].label}` : ""}
-            </span>
-            {(budget ||
-              band != null ||
-              bedrooms ||
-              bathrooms ||
-              minArea ||
-              maxArea ||
-              garage) && (
-              <button
-                type="button"
-                className="font-semibold text-emerald-700 underline dark:text-emerald-300"
-                onClick={() => {
-                  setBudget("");
-                  setBand(null);
-                  setBedrooms("");
-                  setBathrooms("");
-                  setMinArea("");
-                  setMaxArea("");
-                  setGarage("");
-                }}
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-          <div
-            aria-label="Matching property shortlist"
-            role="group"
-            tabIndex={0}
-            className="max-h-64 overflow-y-auto overscroll-contain pr-2 divide-y divide-slate-100 dark:divide-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
-          >
-            {filtered.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                disabled={!onPropertyLink}
-                onClick={() => onPropertyLink?.(p.id)}
-                className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left disabled:cursor-default enabled:hover:text-emerald-700 dark:enabled:hover:text-emerald-300"
-              >
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">
-                    {p.address}
-                    <span
-                      className={`ml-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${p.status === "Pending" ? "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200" : "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"}`}
-                    >
-                      {p.status}
-                    </span>
-                  </span>
-                  <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                    {p.beds ?? "—"} beds · {p.baths ?? "—"} baths ·{" "}
-                    {p.size ? Number(p.size).toLocaleString() : "—"} sq. ft. ·{" "}
-                    {p.garageType || "—"}
-                  </span>
-                </span>
-                <span className="text-sm font-bold">
-                  {money(Number(p.listPrice))} {onPropertyLink ? "↗" : ""}
-                </span>
-              </button>
-            ))}
-            {!filtered.length && (
-              <p className={`${muted} py-6`}>
-                No priced active and pending homes match these filters. Try a
-                wider budget.
-              </p>
-            )}
-          </div>
-          <a
-            href="#community-listings"
-            onClick={(event) => {
-              if (onBrowseListings) {
-                event.preventDefault();
-                onBrowseListings();
-              }
-            }}
-            className="mt-3 inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-          >
-            Browse all community listings ↓
-          </a>
-        </div>
+        <CommunityHomeProfileChart mix={marketMix} status={marketStatus} />
       </div>
     </section>
   );
