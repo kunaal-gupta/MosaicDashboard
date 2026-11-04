@@ -37,7 +37,7 @@ export function AnalyticsLayout({
     >
       <aside
         aria-label={title}
-        className="min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain [scrollbar-width:thin]"
+        className={`min-w-0 lg:sticky lg:top-24 lg:overflow-y-auto lg:overscroll-contain [scrollbar-width:thin] ${sidebarLabel === 'analytics' ? 'lg:max-h-[calc(100vh-7rem)]' : 'max-h-[280px] overflow-y-auto overscroll-contain lg:max-h-[clamp(300px,calc(100svh-20rem),540px)]'}`}
       >
         <button
           type="button"
