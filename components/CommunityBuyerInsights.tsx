@@ -38,14 +38,20 @@ export function CommunityBuyerInsights({
   sales,
   onPropertyLink,
   onBrowseListings,
+  marketMonths,
+  marketMix,
+  marketStatus,
 }: {
+  marketStatus?: string;
+  marketMix?: Record<string,[string,number][]>;
+  marketMonths?: {key:string;count:number;price:number|null;perFoot:number|null}[];
   inventory: InventoryItem[];
   sales: SalesItem[];
   onPropertyLink?: (id: string) => void;
   onBrowseListings?: () => void;
 }) {
   const [trend, setTrend] = useState<"price" | "sales">("price");
-  const [period, setPeriod] = useState("12");
+  const [period, setPeriod] = useState("all");
   const [highlightedMix, setHighlightedMix] = useState<string | null>(null);
   const [mix, setMix] = useState<"beds" | "buildingType" | "propertyBuilder">(
     "beds",
@@ -88,7 +94,7 @@ export function CommunityBuyerInsights({
     return {
       available,
       priced,
-      months,
+      months: marketMonths ? marketMonths.map(m=>({...m,label:new Date(`${m.key}-15T12:00:00Z`).toLocaleDateString("en-CA",{month:"short",year:"numeric",timeZone:"UTC"})})) : months,
       bins: bands.map((b) => ({
         ...b,
         count: priced.filter(
@@ -101,7 +107,7 @@ export function CommunityBuyerInsights({
           .map((p) => Number(p.listPrice) / Number(p.size)),
       ),
     };
-  }, [inventory, sales]);
+  }, [inventory, sales, marketMonths]);
   const months =
     period === "all" ? data.months : data.months.slice(-Number(period));
   const points = months.filter((m) => trend === "sales" || m.price != null);
@@ -116,6 +122,7 @@ export function CommunityBuyerInsights({
   const selected =
     months.find((m) => m.key === selectedMonth) || points[points.length - 1];
   const groups = useMemo(() => {
+    if (marketMix) return marketMix[mix] ?? [];
     const map = new Map<string, number>();
     for (const p of data.available.length
       ? data.available
@@ -129,7 +136,7 @@ export function CommunityBuyerInsights({
       map.set(value, (map.get(value) || 0) + 1);
     }
     return [...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [data.available, mix, sales]);
+  }, [data.available, mix, sales, marketMix]);
   const mixTotal = groups.reduce((sum, [, count]) => sum + count, 0);
   const selectedMix = groups.find(([name]) => name === highlightedMix);
   const mixColors = [
@@ -357,8 +364,7 @@ export function CommunityBuyerInsights({
             <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center">
               <ChartColumn className="text-slate-400" size={32} />
               <p className={muted}>
-                No {trend === "price" ? "priced, dated sales" : "dated sales"}{" "}
-                are available within your access yet.
+                {marketStatus || `No ${trend === "price" ? "priced, dated sales" : "dated sales"} have been recorded for this community yet.`}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Current listing prices are shown in the budget chart.
@@ -366,9 +372,10 @@ export function CommunityBuyerInsights({
             </div>
           )}
           <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
-            Based on recorded Radar sales, not the entire market. Missing months
-            are not zero sales. Median changes may reflect a different mix of
-            homes.
+            Based on all stored analytics sales for this community, including older
+            sales and homes that have since been relisted. Repeated updates to the
+            same sale count once. Missing months are not zero sales. Median changes
+            may reflect a different mix of homes.
           </p>
         </div>
         <div className={card}>
@@ -414,7 +421,7 @@ export function CommunityBuyerInsights({
         <div className={card}>
           <h3 className="flex items-center gap-2 font-semibold">
             <Building2 size={18} className="text-violet-600" />
-            {data.available.length
+            {marketMix ? "Recorded home mix" : data.available.length
               ? "Available home mix"
               : "Recorded sold home mix"}
           </h3>
@@ -541,7 +548,7 @@ export function CommunityBuyerInsights({
           )}
 
           <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-            {data.available.length
+            {marketMix ? "All stored active, pending and sold homes in this community." : data.available.length
               ? "Active and pending listings."
               : "Recorded sales only; no active and pending homes are available within your access."}{" "}
             Unspecified attributes stay visible.
