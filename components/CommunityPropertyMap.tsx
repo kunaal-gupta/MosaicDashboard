@@ -139,11 +139,13 @@ export function CommunityPropertyMap({
   items,
   mode,
   onPropertyLink,
+  amenityFilter,
 }: {
   community: Community;
   items: Item[];
   mode: "inventory" | "analytics";
   onPropertyLink?: (id: string) => void;
+  amenityFilter?: { category: string; search: string; visible: boolean };
 }) {
   const { isLoaded, loadError } = useGoogleMapsApi();
   const [map, setMap] = useState<google.maps.Map | null>(null);
@@ -234,10 +236,14 @@ export function CommunityPropertyMap({
     () => setGroupPage(0),
     [selectedGroup?.id, selectedGroup?.items.length],
   );
+  const matchesAmenityFilter = (place: Place) => amenityFilter
+    ? amenityFilter.visible && (!amenityFilter.category || place.category === amenityFilter.category)
+      && `${place.name} ${place.address || ""}`.toLowerCase().includes(amenityFilter.search.trim().toLowerCase())
+    : shown.has(place.category);
   const selectedPlace =
     selection?.type === "place"
       ? displayPlaces.find(
-          (place) => place.id === selection.id && shown.has(place.category),
+          (place) => place.id === selection.id && matchesAmenityFilter(place),
         )
       : undefined;
   useEffect(() => {
@@ -697,7 +703,7 @@ export function CommunityPropertyMap({
                 )
                 .slice(0, 20),
             ),
-          ].filter((place) => shown.has(place.category))
+          ].filter(matchesAmenityFilter)
         : []),
     ];
     if (points.length) {
@@ -867,7 +873,7 @@ export function CommunityPropertyMap({
             />
           ))}
           {displayPlaces
-            .filter((place) => shown.has(place.category))
+            .filter(matchesAmenityFilter)
             .map((place) => {
               const config = CATEGORIES.find(
                 (category) => category.key === place.category,
@@ -1043,7 +1049,7 @@ export function CommunityPropertyMap({
             </InfoWindow>
           )}
         </GoogleMap>
-        <aside className="absolute bottom-6 left-3 z-10 max-h-[calc(100%-3rem)] w-[250px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-3 text-slate-900 shadow-lg backdrop-blur dark:border-slate-600 dark:bg-slate-900/95 dark:text-white">
+        {!amenityFilter && <aside className="absolute bottom-6 left-3 z-10 max-h-[calc(100%-3rem)] w-[250px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-3 text-slate-900 shadow-lg backdrop-blur dark:border-slate-600 dark:bg-slate-900/95 dark:text-white">
           <button
             type="button"
             aria-expanded={legendOpen}
@@ -1142,7 +1148,7 @@ export function CommunityPropertyMap({
               ))}
             </div>
           </div>
-        </aside>
+        </aside>}
         {(geocoding || boundaryDone !== name || loadingPlaces) && (
           <p
             role="status"
