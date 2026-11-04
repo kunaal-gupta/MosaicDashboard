@@ -99,12 +99,14 @@ export function CommunityExplore({
   sales,
   section,
   placesId = "community-places",
+  compact = false,
 }: {
   community: Community;
   inventory: InventoryItem[];
   sales: SalesItem[];
   section?: "designs" | "places";
   placesId?: string;
+  compact?: boolean;
 }) {
   const [models, setModels] = useState<PublicModel[]>([]),
     [places, setPlaces] = useState<Place[]>([]);
@@ -601,7 +603,7 @@ export function CommunityExplore({
                   <section
                     key={key}
                     aria-label={`${label} nearby`}
-                    className="grid gap-3 py-3 md:grid-cols-[180px_minmax(0,1fr)]"
+                    className={`grid gap-3 py-3 ${compact ? "" : "md:grid-cols-[180px_minmax(0,1fr)]"}`}
                   >
                     <div className="flex items-center gap-2 md:items-start">
                       <span

@@ -4436,7 +4436,16 @@ details.forEach((detail, index) => {
           </div>
         )}
 
-        <AnalyticsLayout title="Charts & market analytics" sidebar={<>
+        <AnalyticsLayout
+          key={resultsLayout === 'map' ? 'nearby-places' : 'analytics'}
+          title={resultsLayout === 'map' ? 'Everyday places nearby' : 'Charts & market analytics'}
+          sidebarLabel={resultsLayout === 'map' ? 'nearby places' : undefined}
+          storageKey={resultsLayout === 'map' ? 'radar-nearby-places-collapsed' : undefined}
+          sidebar={resultsLayout === 'map' ? (
+            <div className="community-profile-content">
+              <CommunityExplore compact key={community.id} community={community} inventory={inventoryData} sales={[]} section="places" placesId={`map-community-places-${community.id}`} />
+            </div>
+          ) : <>
 
         {readOnlyShared && showSharedHotlistProfessionalCard && (
           <CollapsibleChartCard title="Your real estate professional" defaultOpen={true} className="mb-5">
@@ -4510,7 +4519,7 @@ details.forEach((detail, index) => {
         <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
           {renderPaginationControls()}
           {resultsLayout === 'map' ? (
-            <><CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} /><div className="community-profile-content"><CommunityExplore community={community} inventory={inventoryData} sales={[]} section="places" placesId={`map-community-places-${community.id}`} /></div></>
+            <CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
           ) : resultsLayout === 'tiles' ? (
               <div className="bg-slate-200 dark:bg-slate-900">
 
