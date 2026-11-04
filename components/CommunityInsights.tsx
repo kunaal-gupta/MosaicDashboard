@@ -216,11 +216,9 @@ export function CommunityInsights({
                   {(allMarket?.months.length ?? 0) === 1 ? "month" : "months"}
                 </h2>
                 <p className="my-3 text-xs text-slate-600 dark:text-slate-300">
-                  Recorded Radar sales only. Months without recorded sales are
-                  omitted; these figures do not represent the entire market.
+                  Recorded sales, newest first. Empty months omitted; medians exclude missing values.
+                  Price bands round outward to $100k. Scroll for more.
                 </p>
-                {recordedMonths.length > 0 && <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Newest months first · Scroll down for older months and sideways for more metrics</p>}
-                <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Monthly medians exclude missing or invalid values. Sold price bands use $100k increments, rounded outward to include the lowest and highest recorded sale.</p>
                 <div
                   role="region"
                   aria-label="Historical monthly sales"
@@ -228,8 +226,8 @@ export function CommunityInsights({
                   className="max-h-96 overflow-auto rounded-lg border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700"
                   style={{ scrollbarGutter: "stable" }}
                 >
-                  <table className="community-sales-history-table w-full min-w-[1150px] text-left text-xs tabular-nums">
-                    <caption className="sr-only">Monthly recorded sales, prices, floor area, bedrooms, bathrooms and days to sell in {community.name}, newest first.</caption>
+                  <table className="community-sales-history-table w-full min-w-[1150px] text-left text-base tabular-nums">
+                    <caption className="sr-only">Monthly recorded sales, prices, floor area, bedrooms, bathrooms in {community.name}, newest first.</caption>
                     <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       <tr>
                         {[
@@ -240,7 +238,6 @@ export function CommunityInsights({
                           "Median area (sq. ft.)",
                           "Median beds",
                           "Median baths",
-                          "Median days to sell",
                           "Sold price band",
                         ].map((s) => (
                           <th key={s} className="p-2 font-semibold">
@@ -250,7 +247,7 @@ export function CommunityInsights({
                       </tr>
                     </thead>
                     <tbody>
-                      {(allMarket?.months ?? []).slice().reverse().map(({key:month,count,price,perFoot,area,beds,baths,days,minPrice,maxPrice}) => (
+                      {(allMarket?.months ?? []).slice().reverse().map(({key:month,count,price,perFoot,area,beds,baths,minPrice,maxPrice}) => (
                         <tr
                           key={month}
                           className="border-b border-slate-100 even:bg-slate-50/60 hover:bg-emerald-50/50 dark:border-slate-800 dark:even:bg-slate-800/30 dark:hover:bg-emerald-950/30"
@@ -274,7 +271,6 @@ export function CommunityInsights({
                           <td className="p-2">{area == null ? "—" : Math.round(area).toLocaleString()}</td>
                           <td className="p-2">{beds == null ? "—" : beds.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
                           <td className="p-2">{baths == null ? "—" : baths.toLocaleString(undefined, {maximumFractionDigits: 2})}</td>
-                          <td className="p-2">{days == null ? "—" : days.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
                           <td className="whitespace-nowrap p-2" title={minPrice != null && maxPrice != null ? `Recorded range: ${money(minPrice)} – ${money(maxPrice)}` : undefined}>{soldPriceBand(minPrice, maxPrice)}</td>
                         </tr>
                       ))}
