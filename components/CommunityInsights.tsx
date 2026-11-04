@@ -8,8 +8,6 @@ import {
   DollarSign,
   Ruler,
   Timer,
-  CarFront,
-  BedDouble,
 } from "lucide-react";
 import { CommunityBuyerInsights } from "./CommunityBuyerInsights";
 import { CommunityExplore } from "./CommunityExplore";
@@ -37,7 +35,7 @@ export function CommunityInsights({
   onPropertyLink?: (id: string) => void;
   onBack?: () => void;
 }) {
-  const [mapFilter, setMapFilter] = useState({ category: '', search: '', visible: true });
+  const [mapFilter, setMapFilter] = useState({ category: ['school', 'restaurant', 'mall', 'hospital', 'recreation'] as string[], search: '', visible: true });
   const [mapToolbarTarget, setMapToolbarTarget] = useState<HTMLDivElement | null>(null);
   const [market, setMarket] = useState<{community:string;mix:Record<string,[string,number][]>;active:number;pending:number;sold:number;price:number|null;area:number|null;days:number|null;months:{key:string;count:number;price:number|null;perFoot:number|null;area:number|null;beds:number|null;baths:number|null;days:number|null;minPrice:number|null;maxPrice:number|null}[]} | null>(null);
   const [marketError,setMarketError]=useState(false);
@@ -52,11 +50,6 @@ export function CommunityInsights({
   },[community.name,marketRetry]);
   const allMarket=market?.community===community.name?market:null;
   const recordedMonths = allMarket?.months ?? [];
-  const homeBreakdowns = [
-    { key: "garageType", label: "Garage types", Icon: CarFront },
-    { key: "floorArea", label: "Floor area", Icon: Ruler },
-    { key: "beds", label: "Bedrooms", Icon: BedDouble },
-  ];
   const jumpTo = (section: string) =>
     document
       .getElementById(
@@ -220,30 +213,6 @@ export function CommunityInsights({
                   Recorded Radar sales only. Months without recorded sales are
                   omitted; these figures do not represent the entire market.
                 </p>
-                {allMarket && (
-                  <div className="community-home-breakdowns">
-                    {homeBreakdowns.map(({ key, label, Icon }) => {
-                      const groups = allMarket.mix[key] || [];
-                      const total = groups.reduce((sum, [, count]) => sum + count, 0);
-                      return (
-                        <article key={key} className="community-home-breakdown" aria-label={label}>
-                          <h3><Icon size={15} aria-hidden="true" />{label}</h3>
-                          <p className="community-home-breakdown-caption">{total.toLocaleString()} stored homes</p>
-                          <div className="community-home-breakdown-rows" tabIndex={0} role="region" aria-label={`${label} distribution`}>
-                            {groups.map(([name, count]) => (
-                              <div key={name} className="community-home-breakdown-row">
-                                <div><span>{name}</span><span>{count.toLocaleString()} · {total ? Math.round(count / total * 100) : 0}%</span></div>
-                                <div className="community-home-breakdown-track" aria-hidden="true"><span style={{ width: `${total ? count / total * 100 : 0}%` }} /></div>
-                              </div>
-                            ))}
-                            {!groups.length && <p className="community-home-breakdown-caption">No home data recorded.</p>}
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-                <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">Home profiles include stored active, pending and sold homes across all dates. Each home counts once; missing details appear as Unspecified.</p>
                 {recordedMonths.length > 0 && <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Newest months first · Scroll down for older months and sideways for more metrics</p>}
                 <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Monthly medians exclude missing or invalid values. Price range shows the lowest and highest recorded sold prices.</p>
                 <div

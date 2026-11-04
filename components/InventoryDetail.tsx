@@ -1977,7 +1977,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
   const [mapToolbarTarget, setMapToolbarTarget] = useState<HTMLDivElement | null>(null);
-  const [mapAmenityFilter, setMapAmenityFilter] = useState({ category: '', search: '', visible: true });
+  const [mapAmenityFilter, setMapAmenityFilter] = useState({ category: ['school', 'restaurant', 'mall', 'hospital', 'recreation'] as string[], search: '', visible: true });
   const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || 'tiles');
   const itemsPerPage=resultsLayout==='tiles'?tilePageSize:listPageSize;
   const setItemsPerPage=resultsLayout==='tiles'?setTilePageSize:setListPageSize;
