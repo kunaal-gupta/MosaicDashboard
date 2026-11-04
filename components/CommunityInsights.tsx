@@ -7,6 +7,8 @@ import {
   DollarSign,
   Ruler,
   Timer,
+  BarChart3,
+  CalendarDays,
 } from "lucide-react";
 import { CommunityBuyerInsights } from "./CommunityBuyerInsights";
 import { CommunityExplore } from "./CommunityExplore";
@@ -55,10 +57,26 @@ export function CommunityInsights({
   const monthLabel = (key: string) => new Date(`${key}-15T12:00:00Z`).toLocaleDateString(
     "en-CA", { month: "short", year: "numeric", timeZone: "UTC" },
   );
+  const busiestMonthTies = recordedMonths.filter(month => month.count === busiestMonth?.count).length;
   const historyHighlights = [
-    { label: "Total recorded sales", value: recordedMonths.reduce((total, month) => total + month.count, 0).toLocaleString(), detail: "Across all dated sales" },
-    { label: "Latest median sold price", value: money(latestMonth?.price ?? null), detail: latestMonth ? `${monthLabel(latestMonth.key)} · ${latestMonth.count.toLocaleString()} sales` : "No recorded month yet" },
-    { label: "Busiest recorded month", value: busiestMonth ? monthLabel(busiestMonth.key) : "—", detail: busiestMonth ? `${busiestMonth.count.toLocaleString()} sales · latest month shown if tied` : "No dated sales yet" },
+    {
+      label: "Recorded sales", icon: BarChart3, badge: "All history",
+      value: recordedMonths.reduce((total, month) => total + month.count, 0).toLocaleString(),
+      detail: `Across ${recordedMonths.length.toLocaleString()} recorded months`,
+      note: "Sales with a recorded sale date",
+    },
+    {
+      label: "Latest median sale price", icon: DollarSign, badge: latestMonth ? monthLabel(latestMonth.key) : "Latest month",
+      value: latestMonth?.price == null ? "Not available" : money(latestMonth.price),
+      detail: latestMonth ? `${latestMonth.count.toLocaleString()} recorded ${latestMonth.count === 1 ? "sale" : "sales"} this month` : "No recorded month yet",
+      note: latestMonth?.price == null ? "Sale prices are not recorded for this month" : "Median of recorded sale prices",
+    },
+    {
+      label: "Peak sales activity", icon: CalendarDays, badge: "Monthly high",
+      value: busiestMonth ? monthLabel(busiestMonth.key) : "Not available",
+      detail: busiestMonth ? `${busiestMonth.count.toLocaleString()} recorded ${busiestMonth.count === 1 ? "sale" : "sales"}` : "No dated sales yet",
+      note: busiestMonthTies > 1 ? `Tied across ${busiestMonthTies} months · most recent shown` : "Highest monthly sales count",
+    },
   ];
   const jumpTo = (section: string) =>
     document
@@ -225,12 +243,19 @@ export function CommunityInsights({
                 </p>
                 {allMarket && recordedMonths.length > 0 && (
                   <div className="mb-4 grid gap-3 sm:grid-cols-3">
-                    {historyHighlights.map(({ label, value, detail }) => (
-                      <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
-                        <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
-                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{detail}</p>
-                      </div>
+                    {historyHighlights.map(({ label, value, detail, note, icon: Icon, badge }) => (
+                      <article key={label} aria-label={label} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                            <Icon size={19} strokeWidth={1.75} aria-hidden="true" />
+                          </span>
+                          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">{badge}</span>
+                        </div>
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</h3>
+                        <p className={`mt-2 break-words font-semibold tracking-tight text-slate-950 dark:text-white ${value === "Not available" ? "text-2xl" : "text-3xl"} tabular-nums`}>{value}</p>
+                        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{detail}</p>
+                        <p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500 dark:border-slate-800 dark:text-slate-400">{note}</p>
+                      </article>
                     ))}
                   </div>
                 )}
