@@ -22,6 +22,12 @@ const money = (value: number | null) =>
         currency: "CAD",
         maximumFractionDigits: 0,
       });
+const soldPriceBand = (minimum: number | null, maximum: number | null) => {
+  if (minimum == null || maximum == null || minimum <= 0 || maximum < minimum) return "—";
+  const lower = Math.floor(minimum / 100000) * 100;
+  const upper = Math.max(lower + 100, Math.ceil(maximum / 100000) * 100);
+  return `$${lower.toLocaleString()}k – $${upper.toLocaleString()}k`;
+};
 export function CommunityInsights({
   community,
   inventory,
@@ -214,7 +220,7 @@ export function CommunityInsights({
                   omitted; these figures do not represent the entire market.
                 </p>
                 {recordedMonths.length > 0 && <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Newest months first · Scroll down for older months and sideways for more metrics</p>}
-                <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Monthly medians exclude missing or invalid values. Price range shows the lowest and highest recorded sold prices.</p>
+                <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Monthly medians exclude missing or invalid values. Sold price bands use $100k increments, rounded outward to include the lowest and highest recorded sale.</p>
                 <div
                   role="region"
                   aria-label="Historical monthly sales"
@@ -222,7 +228,7 @@ export function CommunityInsights({
                   className="max-h-96 overflow-auto rounded-lg border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700"
                   style={{ scrollbarGutter: "stable" }}
                 >
-                  <table className="w-full min-w-[1150px] text-left text-sm tabular-nums">
+                  <table className="community-sales-history-table w-full min-w-[1150px] text-left text-xs tabular-nums">
                     <caption className="sr-only">Monthly recorded sales, prices, floor area, bedrooms, bathrooms and days to sell in {community.name}, newest first.</caption>
                     <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       <tr>
@@ -235,7 +241,7 @@ export function CommunityInsights({
                           "Median beds",
                           "Median baths",
                           "Median days to sell",
-                          "Sold price range",
+                          "Sold price band",
                         ].map((s) => (
                           <th key={s} className="p-2 font-semibold">
                             {s}
@@ -269,7 +275,7 @@ export function CommunityInsights({
                           <td className="p-2">{beds == null ? "—" : beds.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
                           <td className="p-2">{baths == null ? "—" : baths.toLocaleString(undefined, {maximumFractionDigits: 2})}</td>
                           <td className="p-2">{days == null ? "—" : days.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
-                          <td className="whitespace-nowrap p-2">{minPrice == null || maxPrice == null ? "—" : minPrice === maxPrice ? money(minPrice) : `${money(minPrice)} – ${money(maxPrice)}`}</td>
+                          <td className="whitespace-nowrap p-2" title={minPrice != null && maxPrice != null ? `Recorded range: ${money(minPrice)} – ${money(maxPrice)}` : undefined}>{soldPriceBand(minPrice, maxPrice)}</td>
                         </tr>
                       ))}
                     </tbody>
