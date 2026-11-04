@@ -15,7 +15,7 @@ WITH homes AS (
  WHERE p.is_hidden IS NOT TRUE AND p.community=ANY($1::text[])
 ), recorded_sales AS (
  SELECT DISTINCT ON (p.property_id, t.sold_date::date)
-  p.size, t.sold_price, t.sold_date
+  p.size, p.beds, p.baths, t.dom, t.sold_price, t.sold_date
  FROM properties p
  JOIN transactions t ON t.property_id=p.property_id
  WHERE p.is_hidden IS NOT TRUE AND p.community=ANY($1::text[])
@@ -24,7 +24,13 @@ WITH homes AS (
 ), months AS (
  SELECT to_char(sold_date,'YYYY-MM') AS key, count(*)::int AS count,
  percentile_cont(0.5) WITHIN GROUP (ORDER BY sold_price) FILTER(WHERE sold_price>0) AS price,
- percentile_cont(0.5) WITHIN GROUP (ORDER BY sold_price/size) FILTER(WHERE sold_price>0 AND size>0) AS "perFoot"
+ percentile_cont(0.5) WITHIN GROUP (ORDER BY sold_price/size) FILTER(WHERE sold_price>0 AND size>0) AS "perFoot",
+ percentile_cont(0.5) WITHIN GROUP (ORDER BY size) FILTER(WHERE size>0) AS area,
+ percentile_cont(0.5) WITHIN GROUP (ORDER BY beds) FILTER(WHERE beds>=0) AS beds,
+ percentile_cont(0.5) WITHIN GROUP (ORDER BY baths) FILTER(WHERE baths>=0) AS baths,
+ percentile_cont(0.5) WITHIN GROUP (ORDER BY dom) FILTER(WHERE dom>=0) AS days,
+ min(sold_price) FILTER(WHERE sold_price>0) AS "minPrice",
+ max(sold_price) FILTER(WHERE sold_price>0) AS "maxPrice"
  FROM recorded_sales GROUP BY 1
 )
 SELECT

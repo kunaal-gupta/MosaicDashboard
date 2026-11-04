@@ -39,7 +39,7 @@ export function CommunityInsights({
 }) {
   const [mapFilter, setMapFilter] = useState({ category: '', search: '', visible: true });
   const [mapToolbarTarget, setMapToolbarTarget] = useState<HTMLDivElement | null>(null);
-  const [market, setMarket] = useState<{community:string;mix:Record<string,[string,number][]>;active:number;pending:number;sold:number;price:number|null;area:number|null;days:number|null;months:{key:string;count:number;price:number|null;perFoot:number|null}[]} | null>(null);
+  const [market, setMarket] = useState<{community:string;mix:Record<string,[string,number][]>;active:number;pending:number;sold:number;price:number|null;area:number|null;days:number|null;months:{key:string;count:number;price:number|null;perFoot:number|null;area:number|null;beds:number|null;baths:number|null;days:number|null;minPrice:number|null;maxPrice:number|null}[]} | null>(null);
   const [marketError,setMarketError]=useState(false);
   const [marketRetry,setMarketRetry]=useState(0);
   useEffect(()=>{
@@ -244,7 +244,8 @@ export function CommunityInsights({
                   </div>
                 )}
                 <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">Home profiles include stored active, pending and sold homes across all dates. Each home counts once; missing details appear as Unspecified.</p>
-                {recordedMonths.length > 0 && <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Newest months first · Scroll to explore the full history</p>}
+                {recordedMonths.length > 0 && <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Newest months first · Scroll down for older months and sideways for more metrics</p>}
+                <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Monthly medians exclude missing or invalid values. Price range shows the lowest and highest recorded sold prices.</p>
                 <div
                   role="region"
                   aria-label="Historical monthly sales"
@@ -252,8 +253,8 @@ export function CommunityInsights({
                   className="max-h-96 overflow-auto rounded-lg border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700"
                   style={{ scrollbarGutter: "stable" }}
                 >
-                  <table className="w-full min-w-[520px] text-left text-sm tabular-nums">
-                    <caption className="sr-only">Monthly recorded sales, median sold price and median price per square foot in {community.name}, newest first.</caption>
+                  <table className="w-full min-w-[1150px] text-left text-sm tabular-nums">
+                    <caption className="sr-only">Monthly recorded sales, prices, floor area, bedrooms, bathrooms and days to sell in {community.name}, newest first.</caption>
                     <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       <tr>
                         {[
@@ -261,6 +262,11 @@ export function CommunityInsights({
                           "Sales",
                           "Median sold price",
                           "Median $ / sq. ft.",
+                          "Median area (sq. ft.)",
+                          "Median beds",
+                          "Median baths",
+                          "Median days to sell",
+                          "Sold price range",
                         ].map((s) => (
                           <th key={s} className="p-2 font-semibold">
                             {s}
@@ -269,7 +275,7 @@ export function CommunityInsights({
                       </tr>
                     </thead>
                     <tbody>
-                      {(allMarket?.months ?? []).slice().reverse().map(({key:month,count,price,perFoot}) => (
+                      {(allMarket?.months ?? []).slice().reverse().map(({key:month,count,price,perFoot,area,beds,baths,days,minPrice,maxPrice}) => (
                         <tr
                           key={month}
                           className="border-b border-slate-100 even:bg-slate-50/60 hover:bg-emerald-50/50 dark:border-slate-800 dark:even:bg-slate-800/30 dark:hover:bg-emerald-950/30"
@@ -290,6 +296,11 @@ export function CommunityInsights({
                           <td className="p-2">
                             {money(perFoot)}
                           </td>
+                          <td className="p-2">{area == null ? "—" : Math.round(area).toLocaleString()}</td>
+                          <td className="p-2">{beds == null ? "—" : beds.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
+                          <td className="p-2">{baths == null ? "—" : baths.toLocaleString(undefined, {maximumFractionDigits: 2})}</td>
+                          <td className="p-2">{days == null ? "—" : days.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
+                          <td className="whitespace-nowrap p-2">{minPrice == null || maxPrice == null ? "—" : minPrice === maxPrice ? money(minPrice) : `${money(minPrice)} – ${money(maxPrice)}`}</td>
                         </tr>
                       ))}
                     </tbody>
