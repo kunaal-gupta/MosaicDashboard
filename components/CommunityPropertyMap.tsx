@@ -724,7 +724,7 @@ export function CommunityPropertyMap({
     return (
       <div
         role="alert"
-        className="flex h-[620px] items-center justify-center rounded-2xl bg-slate-50 p-8 text-sm text-slate-700"
+        className="flex h-[clamp(220px,calc(100svh-26rem),440px)] items-center justify-center rounded-2xl bg-slate-50 p-8 text-sm text-slate-700"
       >
         Google Maps could not load. Please try again later.
       </div>
@@ -733,7 +733,7 @@ export function CommunityPropertyMap({
     return (
       <div
         role="status"
-        className="flex h-[620px] animate-pulse items-center justify-center rounded-2xl bg-slate-100 text-sm text-slate-600"
+        className="flex h-[clamp(220px,calc(100svh-26rem),440px)] animate-pulse items-center justify-center rounded-2xl bg-slate-100 text-sm text-slate-600"
       >
         Loading community map…
       </div>
@@ -751,7 +751,7 @@ export function CommunityPropertyMap({
       aria-label={`${name} community map`}
       className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
     >
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-700">
+      <header className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-700">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
             {name} · Neighbourhood map
@@ -784,7 +784,7 @@ export function CommunityPropertyMap({
           Fit nearby places
         </button>
       </header>
-      <div className="relative h-[620px] sm:h-[680px]">
+      <div className="relative h-[clamp(220px,calc(100svh-26rem),440px)]">
         <GoogleMap
           center={center}
           zoom={14}
@@ -1043,7 +1043,7 @@ export function CommunityPropertyMap({
             </InfoWindow>
           )}
         </GoogleMap>
-        <aside className="absolute bottom-6 left-3 z-10 max-h-[440px] w-[250px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-3 text-slate-900 shadow-lg backdrop-blur dark:border-slate-600 dark:bg-slate-900/95 dark:text-white">
+        <aside className="absolute bottom-6 left-3 z-10 max-h-[calc(100%-3rem)] w-[250px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-3 text-slate-900 shadow-lg backdrop-blur dark:border-slate-600 dark:bg-slate-900/95 dark:text-white">
           <button
             type="button"
             aria-expanded={legendOpen}
