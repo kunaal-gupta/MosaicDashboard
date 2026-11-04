@@ -1,3 +1,4 @@
+import { CHART_PRICE_BANDS as bands, type CommunityChartFilters, type ChartFilterKey } from "../backend/shared/communityChartFilters";
 import { orderHomeProfileGroups } from "./utils/homeProfileOrder";
 import { CommunityHomeProfileChart } from "./CommunityHomeProfileChart";
 import React, { useMemo, useState } from "react";
@@ -27,13 +28,6 @@ const median = (values: number[]) => {
 const card =
   "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900";
 const muted = "text-sm text-slate-600 dark:text-slate-300";
-const bands = [
-  { label: "Under $400k", min: 0, max: 400000 },
-  { label: "$400–499k", min: 400000, max: 500000 },
-  { label: "$500–599k", min: 500000, max: 600000 },
-  { label: "$600–799k", min: 600000, max: 800000 },
-  { label: "$800k+", min: 800000, max: Infinity },
-];
 export function CommunityBuyerInsights({
   inventory,
   sales,
@@ -42,7 +36,13 @@ export function CommunityBuyerInsights({
   marketMonths,
   marketMix,
   marketStatus,
+  chartFilters, onChartFilterToggle, baselineMix, baselineMonths, marketBudget,
 }: {
+  chartFilters?: CommunityChartFilters;
+  onChartFilterToggle?: (key:ChartFilterKey,value:string)=>void;
+  baselineMix?: Record<string,[string,number][]>;
+  baselineMonths?: {key:string;count:number;price:number|null;perFoot:number|null}[];
+  marketBudget?: {label:string;count:number}[];
   marketStatus?: string;
   marketMix?: Record<string,[string,number][]>;
   marketMonths?: {key:string;count:number;price:number|null;perFoot:number|null}[];
@@ -89,10 +89,10 @@ export function CommunityBuyerInsights({
     return {
       available,
       priced,
-      months: marketMonths ? marketMonths.map(m=>({...m,label:new Date(`${m.key}-15T12:00:00Z`).toLocaleDateString("en-CA",{month:"short",year:"numeric",timeZone:"UTC"})})) : months,
+      months: marketMonths ? (baselineMonths ?? marketMonths).map(original=>{const m=marketMonths.find(month=>month.key===original.key) ?? {...original,count:0,price:null,perFoot:null};return ({...m,label:new Date(`${m.key}-15T12:00:00Z`).toLocaleDateString("en-CA",{month:"short",year:"numeric",timeZone:"UTC"})});}) : months,
       bins: bands.map((b) => ({
         ...b,
-        count: priced.filter(
+        count: marketBudget ? marketBudget.find(item=>item.label===b.label)?.count ?? 0 : priced.filter(
           (p) => Number(p.listPrice) >= b.min && Number(p.listPrice) < b.max,
         ).length,
       })),
@@ -102,13 +102,14 @@ export function CommunityBuyerInsights({
           .map((p) => Number(p.listPrice) / Number(p.size)),
       ),
     };
-  }, [inventory, sales, marketMonths]);
+  }, [inventory, sales, marketMonths, baselineMonths, marketBudget]);
   const months =
     period === "all" ? data.months : data.months.slice(-Number(period));
-  const points = months.filter((m) => trend === "sales" || m.price != null);
+  const points = months;
   const maximum = Math.max(
     trend === "sales" ? 2 : 1,
     ...points.map((m) => (trend === "sales" ? m.count : Number(m.price))),
+    ...(baselineMonths ?? []).map(m=>trend === "sales" ? m.count : Number(m.price)),
   );
   const firstTime = months.length ? Date.parse(`${months[0].key}-01`) : 0;
   const lastTime = months.length
@@ -117,7 +118,10 @@ export function CommunityBuyerInsights({
   const selected =
     months.find((m) => m.key === selectedMonth) || points[points.length - 1];
   const groups = useMemo(() => {
-    if (marketMix) return orderHomeProfileGroups(marketMix[mix] ?? [], mix);
+    if (marketMix) {
+      const source=baselineMix?.[mix] ?? marketMix[mix] ?? [];
+      return orderHomeProfileGroups(source.map(([name])=>[name,marketMix[mix]?.find(([key])=>key===name)?.[1] ?? 0]),mix);
+    }
     const map = new Map<string, number>();
     for (const p of data.available.length
       ? data.available
@@ -131,7 +135,7 @@ export function CommunityBuyerInsights({
       map.set(value, (map.get(value) || 0) + 1);
     }
     return orderHomeProfileGroups([...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), mix);
-  }, [data.available, mix, sales, marketMix]);
+  }, [data.available, mix, sales, marketMix, baselineMix]);
   const mixTotal = groups.reduce((sum, [, count]) => sum + count, 0);
   const selectedMix = groups.find(([name]) => name === highlightedMix);
   const mixColors = [
@@ -278,32 +282,39 @@ export function CommunityBuyerInsights({
                     Math.min(28, 400 / Math.max(1, months.length)),
                   );
                   const h = (value / maximum) * 140;
+                  const original=baselineMonths?.find(month=>month.key===m.key);
+                  const originalHeight=original ? ((trend === 'sales' ? original.count : Number(original.price))/maximum)*140 : h;
+                  const hitHeight=Math.max(8,h,originalHeight);
+                  const hasFilters=chartFilters && Object.values(chartFilters).some(values=>values.length);
                   return (
                     <g key={m.key}>
+                      {hasFilters && <rect x={x-width/2} y={170-originalHeight} width={width} height={Math.max(2,originalHeight)} rx="3" className="fill-slate-200 dark:fill-slate-700" pointerEvents="none" />}
                       <rect
                         tabIndex={0}
                         role="button"
+                        aria-pressed={chartFilters?.months.includes(m.key) ?? false}
                         aria-label={`${m.label}: ${trend === "price" ? money(m.price) : `${m.count} sales`}`}
                         onMouseEnter={() => setSelectedMonth(m.key)}
                         onFocus={() => setSelectedMonth(m.key)}
-                        onClick={() => setSelectedMonth(m.key)}
+                        onClick={() => {setSelectedMonth(m.key);onChartFilterToggle?.("months",m.key);}}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            setSelectedMonth(m.key);
+                            setSelectedMonth(m.key);onChartFilterToggle?.("months",m.key);
                           }
                         }}
                         x={x - width / 2}
-                        y={170 - h}
+                        y={170 - hitHeight}
                         width={width}
-                        height={Math.max(2, h)}
+                        height={hitHeight}
                         rx="3"
-                        className={`cursor-pointer outline-offset-4 ${selected?.key === m.key ? "fill-emerald-500" : "fill-teal-700 dark:fill-teal-500"}`}
+                        className="cursor-pointer fill-transparent outline-offset-4"
                       >
                         <title>
                           {m.label}: {money(m.price)} · {m.count} sales
                         </title>
                       </rect>
+                      <rect x={x-width/2} y={170-h} width={width} height={Math.max(2,h)} rx="3" pointerEvents="none" className={chartFilters?.months.includes(m.key) ? "fill-emerald-500" : "fill-teal-700 dark:fill-teal-500"} />
                     </g>
                   );
                 })}
@@ -327,6 +338,7 @@ export function CommunityBuyerInsights({
                   {months.length > 1 ? months[months.length - 1]?.label : ""}
                 </text>
               </svg>
+              {chartFilters && Object.values(chartFilters).some(values=>values.length) && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Pale bars show the unfiltered months. Select more bars to add months.</p>}
             </>
           ) : (
             <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center">
@@ -359,15 +371,15 @@ export function CommunityBuyerInsights({
               <button
                 type="button"
                 key={b.label}
-                aria-pressed={band === i}
-                onClick={() => setBand(band === i ? null : i)}
-                className={`block w-full rounded-lg p-2 text-left transition ${band === i ? "bg-sky-50 ring-1 ring-sky-300 dark:bg-sky-950 dark:ring-sky-700" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}
+                aria-pressed={chartFilters ? chartFilters.prices.includes(b.label) : band === i}
+                onClick={() => onChartFilterToggle ? onChartFilterToggle("prices",b.label) : setBand(band === i ? null : i)}
+                className={`block w-full rounded-lg p-2 text-left transition ${(chartFilters ? chartFilters.prices.includes(b.label) : band === i) ? "bg-sky-50 ring-1 ring-sky-300 dark:bg-sky-950 dark:ring-sky-700" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}
               >
                 <span className="community-chart-legend mb-2 flex items-center justify-between gap-2 text-xs font-semibold">
                   <span>{b.label}</span>
                   <span className="text-slate-600 dark:text-slate-300">
                     {b.count} {b.count === 1 ? "home" : "homes"}
-                    {band === i ? " · Selected" : ""}
+                    {(chartFilters ? chartFilters.prices.includes(b.label) : band === i) ? " · Selected" : ""}
                   </span>
                 </span>
                 <span className="block h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
@@ -441,23 +453,24 @@ export function CommunityBuyerInsights({
                         key={name}
                         role="button"
                         tabIndex={0}
+                        aria-pressed={chartFilters?.[mix].includes(name) ?? false}
                         aria-label={`${name}: ${count} ${count === 1 ? "home" : "homes"}`}
                         cx="60"
                         cy="60"
                         r="44"
                         fill="none"
                         stroke={mixColors[index % mixColors.length]}
-                        strokeWidth={selectedMix?.[0] === name ? 18 : 14}
-                        strokeDasharray={`${(count / mixTotal) * 276.46} 276.46`}
-                        strokeDashoffset={(-before / mixTotal) * 276.46}
+                        strokeWidth={chartFilters?.[mix].includes(name) || selectedMix?.[0] === name ? 18 : 14}
+                        strokeDasharray={`${(count / Math.max(1,mixTotal)) * 276.46} 276.46`}
+                        strokeDashoffset={(-before / Math.max(1,mixTotal)) * 276.46}
                         transform="rotate(-90 60 60)"
                         onMouseEnter={() => setHighlightedMix(name)}
                         onFocus={() => setHighlightedMix(name)}
-                        onClick={() => setHighlightedMix(name)}
+                        onClick={() => {setHighlightedMix(name);onChartFilterToggle?.(mix,name);}}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            setHighlightedMix(name);
+                            setHighlightedMix(name);onChartFilterToggle?.(mix,name);
                           }
                         }}
                         className="cursor-pointer transition-[stroke-width] motion-reduce:transition-none"
@@ -486,10 +499,8 @@ export function CommunityBuyerInsights({
                   <button
                     key={name}
                     type="button"
-                    aria-pressed={selectedMix?.[0] === name}
-                    onClick={() =>
-                      setHighlightedMix(highlightedMix === name ? null : name)
-                    }
+                    aria-pressed={chartFilters?.[mix].includes(name) ?? selectedMix?.[0] === name}
+                    onClick={() => {setHighlightedMix(highlightedMix === name ? null : name);onChartFilterToggle?.(mix,name);}}
                     onMouseEnter={() => setHighlightedMix(name)}
                     className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-xs transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 dark:hover:bg-slate-800"
                   >
@@ -516,13 +527,13 @@ export function CommunityBuyerInsights({
           )}
 
           <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-            {marketMix ? "All stored active, pending and sold homes in this community." : data.available.length
+            {marketMix ? "Stored active, pending and sold homes matching the chart filters." : data.available.length
               ? "Active and pending listings."
               : "Recorded sales only; no active and pending homes are available within your access."}{" "}
             Unspecified attributes stay visible.
           </p>
         </div>
-        <CommunityHomeProfileChart mix={marketMix} status={marketStatus} />
+        <CommunityHomeProfileChart mix={marketMix} baselineMix={baselineMix} filters={chartFilters} onFilterToggle={onChartFilterToggle} status={marketStatus} />
       </div>
     </section>
   );
