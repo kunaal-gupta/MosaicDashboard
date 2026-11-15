@@ -1183,6 +1183,12 @@ router.post(
             insertedProperties += 1;
         }
 
+        const possessionBuildbase = getNormalizedValue(row, ['possession_buildbase', 'possessionbuildbase']);
+        if (possessionBuildbase !== undefined) {
+          await client.query('UPDATE properties SET possession_buildbase = $2 WHERE property_id = $1',
+            [propertyId, toNullableText(possessionBuildbase)]);
+        }
+
         const transactionValues = [
           propertyId,
           toNullableText(getNormalizedValue(row, ['status'])) ?? 'Active',

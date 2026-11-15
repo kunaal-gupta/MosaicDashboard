@@ -247,7 +247,7 @@ const previewPropertyFields = [
   ['beds', 'Beds'],
   ['baths', 'Baths'],
   ['size', 'Size'],
-  ['possession', 'Possession'],
+  ['possession', 'PossessionBuildbase'],
   ['model', 'Model'],
   ['zero_lot_line', 'Zero Lot Line']
 ] as const;
@@ -426,7 +426,7 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
       p.flooring,
       p.interiors,
       p.condo_fees,
-      p.possession,
+      COALESCE(NULLIF(TRIM(p.possession), ''), p.possession_buildbase),
       p.property_style,
       p.model,
       p.den_level,
@@ -663,10 +663,11 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
     };
     const propertyDifferences = previewPropertyFields.flatMap(([field, label]) => {
       const newValue = row.property[field];
+      const existingValue = field === 'possession' ? existing.possession_buildbase : existing[field];
       if (newValue === null || newValue === undefined || newValue === '') return [];
-      return comparableValue(existing[field]) === comparableValue(newValue)
+      return comparableValue(existingValue) === comparableValue(newValue)
         ? []
-        : [{ section: 'property' as const, field, label, existingValue: existing[field] ?? null, newValue }];
+        : [{ section: 'property' as const, field, label, existingValue: existingValue ?? null, newValue }];
     });
     const transactionDifferences = previewTransactionFields.flatMap(([field, label]) => {
       const existingValue = row.existingTransaction?.[field] ?? null;
@@ -829,7 +830,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             beds = COALESCE($8, beds),
             baths = COALESCE($9, baths),
             size = COALESCE($10, size),
-            possession = COALESCE($11, possession),
+            possession_buildbase = COALESCE($11, possession_buildbase),
             model = COALESCE($12, model),
             zero_lot_line = $13,
             is_our_inventory = TRUE
@@ -869,7 +870,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             flooring,
             interiors,
             condo_fees,
-            possession,
+            possession_buildbase,
             property_style,
             model,
             den_level,
@@ -920,7 +921,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
       .map(field => [field, {before:before?.[field] ?? null,after:after[field] ?? null}]));
   const audit = {
     propertyId,
-    propertyChanges: changedFields(previous, upsertResult.rows[0], ['address','property_builder','property_class','building_type','garage_type','interiors','beds','baths','size','possession','model','zero_lot_line','flooring','basement','floor_plan_url']),
+    propertyChanges: changedFields(previous, upsertResult.rows[0], ['address','property_builder','property_class','building_type','garage_type','interiors','beds','baths','size','possession_buildbase','model','zero_lot_line','flooring','basement','floor_plan_url']),
     transactionChanges: changedFields(previousTransaction, effectiveTransactionPayload, ['status','dom','list_price','sold_price','sold_date'])
   };
 

@@ -30,6 +30,7 @@ const mapPropertyPayload = (payload: any) => ({
   basement_dev: payload.basementDevelopment ?? null,
   separate_entrance: payload.separateEntrance ?? null,
   possession: payload.possession ?? null,
+  possession_buildbase: payload.possessionBuildbase ?? null,
   landscaped: payload.landscaped ?? null,
   den_level: payload.denLevel ?? null,
   zero_lot_line: payload.zeroLotLine ?? null,
@@ -139,7 +140,8 @@ export const PropertyService = {
       basement_dev: payload.basementDevelopment ?? existing.basement_dev,
       separate_entrance:
         payload.separateEntrance ?? existing.separate_entrance,
-      possession: payload.possession ?? existing.possession,
+      possession: Object.prototype.hasOwnProperty.call(payload, 'possession') ? payload.possession : existing.possession,
+      possession_buildbase: Object.prototype.hasOwnProperty.call(payload, 'possessionBuildbase') ? payload.possessionBuildbase : existing.possession_buildbase,
       landscaped: payload.landscaped ?? existing.landscaped,
       den_level: payload.denLevel ?? existing.den_level,
       zero_lot_line: payload.zeroLotLine ?? existing.zero_lot_line,

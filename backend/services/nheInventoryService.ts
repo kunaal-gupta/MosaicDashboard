@@ -13,6 +13,7 @@ export const NHE_INVENTORY_QUERY = `
     inventory.*,
     latest_tx.list_price AS current_list_price,
     latest_tx.status AS current_status,
+    COALESCE(NULLIF(TRIM(visible_property.possession), ''), visible_property.possession_buildbase) AS possession,
     previous_price.list_price AS previous_list_price
   FROM buildbase_inventory_export inventory
   JOIN properties visible_property
@@ -65,6 +66,7 @@ export const isPossessionWithinDays = (
   if (typeof possession !== 'string' || !possession.trim()) return false;
 
   const value = possession.trim();
+  if (/^Quick Possession: Stage (?:1[5-9]|20)$/i.test(value)) return true;
   const normalized = value.toLowerCase();
 
   const relativeDays = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:day|days)\b/);
@@ -100,6 +102,7 @@ export const isQuickPossession = (
   if (typeof possession !== 'string' || !possession.trim()) return false;
 
   const value = possession.trim();
+  if (/^Quick Possession: Stage (?:1[5-9]|20)$/i.test(value)) return true;
   const normalized = value.toLowerCase();
 
   if (/quick\s+possessions?[^a-z0-9]+homes?\s+ready\s+immediately\s+or\s+within\s+6\s+months/.test(normalized)) return true;

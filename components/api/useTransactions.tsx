@@ -5,6 +5,7 @@ export type TransactionPayload = {
   propertyId: string;
   status?: string;
   dom?: number | null;
+  constructionStage?: number | string | null;
   mlsNumber?: string;
   mlsSource?: string;
   listPrice?: number | null;

@@ -20,12 +20,13 @@ router.post('/', async (req, res) => {
   } catch (err: any) {
     console.error(err);
     const message = err.message ?? 'Failed to create transaction';
-    if (message.includes('required')) {
+    if (message.includes('Construction Stage') || message.includes('required')) {
       return res.status(400).json({ message });
     }
     if (message.includes('exists')) {
       return res.status(409).json({ message });
     }
+    if (message.includes('Construction Stage')) return res.status(400).json({ message });
     if (message.includes('not found')) {
       return res.status(404).json({ message });
     }
@@ -40,6 +41,7 @@ router.put('/:id', async (req, res) => {
   } catch (err: any) {
     console.error(err);
     const message = err.message ?? 'Failed to update transaction';
+    if (message.includes('Construction Stage')) return res.status(400).json({ message });
     if (message.includes('not found')) {
       return res.status(404).json({ message });
     }

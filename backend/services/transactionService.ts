@@ -1,3 +1,4 @@
+import { parseConstructionStage } from './constructionStageService.js';
 import { randomUUID } from 'crypto';
 import { TransactionRepo } from '../repos/transactionRepo.js';
 import { PropertyRepo } from '../repos/propertyRepo.js';
@@ -10,7 +11,8 @@ const mapPayload = (payload: any) => ({
   mls_source: payload.mlsSource ?? null,
   list_price: payload.listPrice ?? null,
   sold_price: payload.soldPrice ?? null,
-  sold_date: payload.soldDate ?? null
+  sold_date: payload.soldDate ?? null,
+  construction_stage: parseConstructionStage(payload.constructionStage)
 });
 
 const hasOwn = (payload: any, key: string) => Object.prototype.hasOwnProperty.call(payload, key);
@@ -67,7 +69,8 @@ export const TransactionService = {
         mlsSource: payloadValue(payload, 'mlsSource', existing.mls_source),
         listPrice: payloadValue(payload, 'listPrice', existing.list_price),
         soldPrice: payloadValue(payload, 'soldPrice', existing.sold_price),
-        soldDate: payloadValue(payload, 'soldDate', existing.sold_date)
+        soldDate: payloadValue(payload, 'soldDate', existing.sold_date),
+        constructionStage: payloadValue(payload, 'constructionStage', existing.construction_stage)
       })
     });
 
