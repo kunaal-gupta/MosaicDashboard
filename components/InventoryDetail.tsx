@@ -1528,7 +1528,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
 
 
                 <span
-                  className={`inline-flex rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider shadow-sm ${
+                  className={`inline-flex rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider shadow-sm ${
                     item.status === 'Active'
                       ? 'bg-emerald-700 text-white dark:bg-emerald-700 dark:text-white'
                       : 'bg-amber-600 text-white dark:bg-amber-600 dark:text-white'
