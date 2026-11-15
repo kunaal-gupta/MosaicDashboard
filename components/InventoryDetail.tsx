@@ -1481,29 +1481,47 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
     >
       {!isFlipped ? (
         <>
-        <div className="relative">
-          <ListingGallery
-            compact
-            builderName={item.propertyBuilder}
-            model={item.model}
-            interior={item.interiors}
-            address={item.address}
-            onPhotoClick={() => {
-              if (onPropertyLink) onPropertyLink(item.id);
-              else setIsFlipped(true);
-            }}
-          />
 
-          {builderLogo && (
-            <div className="pointer-events-none absolute right-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-md bg-white/95 p-1 shadow-md">
-              <img
+<div className="relative">
+    <ListingGallery
+        compact
+        builderName={item.propertyBuilder}
+        model={item.model}
+        interior={item.interiors}
+        address={item.address}
+        onPhotoClick={() => {
+            if (onPropertyLink) onPropertyLink(item.id);
+            else setIsFlipped(true);
+        }}
+    />
+
+    {/* COMMUNITY BADGE - TOP LEFT */}
+    {item.community && (
+        <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 max-w-[65%]">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-slate-950/75 px-2.5 py-1.5 text-[12px] font-semibold leading-tight tracking-tight text-white shadow-md backdrop-blur-md">
+                <MapPin
+                    className="h-3.5 w-3.5 shrink-0 text-emerald-300"
+                    aria-hidden="true"
+                />
+                <span className="break-words">
+                    {item.community}
+                </span>
+            </span>
+        </div>
+    )}
+
+    {/* BUILDER LOGO - TOP RIGHT */}
+    {builderLogo && (
+        <div className="pointer-events-none absolute right-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-lg bg-white/95 p-1.5 shadow-sm ring-1 ring-slate-200/50">
+            <img
                 src={builderLogo}
                 alt={item.propertyBuilder || 'Builder logo'}
                 className="max-h-full max-w-full object-contain"
-              />
-            </div>
-          )}
+            />
         </div>
+    )}
+</div>
+
             <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -1527,58 +1545,83 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
               <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
                 {(item.community || item.model) && (
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {item.community && <span className="font-semibold text-slate-700 dark:text-slate-200">{item.community}</span>}
-                    {item.model && <>{item.community ? ' · ' : ''}{floorPlanUrl ? <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-medium underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a> : item.model}</>}
+
+                    {/*{item.model && <>{item.community ? ' · ' : ''}{floorPlanUrl ? <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-medium underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a> : item.model}</>}*/}
                   </p>
                 )}
                 {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
 
             </div>
-            <div className="flex items-start gap-2 text-right">
                 <div className="flex items-start gap-2 text-right">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
-                      <p className="text-lg font-black text-slate-950 dark:text-white">
-                        ${Number(item.listPrice || 0).toLocaleString()}
-                      </p>
+                    <div className="flex items-start gap-2 text-right">
+                        <div>
+                            <p className="text-lg font-black text-slate-950 dark:text-white">
+                                ${Number(item.listPrice || 0).toLocaleString()}
+                            </p>
 
 
-                      <div className="mt-1 flex flex-col items-end gap-2">
-                        <PriceDeltaBadge item={item} />
+                            <div className="mt-1 flex flex-col items-end gap-2">
+                                <PriceDeltaBadge item={item}/>
 
-                      </div>
+                            </div>
+                        </div>
+
+                        <PriceTracker item={item}/>
+
+                        {/*  <InventoryActionsMenu*/}
+                        {/*    isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}*/}
+                        {/*    floorPlanUrl={floorPlanUrl}*/}
+                        {/*    googleMapsUrl={googleMapsUrl}*/}
+                        {/*    onOpenNotes={(anchorTop) => {*/}
+                        {/*      setNoteAnchorTop(anchorTop);*/}
+                        {/*      setIsNoteOpen(true);*/}
+                        {/*    }}*/}
+                        {/*    onToggleFavorite={() => onToggleFavorite?.(item.id, "INVENTORY")}*/}
+                        {/*  />*/}
                     </div>
-
-                    <PriceTracker item={item} />
-
-                  {/*  <InventoryActionsMenu*/}
-                  {/*    isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}*/}
-                  {/*    floorPlanUrl={floorPlanUrl}*/}
-                  {/*    googleMapsUrl={googleMapsUrl}*/}
-                  {/*    onOpenNotes={(anchorTop) => {*/}
-                  {/*      setNoteAnchorTop(anchorTop);*/}
-                  {/*      setIsNoteOpen(true);*/}
-                  {/*    }}*/}
-                  {/*    onToggleFavorite={() => onToggleFavorite?.(item.id, "INVENTORY")}*/}
-                  {/*  />*/}
-                  </div>
-
+                </div>
             </div>
-          </div>
           <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
             <div className="rounded-xl border border-emerald-100 bg-white/80 p-2.5 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
             <div className="rounded-xl border border-sky-100 bg-white/80 p-2.5 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
             <div className="rounded-xl border border-indigo-100 bg-white/80 p-2.5 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
-            <div className="mt-4 flex items-start text-xs">
-                <span className="flex-[4] text-slate-500 dark:text-slate-400">
-                    Garage: {normalizeGarageType(item.garageType)}
+
+            <div className="mt-4 flex items-center justify-between gap-3 text-xs">
+                {/* Garage */}
+                <div className="min-w-0 flex items-center gap-1">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        Garage:
+                    </span>
+                    <span className="text-slate-600 dark:text-slate-400">
+                        {normalizeGarageType(item.garageType)}
+                    </span>
+                </div>
+
+                {/* Possession */}
+
+
+                <span className="group inline-flex max-w-full items-center gap-1.5 rounded-md border border-indigo-200/70 bg-indigo-50/80 px-2.5 py-1 text-[11px] leading-4 text-indigo-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 ease-out hover:border-indigo-300 hover:bg-indigo-100/80 hover:shadow-sm dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/40">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500 ring-2 ring-indigo-100 dark:ring-indigo-900" />
+
+                    <span className="min-w-0">
+                        <strong className="font-bold tracking-tight">
+                            {(item.possession || 'Possession TBD').split(':')[0]}
+                            {item.possession?.includes(':') ? ':' : ''}
+                        </strong>
+
+                        {item.possession?.includes(':') && (
+                            <span className="ml-1 font-sm text-indigo-600/85 dark:text-indigo-300/80">
+                                {item.possession.split(':').slice(1).join(':').trim()}
+                            </span>
+                        )}
+                    </span>
                 </span>
 
-                <span className="flex-[6] text-right font-medium text-slate-700 dark:text-slate-300 break-words">
-                    {item.possession || 'Possession TBD'}
-                </span>
+
+
             </div>
+
 
         {/*<div className="mt-4 flex flex-wrap items-center gap-3">*/}
         {/*<button*/}
