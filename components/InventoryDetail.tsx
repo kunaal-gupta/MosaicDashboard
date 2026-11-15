@@ -1466,43 +1466,45 @@ const PropertyTypePhotoBadge = ({
     .toLowerCase();
 
   const config = (() => {
-    switch (normalized) {
-      case 'detached single family':
-      case 'detatched single family':
-        return {
-          Icon: House,
-          bg: 'bg-slate-700/95',
-          label: 'Detached Single Family',
-        };
 
-      case 'half duplex':
-        return {
-          Icon: HousePlus,
-          bg: 'bg-slate-700/95',
-          label: 'Half Duplex',
-        };
+switch (normalized) {
+  case 'detached single family':
+  case 'detatched single family':
+    return {
+      Icon: House,
+      bg: 'bg-[#275D91]/95',
+      label: 'Detached Single Family',
+    };
 
-      case 'residential attached':
-        return {
-          Icon: PanelsTopLeft,
-          bg: 'bg-slate-700/95',
-          label: 'Residential Attached',
-        };
+  case 'half duplex':
+    return {
+      Icon: HousePlus,
+      bg: 'bg-[#0F766E]/95',
+      label: 'Half Duplex',
+    };
 
-      case 'townhouse':
-        return {
-          Icon: Building2,
-          bg: 'bg-slate-700/95',
-          label: 'Townhouse',
-        };
+  case 'residential attached':
+    return {
+      Icon: PanelsTopLeft,
+      bg: 'bg-[#7154A1]/95',
+      label: 'Residential Attached',
+    };
 
-      default:
-        return {
-          Icon: House,
-          bg: 'bg-slate-900/95',
-          label: buildingType || '',
-        };
-    }
+  case 'townhouse':
+    return {
+      Icon: Building2,
+      bg: 'bg-[#A36536]/95',
+      label: 'Townhouse',
+    };
+
+  default:
+    return {
+      Icon: House,
+      bg: 'bg-slate-800/95',
+      label: buildingType || '',
+    };
+}
+
   })();
 
   const { Icon, bg, label } = config;
