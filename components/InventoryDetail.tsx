@@ -4,6 +4,7 @@ import { SchoolTags } from './SchoolTags';
 import { ListingQuickActions } from './ListingQuickActions';
 import { ListingAddressRow } from './ListingAddressRow';
 import { CarouselLoader } from './CarouselLoader';
+import { Warehouse, CalendarClock } from 'lucide-react';
 import {
     BedDouble,
     Bath,
@@ -1451,16 +1452,6 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
   const [noteAnchorTop, setNoteAnchorTop] = useState<number>();
   const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
   const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
-  const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
-
-    const builder = (item.propertyBuilder ?? '').toLowerCase();
-
-    const builderLogo =
-      builder.includes('rohit')
-        ? RohitLogo
-        : builder.includes('happy planet')
-        ? HappyPlanetLogo
-        : null;
 
     return (
     <div
@@ -1482,74 +1473,76 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
       {!isFlipped ? (
         <>
 
-<div className="relative">
-    <ListingGallery
-        compact
-        builderName={item.propertyBuilder}
-        model={item.model}
-        interior={item.interiors}
-        address={item.address}
-        onPhotoClick={() => {
-            if (onPropertyLink) onPropertyLink(item.id);
-            else setIsFlipped(true);
-        }}
-    />
+        <div className="relative">
 
-    {/* COMMUNITY BADGE - TOP LEFT */}
-    {item.community && (
-        <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 max-w-[65%]">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-slate-950/75 px-2.5 py-1.5 text-[12px] font-semibold leading-tight tracking-tight text-white shadow-md backdrop-blur-md">
-                <MapPin
-                    className="h-3.5 w-3.5 shrink-0 text-emerald-300"
-                    aria-hidden="true"
-                />
-                <span className="break-words">
-                    {item.community}
-                </span>
-            </span>
-        </div>
-    )}
+        <ListingGallery
+            compact
+            builderName={item.propertyBuilder}
+            model={item.model}
+            interior={item.interiors}
+            address={item.address}
+            onPhotoClick={() => {
+                if (onPropertyLink) onPropertyLink(item.id);
+                else setIsFlipped(true);
+            }}
 
-    {/* BUILDER LOGO - TOP RIGHT */}
-    {builderLogo && (
-        <div className="pointer-events-none absolute right-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-lg bg-white/95 p-1.5 shadow-sm ring-1 ring-slate-200/50">
-            <img
-                src={builderLogo}
-                alt={item.propertyBuilder || 'Builder logo'}
-                className="max-h-full max-w-full object-contain"
-            />
-        </div>
-    )}
-</div>
+        />
 
-            <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
+
+
+                {/* COMMUNITY BADGE - TOP LEFT */}
+                {item.community && (
+                    <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 max-w-[65%]">
+                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-slate-950/75 px-2.5 py-1.5 text-[12px] font-semibold leading-tight tracking-tight text-white shadow-md backdrop-blur-md">
+                            <MapPin
+                                className="h-3.5 w-3.5 shrink-0 text-emerald-300"
+                                aria-hidden="true"
+                            />
+                            <span className="break-words">
+                                {item.community}
+                            </span>
+                        </span>
+                    </div>
+                )}
+
+            </div>
+
+            <div className="mt-3 flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+
                 <button
                   type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onToggleHotlist?.(item.id);
-                  }}
+                  onClick={(e) => { e.stopPropagation(); onToggleHotlist?.(item.id); }}
                   aria-pressed={hotlistKeySet?.has(item.id) ?? false}
                   aria-label={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
                   title={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
-                  className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-orange-400 ${hotlistKeySet?.has(item.id)
-                    ? 'border-orange-200 bg-orange-50 text-orange-600 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300'
-                    : 'border-slate-200 bg-white text-slate-500 hover:border-orange-300 hover:text-orange-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400'}`}
+                  className={`group/hotlist inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:scale-105 hover:shadow-md active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 motion-reduce:transform-none motion-reduce:transition-none ${
+                    hotlistKeySet?.has(item.id)
+                      ? 'border-orange-200 bg-orange-50 text-orange-600 hover:bg-orange-100 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300'
+                      : 'border-slate-200 bg-white text-slate-400 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-orange-300'
+                  }`}
                 >
-                  <Bookmark className={`h-3.5 w-3.5 ${hotlistKeySet?.has(item.id) ? 'fill-current' : ''}`} aria-hidden="true" />
+                  <Bookmark className={`h-4 w-4 transition-all duration-300 ease-out group-hover/hotlist:scale-110 ${hotlistKeySet?.has(item.id) ? 'fill-current scale-105' : 'fill-transparent'}`} aria-hidden="true" />
                 </button>
-                <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
-              </div>
-              <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-                {(item.community || item.model) && (
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
 
-                    {/*{item.model && <>{item.community ? ' · ' : ''}{floorPlanUrl ? <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-medium underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a> : item.model}</>}*/}
-                  </p>
-                )}
-                {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
+                <span className={`inline-flex rounded-full px-3 py-1.5 text-[11px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
+              </div>
+
+
+
+                <h2 className="mt-3 flex min-w-0 items-center gap-2 text-[17px] font-semibold leading-snug tracking-tight text-slate-950 dark:text-slate-100 sm:text-[18px]">
+                  <MapPin
+                    className="h-[18px] w-[18px] shrink-0 text-cyan-600 dark:text-cyan-400"
+                    strokeWidth={2}
+                  />
+
+                  <span className="min-w-0 truncate">
+                    {item.address}
+                  </span>
+                </h2>
+
+              {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-700 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
 
             </div>
                 <div className="flex items-start gap-2 text-right">
@@ -1565,19 +1558,6 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
 
                             </div>
                         </div>
-
-                        <PriceTracker item={item}/>
-
-                        {/*  <InventoryActionsMenu*/}
-                        {/*    isFavorite={favoriteKeySet?.has(`INVENTORY:${item.id}`)}*/}
-                        {/*    floorPlanUrl={floorPlanUrl}*/}
-                        {/*    googleMapsUrl={googleMapsUrl}*/}
-                        {/*    onOpenNotes={(anchorTop) => {*/}
-                        {/*      setNoteAnchorTop(anchorTop);*/}
-                        {/*      setIsNoteOpen(true);*/}
-                        {/*    }}*/}
-                        {/*    onToggleFavorite={() => onToggleFavorite?.(item.id, "INVENTORY")}*/}
-                        {/*  />*/}
                     </div>
                 </div>
             </div>
@@ -1587,59 +1567,47 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             <div className="rounded-xl border border-indigo-100 bg-white/80 p-2.5 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
 
-            <div className="mt-4 flex items-center justify-between gap-3 text-xs">
-                {/* Garage */}
-                <div className="min-w-0 flex items-center gap-1">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                        Garage:
-                    </span>
-                    <span className="text-slate-600 dark:text-slate-400">
-                        {normalizeGarageType(item.garageType)}
-                    </span>
-                </div>
 
-                {/* Possession */}
+<div className="mt-1 flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-slate-100 pt-3 text-[12px] dark:border-slate-800">
+
+  {/* Garage - Left */}
+  <div className="flex min-w-0 items-center gap-1.5">
+    <Warehouse
+      className="h-[18px] w-[18px] shrink-0"
+      strokeWidth={2}
+    />
+
+    <span className="font-large">
+      Garage
+    </span>
+
+    <span className="font-semibold">
+      {normalizeGarageType(item.garageType)}
+    </span>
+      <br/>
+
+  </div>
+
+{/* Possession - Right, Full-Width Border */}
+<div className="flex w-full min-w-0 items-center justify-end gap-2 border-t border-slate-200 pt-2.5 text-right dark:border-slate-700">
+
+  <span className="inline-flex min-w-0 bold flex-wrap items-center justify-end gap-1.5 text-[12px] leading-5">
+    <span className="font-semibold">
+      {(item.possession || 'Possession TBD').split(':')[0]+":"}
+    </span>
+
+    {item.possession?.includes(':') && (
+      <span className="inline-flex items-center rounded-md bg-indigo-700 px-2 py-0.5 text-[12px] font-semibold text-white shadow-sm dark:bg-indigo-600">
+        {item.possession.split(':').slice(1).join(':').trim()}
+      </span>
+    )}
+  </span>
+</div>
 
 
-                <span className="group inline-flex max-w-full items-center gap-1.5 rounded-md border border-indigo-200/70 bg-indigo-50/80 px-2.5 py-1 text-[11px] leading-4 text-indigo-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 ease-out hover:border-indigo-300 hover:bg-indigo-100/80 hover:shadow-sm dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/40">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500 ring-2 ring-indigo-100 dark:ring-indigo-900" />
-
-                    <span className="min-w-0">
-                        <strong className="font-bold tracking-tight">
-                            {(item.possession || 'Possession TBD').split(':')[0]}
-                            {item.possession?.includes(':') ? ':' : ''}
-                        </strong>
-
-                        {item.possession?.includes(':') && (
-                            <span className="ml-1 font-sm text-indigo-600/85 dark:text-indigo-300/80">
-                                {item.possession.split(':').slice(1).join(':').trim()}
-                            </span>
-                        )}
-                    </span>
-                </span>
+</div>
 
 
-
-            </div>
-
-
-        {/*<div className="mt-4 flex flex-wrap items-center gap-3">*/}
-        {/*<button*/}
-        {/*  type="button"*/}
-        {/*  onClick={(event) => {*/}
-        {/*    event.stopPropagation();*/}
-        {/*    setIsInquiryOpen(true);*/}
-        {/*  }}*/}
-        {/*  className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 text-xs font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"*/}
-        {/*>*/}
-        {/*  <MessageCircle className="h-3.5 w-3.5" /> Inquire Now*/}
-        {/*</button>*/}
-      {/*</div>*/}
-          <div className="mt-3 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-            {/*<span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 ring-1 ring-emerald-100 transition group-hover:bg-emerald-100 dark:bg-emerald-500/10 dark:ring-emerald-500/20">*/}
-            {/*  <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap card for more details*/}
-            {/*</span>*/}
-          </div>
 
         </>
       ) : (
