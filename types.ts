@@ -261,6 +261,7 @@ export type AnnouncementDisplay = 'banner' | 'ticker' | 'popup';
 export type AnnouncementFrequency = 'always' | 'once_per_session' | 'once_per_day';
 
 export interface Announcement {
+  automationKey?: string | null;
   id: string;
   title: string;
   message: string;

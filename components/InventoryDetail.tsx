@@ -76,6 +76,7 @@ interface InventoryDetailProps {
   onPropertyLink?: (propertyId: string) => void;
   onCloseProperty?: () => void;
   initialResultsLayout?: 'list' | 'tiles' | 'map';
+  tilesOnly?: boolean;
   initialStatusFilter?: InventoryItem['status'][];
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
   highlightQuery?: string;
@@ -1914,7 +1915,7 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, tilesOnly = false, showSharedHotlistProfessionalCard = false }) => {
   const [shareStatus, setShareStatus] = useState('');
   const [showHotlistShare, setShowHotlistShare] = useState(false);
   const [showHotlistActions, setShowHotlistActions] = useState(false);
@@ -1976,7 +1977,10 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || 'tiles');
+  const [mapToolbarTarget, setMapToolbarTarget] = useState<HTMLDivElement | null>(null);
+  const [mapAmenityFilter, setMapAmenityFilter] = useState({ category: ['school', 'restaurant', 'mall', 'hospital', 'recreation'] as string[], search: '', visible: true });
+  const [preferredResultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || 'tiles');
+  const resultsLayout = tilesOnly ? 'tiles' : preferredResultsLayout;
   const itemsPerPage=resultsLayout==='tiles'?tilePageSize:listPageSize;
   const setItemsPerPage=resultsLayout==='tiles'?setTilePageSize:setListPageSize;
   const pageSizeOptions:(number|'all')[]=resultsLayout==='tiles'?[6,12,24,'all']:[25,50,100,'all'];
@@ -4097,7 +4101,7 @@ details.forEach((detail, index) => {
                     ) : null}
                   </div>
                 ) : null}
-                <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
+                {!tilesOnly && <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
                   <button
                     type="button"
                     onClick={() => changeResultsLayout('list')}
@@ -4122,7 +4126,7 @@ details.forEach((detail, index) => {
                     </button>
                   ) : null}
 
-                </div>
+                </div>}
                 <button
                   onClick={() => setShowFilters(!showFilters)}
                   className={`flex-1 md:flex-none flex items-center justify-center px-4 py-2 border rounded-lg text-sm font-medium transition-all hover:shadow-md active:scale-95 ${showFilters ? 'bg-slate-100 border-slate-300 dark:bg-slate-800 dark:border-slate-500' : 'border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'} text-slate-700 dark:text-slate-200`}
@@ -4436,7 +4440,16 @@ details.forEach((detail, index) => {
           </div>
         )}
 
-        <AnalyticsLayout title="Charts & market analytics" sidebar={<>
+        <AnalyticsLayout
+          key={resultsLayout === 'map' ? 'nearby-places' : 'analytics'}
+          title={resultsLayout === 'map' ? 'Everyday places nearby' : 'Charts & market analytics'}
+          sidebarLabel={resultsLayout === 'map' ? 'nearby places' : undefined}
+          storageKey={resultsLayout === 'map' ? 'radar-nearby-places-collapsed' : undefined}
+          sidebar={resultsLayout === 'map' ? (
+            <div className="community-profile-content">
+              <CommunityExplore toolbarTarget={mapToolbarTarget} onMapFilterChange={setMapAmenityFilter} compact key={community.id} community={community} inventory={inventoryData} sales={[]} section="places" placesId={`map-community-places-${community.id}`} />
+            </div>
+          ) : <>
 
         {readOnlyShared && showSharedHotlistProfessionalCard && (
           <CollapsibleChartCard title="Your real estate professional" defaultOpen={true} className="mb-5">
@@ -4506,11 +4519,14 @@ details.forEach((detail, index) => {
         {/* Results */}
         </>}>
 
-          <section className="min-w-0" aria-label="Property results">
-        <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
+          <section className={resultsLayout === 'map' ? "min-w-0 lg:h-full" : "min-w-0"} aria-label="Property results">
+        <div className={resultsLayout === 'map' ? "h-full overflow-hidden bg-white dark:bg-slate-900" : "bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0"}>
           {renderPaginationControls()}
           {resultsLayout === 'map' ? (
-            <><CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} /><div className="community-profile-content"><CommunityExplore community={community} inventory={inventoryData} sales={[]} section="places" placesId={`map-community-places-${community.id}`} /></div></>
+            <div className="relative h-full">
+              <div ref={setMapToolbarTarget} className="absolute left-2 right-16 top-2 z-20 max-h-[35%] overflow-y-auto sm:right-20" />
+              <CommunityPropertyMap plain amenityFilter={mapAmenityFilter} community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
+            </div>
           ) : resultsLayout === 'tiles' ? (
               <div className="bg-slate-200 dark:bg-slate-900">
 

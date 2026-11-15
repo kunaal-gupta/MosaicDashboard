@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {Pool} from 'pg';
+import {BUILDBASE_ANNOUNCEMENT_SCHEMA,recordBuildbaseApiHealth} from '../services/buildbaseFailureAnnouncements.js';
+const url=process.env.ADMIN_NOTIFICATION_TEST_DATABASE_URL;
+test('daily alert deduplicates, expires locally, clears on recovery and ignores stale failures',{skip:!url},async()=>{
+ const admin=new Pool({connectionString:url});
+ const name=`buildbase_alert_${randomUUID().replaceAll('-','')}`;
+ await admin.query(`CREATE DATABASE "${name}"`);
+ const target=new URL(url!);target.pathname=`/${name}`;const pool=new Pool({connectionString:target.href});
+ try {
+  await pool.query(`CREATE TABLE announcements(announcement_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),title text,message text,display text,frequency text,starts_at timestamptz,expires_at timestamptz,pages text[],is_active boolean,updated_at timestamptz DEFAULT now(),CHECK(expires_at IS NULL OR expires_at>starts_at));
+   CREATE TABLE buildbase_sync_schedule(timezone text,updated_at timestamptz DEFAULT now());
+   INSERT INTO buildbase_sync_schedule(timezone) VALUES('America/Edmonton');
+   INSERT INTO announcements(title,is_active) VALUES('Manual announcement',TRUE);`);
+  await pool.query(BUILDBASE_ANNOUNCEMENT_SCHEMA);await pool.query(BUILDBASE_ANNOUNCEMENT_SCHEMA);
+  const record=(healthy:boolean,time:string)=>recordBuildbaseApiHealth(pool,healthy,new Date(time));
+  await record(false,'2026-11-04T15:00:00Z');
+  await record(false,'2026-11-04T15:01:00Z');
+  let rows=(await pool.query("SELECT * FROM announcements WHERE automation_key IS NOT NULL")).rows;
+  assert.equal(rows.length,1);assert.equal(rows[0].automation_key,'buildbase-api:2026-11-04');
+  assert.equal((await pool.query("SELECT to_char(expires_at AT TIME ZONE 'America/Edmonton','YYYY-MM-DD HH24:MI') AS local_expiry FROM announcements WHERE automation_key='buildbase-api:2026-11-04'")).rows[0].local_expiry,'2026-11-05 00:00');
+  assert.equal(rows[0].starts_at.toISOString(),'2026-11-04T15:00:00.000Z');
+  assert.equal(rows[0].frequency,'always');assert.equal(rows[0].display,'banner');assert.deepEqual(rows[0].pages,['all']);
+  await record(true,'2026-11-04T16:00:00Z');
+  await record(false,'2026-11-04T15:30:00Z');
+  assert.equal((await pool.query('SELECT is_active FROM announcements WHERE automation_key IS NOT NULL')).rows[0].is_active,false);
+  assert.equal((await pool.query("SELECT is_active FROM announcements WHERE title='Manual announcement'")).rows[0].is_active,true);
+  await record(false,'2026-11-04T16:01:00Z');
+  assert.equal((await pool.query('SELECT * FROM announcements WHERE automation_key IS NOT NULL')).rows.length,1);
+  await record(false,'2026-11-05T15:00:00Z');
+  assert.equal((await pool.query('SELECT * FROM announcements WHERE automation_key IS NOT NULL')).rows.length,2);
+  await record(true,'2026-11-05T15:05:00Z');
+  assert.equal((await pool.query('SELECT * FROM announcements WHERE automation_key IS NOT NULL AND is_active')).rows.length,0);
+  await pool.query('TRUNCATE buildbase_api_health');
+  await record(false,'2024-03-10T07:00:00Z');
+  const dst=(await pool.query("SELECT expires_at,extract(epoch FROM expires_at-starts_at)/3600 AS hours FROM announcements WHERE automation_key='buildbase-api:2024-03-10'")).rows[0];
+  assert.equal(Number(dst.hours),23);
+ } finally {await pool.end();await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);await admin.end();}
+});

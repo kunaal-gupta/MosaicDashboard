@@ -1,3 +1,4 @@
+import { useAnonymousUsage } from "./components/api/useAnonymousUsage";
 import {canAccessInviteModule, type InviteModule} from './backend/shared/invitePermissions';
 import { trackClientView } from './components/api/clientActivity';
 import { ModelsCatalogue } from './components/ModelsCatalogue';
@@ -210,6 +211,7 @@ const Dashboard: React.FC = () => {
   }, [currentUser]);
 
   const [route, setRoute] = useState<AppRoute>(() => parseRoute());
+  useAnonymousUsage({ready:authChecked && (Boolean(currentUser) || (route.dashboardType!=='ANALYTICS' && (!route.propertyId || (!inventoryLoading && !inventoryError)))),user:currentUser,view:{page:route.page,community:route.community,propertyId:route.propertyId && Object.values(inventoryData).some(rows=>rows.some(row=>row.id===route.propertyId)) ? route.propertyId : undefined,model:route.model,searchText:route.query}});
   const [modelCount,setModelCount]=useState<number|null>(null);
   useEffect(()=>{
     const controller=new AbortController();
@@ -1101,6 +1103,12 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'DASHBOARD') {
+      // Community summaries are public even when linked from analytics.
+      if (route.dashboardType === 'ANALYTICS' && !currentUser && route.communityProfile && route.community && !route.propertyId) {
+        const publicProfile = new URLSearchParams({ community: route.community, profile: '1', view: route.view || 'tiles' });
+        navigateTo(`/inventory?${publicProfile}`, { replace: true });
+        return;
+      }
       if (route.dashboardType === 'ANALYTICS' && !currentUser) {
         setAuthPrompt({
           title: '',
@@ -1465,7 +1473,8 @@ const handleSearchByCommunity = () => {
                     hotlistKeySet={hotlistPropertyIdSet}
                     onToggleHotlist={handleToggleHotlist}
                     onToggleFavorite={handleToggleFavorite}
-                    initialResultsLayout={route.view}
+                    tilesOnly={Boolean(route.communityProfile && !selectedPropertyId)}
+                     initialResultsLayout={route.communityProfile && !selectedPropertyId ? 'tiles' : route.view}
                     initialStatusFilter={route.page === 'ACTIVE_HOMES' ? ['Active'] : undefined}
                     onResultsLayoutChange={handleDetailResultsLayoutChange}
                     highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
@@ -1482,7 +1491,8 @@ const handleSearchByCommunity = () => {
                      currentUser={currentUser}
                      favoriteKeySet={favoriteKeySet}
                      onToggleFavorite={handleToggleFavorite}
-                     initialResultsLayout={route.view}
+                     tilesOnly={Boolean(route.communityProfile && !selectedPropertyId)}
+                     initialResultsLayout={route.communityProfile && !selectedPropertyId ? 'tiles' : route.view}
                      onResultsLayoutChange={handleDetailResultsLayoutChange}
                      highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
                      onPropertyLink={handlePropertyLink} />}</div></div>

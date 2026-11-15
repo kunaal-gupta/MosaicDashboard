@@ -1,3 +1,4 @@
+import {createCommunityMarketHandler} from './createCommunityMarketHandler.js';
 import { createSimilarPropertiesHandler } from './createSimilarPropertiesHandler.js';
 import { createListingPhotoHandler } from './createListingPhotoHandler.js';
 import express from 'express';
@@ -6,6 +7,7 @@ import { fetchListingMedia, ListingThumbnails } from '../services/listingMedia.j
 import { getInventoryGroupedByCommunity } from '../services/inventoryService.js';
 
 const router = express.Router();
+router.get('/community-market', createCommunityMarketHandler(pool));
 
 const thumbnails = new ListingThumbnails();
 router.get('/model-gallery', async (req, res) => {

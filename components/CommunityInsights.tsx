@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from "react";
+import { CHART_FILTER_KEYS, emptyChartFilters, toggleChartFilter, type ChartFilterKey } from "../backend/shared/communityChartFilters";
+import { AnalyticsLayout } from "./AnalyticsLayout";
+import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Home,
@@ -21,14 +23,11 @@ const money = (value: number | null) =>
         currency: "CAD",
         maximumFractionDigits: 0,
       });
-const median = (values: number[], allowZero = false) => {
-  const sorted = values
-    .filter((n) => Number.isFinite(n) && (allowZero ? n >= 0 : n > 0))
-    .sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length
-    ? (sorted[mid] + sorted[Math.floor((sorted.length - 1) / 2)]) / 2
-    : null;
+const soldPriceBand = (minimum: number | null, maximum: number | null) => {
+  if (minimum == null || maximum == null || minimum <= 0 || maximum < minimum) return "—";
+  const lower = Math.floor(minimum / 100000) * 100;
+  const upper = Math.max(lower + 100, Math.ceil(maximum / 100000) * 100);
+  return `$${lower.toLocaleString()}k – $${upper.toLocaleString()}k`;
 };
 export function CommunityInsights({
   community,
@@ -43,6 +42,39 @@ export function CommunityInsights({
   onPropertyLink?: (id: string) => void;
   onBack?: () => void;
 }) {
+  const [mapFilter, setMapFilter] = useState({ category: ['school', 'restaurant', 'mall', 'hospital', 'recreation'] as string[], search: '', visible: true });
+  const [mapToolbarTarget, setMapToolbarTarget] = useState<HTMLDivElement | null>(null);
+  const [market, setMarket] = useState<{community:string;filterKey:string;budget:{label:string;count:number}[];mix:Record<string,[string,number][]>;active:number;pending:number;sold:number;price:number|null;area:number|null;days:number|null;months:{key:string;count:number;price:number|null;perFoot:number|null;area:number|null;beds:number|null;baths:number|null;days:number|null;minPrice:number|null;maxPrice:number|null}[]} | null>(null);
+  const [baseline, setBaseline] = useState<typeof market>(null);
+  const [filterState,setFilterState]=useState({community:community.name,values:emptyChartFilters()});
+  const filters=filterState.community===community.name?filterState.values:emptyChartFilters();
+  const filterKey=JSON.stringify(filters);
+  const toggleFilter=(key:ChartFilterKey,value:string)=>setFilterState(previous=>({community:community.name,values:toggleChartFilter(previous.community===community.name?previous.values:emptyChartFilters(),key,value)}));
+  const clearFilters=()=>setFilterState({community:community.name,values:emptyChartFilters()});
+  const appliedFilters=CHART_FILTER_KEYS.flatMap(key=>filters[key].map(value=>({key,value})));
+  const filterNames:Record<ChartFilterKey,string>={months:'Month',prices:'Price',beds:'Bedrooms',floorArea:'Area',garageType:'Garage',buildingType:'Home type',propertyBuilder:'Builder'};
+  const [marketError,setMarketError]=useState(false);
+  const [marketRetry,setMarketRetry]=useState(0);
+  const [marketLoading,setMarketLoading]=useState(false);
+  useEffect(()=>{
+    const controller=new AbortController();setMarketError(false);setMarketLoading(true);
+    const params=new URLSearchParams({community:community.name,filters:filterKey});
+    fetch(`/api/inventory/community-market?${params}`,{signal:controller.signal})
+      .then(r=>{if(!r.ok)throw new Error('Market data unavailable');return r.json();})
+      .then(data=>{
+        if(controller.signal.aborted)return;
+        const result={...data,community:community.name,filterKey};
+        setMarket(result);
+        const applied=JSON.parse(filterKey);
+        if(!CHART_FILTER_KEYS.some(key=>applied[key].length))setBaseline(result);
+      })
+      .catch(()=>{if(!controller.signal.aborted){setMarketError(true);setMarket(null);}})
+      .finally(()=>{if(!controller.signal.aborted)setMarketLoading(false);});
+    return ()=>controller.abort();
+  },[community.name,marketRetry,filterKey]);
+  const allMarket=market?.community===community.name&&market.filterKey===filterKey?market:null;
+  const baseMarket=baseline?.community===community.name?baseline:null;
+  const recordedMonths = allMarket?.months ?? [];
   const jumpTo = (section: string) =>
     document
       .getElementById(
@@ -50,42 +82,19 @@ export function CommunityInsights({
       )
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   const metricIcons = [Home, Clock3, CheckCircle2, DollarSign, Ruler, Timer];
-  const data = useMemo(() => {
-    const active = inventory.filter((p) => p.status === "Active");
-    const sold = sales.filter((p) => p.status === "Sold");
-    const months = new Map<string, SalesItem[]>();
-    for (const p of sold) {
-      if (!p.soldDate) continue;
-      const date = new Date(p.soldDate);
-      if (!Number.isFinite(date.getTime())) continue;
-      const key = date.toISOString().slice(0, 7);
-      months.set(key, [...(months.get(key) || []), p]);
-    }
-    return {
-      active,
-      sold,
-      months: [...months].sort(([a], [b]) => b.localeCompare(a)),
-      price: median(active.map((p) => Number(p.listPrice))),
-      area: median(active.map((p) => Number(p.size))),
-      days: median(
-        sold.filter((p) => p.dom != null).map((p) => Number(p.dom)),
-        true,
-      ),
-    };
-  }, [inventory, sales]);
   const metrics = [
-    ["Active listings", data.active.length],
+    ["Active listings", baseMarket?.active ?? "—"],
     [
       "Pending listings",
-      inventory.filter((p) => p.status === "Pending").length,
+      baseMarket?.pending ?? "—",
     ],
-    ["Recorded sales", data.sold.length],
-    ["Median listing price", money(data.price)],
+    ["Recorded sales", baseMarket?.sold ?? "—"],
+    ["Median listing price", money(baseMarket?.price ?? null)],
     [
       "Median living area",
-      data.area ? `${Math.round(data.area).toLocaleString()} sq. ft.` : "—",
+      baseMarket?.area ? `${Math.round(baseMarket.area).toLocaleString()} sq. ft.` : "—",
     ],
-    ["Median days to sell", data.days == null ? "—" : Math.round(data.days)],
+    ["Median days to sell", baseMarket?.days == null ? "—" : Math.round(baseMarket.days)],
   ];
   const metricHelp = [
     "Currently available homes.",
@@ -93,7 +102,7 @@ export function CommunityInsights({
     "Sold homes recorded in Radar.",
     "Middle listing price of active homes.",
     "Middle living area of active homes.",
-    data.days == null
+    baseMarket?.days == null
       ? "No recorded days-on-market data."
       : "Middle recorded time to sell.",
   ];
@@ -204,10 +213,35 @@ export function CommunityInsights({
             </div>
             <CommunityPhotos community={community} />
           </section>
-          <section id="community-market" className="scroll-mt-40">
+          <section id="community-market" className="community-chart-section scroll-mt-40">
+            <p className="mb-3 text-xs text-slate-600 dark:text-slate-300">Charts use stored community data. Chart filters do not change the listings below.</p>
+            {marketError ? <p role="alert" className="mb-3 text-sm">Unable to load recorded market data. <button type="button" className="underline" onClick={()=>setMarketRetry(n=>n+1)}>Retry</button></p> : !allMarket && <p role="status" className="mb-3 text-sm">Loading recorded market data…</p>}
+            {appliedFilters.length > 0 && (
+              <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950" aria-label="Applied chart filters">
+                <span className="text-xs font-semibold">Chart filters</span>
+                {appliedFilters.map(({key,value})=>(
+                  <button key={`${key}:${value}`} type="button" onClick={()=>toggleFilter(key,value)}
+                    aria-label={`Remove ${filterNames[key]} filter: ${value}`}
+                    className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200">
+                    {filterNames[key]}: {value}<span aria-hidden="true">×</span>
+                  </button>
+                ))}
+                <button type="button" onClick={clearFilters} className="ml-auto text-xs font-semibold text-emerald-800 underline dark:text-emerald-200">Clear all</button>
+              </div>
+            )}
+            <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">Select one or more bars or legend items to filter charts only. Property listings stay unchanged.</p>
+            {marketLoading && <p role="status" className="mb-2 text-xs">Updating charts…</p>}
             <CommunityBuyerInsights
+              chartFilters={filters}
+              onChartFilterToggle={toggleFilter}
+              baselineMix={baseMarket?.mix}
+              baselineMonths={baseMarket?.months}
+              marketBudget={allMarket?.budget ?? []}
               inventory={inventory}
               sales={sales}
+              marketMonths={allMarket?.months ?? []}
+              marketMix={allMarket?.mix ?? {}}
+              marketStatus={marketError ? "Market data is temporarily unavailable. Use Retry above." : !allMarket ? "Loading recorded market data…" : undefined}
               onPropertyLink={onPropertyLink}
               onBrowseListings={() => jumpTo("listings")}
             />
@@ -217,22 +251,33 @@ export function CommunityInsights({
                 className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900"
               >
                 <h2 className="font-semibold">
-                  Historical sales insights · {data.months.length} recorded{" "}
-                  {data.months.length === 1 ? "month" : "months"}
+                  Historical sales insights · {(allMarket?.months.length ?? 0)} recorded{" "}
+                  {(allMarket?.months.length ?? 0) === 1 ? "month" : "months"}
                 </h2>
                 <p className="my-3 text-xs text-slate-600 dark:text-slate-300">
-                  Recorded Radar sales only. Months without recorded sales are
-                  omitted; these figures do not represent the entire market.
+                  Recorded sales, newest first. Empty months omitted; medians exclude missing values.
+                  Price bands round outward to $100k. Scroll for more.
                 </p>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="sticky top-0 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <div
+                  role="region"
+                  aria-label="Historical monthly sales"
+                  tabIndex={0}
+                  className="max-h-96 overflow-auto rounded-lg border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700"
+                  style={{ scrollbarGutter: "stable" }}
+                >
+                  <table className="community-sales-history-table w-full min-w-[1150px] text-left text-base tabular-nums">
+                    <caption className="sr-only">Monthly recorded sales, prices, floor area, bedrooms, bathrooms in {community.name}, newest first.</caption>
+                    <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                       <tr>
                         {[
                           "Month",
                           "Sales",
                           "Median sold price",
                           "Median $ / sq. ft.",
+                          "Median area (sq. ft.)",
+                          "Median beds",
+                          "Median baths",
+                          "Sold price band",
                         ].map((s) => (
                           <th key={s} className="p-2 font-semibold">
                             {s}
@@ -241,10 +286,10 @@ export function CommunityInsights({
                       </tr>
                     </thead>
                     <tbody>
-                      {data.months.map(([month, rows]) => (
+                      {(allMarket?.months ?? []).slice().reverse().map(({key:month,count,price,perFoot,area,beds,baths,minPrice,maxPrice}) => (
                         <tr
                           key={month}
-                          className="border-b border-slate-100 dark:border-slate-800"
+                          className="border-b border-slate-100 even:bg-slate-50/60 hover:bg-emerald-50/50 dark:border-slate-800 dark:even:bg-slate-800/30 dark:hover:bg-emerald-950/30"
                         >
                           <td className="p-2">
                             {new Date(
@@ -255,30 +300,24 @@ export function CommunityInsights({
                               timeZone: "UTC",
                             })}
                           </td>
-                          <td className="p-2">{rows.length}</td>
+                          <td className="p-2">{count}</td>
                           <td className="p-2">
-                            {money(
-                              median(rows.map((p) => Number(p.soldPrice))),
-                            )}
+                            {money(price)}
                           </td>
                           <td className="p-2">
-                            {money(
-                              median(
-                                rows
-                                  .filter((p) => Number(p.size) > 0)
-                                  .map(
-                                    (p) => Number(p.soldPrice) / Number(p.size),
-                                  ),
-                              ),
-                            )}
+                            {money(perFoot)}
                           </td>
+                          <td className="p-2">{area == null ? "—" : Math.round(area).toLocaleString()}</td>
+                          <td className="p-2">{beds == null ? "—" : beds.toLocaleString(undefined, {maximumFractionDigits: 1})}</td>
+                          <td className="p-2">{baths == null ? "—" : baths.toLocaleString(undefined, {maximumFractionDigits: 2})}</td>
+                          <td className="whitespace-nowrap p-2" title={minPrice != null && maxPrice != null ? `Recorded range: ${money(minPrice)} – ${money(maxPrice)}` : undefined}>{soldPriceBand(minPrice, maxPrice)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                  {!data.months.length && (
+                  {allMarket && !allMarket.months.length && (
                     <p className="py-5 text-sm text-slate-600 dark:text-slate-300">
-                      No dated sales history is available within your access.
+                      {appliedFilters.length ? "No recorded sales match the chart filters." : "No dated sales history has been recorded for this community."}
                     </p>
                   )}
                 </div>
@@ -293,29 +332,43 @@ export function CommunityInsights({
               section="designs"
             />
           </div>
-          <section id="community-nearby" className="scroll-mt-40">
-            <CommunityExplore
-              community={community}
-              inventory={inventory}
-              sales={sales}
-              section="places"
-            />
-            <h2 className="mb-4 text-xl font-semibold">
-              Community map & nearby places
-            </h2>
-            <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700">
-              <CommunityPropertyMap
-                community={community}
-                items={inventory.length ? inventory : sales}
-                mode={inventory.length ? "inventory" : "analytics"}
-                onPropertyLink={onPropertyLink}
-              />
-            </div>
+          <section id="community-nearby" className="scroll-mt-40" aria-label="Community map and nearby places">
+            <AnalyticsLayout
+              key={community.id}
+              title="Everyday places nearby"
+              sidebarLabel="nearby places"
+              storageKey="radar-community-profile-places-collapsed"
+              sidebar={
+                <CommunityExplore
+                  key={community.id}
+                  compact
+                  toolbarTarget={mapToolbarTarget}
+                  onMapFilterChange={setMapFilter}
+                  community={community}
+                  inventory={inventory}
+                  sales={sales}
+                  section="places"
+                  placesId={`profile-community-places-${community.id}`}
+                />
+              }
+            >
+              <div className="relative min-w-0 overflow-hidden lg:h-full">
+                <div ref={setMapToolbarTarget} className="absolute left-2 right-16 top-2 z-20 max-h-[35%] overflow-y-auto sm:right-20" />
+                <CommunityPropertyMap
+                  plain
+                  amenityFilter={mapFilter}
+                  community={community}
+                  items={inventory.length ? inventory : sales}
+                  mode={inventory.length ? "inventory" : "analytics"}
+                  onPropertyLink={onPropertyLink}
+                />
+              </div>
+            </AnalyticsLayout>
           </section>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <h2 className="font-semibold">Homes in {community.name}</h2>
             <span className="text-slate-500 dark:text-slate-400">
-              Switch between list, tiles and map below.
+              Browse community listings below.
             </span>
           </div>
         </div>

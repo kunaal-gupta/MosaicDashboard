@@ -1,3 +1,4 @@
+import { useGuestSearch } from "./api/useAnonymousUsage";
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Building2, MapPin, Search, X } from 'lucide-react';
 import { InventoryItem, SalesItem } from '../types';
@@ -47,6 +48,7 @@ const HighlightedText: React.FC<{ text: string; query: string }> = ({ text, quer
 
 export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties, onSelect, onViewAll }) => {
   const [query, setQuery] = useState('');
+  useGuestSearch(query);
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [open, setOpen] = useState(false);

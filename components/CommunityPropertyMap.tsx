@@ -1,3 +1,5 @@
+import { selectCommunityBoundary, boundaryToken } from "../backend/shared/communityBoundaries";
+import { amenityAppearance } from "./amenityAppearance";
 import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -31,6 +33,15 @@ type Place = MapPoint & {
 };
 type Boundary = { paths: MapPoint[][][]; label: string; approximate: boolean };
 const boundaryCache = new Map<string, Boundary>();
+let municipalBoundaries: Promise<unknown> | null = null;
+function loadMunicipalBoundaries() {
+  if (!municipalBoundaries) {
+    municipalBoundaries = fetch('https://data.edmonton.ca/resource/65fr-66s6.geojson?$limit=2000', { signal: AbortSignal.timeout(12000) })
+      .then(response => { if (!response.ok) throw new Error('Municipal boundaries unavailable'); return response.json(); })
+      .catch(error => { municipalBoundaries = null; throw error; });
+  }
+  return municipalBoundaries;
+}
 const coordinateCache = new Map<
   string,
   MapPoint & { accuracy: Located["accuracy"]; cachedAt: number }
@@ -139,11 +150,15 @@ export function CommunityPropertyMap({
   items,
   mode,
   onPropertyLink,
+  amenityFilter,
+  plain = false,
 }: {
   community: Community;
   items: Item[];
   mode: "inventory" | "analytics";
   onPropertyLink?: (id: string) => void;
+  plain?: boolean;
+  amenityFilter?: { category: string[]; search: string; visible: boolean };
 }) {
   const { isLoaded, loadError } = useGoogleMapsApi();
   const [map, setMap] = useState<google.maps.Map | null>(null);
@@ -234,10 +249,14 @@ export function CommunityPropertyMap({
     () => setGroupPage(0),
     [selectedGroup?.id, selectedGroup?.items.length],
   );
+  const matchesAmenityFilter = (place: Place) => amenityFilter
+    ? amenityFilter.visible && amenityFilter.category.includes(place.category)
+      && `${place.name} ${place.address || ""}`.toLowerCase().includes(amenityFilter.search.trim().toLowerCase())
+    : shown.has(place.category);
   const selectedPlace =
     selection?.type === "place"
       ? displayPlaces.find(
-          (place) => place.id === selection.id && shown.has(place.category),
+          (place) => place.id === selection.id && matchesAmenityFilter(place),
         )
       : undefined;
   useEffect(() => {
@@ -263,51 +282,29 @@ export function CommunityPropertyMap({
         return;
       }
       let result: Boundary | null = null;
-      for (const candidate of (communityMunicipality(name) ? [] : boundaryCandidates(name))) {
-        if (cancelled) break;
-        const query = new URLSearchParams({
-          $select: "descriptive_name,geometry_multipolygon",
-          $where: `upper(descriptive_name) = '${candidate.toUpperCase().replace(/'/g, "''")}'`,
-          $limit: "1",
-        });
+      if (!communityMunicipality(name)) {
         try {
-          const response = await withTimeout(
-            fetch(
-              `https://data.edmonton.ca/resource/65fr-66s6.geojson?${query}`,
-              { signal: controller.signal },
-            ),
-            6000,
-          );
-          if (!response.ok) throw new Error("Boundary unavailable");
-          const data = await response.json();
-          const paths = toPaths(data.features?.[0]?.geometry);
-          if (paths.length) {
-            result = {
-              paths,
-              label:
-                candidate === name
-                  ? "City of Edmonton neighbourhood boundary"
-                  : `${candidate} parent neighbourhood · City of Edmonton`,
-              approximate: false,
-            };
-            break;
-          }
-        } catch {
-          /* Continue to the parent neighbourhood or geocoder extent. */
-        }
+          const data = await loadMunicipalBoundaries();
+          const match = selectCommunityBoundary(data, name, center);
+          if (match) result = {
+            paths: match.paths,
+            label: match.parent ? `${match.name} parent neighbourhood · City of Edmonton` : 'City of Edmonton neighbourhood boundary',
+            approximate: false,
+          };
+        } catch { /* Continue with other mapped polygon sources and geocoder extent. */ }
       }
       // Edmonton's dataset does not cover St. Albert. Prefer an actual mapped polygon.
-      if (!result && !cancelled && normalize(name) === 'cherot') {
+      if (!result && !cancelled) {
         try {
-          const query = new URLSearchParams({q:'Chérot, St. Albert, Alberta, Canada',format:'geojson',polygon_geojson:'1',limit:'5'});
+          const query = new URLSearchParams({q:[normalize(name) === 'cherot' ? 'Chérot' : name, communityMunicipality(name) || 'Edmonton', 'Alberta', 'Canada'].join(', '),format:'geojson',polygon_geojson:'1',limit:'5'});
           const response = await withTimeout(fetch(`https://nominatim.openstreetmap.org/search?${query}`, {signal:controller.signal}), 6000);
           if (response.ok) {
             const data = await response.json();
             for (const feature of data.features || []) {
               const paths = toPaths(feature.geometry);
               const points = paths.flat(2);
-              if (normalize((feature.properties?.display_name || '').split(',')[0]).trim() !== 'cherot' || !points.length || !points.every(point=>distanceMeters(center, point)<10000)) continue;
-              result = {paths, label:'Chérot neighbourhood outline · © OpenStreetMap contributors · ODbL', approximate:false};
+              if (!boundaryCandidates(name).some(candidate => boundaryToken((feature.properties?.display_name || '').split(',')[0]) === boundaryToken(candidate)) || !points.length || !points.every(point=>distanceMeters(center, point)<10000)) continue;
+              result = {paths, label:`${name} neighbourhood outline · © OpenStreetMap contributors · ODbL`, approximate:false};
               break;
             }
           }
@@ -331,7 +328,7 @@ export function CommunityPropertyMap({
           );
           const found = response.results.find(
             (item) =>
-              normalize(item.formatted_address).includes(normalize(name)) &&
+              boundaryCandidates(name).some(candidate => boundaryToken(item.formatted_address).includes(boundaryToken(candidate))) &&
               distanceMeters(center, {
                 lat: item.geometry.location.lat(),
                 lng: item.geometry.location.lng(),
@@ -697,7 +694,7 @@ export function CommunityPropertyMap({
                 )
                 .slice(0, 20),
             ),
-          ].filter((place) => shown.has(place.category))
+          ].filter(matchesAmenityFilter)
         : []),
     ];
     if (points.length) {
@@ -724,7 +721,7 @@ export function CommunityPropertyMap({
     return (
       <div
         role="alert"
-        className="flex h-[620px] items-center justify-center rounded-2xl bg-slate-50 p-8 text-sm text-slate-700"
+        className="flex h-[clamp(220px,calc(100svh-26rem),440px)] items-center justify-center rounded-2xl bg-slate-50 p-8 text-sm text-slate-700"
       >
         Google Maps could not load. Please try again later.
       </div>
@@ -733,7 +730,7 @@ export function CommunityPropertyMap({
     return (
       <div
         role="status"
-        className="flex h-[620px] animate-pulse items-center justify-center rounded-2xl bg-slate-100 text-sm text-slate-600"
+        className="flex h-[clamp(220px,calc(100svh-26rem),440px)] animate-pulse items-center justify-center rounded-2xl bg-slate-100 text-sm text-slate-600"
       >
         Loading community map…
       </div>
@@ -749,9 +746,9 @@ export function CommunityPropertyMap({
   return (
     <section
       aria-label={`${name} community map`}
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
+      className={plain ? "h-full overflow-hidden bg-white dark:bg-slate-900" : "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"}
     >
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-700">
+      {!plain && <header className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-700">
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
             {name} · Neighbourhood map
@@ -783,8 +780,8 @@ export function CommunityPropertyMap({
         >
           Fit nearby places
         </button>
-      </header>
-      <div className="relative h-[620px] sm:h-[680px]">
+      </header>}
+      <div className={plain ? "relative h-[60svh] lg:h-full" : "relative h-[clamp(220px,calc(100svh-26rem),440px)]"}>
         <GoogleMap
           center={center}
           zoom={14}
@@ -867,7 +864,7 @@ export function CommunityPropertyMap({
             />
           ))}
           {displayPlaces
-            .filter((place) => shown.has(place.category))
+            .filter(matchesAmenityFilter)
             .map((place) => {
               const config = CATEGORIES.find(
                 (category) => category.key === place.category,
@@ -879,7 +876,7 @@ export function CommunityPropertyMap({
                   title={`${config.label} · ${place.name} · ${boundary && pointWithinMapBoundary(place, boundary.paths) ? insideLabel : "Nearby, outside outline"}`}
                   zIndex={400}
                   icon={{
-                    url: iconUrl(config.color, config.path),
+                    url: amenityAppearance[config.key].pinUrl,
                     scaledSize: new google.maps.Size(28, 34),
                     anchor: new google.maps.Point(14, 33),
                   }}
@@ -1043,7 +1040,7 @@ export function CommunityPropertyMap({
             </InfoWindow>
           )}
         </GoogleMap>
-        <aside className="absolute bottom-6 left-3 z-10 max-h-[440px] w-[250px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-3 text-slate-900 shadow-lg backdrop-blur dark:border-slate-600 dark:bg-slate-900/95 dark:text-white">
+        {!amenityFilter && <aside className="absolute bottom-6 left-3 z-10 max-h-[calc(100%-3rem)] w-[250px] max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-3 text-slate-900 shadow-lg backdrop-blur dark:border-slate-600 dark:bg-slate-900/95 dark:text-white">
           <button
             type="button"
             aria-expanded={legendOpen}
@@ -1104,7 +1101,7 @@ export function CommunityPropertyMap({
                 >
                   <span className="flex items-center gap-2">
                     <img
-                      src={iconUrl(category.color, category.path)}
+                      src={amenityAppearance[category.key].pinUrl}
                       alt=""
                       className="h-7 w-6"
                     />
@@ -1142,7 +1139,7 @@ export function CommunityPropertyMap({
               ))}
             </div>
           </div>
-        </aside>
+        </aside>}
         {(geocoding || boundaryDone !== name || loadingPlaces) && (
           <p
             role="status"
@@ -1156,7 +1153,7 @@ export function CommunityPropertyMap({
           </p>
         )}
       </div>
-      <footer className="space-y-1 border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
+      {!plain && <footer className="space-y-1 border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
         <p>
           <span className="mr-2 inline-block h-2 w-5 rounded bg-emerald-700" />
           {boundary?.label ||
@@ -1209,7 +1206,7 @@ export function CommunityPropertyMap({
             incomplete; try reopening the map.
           </p>
         )}
-      </footer>
+      </footer>}
     </section>
   );
 }

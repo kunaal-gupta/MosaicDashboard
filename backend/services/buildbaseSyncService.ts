@@ -1,3 +1,5 @@
+import { recordBuildbaseApiHealth } from './buildbaseFailureAnnouncements.js';
+import { fetchBuildbaseWithRetry } from './buildbaseApiFetch.js';
 import { pool } from '../db.js';
 import { resolveCommunityName } from './communityMatcher.js';
 import { fetch, Agent } from 'undici';
@@ -369,8 +371,7 @@ const buildbaseUrl = () => {
 const BUILDBASE_FETCH_ATTEMPTS = 3;
 
 
-const wait = (milliseconds: number) =>
-  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
 
 const refreshBuildbaseInventoryExport = async (client: any) => {
   await client.query(`
@@ -459,65 +460,12 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
   `);
 };
 
-const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
-  let lastError: Error | null = null;
-
-  for (let attempt = 1; attempt <= BUILDBASE_FETCH_ATTEMPTS; attempt += 1) {
-    try {
-      const response = await fetch(buildbaseUrl(), {
-        headers: { Accept: 'application/json' },
-       dispatcher: buildbaseDispatcher
-      });
-      const responseBody = await response.text();
-
-      if (!response.ok) {
-        const message = responseBody.trim() || response.statusText || 'empty response body';
-        const error = new Error(`BuildBase sync failed (${response.status}): ${message.slice(0, 500)}`);
-
-        // Authentication and other client errors will not improve on retry.
-        if (response.status < 500 && response.status !== 429) throw error;
-        lastError = error;
-      } else if (!responseBody.trim()) {
-        // BuildBase occasionally closes a successful response without sending
-        // its JSON body. Treat that as transient rather than passing it to
-        // response.json(), which only produces "Unexpected end of JSON input".
-        lastError = new Error(`BuildBase returned an empty response (HTTP ${response.status})`);
-      } else {
-        let payload: BuildbasePayload | null = null;
-        try {
-          payload = JSON.parse(responseBody) as BuildbasePayload;
-        } catch {
-          lastError = new Error(
-            `BuildBase returned invalid JSON (HTTP ${response.status}): ${responseBody.slice(0, 500)}`
-          );
-        }
-
-        if (payload) return payload;
-      }
-    } catch (error) {
-      const caughtError =
-        error instanceof Error ? error : new Error(String(error));
-
-      lastError = caughtError;
-
-      // Do not retry explicit non-retryable HTTP errors.
-      if (
-        /BuildBase sync failed \(4\d\d\)/.test(lastError.message) &&
-        !/BuildBase sync failed \(429\)/.test(lastError.message)
-      ) {
-        throw lastError;
-      }
-}
-
-    if (attempt < BUILDBASE_FETCH_ATTEMPTS) {
-      await wait(attempt * 500);
-    }
-  }
-
-  throw new Error(
-    `BuildBase fetch failed after ${BUILDBASE_FETCH_ATTEMPTS} attempts: ${lastError?.message ?? 'Unknown error'}`
-  );
-};
+const fetchBuildbasePayload = (): Promise<BuildbasePayload> => fetchBuildbaseWithRetry<BuildbasePayload>({
+  request: () => fetch(buildbaseUrl(), { headers: { Accept: 'application/json' }, dispatcher: buildbaseDispatcher }),
+  attempts: BUILDBASE_FETCH_ATTEMPTS,
+  valid: (payload): payload is BuildbasePayload => Boolean(payload && typeof payload === 'object' && Array.isArray((payload as BuildbasePayload).communityListings)),
+  onHealth: healthy => recordBuildbaseApiHealth(pool, healthy),
+});
 
 const logBuildbaseEvent = async (
   eventType: string,

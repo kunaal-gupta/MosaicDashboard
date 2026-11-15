@@ -1,3 +1,4 @@
+import { fetchAnonymousUsage } from '../services/anonymousUsage.js';
 import { fetchAdminOperations } from "../services/adminOverview.js";
 import { Router } from "express";
 import type { Pool } from "pg";
@@ -32,6 +33,7 @@ export function createAdminOverviewRouter(
       asOf: new Date().toISOString(),
     });
   });
+  router.get('/anonymous-usage',async(req,res)=>{const days=Number(req.query.days||30);if(![7,30,90].includes(days))return void res.status(400).json({error:'Invalid reporting period'});try{res.json(await fetchAnonymousUsage(pool,days));}catch{res.status(503).json({error:'Anonymous usage is unavailable. Check backend database initialization.'});}});
   router.get("/details", async (_req, res) => {
     try {
       res.json(await fetchAdminOperations(pool));

@@ -1,3 +1,4 @@
+import { useGuestSearch } from "./api/useAnonymousUsage";
 import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import {MapSearchPropertyTile} from './MapSearchPropertyTile';
 import {GroupedSearchPins} from './GroupedSearchPins';
@@ -216,6 +217,7 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'list' | 'map'>('list');
     const [searchTerm, setSearchTerm] = useState('');
+  useGuestSearch(searchTerm);
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
     const [drawingPath, setDrawingPath] = useState<{ lat: number; lng: number }[]>([]);
