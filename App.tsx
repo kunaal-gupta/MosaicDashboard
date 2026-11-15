@@ -1,3 +1,4 @@
+import { isQuickPossession } from './backend/shared/possession';
 import { useAnonymousUsage } from "./components/api/useAnonymousUsage";
 import {canAccessInviteModule, type InviteModule} from './backend/shared/invitePermissions';
 import { trackClientView } from './components/api/clientActivity';
@@ -28,9 +29,6 @@ import { useInventoryData } from "./components/api/useData";
 import { usePropertyNotes } from './components/api/usePropertyNotes';
 import { useHotlist } from './components/api/useHotlist';
 import { AnnouncementCenter } from './components/AnnouncementCenter';
-
-const isQuickPossession = (possession?: string | null): boolean =>
-  /^Quick\s+Possession:\s*Stage\s+(?:1[5-9]|20)$/i.test(possession?.trim() ?? '');
 
 const Dashboard: React.FC = () => {
 

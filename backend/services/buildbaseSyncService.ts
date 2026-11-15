@@ -426,7 +426,7 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
       p.flooring,
       p.interiors,
       p.condo_fees,
-      COALESCE(NULLIF(TRIM(p.possession), ''), p.possession_buildbase),
+      NULLIF(TRIM(p.possession), ''),
       p.property_style,
       p.model,
       p.den_level,
