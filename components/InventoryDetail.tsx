@@ -2316,11 +2316,177 @@ if (maxPrice !== '') {
     setCurrentPage((page) => Math.min(page, totalPages));
   }, [totalPages]);
 
-  const renderPaginationControls = () => {
-    if(resultsLayout==='map')return null;
-    return <PropertyResultsToolbar total={filteredInventory.length} page={currentPage} pageSize={itemsPerPage} options={pageSizeOptions} onPage={setCurrentPage} onPageSize={setItemsPerPage}
-      sortValue={sortConfig?`${sortConfig.key}:${sortConfig.direction}`:''} onSort={resultsLayout==='tiles'?value=>{const[key,direction]=value.split(':');setSortConfig(value?{key:key as SortKey,direction:direction as 'asc'|'desc'}:null);setCurrentPage(1);}:undefined} sortOptions={[{value:'',label:'Default order'},...([{key:'size',label:'Area'},{key:'price',label:'Price'},{key:'beds',label:'Beds'},{key:'baths',label:'Baths'}] as const).flatMap(option=>[{value:`${option.key}:asc`,label:`${option.label}: low to high`},{value:`${option.key}:desc`,label:`${option.label}: high to low`}])]} />;
-  };
+
+const renderPaginationControls = () => {
+  if (resultsLayout === 'map') return null;
+
+  const total = filteredInventory.length;
+  const start = total === 0
+    ? 0
+    : (currentPage - 1) * effectiveItemsPerPage + 1;
+
+  const end = Math.min(
+    currentPage * effectiveItemsPerPage,
+    total
+  );
+
+  const sortValue = sortConfig
+    ? `${sortConfig.key}:${sortConfig.direction}`
+    : 'default';
+
+  return (
+    <div className="flex w-full flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900 sm:px-5">
+
+      {/* RESULTS COUNT */}
+      <div className="flex items-center gap-2 text-[13px]">
+        <span className="font-semibold tabular-nums text-slate-900 dark:text-white">
+          {start}–{end}
+        </span>
+
+        <span className="text-slate-400 dark:text-slate-500">
+          of
+        </span>
+
+        <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-300">
+          {total}
+        </span>
+
+        <span className="text-slate-500 dark:text-slate-400">
+          properties
+        </span>
+      </div>
+
+      {/* TOOLBAR CONTROLS */}
+      <div className="flex flex-wrap items-center gap-2.5">
+
+        {/* SORT */}
+        <div className="relative">
+          <select
+            aria-label="Sort properties"
+            value={sortValue}
+            onChange={(event) => {
+              const value = event.target.value;
+
+              if (value === 'default') {
+                setSortConfig(null);
+              } else {
+                const [key, direction] = value.split(':');
+
+                setSortConfig({
+                  key: key as SortKey,
+                  direction: direction as 'asc' | 'desc'
+                });
+              }
+
+              setCurrentPage(1);
+            }}
+            className="h-9 min-w-[155px] cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 text-[12px] font-medium text-slate-700 shadow-sm outline-none transition-colors hover:border-slate-300 hover:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <option value="default">Default order</option>
+            <option value="price:asc">Price: Low to High</option>
+            <option value="price:desc">Price: High to Low</option>
+            <option value="size:desc">Size: Largest First</option>
+            <option value="size:asc">Size: Smallest First</option>
+            <option value="beds:desc">Most Bedrooms</option>
+            <option value="baths:desc">Most Bathrooms</option>
+            <option value="address:asc">Address: A–Z</option>
+            <option value="address:desc">Address: Z–A</option>
+            <option value="status:asc">Status: Active First</option>
+            <option value="status:desc">Status: Pending First</option>
+            <option value="propertyStyle:asc">Model: A–Z</option>
+            <option value="type:asc">Property Type: A–Z</option>
+            <option value="garageType:asc">Garage: A–Z</option>
+          </select>
+        </div>
+
+        {/* DIVIDER */}
+        <div className="hidden h-6 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
+
+        {/* ITEMS PER PAGE */}
+        <div className="flex items-center gap-2">
+          <span className="whitespace-nowrap text-[12px] font-medium text-slate-500 dark:text-slate-400">
+            Per page
+          </span>
+
+          <select
+            aria-label="Properties per page"
+            value={itemsPerPage}
+            onChange={(event) => {
+              const value = event.target.value;
+
+              setItemsPerPage(
+                value === 'all' ? 'all' : Number(value)
+              );
+
+              setCurrentPage(1);
+            }}
+            className="h-9 cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[12px] font-semibold text-slate-700 shadow-sm outline-none transition-colors hover:border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            {pageSizeOptions.map((size) => (
+              <option key={size} value={size}>
+                {size === 'all' ? 'All' : size}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* DIVIDER */}
+        <div className="hidden h-6 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
+
+        {/* PAGINATION */}
+        <div className="flex items-center gap-1.5">
+
+          {/* PREVIOUS */}
+          <button
+            type="button"
+            onClick={() =>
+              setCurrentPage((page) =>
+                Math.max(1, page - 1)
+              )
+            }
+            disabled={currentPage <= 1}
+            aria-label="Previous page"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+
+          {/* PAGE NUMBER */}
+          <div className="flex min-w-[65px] items-center justify-center gap-1.5 text-[12px] tabular-nums">
+            <span className="font-bold text-slate-900 dark:text-white">
+              {currentPage}
+            </span>
+
+            <span className="text-slate-400">
+              /
+            </span>
+
+            <span className="font-medium text-slate-500 dark:text-slate-400">
+              {totalPages}
+            </span>
+          </div>
+
+          {/* NEXT */}
+          <button
+            type="button"
+            onClick={() =>
+              setCurrentPage((page) =>
+                Math.min(totalPages, page + 1)
+              )
+            }
+            disabled={currentPage >= totalPages}
+            aria-label="Next page"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+
+        </div>
+      </div>
+    </div>
+  );
+};
+
 
 
   // --- Sort Handler ---
@@ -4606,39 +4772,72 @@ details.forEach((detail, index) => {
                 </table>
             </div>
           )}
+
             {/* Footer / Pagination */}
             {resultsLayout !== 'map' && (
-            <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
-              <span>
-                Showing {(currentPage - 1) * itemsPerPage + 1}
-                –
-                {Math.min(currentPage * itemsPerPage, filteredInventory.length)}
-                {' '}of {filteredInventory.length} properties
-              </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white/90 px-5 py-3.5 text-[13px] shadow-sm dark:border-slate-700 dark:bg-slate-900/80">
 
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-                >
-                  Previous
-                </button>
+                {/* Results Count */}
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold tabular-nums text-slate-900 dark:text-white">
+                    {filteredInventory.length === 0
+                      ? 0
+                      : (currentPage - 1) * effectiveItemsPerPage + 1}
+                    –
+                    {Math.min(
+                      currentPage * effectiveItemsPerPage,
+                      filteredInventory.length
+                    )}
+                  </span>
 
-                <span className="px-2 py-1 font-medium">
-                  Page {currentPage} of {totalPages}
-                </span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    of {filteredInventory.length} properties
+                  </span>
+                </div>
 
-                <button
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                  className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-                >
-                  Next
-                </button>
+                {/* Pagination Controls */}
+                <div className="flex items-center gap-2">
+
+                  {/* Previous */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((page) => Math.max(1, page - 1))
+                    }
+                    disabled={currentPage <= 1}
+                    aria-label="Previous page"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+
+                  {/* Current Page */}
+                  <span className="min-w-[65px] text-center text-[13px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                    {currentPage}
+                    <span className="mx-1.5 font-normal text-slate-400">
+                      /
+                    </span>
+                    {totalPages}
+                  </span>
+
+                  {/* Next */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((page) =>
+                        Math.min(totalPages, page + 1)
+                      )
+                    }
+                    disabled={currentPage >= totalPages}
+                    aria-label="Next page"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-            </div>
             )}
+
 
         </div>
           </section>
