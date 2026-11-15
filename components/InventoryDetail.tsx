@@ -1526,7 +1526,16 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                   <Bookmark className={`h-4 w-4 transition-all duration-300 ease-out group-hover/hotlist:scale-110 ${hotlistKeySet?.has(item.id) ? 'fill-current scale-105' : 'fill-transparent'}`} aria-hidden="true" />
                 </button>
 
-                <span className={`inline-flex rounded-full px-3 py-1.5 text-[11px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
+
+                <span
+                  className={`inline-flex rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider shadow-sm ${
+                    item.status === 'Active'
+                      ? 'bg-emerald-700 text-white dark:bg-emerald-700 dark:text-white'
+                      : 'bg-amber-600 text-white dark:bg-amber-600 dark:text-white'
+                  }`}
+                >
+                  {item.status}
+                </span>
               </div>
 
 
