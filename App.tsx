@@ -167,7 +167,7 @@ const Dashboard: React.FC = () => {
     }
     if(path==='/admin'||path.startsWith('/admin/')){
       const parts=path.split('/');const section=parts[2];
-      const sections=['overview','client-inquiries','my-clients','nhe-floor-plans','visual-style','profile','site-content','announcements','inquiries','inquiry-emails','users-roles','invite-center','agencies','data-manager','floor-plans','buildbase','nhe-api','community-schools','my-settings'];
+      const sections=['overview','client-inquiries','my-clients','nhe-floor-plans','visual-style','profile','site-content','announcements','inquiries','inquiry-emails','users-roles','invite-center','agencies','data-manager','floor-plans','construction-stages','buildbase','nhe-api','community-schools','my-settings'];
       return parts.length>3||(section&&!sections.includes(section))?{page:'NOT_FOUND'}:{page:'ADMIN',adminSection:section};
     }
     if (path === '/my-properties') return { page: 'FAVORITES' };
