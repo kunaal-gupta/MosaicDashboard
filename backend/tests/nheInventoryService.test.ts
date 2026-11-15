@@ -37,21 +37,21 @@ test('tags every builder using possession while retaining current listing status
   assert.ok(!('previous_list_price' in rows[0]));
 });
 
-test('NHE query uses live possession without source fallback or a stale export value', async () => {
+test('NHE query prefers live possession and falls back to Buildbase only when blank', async () => {
   const db = new PGlite();
   try {
     await db.exec(`
       CREATE TABLE properties (property_id TEXT PRIMARY KEY, possession TEXT, possession_buildbase TEXT, is_hidden BOOLEAN);
       CREATE TABLE transactions (transaction_id TEXT PRIMARY KEY, property_id TEXT, list_price NUMERIC, status TEXT, updated_on TIMESTAMP);
       CREATE TABLE buildbase_inventory_export (property_id TEXT, possession TEXT, list_price NUMERIC, status TEXT);
-      INSERT INTO properties VALUES ('p1', NULL, 'Quick Possession: Stage 20', false);
+      INSERT INTO properties VALUES ('p1', NULL, 'Ready now', false);
       INSERT INTO transactions VALUES ('t1', 'p1', 490000, 'Active', now());
       INSERT INTO buildbase_inventory_export VALUES ('p1', 'Ready now', 500000, 'Sold');
     `);
     const read = async () => filterNheInventory((await db.query<Record<string, unknown>>(NHE_INVENTORY_QUERY)).rows);
     let rows = await read();
     assert.equal(rows.length, 1);
-    assert.equal(rows[0].possession, null);
+    assert.equal(rows[0].possession, 'Ready now');
     assert.equal(rows[0].isQuickPossesion, false);
     assert.equal(rows[0].list_price, 490000);
     assert.equal(rows[0].status, 'Active');
@@ -62,7 +62,15 @@ test('NHE query uses live possession without source fallback or a stale export v
     await db.exec(`UPDATE properties SET possession = 'Under Construction: Stage 14'`);
     assert.equal((await read())[0].isQuickPossesion, false);
     await db.exec(`UPDATE properties SET possession = '   '`);
-    assert.equal((await read())[0].possession, null);
+    assert.equal((await read())[0].possession, 'Ready now');
+    await db.exec(`UPDATE properties SET possession_buildbase = 'Quick Possession: Stage 20'`);
+    rows = await read();
+    assert.equal(rows[0].possession, 'Quick Possession: Stage 20');
+    assert.equal(rows[0].isQuickPossesion, true);
+    await db.exec(`UPDATE properties SET possession_buildbase = '   '`);
+    rows = await read();
+    assert.equal(rows[0].possession, null);
+    assert.equal(rows[0].isQuickPossesion, false);
     await db.exec(`UPDATE properties SET is_hidden = true`);
     assert.deepEqual(await read(), []);
     await db.exec(`UPDATE properties SET is_hidden = false; UPDATE transactions SET status = 'Sold'`);

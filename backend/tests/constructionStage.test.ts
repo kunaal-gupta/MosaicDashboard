@@ -13,10 +13,10 @@ test('migrates possession and progresses only the current construction stage onc
       INSERT INTO properties VALUES ('00000000-0000-0000-0000-000000000001', 'Buildbase original');
     `);
     await db.exec(CONSTRUCTION_STAGE_SCHEMA);
-    const property = async () => (await db.query<any>('SELECT *, NULLIF(TRIM(possession), \'\') AS displayed FROM properties')).rows[0];
+    const property = async () => (await db.query<any>('SELECT *, COALESCE(NULLIF(TRIM(possession), \'\'), NULLIF(TRIM(possession_buildbase), \'\')) AS displayed FROM properties')).rows[0];
     const transaction = async (id = 1) => (await db.query<any>(`SELECT * FROM transactions WHERE transaction_id = '00000000-0000-0000-0000-${String(id).padStart(12, '0')}'`)).rows[0];
     assert.equal((await property()).possession, null);
-    assert.equal((await property()).displayed, null);
+    assert.equal((await property()).displayed, 'Buildbase original');
     assert.equal((await property()).possession_buildbase, 'Buildbase original');
     await db.exec(CONSTRUCTION_STAGE_SCHEMA); // A restart must not migrate overrides again.
     await db.exec(`INSERT INTO transactions(transaction_id, property_id, construction_stage)
@@ -61,9 +61,9 @@ test('migrates possession and progresses only the current construction stage onc
     assert.equal((await transaction(2)).construction_stage, 2);
     assert.equal((await property()).possession, 'Under Construction: Stage 2');
     await db.exec(`UPDATE transactions SET construction_stage = NULL WHERE transaction_id = '00000000-0000-0000-0000-000000000002'`);
-    assert.equal((await property()).displayed, null);
+    assert.equal((await property()).displayed, 'New API value');
     await db.exec(`UPDATE properties SET possession = '  '`);
-    assert.equal((await property()).displayed, null);
+    assert.equal((await property()).displayed, 'New API value');
     await db.exec(`UPDATE properties SET possession = 'Custom possession'`);
     await db.exec(CONSTRUCTION_STAGE_SCHEMA);
     assert.equal((await property()).displayed, 'Custom possession');
