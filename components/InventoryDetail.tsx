@@ -1471,7 +1471,7 @@ const PropertyTypePhotoBadge = ({
       case 'detatched single family':
         return {
           Icon: House,
-          bg: 'bg-slate-700/15',
+          bg: 'bg-slate-700/95',
           label: 'Detached Single Family',
         };
 
@@ -1492,14 +1492,14 @@ const PropertyTypePhotoBadge = ({
       case 'townhouse':
         return {
           Icon: Building2,
-          bg: 'bg-slate-700/55',
+          bg: 'bg-slate-700/95',
           label: 'Townhouse',
         };
 
       default:
         return {
           Icon: House,
-          bg: 'bg-slate-900/90',
+          bg: 'bg-slate-900/95',
           label: buildingType || '',
         };
     }
@@ -1511,14 +1511,12 @@ return (
   <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 flex max-w-[85%] flex-col items-start gap-1.5">
     <span className={`inline-flex max-w-full items-center gap-2 rounded-lg border border-white/20 ${bg} px-3 py-1.5 text-[11px] font-semibold leading-tight tracking-tight text-white shadow-md backdrop-blur-md`}>
       <Icon className="h-4 w-4 shrink-0 text-white/90" strokeWidth={1.8} aria-hidden="true" />
-        <span className="min-w-0 whitespace-nowrap">{[label, propertyStyle].filter(Boolean).join(' · ')}</span>    </span>
-    {interior && (
-
-<span className="inline-flex max-w-full items-center rounded-lg border border-white/15 bg-slate-800/85 px-3 py-1 text-[11px] font-medium leading-tight text-white shadow-sm backdrop-blur-md">
-
-        <span className="truncate">{interior}</span>
-      </span>
-    )}
+        <span className="min-w-0 whitespace-nowrap">{[label].filter(Boolean).join(' · ')}</span>    </span>
+    {/*{interior && (*/}
+    {/*  <span className="inline-flex max-w-full items-center rounded-lg border border-white/15 bg-slate-800/75 px-3 py-1.5 text-[11px] font-medium leading-tight text-white shadow-sm backdrop-blur-md">*/}
+    {/*    <span className="truncate">{interior}</span>*/}
+    {/*  </span>*/}
+    {/*)}*/}
   </div>
 );
 };
@@ -1755,7 +1753,7 @@ className="h-[26px] w-[36px] text-[#42658c] dark:text-slate-300"/>
     {item.possession?.includes(':') && (
 
 
-<span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-800/85 px-2.5 py-0.5 text-[12px] font-bold text-white shadow-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white">
+<span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-800/55 px-2.5 py-0.5 text-[12px] font-bold text-white shadow-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white">
   {item.possession.split(':').slice(1).join(':').trim()}
 </span>
 
@@ -4867,7 +4865,9 @@ details.forEach((detail, index) => {
           ) : resultsLayout === 'tiles' ? (
               <div className="bg-slate-200 dark:bg-slate-900">
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
+
+<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,310px),1fr))] gap-3 p-3">
+
                 {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
                   <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} hotlistKeySet={hotlistKeySet} onToggleHotlist={onToggleHotlist} hasNotes={notePropertyIdSet.has(item.id)} notes={notesByPropertyId[item.id] ?? []} onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
