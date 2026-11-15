@@ -263,6 +263,7 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
     { key: 'basement', label: 'Basement' },
     { key: 'basementDevelopment', label: 'Basement Development' },
     { key: 'separateEntrance', label: 'Separate Entrance', type: 'select', options: ['true', 'false'] },
+    { key: 'possessionBuildbase', label: 'PossessionBuildbase' },
     { key: 'possession', label: 'Possession' },
     { key: 'landscaped', label: 'Landscaped', type: 'select', options: ['true', 'false'] },
     { key: 'denLevel', label: 'Den Level' },
@@ -301,6 +302,7 @@ const TRANSACTION_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'Transaction ID', readOnly: true },
     { key: 'propertyId', label: 'Property ID', required: true },
     { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], required: true, defaultValue: 'Active' },
+    { key: 'constructionStage', label: 'Construction Stage', type: 'select', options: Array.from({ length: 20 }, (_, i) => String(i + 1)) },
     { key: 'dom', label: 'DOM', type: 'number' },
     { key: 'mlsNumber', label: 'MLS Number' },
     { key: 'mlsSource', label: 'MLS Source', type: 'select', options: ['Paragon RAE', 'Rohit Buildbase API', 'Happy Planet Data'] },
@@ -2806,7 +2808,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                             <table className="min-w-[2350px] w-full text-xs text-slate-900 dark:text-slate-100">
                                 <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
                                     <tr>
-                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Changed Fields</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Interiors</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">Possession</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
+                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Changed Fields</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Interiors</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">PossessionBuildbase</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -2933,6 +2935,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
 const isNheQuickPossession = (possession: unknown, referenceDate: Date) => {
     if (typeof possession !== 'string' || !possession.trim()) return false;
     const value = possession.trim();
+    if (/^Quick Possession: Stage (?:1[5-9]|20)$/i.test(value)) return true;
     const normalized = value.toLowerCase();
     if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/.test(normalized)) return true;
 
@@ -2997,6 +3000,7 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
 
         const possession = String(item.possession ?? '').trim();
         if (!possession) return false;
+        if (/^Quick Possession: Stage (?:1[5-9]|20)$/i.test(possession)) return true;
         if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/i.test(possession)) return true;
         const relativeDays = possession.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*days?\b/i);
         if (relativeDays) return Number(relativeDays[2] || relativeDays[1]) <= 90;
@@ -4323,6 +4327,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             basementDevelopment: row.basementDevelopment ?? '',
             separateEntrance: normalizeBoolean(row.separateEntrance),
             possession: row.possession ?? '',
+            possessionBuildbase: row.possessionBuildbase ?? '',
             landscaped: row.landscaped ?? '',
             denLevel: row.denLevel ?? '',
             zeroLotLine: normalizeBoolean(row.zeroLotLine),
@@ -4410,6 +4415,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
                 dom: normalizeNumber(row.dom),
+                constructionStage: normalizeNumber(row.constructionStage),
                 mlsNumber: row.mlsNumber ?? '',
                 mlsSource: row.mlsSource ?? '',
                 listPrice: normalizeNumber(row.listPrice),
@@ -4482,6 +4488,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
                 dom: normalizeNumber(row.dom),
+                constructionStage: normalizeNumber(row.constructionStage),
                 mlsNumber: row.mlsNumber ?? '',
                 mlsSource: row.mlsSource ?? '',
                 listPrice: normalizeNumber(row.listPrice),
@@ -4665,6 +4672,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                         propertyId: row.propertyId,
                         status: normalizeTransactionStatus(row.status),
                         dom: normalizeNumber(row.dom),
+                constructionStage: normalizeNumber(row.constructionStage),
                         mlsNumber: row.mlsNumber ?? '',
                         mlsSource: row.mlsSource ?? '',
                         listPrice: normalizeNumber(row.listPrice),

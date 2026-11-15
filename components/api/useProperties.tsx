@@ -30,6 +30,7 @@ export type PropertyPayload = {
   basementDevelopment?: string;
   separateEntrance?: boolean | null;
   possession?: string;
+  possessionBuildbase?: string | null;
   landscaped?: string;
   denLevel?: string;
   zeroLotLine?: boolean | null;

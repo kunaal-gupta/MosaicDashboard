@@ -154,3 +154,13 @@ test('returns all active and pending inventory while retaining promotional and q
     }
   ]);
 });
+
+
+test('stage-based possession uses the quick possession category from stage 15 through 20', () => {
+  for (const stage of [15, 19, 20]) {
+    assert.equal(isQuickPossession(`Quick Possession: Stage ${stage}`, referenceDate), true);
+    assert.equal(isPossessionWithinDays(`Quick Possession: Stage ${stage}`, 90, referenceDate), true);
+  }
+  assert.equal(isQuickPossession('Under Construction: Stage 14', referenceDate), false);
+  assert.equal(isPossessionWithinDays('Under Construction: Stage 14', 90, referenceDate), false);
+});

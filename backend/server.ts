@@ -12,6 +12,7 @@ import path from 'path';
 
 import adminNotificationsRoutes from './routes/adminNotificationsRoutes.js';
 import adminOverviewRoutes from './routes/adminOverviewRoutes.js';
+import { advanceConstructionStages } from './services/constructionStageService.js';
 import initDb from './initDB.js';
 import authRoutes from './routes/authRoutes.js';
 import inventoryRoutes from './routes/inventoryRoutes.js';
@@ -207,6 +208,12 @@ const startServer = async () => {
       };
       notifications().catch(() => console.error('Admin notification processing failed'));
       setInterval(() => { notifications().catch(() => console.error('Admin notification processing failed')); }, 60000);
+      const checkConstructionStages = () => advanceConstructionStages().catch((error) => {
+        console.error('Construction stage progression failed:', error);
+      });
+      void checkConstructionStages();
+      setInterval(checkConstructionStages, 60 * 1000);
+
       cleanupExpiredOtps();
       setInterval(cleanupExpiredOtps, 60 * 60 * 1000);
 

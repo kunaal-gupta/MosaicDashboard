@@ -30,6 +30,7 @@ export type DBProperty = {
   basement_dev: string | null;
   separate_entrance: boolean | null;
   possession: string | null;
+  possession_buildbase?: string | null;
   landscaped: string | null;
   den_level: string | null;
   zero_lot_line: boolean | null;
@@ -71,6 +72,7 @@ export const PropertyRepo = {
         p.basement_dev AS "basementDevelopment",
         p.separate_entrance AS "separateEntrance",
         p.possession AS "possession",
+        p.possession_buildbase AS "possessionBuildbase",
         p.landscaped AS "landscaped",
         p.den_level AS "denLevel",
         p.zero_lot_line AS "zeroLotLine",
@@ -155,6 +157,7 @@ export const PropertyRepo = {
           basement_dev,
           separate_entrance,
           possession,
+          possession_buildbase,
           landscaped,
           den_level,
           zero_lot_line,
@@ -229,6 +232,7 @@ export const PropertyRepo = {
         p.basement_dev AS "basementDevelopment",
         p.separate_entrance AS "separateEntrance",
         p.possession AS "possession",
+        p.possession_buildbase AS "possessionBuildbase",
         p.landscaped AS "landscaped",
         p.den_level AS "denLevel",
         p.zero_lot_line AS "zeroLotLine",
@@ -319,8 +323,9 @@ export const PropertyRepo = {
         zero_lot_line,
         floor_plan_url,
         added_date,
-        is_our_inventory
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35)
+        is_our_inventory,
+        possession_buildbase
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36)
       RETURNING *;
       `,
       [
@@ -358,7 +363,8 @@ export const PropertyRepo = {
         payload.zero_lot_line,
         payload.floor_plan_url,
         payload.added_date,
-        payload.is_our_inventory
+        payload.is_our_inventory,
+        payload.possession_buildbase ?? null
       ]
     );
     return rows[0];
@@ -402,7 +408,8 @@ export const PropertyRepo = {
         zero_lot_line = $32,
         floor_plan_url = $33,
         added_date = $34,
-        is_our_inventory = $35
+        is_our_inventory = $35,
+        possession_buildbase = $36
       WHERE property_id = $1
       RETURNING *;
       `,
@@ -441,7 +448,8 @@ export const PropertyRepo = {
         payload.zero_lot_line,
         payload.floor_plan_url,
         payload.added_date,
-        payload.is_our_inventory
+        payload.is_our_inventory,
+        payload.possession_buildbase ?? null
       ]
     );
     return rows[0];

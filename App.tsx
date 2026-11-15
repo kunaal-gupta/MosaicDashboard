@@ -45,6 +45,7 @@ const getSeasonStartDate = (value: string): Date | null => {
 
 const isRohitQuickPossession = (possession?: string | null, referenceDate = new Date()): boolean => {
   const value = possession?.trim();
+  if (/^Quick Possession: Stage (?:1[5-9]|20)$/i.test(value || '')) return true;
   if (!value) return false;
 
   const normalized = value.toLowerCase();
@@ -90,6 +91,7 @@ const isRohitQuickPossession = (possession?: string | null, referenceDate = new 
 
 const isPossessionWithin90Days = (possession?: string | null, referenceDate = new Date()): boolean => {
   const value = possession?.trim();
+  if (/^Quick Possession: Stage (?:1[5-9]|20)$/i.test(value || '')) return true;
   if (!value) return false;
 
   const normalized = value.toLowerCase();
