@@ -10,6 +10,7 @@
     "start": "cross-env NODE_ENV=production node dist/server.js"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "@azure/identity": "^4.13.0",
     "@base44/sdk": "^0.8.57",
     "@microsoft/microsoft-graph-client": "^3.0.7",

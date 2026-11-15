@@ -1,4 +1,5 @@
 import express from 'express';
+import constructionStageImportRoutes from './constructionStageImportRoutes.js';
 import type { Pool, PoolClient } from 'pg';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
@@ -25,6 +26,7 @@ import {createBase44PreviewHandler} from "../services/base44Preview.js";
 import { saveFloorPlan, deleteFloorPlan } from '../services/floorPlanMutation.js';
 
 const router = express.Router();
+router.use('/construction-stages', constructionStageImportRoutes);
 router.use('/base44/sync', base44SyncRoutes);
 
 router.get('/base44/floor-plans', requireAuth, requireSuperAdmin, createBase44PreviewHandler());
