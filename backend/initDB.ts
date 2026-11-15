@@ -879,7 +879,7 @@ SELECT
     p.basement,
     p.basement_dev,
     p.separate_entrance,
-    NULLIF(TRIM(p.possession), ''),
+    COALESCE(NULLIF(TRIM(p.possession), ''), NULLIF(TRIM(p.possession_buildbase), '')),
     p.landscaped,
     p.den_level,
     p.zero_lot_line,

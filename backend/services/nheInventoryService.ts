@@ -15,7 +15,7 @@ export const NHE_INVENTORY_QUERY = `
     inventory.*,
     latest_tx.list_price AS current_list_price,
     latest_tx.status AS current_status,
-    NULLIF(TRIM(visible_property.possession), '') AS possession,
+    COALESCE(NULLIF(TRIM(visible_property.possession), ''), NULLIF(TRIM(visible_property.possession_buildbase), '')) AS possession,
     previous_price.list_price AS previous_list_price
   FROM buildbase_inventory_export inventory
   JOIN properties visible_property
