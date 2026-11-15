@@ -6,6 +6,11 @@ import { ListingAddressRow } from './ListingAddressRow';
 import { CarouselLoader } from './CarouselLoader';
 import { Warehouse, CalendarClock } from 'lucide-react';
 import {
+  House,
+  HousePlus,
+  PanelsTopLeft,
+} from 'lucide-react';
+import {
     BedDouble,
     Bath,
     Heart,
@@ -1445,13 +1450,164 @@ const formatBooleanLike = (value?: string | boolean | null) => {
 };
 
 
+const PropertyTypePhotoBadge = ({
+  buildingType,
+  propertyStyle,
+  interior,
+}: {
+  buildingType?: string | null;
+  propertyStyle?: string | null;
+  interior?: string | null;
+}) => {
+  if (!buildingType && !propertyStyle) return null;
+
+  const normalized = (buildingType || '')
+    .trim()
+    .toLowerCase();
+
+  const config = (() => {
+    switch (normalized) {
+      case 'detached single family':
+      case 'detatched single family':
+        return {
+          Icon: House,
+          bg: 'bg-slate-700/15',
+          label: 'Detached Single Family',
+        };
+
+      case 'half duplex':
+        return {
+          Icon: HousePlus,
+          bg: 'bg-slate-700/95',
+          label: 'Half Duplex',
+        };
+
+      case 'residential attached':
+        return {
+          Icon: PanelsTopLeft,
+          bg: 'bg-slate-700/95',
+          label: 'Residential Attached',
+        };
+
+      case 'townhouse':
+        return {
+          Icon: Building2,
+          bg: 'bg-slate-700/55',
+          label: 'Townhouse',
+        };
+
+      default:
+        return {
+          Icon: House,
+          bg: 'bg-slate-900/90',
+          label: buildingType || '',
+        };
+    }
+  })();
+
+  const { Icon, bg, label } = config;
+
+return (
+  <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 flex max-w-[85%] flex-col items-start gap-1.5">
+    <span className={`inline-flex max-w-full items-center gap-2 rounded-lg border border-white/20 ${bg} px-3 py-1.5 text-[11px] font-semibold leading-tight tracking-tight text-white shadow-md backdrop-blur-md`}>
+      <Icon className="h-4 w-4 shrink-0 text-white/90" strokeWidth={1.8} aria-hidden="true" />
+        <span className="min-w-0 whitespace-nowrap">{[label, propertyStyle].filter(Boolean).join(' · ')}</span>    </span>
+    {interior && (
+
+<span className="inline-flex max-w-full items-center rounded-lg border border-white/15 bg-slate-800/85 px-3 py-1 text-[11px] font-medium leading-tight text-white shadow-sm backdrop-blur-md">
+
+        <span className="truncate">{interior}</span>
+      </span>
+    )}
+  </div>
+);
+};
+
+
+
+type GarageIconProps = {
+  spaces?: 1 | 2 | 3;
+  variant?: 'garage' | 'pad' | 'stall';
+  className?: string;
+};
+
+
+const GarageIcon = ({
+  spaces = 1,
+  variant = 'garage',
+  className = 'h-[24px] w-[32px]',
+}: {
+  spaces?: 1 | 2 | 3;
+  variant?: 'garage' | 'pad' | 'stall';
+  className?: string;
+}) => {
+  const isMulti = variant === 'garage' && spaces > 1;
+  const width = spaces === 3 && variant === 'garage' ? 60 : spaces === 2 && variant === 'garage' ? 54 : 48;
+  const stroke = spaces === 3 && variant === 'garage' ? 2.8 : spaces === 2 && variant === 'garage' ? 3.2 : 4;
+
+  const common = {
+    viewBox: `0 0 ${width} 40`,
+    className,
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: stroke,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true as const,
+  };
+
+  if (variant === 'stall') {
+    return (
+      <svg {...common}>
+        <path d="M8 35 V7 Q8 5 11 5 H37 Q40 5 40 8 V35" />
+        <path d="M5 35 H43" />
+        <path d="M20 27 V12 H27 Q33 12 33 17 Q33 22 27 22 H20" />
+      </svg>
+    );
+  }
+
+  if (variant === 'pad') {
+    return (
+      <svg {...common}>
+        <path d="M4 35 L11 9 M44 35 L37 9" />
+        <path d="M6 35 H42" />
+        <path d="M14 23 L18 14 H30 L34 23" />
+        <rect x="12" y="23" width="24" height="10" rx="2" />
+        <path d="M16 28 H19 M29 28 H32" />
+      </svg>
+    );
+  }
+
+  const gap = spaces === 3 ? 4 : spaces === 2 ? 4 : 0;
+  const left = 8;
+  const right = width - 8;
+  const doorWidth = (right - left - gap * (spaces - 1)) / spaces;
+  const center = width / 2;
+
+  return (
+    <svg {...common}>
+      <path d={`M4 35 V13 L${center} 5 L${width - 4} 13 V35 H4 Z`} />
+      {Array.from({ length: spaces }, (_, i) => {
+        const x = left + i * (doorWidth + gap);
+        return (
+          <g key={i}>
+            <rect x={x} y="18" width={doorWidth} height="17" rx="0.7" />
+            <path d={`M${x} 23 H${x + doorWidth} M${x} 28 H${x + doorWidth}`} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+
+
 const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hotlistKeySet?: Set<string>; onToggleHotlist?: (propertyId: string) => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(false);
   const [noteAnchorTop, setNoteAnchorTop] = useState<number>();
   const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
-  const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
 
     return (
     <div
@@ -1474,38 +1630,25 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
         <>
 
         <div className="relative">
-
-        <ListingGallery
+          <ListingGallery
             compact
             builderName={item.propertyBuilder}
             model={item.model}
             interior={item.interiors}
             address={item.address}
             onPhotoClick={() => {
-                if (onPropertyLink) onPropertyLink(item.id);
-                else setIsFlipped(true);
+              if (onPropertyLink) onPropertyLink(item.id);
+              else setIsFlipped(true);
             }}
+          />
 
-        />
-
-
-
-                {/* COMMUNITY BADGE - TOP LEFT */}
-                {item.community && (
-                    <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 max-w-[65%]">
-                        <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-slate-950/75 px-2.5 py-1.5 text-[12px] font-semibold leading-tight tracking-tight text-white shadow-md backdrop-blur-md">
-                            <MapPin
-                                className="h-3.5 w-3.5 shrink-0 text-emerald-300"
-                                aria-hidden="true"
-                            />
-                            <span className="break-words">
-                                {item.community}
-                            </span>
-                        </span>
-                    </div>
-                )}
-
-            </div>
+          {/* Building Type + Interior - Top Left */}
+          <PropertyTypePhotoBadge
+            buildingType={item.buildingType}
+            propertyStyle={item.propertyStyle}
+            interior={item.interiors}
+          />
+        </div>
 
             <div className="mt-3 flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-3">
               <div className="min-w-0 flex-1">
@@ -1541,17 +1684,14 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
 
 
                 <h2 className="mt-3 flex min-w-0 items-center gap-2 text-[176px] font-semibold leading-snug tracking-tight text-slate-950 dark:text-slate-100 sm:text-[18px]">
-                  <MapPin
-                    className="h-[18px] w-[18px] shrink-0 text-cyan-600 dark:text-cyan-400"
-                    strokeWidth={2}
-                  />
+
 
                   <span className="min-w-0 truncate">
                     {item.address}
                   </span>
                 </h2>
 
-              {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-700 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
+              {(item.community) && <p className="text-xs text-slate-700 dark:text-slate-400">{[item.community].filter(Boolean).join(" • ")}</p>}
 
             </div>
                 <div className="flex items-start gap-2 text-right">
@@ -1570,21 +1710,28 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                     </div>
                 </div>
             </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
-            <div className="rounded-xl border border-emerald-100 bg-white/80 p-2 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-            <div className="rounded-xl border border-sky-100 bg-white/80 p-2 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-            <div className="rounded-xl border border-indigo-100 bg-white/80 p-2 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
-          </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
+          <div className="rounded-xl border border-slate-200/80 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Beds</p><p className="mt-0.5 font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+          <div className="rounded-xl border border-slate-200/80 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Baths</p><p className="mt-0.5 font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+          <div className="rounded-xl border border-slate-200/80 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sqft</p><p className="mt-0.5 font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+        </div>
+
 
 
 <div className="mt-1 flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-slate-100 pt-3 text-[12px] dark:border-slate-800">
 
   {/* Garage - Left */}
   <div className="flex min-w-0 items-center gap-1.5">
-    <Warehouse
-      className="h-[18px] w-[18px] shrink-0"
-      strokeWidth={2}
-    />
+
+
+
+<GarageIcon
+  variant={/\bstall\b/i.test(item.garageType || '') ? 'stall' : /\bpad\b/i.test(item.garageType || '') ? 'pad' : 'garage'}
+  spaces={/triple|tripple/i.test(item.garageType || '') ? 3 : /double/i.test(item.garageType || '') ? 2 : 1}
+className="h-[26px] w-[36px] text-[#42658c] dark:text-slate-300"/>
+
+
 
     <span className="font-large">
       Garage
@@ -1606,9 +1753,13 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
     </span>
 
     {item.possession?.includes(':') && (
-      <span className="inline-flex items-center rounded-md bg-indigo-700 px-2 py-0.5 text-[12px] font-semibold text-white shadow-sm dark:bg-indigo-600">
-        {item.possession.split(':').slice(1).join(':').trim()}
-      </span>
+
+
+<span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-800/85 px-2.5 py-0.5 text-[12px] font-bold text-white shadow-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white">
+  {item.possession.split(':').slice(1).join(':').trim()}
+</span>
+
+
     )}
   </span>
 </div>
