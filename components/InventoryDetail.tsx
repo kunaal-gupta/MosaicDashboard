@@ -1753,7 +1753,7 @@ className="h-[26px] w-[36px] text-[#42658c] dark:text-slate-300"/>
     {item.possession?.includes(':') && (
 
 
-<span className="inline-flex items-center rounded-md border border-slate-300 bg-slate-800/55 px-2.5 py-0.5 text-[12px] font-bold text-white shadow-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white">
+<span className="inline-flex items-center rounded-md  border-slate-300 px-2.5 py-0.5 text-[12px] font-bold shadow-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white">
   {item.possession.split(':').slice(1).join(':').trim()}
 </span>
 
