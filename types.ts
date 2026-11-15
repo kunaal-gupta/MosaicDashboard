@@ -70,7 +70,6 @@ export interface InventoryItem {
   cDom?: number | null;
   dom?: number | null;
   possession: string | null;
-  possessionBuildbase?: string | null;
 
   /* misc */
   flooring?: string | null;
@@ -143,7 +142,6 @@ export interface SalesItem {
     cDom?: number | null;
     dom?: number | null;
     possession: string | null;
-  possessionBuildbase?: string | null;
 
     /* misc */
     flooring?: string | null;
