@@ -1540,7 +1540,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
 
 
 
-                <h2 className="mt-3 flex min-w-0 items-center gap-2 text-[17px] font-semibold leading-snug tracking-tight text-slate-950 dark:text-slate-100 sm:text-[18px]">
+                <h2 className="mt-3 flex min-w-0 items-center gap-2 text-[176px] font-semibold leading-snug tracking-tight text-slate-950 dark:text-slate-100 sm:text-[18px]">
                   <MapPin
                     className="h-[18px] w-[18px] shrink-0 text-cyan-600 dark:text-cyan-400"
                     strokeWidth={2}
@@ -1571,9 +1571,9 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                 </div>
             </div>
           <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
-            <div className="rounded-xl border border-emerald-100 bg-white/80 p-2.5 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-            <div className="rounded-xl border border-sky-100 bg-white/80 p-2.5 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-            <div className="rounded-xl border border-indigo-100 bg-white/80 p-2.5 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+            <div className="rounded-xl border border-emerald-100 bg-white/80 p-2 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+            <div className="rounded-xl border border-sky-100 bg-white/80 p-2 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+            <div className="rounded-xl border border-indigo-100 bg-white/80 p-2 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
           </div>
 
 
