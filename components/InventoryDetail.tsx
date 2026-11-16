@@ -4868,7 +4868,7 @@ details.forEach((detail, index) => {
               <div className="bg-slate-200 dark:bg-slate-900">
 
 
-<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,310px),1fr))] gap-3 p-3">
+<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3 p-3">
 
                 {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
                   <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} hotlistKeySet={hotlistKeySet} onToggleHotlist={onToggleHotlist} hasNotes={notePropertyIdSet.has(item.id)} notes={notesByPropertyId[item.id] ?? []} onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />
