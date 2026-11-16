@@ -1622,7 +1622,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
           else setIsFlipped((flipped) => !flipped);
         }
       }}
-      className="group min-h-[250px] cursor-pointer rounded-2xl border border-emerald-100/80 bg-white p-4 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
+      className="group min-h-[250px] cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_18px_35px_rgba(15,23,42,0.10)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
       aria-pressed={isFlipped}
       aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
     >
@@ -4064,7 +4064,7 @@ details.forEach((detail, index) => {
   }
 
   return (
-    <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
+    <div className="bg-white dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredInventory.length} allCount={inventoryData.length} onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
       {isGeneratingPdf && <ReportGenerationLoader />}
  {showHotlistShare &&
@@ -4349,7 +4349,7 @@ details.forEach((detail, index) => {
     document.body
   )}
         {/* Top Navigation Bar */}
-      <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-emerald-100/80 dark:border-slate-800 sticky top-16 md:top-20 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-16 md:top-20 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button
@@ -4509,7 +4509,7 @@ details.forEach((detail, index) => {
         </div>
 
         {/* Collapsible Filter Panel */}
-        <div className={`transition-all duration-300 ease-in-out bg-gradient-to-br from-white via-emerald-50/70 to-sky-50/80 dark:from-slate-900/50 dark:via-slate-900/50 dark:to-slate-900/50 border-t border-emerald-100/80 dark:border-slate-800 ${showFilters ? 'max-h-[760px] overflow-visible opacity-100' : 'max-h-0 overflow-hidden opacity-0'}`}>
+        <div className={`transition-all duration-300 ease-in-out bg-white dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-[760px] overflow-visible opacity-100' : 'max-h-0 overflow-hidden opacity-0'}`}>
             <div className="w-full px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 <MultiSelectDropdown
                   label="Community"
@@ -4857,7 +4857,7 @@ details.forEach((detail, index) => {
         </>}>
 
           <section className={resultsLayout === 'map' ? "min-w-0 lg:h-full" : "min-w-0"} aria-label="Property results">
-        <div className={resultsLayout === 'map' ? "h-full overflow-hidden bg-white dark:bg-slate-900" : "bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0"}>
+        <div className={resultsLayout === 'map' ? "h-full overflow-hidden bg-white dark:bg-slate-900" : "bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300"}>
           {renderPaginationControls()}
           {resultsLayout === 'map' ? (
             <div className="relative h-full">
@@ -4879,7 +4879,7 @@ details.forEach((detail, index) => {
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="bg-gradient-to-r from-slate-900 via-emerald-900 to-sky-900 dark:bg-slate-900/50 dark:bg-none border-b border-emerald-200/70 dark:border-slate-700 text-xs uppercase tracking-wider text-white/85 dark:text-slate-400">
+                        <tr className="bg-white dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-600 dark:text-slate-400">
                             <th className="p-4 w-8">{/* Expand Toggle */}</th>
                             {/*{renderSortableHeader('Builder', 'Builder')}*/}
 
