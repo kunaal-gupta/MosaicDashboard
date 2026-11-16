@@ -119,7 +119,7 @@ export function CommunityInsights({
   return (
     <section
       aria-label={`${community.name} community insights`}
-      className="mx-auto w-full max-w-7xl px-4 py-6 font-sans text-slate-900 sm:px-6 dark:text-slate-100"
+      className="w-full px-4 py-6 font-sans text-slate-900 sm:px-6 dark:text-slate-100"
     >
       <button
         type="button"
