@@ -1372,7 +1372,17 @@ const handleSearchByCommunity = () => {
           ) : selectedCommunity ? (
             <div className={route.communityProfile && !selectedPropertyId ? 'community-profile-content bg-[#f7f8f9] dark:bg-slate-950' : undefined}>
             {route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) && <CommunityInsights onBack={()=>navigateTo(dashboardType==='ANALYTICS'?'/analytics':'/inventory')} onPropertyLink={handlePropertyLink} community={selectedCommunity} inventory={scopedCommunities.inventory.some(c=>c.name===selectedCommunity.name) ? inventoryData[selectedCommunity.name] || [] : []} sales={scopedCommunities.analytics.some(c=>c.name===selectedCommunity.name) ? analyticsData[selectedCommunity.name] || [] : []} />}
-            <div id="community-listings" className={route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) ? "community-embedded-listings mx-4 mb-8 scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mx-6 dark:border-slate-700 dark:bg-slate-900" : "scroll-mt-24"}>{dashboardType === 'INVENTORY' ?
+<div
+  id="community-listings"
+  className={
+    route.communityProfile &&
+    !selectedPropertyId &&
+    !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id)
+      ? "community-embedded-listings mx-2 mb-8 scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mx-3 lg:mx-auto lg:w-[calc(100%-1.5rem)] lg:max-w-[1400px] dark:border-slate-700 dark:bg-slate-900"
+      : "scroll-mt-24"
+  }
+>
+  {dashboardType === 'INVENTORY' ?
                 <InventoryDetail
                     community={selectedCommunity}
                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
