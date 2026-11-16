@@ -2115,7 +2115,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   }, [showHotlistActions]);
 
   const [listPageSize,setListPageSize]=useState<number|'all'>(25);
-  const [tilePageSize,setTilePageSize]=useState<number|'all'>(6);
+  const [tilePageSize,setTilePageSize]=useState<number|'all'>(20);
 
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -2154,7 +2154,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const resultsLayout = tilesOnly ? 'tiles' : preferredResultsLayout;
   const itemsPerPage=resultsLayout==='tiles'?tilePageSize:listPageSize;
   const setItemsPerPage=resultsLayout==='tiles'?setTilePageSize:setListPageSize;
-  const pageSizeOptions:(number|'all')[]=resultsLayout==='tiles'?[6,12,24,'all']:[25,50,100,'all'];
+  const pageSizeOptions:(number|'all')[]=resultsLayout==='tiles'?[6,12,20,24,'all']:[25,50,100,'all'];
   const changeResultsLayout = (layout: 'list' | 'tiles' | 'map') => {
     setResultsLayout(layout);
     onResultsLayoutChange?.(layout);
