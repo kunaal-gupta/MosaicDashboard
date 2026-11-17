@@ -3760,25 +3760,39 @@ details.forEach((detail, index) => {
             { label: 'Baths', value: safeText(item.baths) },
             { label: 'Sq. ft.', value: numberText(item.size ?? undefined) },
           ];
+
           const gap = 1.6;
           const boxWidth = (width - 6 - gap * (features.length - 1)) / features.length;
           const boxHeight = 9;
           const boxTop = y + (height - boxHeight) / 2;
 
-          doc.setDrawColor(203, 213, 225);
-          doc.setLineWidth(0.3);
-          doc.setTextColor(0, 0, 0);
           features.forEach(({ label, value }, index) => {
             const left = x + 3 + index * (boxWidth + gap);
             const center = left + boxWidth / 2;
-            doc.roundedRect(left, boxTop, boxWidth, boxHeight, 1, 1, 'S');
+
+            // White card with soft rounded edges
+            doc.setFillColor(255, 255, 255);
+            doc.setDrawColor(230, 234, 240);
+            doc.setLineWidth(0.15);
+
+            doc.roundedRect(left, boxTop, boxWidth, boxHeight, 1.8, 1.8, 'FD');
+
+            // Label - subtle slate grey
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(6.2);
+            doc.setTextColor(100, 116, 139);
             doc.text(label, center, boxTop + 3.1, { align: 'center' });
-            doc.setFont('helvetica', 'normal');
+
+            // Value - dark and prominent
+            doc.setFont('helvetica', 'bold');
             doc.setFontSize(7.8);
+            doc.setTextColor(30, 41, 59);
+
             const valueWidth = doc.getTextWidth(value);
-            if (valueWidth > boxWidth - 2) doc.setFontSize(7.8 * (boxWidth - 2) / valueWidth);
+            if (valueWidth > boxWidth - 2) {
+              doc.setFontSize(7.8 * (boxWidth - 2) / valueWidth);
+            }
+
             doc.text(value, center, boxTop + 6.8, { align: 'center' });
           });
         }
