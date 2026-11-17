@@ -3093,22 +3093,23 @@ const drawInventoryTile = (
 
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42);
-  drawFullWidthLine(safeText(item.address), y + 5.5, 8);
+  drawFullWidthLine(safeText(item.address), y + 5.5, 9.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
   drawFullWidthLine(safeText(item.community), y + 9.3, 7.3);
 
-  const builderTop = y + 11.5;
+  const builderTop = y + 10;
+  const statusTop = y + 11.5;
   const statusLabel = status.toUpperCase();
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(6.2);
   const statusWidth = Math.max(18, doc.getTextWidth(statusLabel) + 6);
   const [tintRed, tintGreen, tintBlue] = statusInk.map(channel => Math.round(channel + (255 - channel) * 0.88));
   doc.setFillColor(tintRed, tintGreen, tintBlue);
-  doc.roundedRect(x + padding, builderTop, statusWidth, 5.8, 2.9, 2.9, 'F');
+  doc.roundedRect(x + padding, statusTop, statusWidth, 5.8, 2.9, 2.9, 'F');
   doc.setTextColor(...statusInk);
-  doc.text(statusLabel, x + padding + statusWidth / 2, builderTop + 3.9, { align: 'center' });
+  doc.text(statusLabel, x + padding + statusWidth / 2, statusTop + 3.9, { align: 'center' });
 
   const drawBuilderName = () => {
     doc.setFont('helvetica', 'bold');
@@ -3124,7 +3125,7 @@ const drawInventoryTile = (
   if (builderLogo) {
     try {
       const image = doc.getImageProperties(builderLogo);
-      const logoWidth = Math.min(14, 5 * image.width / image.height);
+      const logoWidth = Math.min(11, 3.8 * image.width / image.height);
       const logoHeight = logoWidth * image.height / image.width;
       doc.addImage(builderLogo, image.fileType, right - logoWidth, builderTop, logoWidth, logoHeight);
     } catch {
@@ -3142,16 +3143,24 @@ const drawInventoryTile = (
 
   const promotionDelta = promotionDeltaText(item);
   if (promotionDelta) {
-    const baseline = priceBaseline + 3.8;
     const amountText = promotionDelta.replace(/^▼\s*/, '');
+    const badgeTop = priceBaseline + 1.2;
+    const badgeHeight = 4.5;
+    const baseline = badgeTop + 3.05;
     doc.setFontSize(6.3);
-    doc.setTextColor(220, 38, 38);
-    doc.setFillColor(220, 38, 38);
-    doc.text(amountText, right, baseline, { align: 'right' });
+    const amountWidth = doc.getTextWidth(amountText);
+    const badgeWidth = amountWidth + 5.5;
+    const badgeLeft = right - badgeWidth;
 
-    const triangleRight = right - doc.getTextWidth(amountText) - 1.2;
-    doc.triangle(triangleRight - 1.3, baseline - 1.1, triangleRight, baseline - 1.1,
-      triangleRight - 0.65, baseline, 'F');
+    doc.setFillColor(220, 38, 38);
+    doc.roundedRect(badgeLeft, badgeTop, badgeWidth, badgeHeight, 1.6, 1.6, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.text(amountText, right - 1.8, baseline, { align: 'right' });
+    doc.setFillColor(255, 255, 255);
+    const arrowLeft = badgeLeft + 1.5;
+    doc.triangle(arrowLeft, baseline - 1.35, arrowLeft + 1.4, baseline - 1.35,
+      arrowLeft + 0.7, baseline, 'F');
   }
 
   const photoY = y + 28;
@@ -3182,14 +3191,14 @@ const drawInventoryTile = (
     const badgeY = photoY + 2;
     const maxBadgeWidth = photoWidth - 4;
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.5);
+    doc.setFontSize(6.2);
     const labelWidth = doc.getTextWidth(label);
     const maxLabelWidth = maxBadgeWidth - iconSpace - 4;
-    if (labelWidth > maxLabelWidth) doc.setFontSize(6.5 * maxLabelWidth / labelWidth);
+    if (labelWidth > maxLabelWidth) doc.setFontSize(6.2 * maxLabelWidth / labelWidth);
     const badgeWidth = doc.getTextWidth(label) + iconSpace + 4;
     doc.setFillColor(color);
     doc.roundedRect(badgeX, badgeY, badgeWidth, 5.8, 2.9, 2.9, 'F');
-    if (badgeIcon) doc.addImage(badgeIcon, 'PNG', badgeX + 2, badgeY + 1.2, 3.4, 3.4);
+    if (badgeIcon) doc.addImage(badgeIcon, 'PNG', badgeX + 2, badgeY + 1.3, 3.2, 3.2);
     doc.setTextColor(255, 255, 255);
     doc.text(label, badgeX + 2 + iconSpace, badgeY + 3.7);
   }
