@@ -90,6 +90,7 @@ interface InventoryDetailProps {
   onEmailHotlist?: (url: string, to: string, note: string) => Promise<void>;
   readOnlyShared?: boolean;
   allowMapView?: boolean;
+  tilesOnly?: boolean;
   showSharedHotlistProfessionalCard?: boolean;
 }
 
@@ -2111,7 +2112,7 @@ const preparePdfTilePhoto = async (source: string, aspectRatio: number) => {
   return canvas.toDataURL('image/jpeg', 0.85);
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, tilesOnly = false, showSharedHotlistProfessionalCard = false }) => {
   const [shareStatus, setShareStatus] = useState('');
   const [showHotlistShare, setShowHotlistShare] = useState(false);
   const [showHotlistActions, setShowHotlistActions] = useState(false);
