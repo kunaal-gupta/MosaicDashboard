@@ -3086,57 +3086,6 @@ const drawInventoryTile = (
     text: [number, number, number];
   };
 
-  const tileHouseType = (value: unknown): TileRibbonStyle => {
-      const normalized = String(value ?? '').trim().toLowerCase();
-
-      // Half Duplex — warm neutral
-      if (normalized.includes('duplex')) {
-        return {
-          label: 'Half Duplex',
-          fill: [217, 119, 6],     // #FFFBEB
-          border: [217, 119, 6],     // #D97706
-          accent: [180, 83, 9],      // #B45309
-          text: [255, 255, 255],       // #78350F
-        };
-      }
-
-      // Detached Single Family — refined indigo
-      if (
-        normalized.includes('detached') ||
-        normalized.includes('single family')
-      ) {
-        return {
-          label: 'Single Family',
-          fill: [99, 102, 241],     // #FFFBEB
-          border: [99, 102, 241],    // #6366F1
-          accent: [79, 70, 229],     // #4F46E5
-          text: [255, 255, 255],       // #78350F
-        };
-      }
-
-      // Townhouse / Attached — professional blue
-      if (
-        normalized.includes('town') ||
-        normalized.includes('attached')
-      ) {
-        return {
-          label: 'Townhouse',
-          fill: [14, 165, 233],     // #FFFBEB
-          border: [14, 165, 233],    // #0EA5E9
-          accent: [3, 105, 161],     // #0369A1
-          text: [255, 255, 255],       // #78350F
-        };
-      }
-
-      // Fallback — neutral slate
-      return {
-        label: compactText(value),
-        fill: [248, 250, 252],       // #F8FAFC
-        border: [203, 213, 225],     // #CBD5E1
-        accent: [71, 85, 105],       // #475569
-        text: [30, 41, 59],          // #1E293B
-      };
-    };
 
   // ==============================
   // CARD
@@ -3157,20 +3106,20 @@ const drawInventoryTile = (
 
   // A restrained full-width community and house-type ribbon keeps
   // mixed-community pages easy to scan without overpowering property details.
-  const communityName = String(item.community || 'Community not specified').trim();
-  const ribbonStyle = tileHouseType(item.buildingType);
-  const communityLabel = `${ribbonStyle.label}`.toUpperCase();
-  const communityRibbonY = y - 3.2;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.8);
-  doc.setFillColor(...ribbonStyle.fill);
-  doc.setDrawColor(...ribbonStyle.border);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(x, communityRibbonY, width, 7, 2.5, 2.5, 'FD');
-  doc.setFillColor(...ribbonStyle.accent);
-  doc.roundedRect(x, communityRibbonY, 2.2, 7, 1.1, 1.1, 'F');
-  doc.setTextColor(...ribbonStyle.text);
-  doc.text(communityLabel, x + padding, communityRibbonY + 5, { maxWidth: width - padding * 2 });
+  // const communityName = String(item.community || 'Community not specified').trim();
+  // const ribbonStyle = tileHouseType(item.buildingType);
+  // const communityLabel = `${ribbonStyle.label}`.toUpperCase();
+  // const communityRibbonY = y - 3.2;
+  // doc.setFont('helvetica', 'bold');
+  // doc.setFontSize(7.8);
+  // doc.setFillColor(...ribbonStyle.fill);
+  // doc.setDrawColor(...ribbonStyle.border);
+  // doc.setLineWidth(0.3);
+  // doc.roundedRect(x, communityRibbonY, width, 7, 2.5, 2.5, 'FD');
+  // doc.setFillColor(...ribbonStyle.accent);
+  // doc.roundedRect(x, communityRibbonY, 2.2, 7, 1.1, 1.1, 'F');
+  // doc.setTextColor(...ribbonStyle.text);
+  // doc.text(communityLabel, x + padding, communityRibbonY + 5, { maxWidth: width - padding * 2 });
 
   // ==============================
   // STATUS ACCENT RAIL
@@ -3232,33 +3181,33 @@ const drawInventoryTile = (
     }
   );
 
-  // ==============================
-  // LIST PRICE
-  // ==============================
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.8);
-  doc.setTextColor(148, 163, 184);
-
-  doc.text(
-    'LIST PRICE',
-    right,
-    y + 6.9,
-    {
-      align: 'right'
-    }
-  );
-
-  doc.setFontSize(10.5);
-  doc.setTextColor(2, 6, 23);
-
-  doc.text(
-    money(item.listPrice),
-    right,
-    y + 13,
-    {
-      align: 'right'
-    }
-  );
+  // // ==============================
+  // // LIST PRICE
+  // // ==============================
+  // doc.setFont('helvetica', 'bold');
+  // doc.setFontSize(5.8);
+  // doc.setTextColor(148, 163, 184);
+  //
+  // doc.text(
+  //   'LIST PRICE',
+  //   right,
+  //   y + 6.9,
+  //   {
+  //     align: 'right'
+  //   }
+  // );
+  //
+  // doc.setFontSize(10.5);
+  // doc.setTextColor(2, 6, 23);
+  //
+  // doc.text(
+  //   money(item.listPrice),
+  //   right,
+  //   y + 13,
+  //   {
+  //     align: 'right'
+  //   }
+  // );
 
 const promotionDelta = promotionDeltaText(item);
 
