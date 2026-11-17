@@ -3100,23 +3100,22 @@ const drawInventoryTile = (
   drawFullWidthLine(safeText(item.community), y + 9.3, 7.3);
 
   const builderTop = y + 10;
-  const statusTop = y + 11.5;
+  const statusTop = builderTop + 5.5;
   const statusLabel = status.toUpperCase();
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(6.2);
   const statusWidth = Math.max(18, doc.getTextWidth(statusLabel) + 6);
   const [tintRed, tintGreen, tintBlue] = statusInk.map(channel => Math.round(channel + (255 - channel) * 0.88));
   doc.setFillColor(tintRed, tintGreen, tintBlue);
-  doc.roundedRect(x + padding, statusTop, statusWidth, 5.8, 2.9, 2.9, 'F');
+  doc.roundedRect(right - statusWidth, statusTop, statusWidth, 5.8, 2.9, 2.9, 'F');
   doc.setTextColor(...statusInk);
-  doc.text(statusLabel, x + padding + statusWidth / 2, statusTop + 3.9, { align: 'center' });
+  doc.text(statusLabel, right - statusWidth / 2, statusTop + 3.9, { align: 'center' });
 
   const drawBuilderName = () => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(5.5);
     doc.setTextColor(71, 85, 105);
-    const builderWidth = textWidth - statusWidth - 2;
-    if (builderWidth <= 0) return;
+    const builderWidth = textWidth / 2;
     const nameWidth = doc.getTextWidth(builderName);
     if (nameWidth > builderWidth) doc.setFontSize(5.5 * builderWidth / nameWidth);
     doc.text(builderName, right, builderTop + 3.7, { align: 'right' });
@@ -3135,11 +3134,12 @@ const drawInventoryTile = (
     drawBuilderName();
   }
 
-  const priceBaseline = y + 21;
+  const priceLeft = x + padding;
+  const priceBaseline = y + 16.5;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(2, 6, 23);
-  doc.text(money(item.listPrice), right, priceBaseline, { align: 'right' });
+  doc.text(money(item.listPrice), priceLeft, priceBaseline);
 
   const promotionDelta = promotionDeltaText(item);
   if (promotionDelta) {
@@ -3150,13 +3150,13 @@ const drawInventoryTile = (
     doc.setFontSize(6.3);
     const amountWidth = doc.getTextWidth(amountText);
     const badgeWidth = amountWidth + 5.5;
-    const badgeLeft = right - badgeWidth;
+    const badgeLeft = priceLeft;
 
     doc.setFillColor(220, 38, 38);
     doc.roundedRect(badgeLeft, badgeTop, badgeWidth, badgeHeight, 1.6, 1.6, 'F');
 
     doc.setTextColor(255, 255, 255);
-    doc.text(amountText, right - 1.8, baseline, { align: 'right' });
+    doc.text(amountText, badgeLeft + badgeWidth - 1.8, baseline, { align: 'right' });
     doc.setFillColor(255, 255, 255);
     const arrowLeft = badgeLeft + 1.5;
     doc.triangle(arrowLeft, baseline - 1.35, arrowLeft + 1.4, baseline - 1.35,
