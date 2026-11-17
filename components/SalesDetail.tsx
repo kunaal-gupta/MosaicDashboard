@@ -9,7 +9,7 @@ import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
-import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
+import { ReportDownloadDialog, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
       import {Clock3, CalendarDays, Building2, Home, DoorOpen, Trees, Calendar, Hammer, GraduationCap} from "lucide-react";
 
@@ -1008,7 +1008,6 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>(() => ({ from: readAnalyticsDate('soldFrom'), to: readAnalyticsDate('soldTo') }));
 
   const [showFilters, setShowFilters] = useState(false);
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [preferredResultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => initialResultsLayout
     ? (initialResultsLayout === 'tiles' ? 'tiles' : 'list')
@@ -1378,12 +1377,8 @@ const renderPaginationControls = () => {
     return { total, active, sold, expired, pending, avgSold, avgDom, statusData, typeData, garageTypeData, simpleTypeData, scatterData, prices };
   }, [filteredSales, garageTypeFilter.length, garageTypes, homeTypes, propertyTypeFilter.length]);
 
-const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
-  setShowDownloadOptions(false);
+const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout) => {
   const reportSales = scope === 'all' ? salesData : filteredSales;
-  setIsGeneratingPdf(true);
-  window.setTimeout(async () => {
-  try {
 
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -1657,10 +1652,6 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
     }).catch(() => {
       // Don't block user downloads when activity logging fails.
     });
-  } finally {
-    setIsGeneratingPdf(false);
-  }
-  }, 80);
 };
 
 
@@ -1696,7 +1687,6 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
   return (
     <div className="bg-white dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
       <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredSales.length} allCount={salesData.length} accent="pink" onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
-      {isGeneratingPdf && <ReportGenerationLoader label="Building your analytics report…" />}
       <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
@@ -1746,39 +1736,9 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
                 </button>
                     <button
                       onClick={() => setShowDownloadOptions(true)}
-                      disabled={isGeneratingPdf}
-                      className={`
-                        relative inline-flex items-center justify-center gap-2
-                        px-6 py-2 rounded-lg text-sm font-bold
-                        transition-all duration-200
-                        ${isGeneratingPdf
-                          ? 'bg-pink-400 cursor-not-allowed opacity-70'
-                          : 'bg-pink-600 hover:bg-pink-700 shadow-lg'}
-                      `}
+                      className="relative inline-flex items-center justify-center gap-2 rounded-lg bg-pink-600 px-6 py-2 text-sm font-bold shadow-lg transition-colors hover:bg-pink-700"
                     >
-                      {isGeneratingPdf && (
-                        <svg
-                          className="w-4 h-4 animate-spin text-white"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                        >
-                          <circle
-                            className="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                          />
-                          <path
-                            className="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                          />
-                        </svg>
-                      )}
-
-                      {isGeneratingPdf ? 'Generating PDF…' : 'Export Data'}
+                      Export Data
                     </button>
             </div>
         </div>
