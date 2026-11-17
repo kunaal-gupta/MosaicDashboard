@@ -3629,10 +3629,9 @@ details.forEach((detail, index) => {
     community: safeText(item.community),
     model: safeText(item.model),
     interior: safeText(item.interiors),
-    status: normalizeStatus(item.status),
     type: safeText(item.buildingType),
     price: money(item.listPrice),
-    features: `${safeText(item.beds)} beds · ${safeText(item.baths)} baths · ${numberText(item.size ?? undefined)} sq. ft.`,
+    features: '',
     garage: normalizeGarageType(item.garageType) || '—',
     possession: safeText(item.possession),
   }));
@@ -3648,7 +3647,6 @@ details.forEach((detail, index) => {
         { header: 'Community', dataKey: 'community' },
         { header: 'Model', dataKey: 'model' },
         { header: 'Interior', dataKey: 'interior' },
-        { header: 'Status', dataKey: 'status' },
         { header: 'Property Type', dataKey: 'type' },
         { header: 'List Price', dataKey: 'price' },
         { header: 'Features', dataKey: 'features' },
@@ -3660,24 +3658,33 @@ details.forEach((detail, index) => {
       tableWidth: listWidth,
       rowPageBreak: 'avoid',
       styles: { font: 'helvetica', fontSize: 8, textColor: [0, 0, 0], cellPadding: 3, lineColor: [226, 232, 240], lineWidth: 0.25, valign: 'middle', overflow: 'linebreak' },
-      headStyles: { fillColor: [226, 232, 240], textColor: [0, 0, 0], fontStyle: 'bold', cellPadding: 3, lineWidth: 0.4, halign: 'left' },
+      headStyles: {
+        fillColor: [226, 232, 240],
+        textColor: [0, 0, 0],
+        fontStyle: 'bold',
+        fontSize: 9,
+        cellPadding: { top: 4, right: 3, bottom: 4, left: 3 },
+        lineColor: [148, 163, 184],
+        lineWidth: { bottom: 0.5 },
+        halign: 'left',
+      },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: {
         number: { cellWidth: 10, halign: 'center' },
         builder: { cellWidth: 24 },
-        address: { cellWidth: 42, fontStyle: 'bold' },
-        community: { cellWidth: 30 },
+        address: { cellWidth: 49, fontStyle: 'bold' },
+        community: { cellWidth: 34 },
         model: { cellWidth: 21 },
         interior: { cellWidth: 35 },
-        status: { cellWidth: 19, fontStyle: 'bold' },
         type: { cellWidth: 28 },
         price: { cellWidth: 25, fontStyle: 'bold', halign: 'center' },
-        features: { cellWidth: 43, fontSize: 7 },
-        garage: { cellWidth: 22 },
+        features: { cellWidth: 48 },
+        garage: { cellWidth: 25 },
         possession: { cellWidth: listWidth - 299 },
       },
       didParseCell: data => {
         if (data.section !== 'body') return;
+        if (data.column.dataKey === 'features') data.cell.styles.minCellHeight = 15;
         if (data.column.dataKey === 'price' && promotionDeltaText(listItems[data.row.index])) {
           data.cell.styles.valign = 'top';
           data.cell.styles.minCellHeight = 14;
@@ -3693,25 +3700,56 @@ details.forEach((detail, index) => {
         }
 
         if (data.column.dataKey === 'builder') {
-          const status = normalizeStatus(item.status).toLowerCase();
-          if (status === 'active' || status === 'pending') {
-            doc.setDrawColor(...statusColor(status));
-            doc.setLineWidth(0.55);
-            doc.roundedRect(x + 0.8, y + 0.8, width - 1.6, height - 1.6, 1, 1, 'S');
-          }
           const builderImage = listBuilderLogo(item);
           if (builderImage) {
             const { logo, size } = builderImage;
-            const scale = Math.min((width - 4) / size.width, (height - 4) / size.height, 9 / size.height);
+            const scale = Math.min((width - 9) / size.width, (height - 6) / size.height, 6 / size.height);
             const logoWidth = size.width * scale;
             const logoHeight = size.height * scale;
             doc.addImage(logo, size.fileType, x + (width - logoWidth) / 2, y + (height - logoHeight) / 2, logoWidth, logoHeight);
           }
         }
 
+        if (data.column.dataKey === 'features') {
+          const features = [
+            { label: 'Beds', value: safeText(item.beds) },
+            { label: 'Baths', value: safeText(item.baths) },
+            { label: 'Sq. ft.', value: numberText(item.size ?? undefined) },
+          ];
+          const gap = 1.6;
+          const boxWidth = (width - 6 - gap * (features.length - 1)) / features.length;
+          const boxHeight = 9;
+          const boxTop = y + (height - boxHeight) / 2;
+
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineWidth(0.3);
+          doc.setTextColor(0, 0, 0);
+          features.forEach(({ label, value }, index) => {
+            const left = x + 3 + index * (boxWidth + gap);
+            const center = left + boxWidth / 2;
+            doc.roundedRect(left, boxTop, boxWidth, boxHeight, 1, 1, 'S');
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(6.2);
+            doc.text(label, center, boxTop + 3.1, { align: 'center' });
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.8);
+            const valueWidth = doc.getTextWidth(value);
+            if (valueWidth > boxWidth - 2) doc.setFontSize(7.8 * (boxWidth - 2) / valueWidth);
+            doc.text(value, center, boxTop + 6.8, { align: 'center' });
+          });
+        }
+
         if (data.column.dataKey === 'price') {
           const delta = promotionDeltaText(item);
           if (delta) drawPdfPromotionBadge(delta, x + width / 2, y + height - 5.5, true);
+        }
+        if (data.column.dataKey === 'possession') {
+          const status = normalizeStatus(item.status).toLowerCase();
+          if (status === 'active' || status === 'pending') {
+            doc.setDrawColor(...statusColor(status));
+            doc.setLineWidth(0.3);
+            doc.roundedRect(margin + 0.6, y + 0.6, listWidth - 1.2, height - 1.2, 1, 1, 'S');
+          }
         }
       },
       didDrawPage: data => {
