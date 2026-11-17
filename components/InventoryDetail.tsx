@@ -68,7 +68,7 @@ import { AgentCard } from './AgentCard';
 import { ListingGallery, GalleryImage, listingThumbnail } from './ListingGallery';
 import { preloadPhotos } from './utils/photoPreload';
 import { ListingMediaViewer } from './ListingMediaViewer';
-import { useListingGallery } from './api/useListingGallery';
+import { loadListingGallery, useListingGallery } from './api/useListingGallery';
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
@@ -2086,7 +2086,32 @@ const normalizeGarageType = (g?: string) => {
   return 'None';
 };
 
-export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, tilesOnly = false, showSharedHotlistProfessionalCard = false }) => {
+const preparePdfTilePhoto = async (source: string, aspectRatio: number) => {
+  const image = new Image();
+  image.src = listingThumbnail(source, 480);
+  try {
+    await image.decode();
+  } catch {
+    image.src = source;
+    await image.decode();
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 480;
+  canvas.height = Math.round(canvas.width / aspectRatio);
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+
+  const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+  const width = image.naturalWidth * scale;
+  const height = image.naturalHeight * scale;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+  return canvas.toDataURL('image/jpeg', 0.85);
+};
+
+export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, showSharedHotlistProfessionalCard = false }) => {
   const [shareStatus, setShareStatus] = useState('');
   const [showHotlistShare, setShowHotlistShare] = useState(false);
   const [showHotlistActions, setShowHotlistActions] = useState(false);
@@ -2781,19 +2806,9 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
   };
 
   const userName = pdfHeaderText([currentUser?.name], 'Unknown User');
-  const userPhone = pdfHeaderText([currentUser?.phoneNumber], 'XXX-XXX-XXXX');
-  const userEmail = pdfHeaderText([currentUser?.email], 'No Email');
-
-
-  const userTitle = pdfHeaderText(
-    [
-      currentUser?.jobTitle,
-      currentUser?.title,
-      currentUser?.professionalRole,
-      currentUser?.role,
-    ],
-    'Agent',
-  );
+  const userPhone = pdfHeaderText([currentUser?.phoneNumber, currentUser?.phone], '');
+  const userEmail = pdfHeaderText([currentUser?.email], '');
+  const userTitle = pdfHeaderText([currentUser?.jobTitle, currentUser?.title], '');
   const profilePhoto = await preparePdfProfilePhoto(currentUser?.profilePhoto);
 
   const safeText = (value: unknown) => {
@@ -2913,7 +2928,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setTextColor(203, 213, 225);
 
     doc.text(
-      `${userPhone}  •  ${userEmail}`,
+      [userPhone, userEmail].filter(Boolean).join('  •  '),
       pageWidth / 2,
       18,
       { align: 'center' },
@@ -2933,9 +2948,12 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setTextColor(203, 213, 225);
     doc.setFontSize(7.5);
 
-    doc.text(userTitle, agentTextRight, 14, {
-      align: 'right',
-    });
+    if (userTitle) {
+      doc.text(userTitle, agentTextRight, 14, {
+        align: 'right',
+        maxWidth: 46,
+      });
+    }
 
     doc.text(generatedTimestamp, agentTextRight, 20, {
       align: 'right',
@@ -2969,35 +2987,6 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
       pageHeight - headerHeight,
       'F',
     );
-  };
-
-  const drawMetric = (
-    label: string,
-    value: string,
-    x: number,
-    y: number,
-    width: number,
-    accent: [number, number, number],
-  ) => {
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.3);
-
-    doc.roundedRect(x, y, width, 20, 2.5, 2.5, 'FD');
-
-    doc.setFillColor(...accent);
-    doc.roundedRect(x, y, 2.2, 20, 1, 1, 'F');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.5);
-    doc.setTextColor(100, 116, 139);
-
-    doc.text(label.toUpperCase(), x + 7, y + 7);
-
-    doc.setFontSize(13);
-    doc.setTextColor(15, 23, 42);
-
-    doc.text(value, x + 7, y + 15);
   };
 
   const drawFooter = () => {
@@ -3043,14 +3032,18 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     }
   };
 
+const tilePadding = 5;
+const tilePhotoHeight = 25;
+
 const drawInventoryTile = (
   item: InventoryItem,
   x: number,
   y: number,
   width: number,
-  height: number
+  height: number,
+  photo: string | null,
 ) => {
-  const padding = 5;
+  const padding = tilePadding;
   const right = x + width - padding;
 
   const builderName = safeText(item.propertyBuilder);
@@ -3411,11 +3404,20 @@ if (promotionDelta) {
     );
   }
 
-  // ==============================
-  // PRIMARY METRICS
-  // Beds | Baths | SqFt
-  // ==============================
-  const metricY = y + 28;
+  const photoY = y + 28;
+  const photoWidth = width - padding * 2;
+  if (photo) {
+    doc.addImage(photo, 'JPEG', x + padding, photoY, photoWidth, tilePhotoHeight);
+  } else {
+    doc.setFillColor(241, 245, 249);
+    doc.rect(x + padding, photoY, photoWidth, tilePhotoHeight, 'F');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Photo unavailable', x + width / 2, photoY + tilePhotoHeight / 2, { align: 'center' });
+  }
+
+  const metricY = photoY + tilePhotoHeight + 2;
   const metricGap = 2;
 
   const metricWidth =
@@ -3682,137 +3684,61 @@ details.forEach((detail, index) => {
 
   if (reportLayout === 'tiles') {
     const columns = 3;
-    const supportedRows = 4;
-    const rowsPerPage = Math.min(3, supportedRows);
-    // Keep the renderer provisioned for a 3 x 4 grid while presenting the
-    // requested, more readable 3 x 3 arrangement (nine homes per page).
+    const rowsPerPage = 3;
     const tilesPerPage = columns * rowsPerPage;
     const horizontalGap = 4;
     const verticalGap = 6;
     const contentTop = headerHeight + 7;
     const contentBottom = pageHeight - footerHeight - 4;
     const cardWidth = (pageWidth - margin * 2 - horizontalGap * (columns - 1)) / columns;
-    // Size cards against the complete 3 x 4 structure, but intentionally fill
-    // only the first three rows so every generated page remains a 3 x 3 report.
-    const cardHeight = (contentBottom - contentTop - verticalGap * (supportedRows - 1)) / supportedRows;
+    const cardHeight = (contentBottom - contentTop - verticalGap * (rowsPerPage - 1)) / rowsPerPage;
+    const photoAspectRatio = (cardWidth - tilePadding * 2) / tilePhotoHeight;
+    const photos = new Map<string, Promise<string | null>>();
 
-    const groupedItems = Array.from(reportItems.reduce((groups, item) => {
-      const communityName = String(item.community || community.name || 'Community not specified').trim();
-      if (!groups.has(communityName)) groups.set(communityName, []);
-      groups.get(communityName)!.push(item);
-      return groups;
-    }, new Map<string, InventoryItem[]>()));
-    const indexRowsPerPage = 23;
-    const indexPageCount = Math.max(1, Math.ceil(groupedItems.length / indexRowsPerPage));
-    const reportPrices = reportItems
-      .map(item => Number(item.listPrice))
-      .filter(price => Number.isFinite(price) && price > 0);
-    const averagePrice = reportPrices.length
-      ? Math.round(reportPrices.reduce((sum, price) => sum + price, 0) / reportPrices.length)
-      : 0;
+    const loadTilePhoto = async (item: InventoryItem) => {
+      if (!item.model) return null;
 
-    // Page one: a client-ready executive summary and linked report directory.
-    addPageHeader(reportBranding.title);
-    addPageBackground();
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(23);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`${reportBranding.title} at a glance`, margin, 48);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
-    doc.setTextColor(71, 85, 105);
-    doc.text(
-      'A curated overview of currently selected homes, presented in report order with clear community identification and straightforward navigation.',
-      margin,
-      57,
-      { maxWidth: pageWidth - margin * 2 },
-    );
+      try {
+        const gallery = await loadListingGallery(item.model, item.interiors, item.propertyBuilder);
+        const source = gallery.galleries.find(group => group.photos.length > 0)?.photos[0];
+        if (!source) return null;
 
-    const metricGap = 4;
-    const metricWidth = (pageWidth - margin * 2 - metricGap * 2) / 3;
-    drawMetric('Properties', numberText(reportItems.length), margin, 70, metricWidth, [5, 150, 105]);
-    drawMetric('Communities', numberText(groupedItems.length), margin + metricWidth + metricGap, 70, metricWidth, [2, 132, 199]);
-    drawMetric('Average list price', money(averagePrice), margin + (metricWidth + metricGap) * 2, 70, metricWidth, [79, 70, 229]);
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.setTextColor(15, 23, 42);
-    doc.text('Community index', margin, 105);
-    doc.setFontSize(6.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text('SELECT A COMMUNITY TO JUMP TO ITS FIRST PAGE', margin, 111);
-
-    const communityPageRanges = new Map<string, { firstPage: number; lastPage: number }>();
-    reportItems.forEach((item, itemIndex) => {
-      const communityName = String(item.community || community.name || 'Community not specified').trim();
-      const pageNumber = indexPageCount + 1 + Math.floor(itemIndex / tilesPerPage);
-      const existingRange = communityPageRanges.get(communityName);
-      communityPageRanges.set(communityName, {
-        firstPage: existingRange?.firstPage ?? pageNumber,
-        lastPage: pageNumber,
-      });
-    });
-
-    groupedItems.forEach(([communityName, items], index) => {
-      const indexRow = index % indexRowsPerPage;
-      if (index > 0 && indexRow === 0) {
-        doc.addPage();
-        addPageHeader(`${reportBranding.title} · Community Index`);
-        addPageBackground();
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(17);
-        doc.setTextColor(15, 23, 42);
-        doc.text('Community index, continued', margin, 48);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(100, 116, 139);
-        doc.text('Select a community to jump directly to its first appearance.', margin, 56);
+        let photo = photos.get(source);
+        if (!photo) {
+          photo = preparePdfTilePhoto(source, photoAspectRatio);
+          photos.set(source, photo);
+        }
+        return await photo;
+      } catch {
+        return null;
       }
-      const range = communityPageRanges.get(communityName);
-      const firstPage = range?.firstPage ?? indexPageCount + 1;
-      const lastPage = range?.lastPage ?? firstPage;
-      const rowY = (index < indexRowsPerPage ? 119 : 65) + indexRow * 9;
-      const rowWidth = pageWidth - margin * 2;
-      doc.setFillColor(index % 2 === 0 ? 255 : 241, index % 2 === 0 ? 255 : 245, index % 2 === 0 ? 255 : 249);
-      doc.setDrawColor(226, 232, 240);
-      doc.roundedRect(margin, rowY, rowWidth, 7, 1.2, 1.2, 'FD');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(15, 23, 42);
-      doc.text(communityName, margin + 3, rowY + 4.7, { maxWidth: rowWidth * 0.55 });
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(71, 85, 105);
-      doc.text(`${items.length} ${items.length === 1 ? 'property' : 'properties'}`, pageWidth - margin - 40, rowY + 4.7, { align: 'right' });
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(2, 132, 199);
-      doc.text(firstPage === lastPage ? `Page ${firstPage}` : `Pages ${firstPage}–${lastPage}`, pageWidth - margin - 3, rowY + 4.7, { align: 'right' });
-      doc.link(margin, rowY, rowWidth, 7, { pageNumber: firstPage });
-    });
+    };
 
-    if (reportItems.length === 0) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      doc.setTextColor(100, 116, 139);
-      doc.text('No properties match the selected filters.', margin, 123);
-    } else {
-      // Preserve the report's current sort/filter order. Communities may share
-      // a page; the ribbon on each tile provides the community context.
-      for (let offset = 0; offset < reportItems.length; offset += tilesPerPage) {
-        doc.addPage();
-        addPageHeader(`${reportBranding.title} · Tile View`);
-        addPageBackground();
+    for (let offset = 0; offset < Math.max(1, reportItems.length); offset += tilesPerPage) {
+      if (offset > 0) doc.addPage();
+      addPageHeader(`${reportBranding.title} · Tile View`);
+      addPageBackground();
 
-        reportItems.slice(offset, offset + tilesPerPage).forEach((item, pageIndex) => {
-          const column = pageIndex % columns;
-          const row = Math.floor(pageIndex / columns);
-          drawInventoryTile(
-            item,
-            margin + column * (cardWidth + horizontalGap),
-            contentTop + row * (cardHeight + verticalGap),
-            cardWidth,
-            cardHeight,
-          );
-        });
+      const pageItems = reportItems.slice(offset, offset + tilesPerPage);
+      const pagePhotos = await Promise.all(pageItems.map(loadTilePhoto));
+      pageItems.forEach((item, pageIndex) => {
+        const column = pageIndex % columns;
+        const row = Math.floor(pageIndex / columns);
+        drawInventoryTile(
+          item,
+          margin + column * (cardWidth + horizontalGap),
+          contentTop + row * (cardHeight + verticalGap),
+          cardWidth,
+          cardHeight,
+          pagePhotos[pageIndex],
+        );
+      });
+
+      if (!pageItems.length) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(100, 116, 139);
+        doc.text('No properties match the selected filters.', margin, contentTop + 5);
       }
     }
 

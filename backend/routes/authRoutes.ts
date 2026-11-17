@@ -286,6 +286,8 @@ router.post('/verify-otp', async (req, res) => {
       name: user.full_name,
       email: user.email,
       role: user.access_role,
+      phoneNumber: user.phone_number,
+      jobTitle: user.job_title,
       location: user.location,
       company: user.company,
       licenseNumber: user.license_number,
@@ -333,10 +335,10 @@ router.get('/me', requireAuth, async (req, res) => {
       name: user.full_name,
       email: user.email,
       role: user.access_role,
-            status: user.status,
-
-    jobTitle: user.job_title,
-    professionalRole: user.professional_role,
+      status: user.status,
+      phoneNumber: user.phone_number,
+      jobTitle: user.job_title,
+      professionalRole: user.professional_role,
 
       location: user.location,
       company: user.company,
