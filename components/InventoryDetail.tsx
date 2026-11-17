@@ -3011,6 +3011,41 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     }
   };
 
+const getPdfBuilderLogo = (builder: InventoryItem['propertyBuilder']) => {
+  const name = builder?.toLowerCase() || '';
+  if (name.includes('rohit')) return RohitLogo;
+  if (name.includes('happy planet')) return HappyPlanetLogo;
+  return null;
+};
+
+const inventoryListingUrl = (item: InventoryItem) => {
+  const url = new URL('/inventory', window.location.origin);
+  url.search = new URLSearchParams({
+    community: item.community || community.name,
+    property: item.id,
+    view: 'tiles',
+  }).toString();
+  return url.href;
+};
+
+const drawPdfPromotionBadge = (delta: string, x: number, y: number, centered = false) => {
+  const amount = delta.replace(/^▼\s*/, '');
+  const baseline = y + 3.05;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.3);
+  const width = doc.getTextWidth(amount) + 5.5;
+  const left = centered ? x - width / 2 : x;
+
+  doc.setFillColor(220, 38, 38);
+  doc.roundedRect(left, y, width, 4.5, 1.6, 1.6, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.text(amount, left + width - 1.8, baseline, { align: 'right' });
+  doc.setFillColor(255, 255, 255);
+  const arrowLeft = left + 1.5;
+  doc.triangle(arrowLeft, baseline - 1.35, arrowLeft + 1.4, baseline - 1.35,
+    arrowLeft + 0.7, baseline, 'F');
+};
+
 const tilePadding = 5;
 const tilePhotoHeight = 25;
 type TilePhoto = { data: string; modelFallback?: boolean };
@@ -3028,13 +3063,7 @@ const drawInventoryTile = (
   const right = x + width - padding;
 
   const builderName = safeText(item.propertyBuilder);
-  const builderKey = String(item.propertyBuilder ?? '').toLowerCase();
-
-  const builderLogo = builderKey.includes('rohit')
-    ? RohitLogo
-    : builderKey.includes('happy planet')
-      ? HappyPlanetLogo
-      : null;
+  const builderLogo = getPdfBuilderLogo(item.propertyBuilder);
 
   // ==============================
   // HELPERS
@@ -3141,26 +3170,7 @@ const drawInventoryTile = (
   doc.text(money(item.listPrice), priceLeft, priceBaseline);
 
   const promotionDelta = promotionDeltaText(item);
-  if (promotionDelta) {
-    const amountText = promotionDelta.replace(/^▼\s*/, '');
-    const badgeTop = priceBaseline + 1.2;
-    const badgeHeight = 4.5;
-    const baseline = badgeTop + 3.05;
-    doc.setFontSize(6.3);
-    const amountWidth = doc.getTextWidth(amountText);
-    const badgeWidth = amountWidth + 5.5;
-    const badgeLeft = priceLeft;
-
-    doc.setFillColor(220, 38, 38);
-    doc.roundedRect(badgeLeft, badgeTop, badgeWidth, badgeHeight, 1.6, 1.6, 'F');
-
-    doc.setTextColor(255, 255, 255);
-    doc.text(amountText, badgeLeft + badgeWidth - 1.8, baseline, { align: 'right' });
-    doc.setFillColor(255, 255, 255);
-    const arrowLeft = badgeLeft + 1.5;
-    doc.triangle(arrowLeft, baseline - 1.35, arrowLeft + 1.4, baseline - 1.35,
-      arrowLeft + 0.7, baseline, 'F');
-  }
+  if (promotionDelta) drawPdfPromotionBadge(promotionDelta, priceLeft, priceBaseline + 1.2);
 
   const photoY = y + 28;
   const photoWidth = width - padding * 2;
@@ -3554,13 +3564,7 @@ details.forEach((detail, index) => {
         const y = contentTop + row * (cardHeight + verticalGap);
         drawInventoryTile(item, x, y, cardWidth, cardHeight, pagePhotos[pageIndex], pageIcons[pageIndex]);
 
-        const listingUrl = new URL('/inventory', window.location.origin);
-        listingUrl.search = new URLSearchParams({
-          community: item.community || community.name,
-          property: item.id,
-          view: 'tiles',
-        }).toString();
-        doc.link(x, y, cardWidth, cardHeight, { url: listingUrl.href });
+        doc.link(x, y, cardWidth, cardHeight, { url: inventoryListingUrl(item) });
       });
 
       if (!pageItems.length) {
@@ -3603,101 +3607,111 @@ details.forEach((detail, index) => {
       - (Number.isFinite(bPrice) ? bPrice : Number.POSITIVE_INFINITY);
   });
 
-  const tableRows = listItems.map((item, index) => [
-      String(index + 1), normalizeStatus(item.status), safeText(item.address), safeText(item.community),
-      safeText(item.propertyBuilder), safeText(item.model), safeText(item.buildingType), money(item.listPrice),
-      safeText(item.beds), safeText(item.baths), numberText(item.size), normalizeGarageType(item.garageType) || '—',
-      safeText(item.possession), safeText(item.interiors),
-    ]);
+  const builderLogoSizes = new Map(
+    [RohitLogo, HappyPlanetLogo].map(logo => {
+      try {
+        return [logo, doc.getImageProperties(logo)] as const;
+      } catch {
+        return [logo, null] as const;
+      }
+    }),
+  );
+  const listBuilderLogo = (item: InventoryItem) => {
+    const logo = getPdfBuilderLogo(item.propertyBuilder);
+    const size = logo ? builderLogoSizes.get(logo) : null;
+    return logo && size ? { logo, size } : null;
+  };
+  const listWidth = pageWidth - margin * 2;
+  const tableRows = listItems.map((item, index) => ({
+    number: String(index + 1),
+    builder: listBuilderLogo(item) ? '' : safeText(item.propertyBuilder),
+    address: safeText(item.address),
+    community: safeText(item.community),
+    model: safeText(item.model),
+    interior: safeText(item.interiors),
+    status: normalizeStatus(item.status),
+    type: safeText(item.buildingType),
+    price: money(item.listPrice),
+    features: `${safeText(item.beds)} beds · ${safeText(item.baths)} baths · ${numberText(item.size ?? undefined)} sq. ft.`,
+    garage: normalizeGarageType(item.garageType) || '—',
+    possession: safeText(item.possession),
+  }));
 
   await reportProgress?.(45);
   autoTable(doc, {
       startY: headerHeight + 4,
       margin: { left: margin, right: margin, top: headerHeight + 4, bottom: footerHeight + 4 },
-      head: [[
-        '#', 'Status', 'Address', 'Community', 'Builder', 'Model', 'Property Type', 'List Price',
-        'Bed', 'Bath', 'Sq. Ft.', 'Garage', 'Possession', 'Interior',
-      ]],
+      columns: [
+        { header: '#', dataKey: 'number' },
+        { header: 'Builder', dataKey: 'builder' },
+        { header: 'Address', dataKey: 'address' },
+        { header: 'Community', dataKey: 'community' },
+        { header: 'Model', dataKey: 'model' },
+        { header: 'Interior', dataKey: 'interior' },
+        { header: 'Status', dataKey: 'status' },
+        { header: 'Property Type', dataKey: 'type' },
+        { header: 'List Price', dataKey: 'price' },
+        { header: 'Features', dataKey: 'features' },
+        { header: 'Garage', dataKey: 'garage' },
+        { header: 'Possession', dataKey: 'possession' },
+      ],
       body: tableRows,
       theme: 'grid',
-      tableWidth: pageWidth - margin * 2,
-      styles: { font: 'helvetica', fontSize: 8, textColor: [50, 50, 50], cellPadding: 3, lineColor: [226, 232, 240], lineWidth: 0.25, valign: 'middle', overflow: 'linebreak' },
-      headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8, cellPadding: 4, lineWidth: 0.4, halign: 'left' },
+      tableWidth: listWidth,
+      rowPageBreak: 'avoid',
+      styles: { font: 'helvetica', fontSize: 8, textColor: [0, 0, 0], cellPadding: 3, lineColor: [226, 232, 240], lineWidth: 0.25, valign: 'middle', overflow: 'linebreak' },
+      headStyles: { fillColor: [226, 232, 240], textColor: [0, 0, 0], fontStyle: 'bold', cellPadding: 3, lineWidth: 0.4, halign: 'left' },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: {
-        0: { cellWidth: 12, halign: 'center', textColor: [100, 116, 139] },
-        1: { cellWidth: 18, fontStyle: 'bold' }, 2: { cellWidth: 39, fontStyle: 'bold' },
-        3: { cellWidth: 28 }, 4: { cellWidth: 25 }, 5: { cellWidth: 20, textColor: [37, 99, 235] },
-        6: { cellWidth: 26 }, 7: { cellWidth: 23, fontStyle: 'bold', halign: 'center' },
-        8: { cellWidth: 13.5, halign: 'center' }, 9: { cellWidth: 14, halign: 'center' },
-        10: { cellWidth: 17, halign: 'center' }, 11: { cellWidth: 21 }, 12: { cellWidth: 33 }, 13: { cellWidth: 46.6 },
+        number: { cellWidth: 10, halign: 'center' },
+        builder: { cellWidth: 24 },
+        address: { cellWidth: 42, fontStyle: 'bold' },
+        community: { cellWidth: 30 },
+        model: { cellWidth: 21 },
+        interior: { cellWidth: 35 },
+        status: { cellWidth: 19, fontStyle: 'bold' },
+        type: { cellWidth: 28 },
+        price: { cellWidth: 25, fontStyle: 'bold', halign: 'center' },
+        features: { cellWidth: 43, fontSize: 7 },
+        garage: { cellWidth: 22 },
+        possession: { cellWidth: listWidth - 299 },
       },
       didParseCell: data => {
-        if (data.section === 'body' && data.column.index === 6) {
-          const rowStyle = houseTypeRowStyle(listItems[data.row.index]?.buildingType);
-          data.cell.styles.fillColor = rowStyle.fill;
-          data.cell.styles.textColor = rowStyle.text;
-          data.cell.styles.fontStyle = 'bold';
-        }
-        if (data.section === 'body' && data.column.index === 1) {
-          data.cell.styles.textColor = statusColor(String(data.cell.raw || ''));
-          data.cell.styles.fontStyle = 'bold';
-        }
-        if (data.section === 'body' && data.column.index === 7 && promotionDeltaText(listItems[data.row.index])) {
+        if (data.section !== 'body') return;
+        if (data.column.dataKey === 'price' && promotionDeltaText(listItems[data.row.index])) {
           data.cell.styles.valign = 'top';
+          data.cell.styles.minCellHeight = 14;
         }
       },
       didDrawCell: data => {
         if (data.section !== 'body') return;
         const item = listItems[data.row.index];
+        const { x, y, width, height } = data.cell;
 
-        if (data.column.index === 5) {
-          const floorPlanUrl = item?.floorPlanUrl?.trim();
-          if (floorPlanUrl) doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url: floorPlanUrl });
+        if (data.column.dataKey === 'number') {
+          doc.link(x, y, listWidth, height, { url: inventoryListingUrl(item) });
         }
 
-        if (data.column.index === 7) {
+        if (data.column.dataKey === 'builder') {
+          const status = normalizeStatus(item.status).toLowerCase();
+          if (status === 'active' || status === 'pending') {
+            doc.setDrawColor(...statusColor(status));
+            doc.setLineWidth(0.55);
+            doc.roundedRect(x + 0.8, y + 0.8, width - 1.6, height - 1.6, 1, 1, 'S');
+          }
+          const builderImage = listBuilderLogo(item);
+          if (builderImage) {
+            const { logo, size } = builderImage;
+            const scale = Math.min((width - 4) / size.width, (height - 4) / size.height, 9 / size.height);
+            const logoWidth = size.width * scale;
+            const logoHeight = size.height * scale;
+            doc.addImage(logo, size.fileType, x + (width - logoWidth) / 2, y + (height - logoHeight) / 2, logoWidth, logoHeight);
+          }
+        }
+
+        if (data.column.dataKey === 'price') {
           const delta = promotionDeltaText(item);
-          if (!delta) return;
-
-          // jsPDF Helvetica doesn't reliably support "▼"
-          const amountText = delta.replace(/^▼\s*/, '');
-
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(5.2);
-          doc.setTextColor(220, 38, 38);
-          doc.setFillColor(220, 38, 38);
-
-          const centerX = data.cell.x + data.cell.width / 2;
-          const baselineY = data.cell.y + data.cell.height - 2;
-
-          const textWidth = doc.getTextWidth(amountText);
-
-          const triangleWidth = 1.2;
-          const triangleHeight = 1.1;
-          const gap = 0.8;
-
-          // Center triangle + text together
-          const totalWidth = triangleWidth + gap + textWidth;
-          const startX = centerX - totalWidth / 2;
-
-          // Draw downward triangle
-          doc.triangle(
-            startX,
-            baselineY - 1.5,
-            startX + triangleWidth,
-            baselineY - 1.5,
-            startX + triangleWidth / 2,
-            baselineY - 1.5 + triangleHeight,
-            'F'
-          );
-
-          // Draw savings amount
-          doc.text(
-            amountText,
-            startX + triangleWidth + gap,
-            baselineY
-          );
+          if (delta) drawPdfPromotionBadge(delta, x + width / 2, y + height - 5.5, true);
         }
       },
       didDrawPage: data => {
@@ -3710,7 +3724,7 @@ details.forEach((detail, index) => {
     doc.setPage(1);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
-    doc.setTextColor(100, 116, 139);
+    doc.setTextColor(0, 0, 0);
     doc.text('No properties match the selected filters.', margin, headerHeight + 12);
   }
 
