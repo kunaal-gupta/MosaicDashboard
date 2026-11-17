@@ -1229,7 +1229,7 @@ const handleSearchByCommunity = () => {
         if(m==='HOTLIST')navigateTo('/hotlist');
         if(m==='MODELS')navigateTo('/models');
       }} activePath={route.page} />
-      <AnnouncementCenter path={window.location.pathname} />
+      <AnnouncementCenter key={currentUser?.id ?? "guest"} path={window.location.pathname} viewerKey={currentUser?.id} />
       <LandingPage search={<PropertySearchBar properties={globalSearchProperties} onSelect={handleGlobalPropertySelect} onViewAll={(_matches,query)=>navigateTo(`${dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'}?${new URLSearchParams({q:query,view:'tiles'})}`)}/>} user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
                    onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
                        navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
@@ -1262,7 +1262,7 @@ const handleSearchByCommunity = () => {
               if (m === 'MODELS') navigateTo('/models');
             }}
         />
-        <AnnouncementCenter path={window.location.pathname} />
+        <AnnouncementCenter key={currentUser?.id ?? "guest"} path={window.location.pathname} viewerKey={currentUser?.id} />
         <main className="flex-grow w-full relative">
           {route.page === 'MODELS' ? (
             <ModelsCatalogue
