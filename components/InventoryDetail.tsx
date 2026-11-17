@@ -3012,7 +3012,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     }
   };
 
-const tilePadding = 7;
+const tilePadding = 5;
 const tilePhotoHeight = 25;
 type TilePhoto = { data: string; modelFallback?: boolean };
 
@@ -3100,34 +3100,21 @@ const drawInventoryTile = (
   drawFullWidthLine(safeText(item.community), y + 9.3, 7.3);
 
   const builderTop = y + 11.5;
-  const { color, label } = propertyTypeBadgeStyle(item.buildingType);
-  let badgeWidth = 0;
-  if (label) {
-    const iconSpace = badgeIcon ? 5 : 0;
-    const maxBadgeWidth = textWidth - 16;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.5);
-    const labelWidth = doc.getTextWidth(label);
-    const maxLabelWidth = maxBadgeWidth - iconSpace - 4;
-    if (labelWidth > maxLabelWidth) doc.setFontSize(6.5 * maxLabelWidth / labelWidth);
-    badgeWidth = doc.getTextWidth(label) + iconSpace + 4;
-    doc.setFillColor(color);
-    doc.roundedRect(x + padding, builderTop, badgeWidth, 5.8, 2.9, 2.9, 'F');
-    if (badgeIcon) doc.addImage(badgeIcon, 'PNG', x + padding + 2, builderTop + 1.2, 3.4, 3.4);
-    doc.setTextColor(255, 255, 255);
-    doc.text(label, x + padding + 2 + iconSpace, builderTop + 3.7);
-  }
-
+  const statusLabel = status.toUpperCase();
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.8);
+  doc.setFontSize(6.2);
+  const statusWidth = Math.max(18, doc.getTextWidth(statusLabel) + 6);
+  const [tintRed, tintGreen, tintBlue] = statusInk.map(channel => Math.round(channel + (255 - channel) * 0.88));
+  doc.setFillColor(tintRed, tintGreen, tintBlue);
+  doc.roundedRect(x + padding, builderTop, statusWidth, 5.8, 2.9, 2.9, 'F');
   doc.setTextColor(...statusInk);
-  doc.text(status.toUpperCase(), x + padding, y + 21);
+  doc.text(statusLabel, x + padding + statusWidth / 2, builderTop + 3.9, { align: 'center' });
 
   const drawBuilderName = () => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(5.5);
     doc.setTextColor(71, 85, 105);
-    const builderWidth = textWidth - badgeWidth - 2;
+    const builderWidth = textWidth - statusWidth - 2;
     if (builderWidth <= 0) return;
     const nameWidth = doc.getTextWidth(builderName);
     if (nameWidth > builderWidth) doc.setFontSize(5.5 * builderWidth / nameWidth);
@@ -3186,6 +3173,25 @@ const drawInventoryTile = (
     doc.setFontSize(7);
     doc.setTextColor(100, 116, 139);
     doc.text('Photo unavailable', x + width / 2, photoY + tilePhotoHeight / 2, { align: 'center' });
+  }
+
+  const { color, label } = propertyTypeBadgeStyle(item.buildingType);
+  if (label) {
+    const iconSpace = badgeIcon ? 5 : 0;
+    const badgeX = x + padding + 2;
+    const badgeY = photoY + 2;
+    const maxBadgeWidth = photoWidth - 4;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    const labelWidth = doc.getTextWidth(label);
+    const maxLabelWidth = maxBadgeWidth - iconSpace - 4;
+    if (labelWidth > maxLabelWidth) doc.setFontSize(6.5 * maxLabelWidth / labelWidth);
+    const badgeWidth = doc.getTextWidth(label) + iconSpace + 4;
+    doc.setFillColor(color);
+    doc.roundedRect(badgeX, badgeY, badgeWidth, 5.8, 2.9, 2.9, 'F');
+    if (badgeIcon) doc.addImage(badgeIcon, 'PNG', badgeX + 2, badgeY + 1.2, 3.4, 3.4);
+    doc.setTextColor(255, 255, 255);
+    doc.text(label, badgeX + 2 + iconSpace, badgeY + 3.7);
   }
 
   const metricY = photoY + tilePhotoHeight + 2;
