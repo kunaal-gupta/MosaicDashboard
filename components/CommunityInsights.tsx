@@ -1,6 +1,6 @@
 import { CHART_FILTER_KEYS, emptyChartFilters, toggleChartFilter, type ChartFilterKey } from "../backend/shared/communityChartFilters";
 import { AnalyticsLayout } from "./AnalyticsLayout";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Home,
@@ -9,6 +9,7 @@ import {
   DollarSign,
   Ruler,
   Timer,
+  X,
 } from "lucide-react";
 import { CommunityBuyerInsights } from "./CommunityBuyerInsights";
 import { CommunityExplore } from "./CommunityExplore";
@@ -35,12 +36,14 @@ export function CommunityInsights({
   sales,
   onPropertyLink,
   onBack,
+  listingMode = "inventory",
 }: {
   community: Community;
   inventory: InventoryItem[];
   sales: SalesItem[];
   onPropertyLink?: (id: string) => void;
   onBack?: () => void;
+  listingMode?: "inventory" | "analytics";
 }) {
   const [mapFilter, setMapFilter] = useState({ category: ['school', 'restaurant', 'mall', 'hospital', 'recreation'] as string[], search: '', visible: true });
   const [mapToolbarTarget, setMapToolbarTarget] = useState<HTMLDivElement | null>(null);
@@ -75,12 +78,13 @@ export function CommunityInsights({
   const allMarket=market?.community===community.name&&market.filterKey===filterKey?market:null;
   const baseMarket=baseline?.community===community.name?baseline:null;
   const recordedMonths = allMarket?.months ?? [];
-  const jumpTo = (section: string) =>
-    document
-      .getElementById(
-        section === "listings" ? "community-listings" : `community-${section}`,
-      )
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const listingsDialog = useRef<HTMLDialogElement>(null);
+  const [listingsOpen, setListingsOpen] = useState(false);
+  const openListings = () => {
+    listingsDialog.current?.showModal();
+    setListingsOpen(true);
+  };
+  const listings = listingMode === "analytics" ? sales : inventory;
   const metricIcons = [Home, Clock3, CheckCircle2, DollarSign, Ruler, Timer];
   const metrics = [
     ["Active listings", baseMarket?.active ?? "—"],
@@ -133,6 +137,51 @@ className="mx-auto w-full max-w-[1450px] px-2 py-6 font-sans text-slate-900 sm:p
         <ArrowLeft size={16} />
         All communities
       </button>
+      <dialog
+        ref={listingsDialog}
+        onClose={() => setListingsOpen(false)}
+        aria-label={`Listings in ${community.name}`}
+        className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      >
+        <div className="sticky top-0 flex items-center justify-between gap-4 border-b border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+          <h2 className="font-serif text-xl font-bold">{community.name} listings</h2>
+          <button
+            type="button"
+            aria-label="Close listings"
+            onClick={() => listingsDialog.current?.close()}
+            className="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+        {listingsOpen && (listings.length ? (
+          <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+            {listings.map(item => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  disabled={!onPropertyLink}
+                  onClick={() => {
+                    listingsDialog.current?.close();
+                    onPropertyLink?.(item.id);
+                  }}
+                  className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <span>
+                    <span className="block font-semibold">{item.address}</span>
+                    <span className="text-sm text-slate-500 dark:text-slate-400">
+                      {[item.status, item.buildingType, item.beds != null ? `${item.beds} beds` : null].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="font-semibold">{money(listingMode === "analytics" ? item.soldPrice ?? item.listPrice : item.listPrice)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="p-4 text-sm text-slate-500 dark:text-slate-400">No listings available.</p>
+        ))}
+      </dialog>
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-5">
           <div>
@@ -145,7 +194,8 @@ className="mx-auto w-full max-w-[1450px] px-2 py-6 font-sans text-slate-900 sm:p
           </div>
           <button
             type="button"
-            onClick={() => jumpTo("listings")}
+            aria-haspopup="dialog"
+            onClick={openListings}
             className="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-500"
           >
             Explore listings ↗
@@ -242,7 +292,7 @@ className="mx-auto w-full max-w-[1450px] px-2 py-6 font-sans text-slate-900 sm:p
               marketMix={allMarket?.mix ?? {}}
               marketStatus={marketError ? "Market data is temporarily unavailable. Use Retry above." : !allMarket ? "Loading recorded market data…" : undefined}
               onPropertyLink={onPropertyLink}
-              onBrowseListings={() => jumpTo("listings")}
+              onBrowseListings={openListings}
             />
             <div className="mt-5">
               <section

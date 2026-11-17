@@ -1371,7 +1371,7 @@ const handleSearchByCommunity = () => {
             )
           ) : selectedCommunity ? (
             <div className={route.communityProfile && !selectedPropertyId ? 'community-profile-content bg-[#f7f8f9] dark:bg-slate-950' : undefined}>
-            {route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) && <CommunityInsights onBack={()=>navigateTo(dashboardType==='ANALYTICS'?'/analytics':'/inventory')} onPropertyLink={handlePropertyLink} community={selectedCommunity} inventory={scopedCommunities.inventory.some(c=>c.name===selectedCommunity.name) ? inventoryData[selectedCommunity.name] || [] : []} sales={scopedCommunities.analytics.some(c=>c.name===selectedCommunity.name) ? analyticsData[selectedCommunity.name] || [] : []} />}
+            {route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) && <CommunityInsights listingMode={dashboardType === "ANALYTICS" ? "analytics" : "inventory"} onBack={()=>navigateTo(dashboardType==='ANALYTICS'?'/analytics':'/inventory')} onPropertyLink={handlePropertyLink} community={selectedCommunity} inventory={scopedCommunities.inventory.some(c=>c.name===selectedCommunity.name) ? inventoryData[selectedCommunity.name] || [] : []} sales={scopedCommunities.analytics.some(c=>c.name===selectedCommunity.name) ? analyticsData[selectedCommunity.name] || [] : []} />}
 <div
   id="community-listings"
   className={
