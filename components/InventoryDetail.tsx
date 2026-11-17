@@ -3023,7 +3023,7 @@ const drawInventoryTile = (
   width: number,
   height: number,
   photo: TilePhoto | null,
-  badgeIcon: HTMLCanvasElement | null,
+  badgeIcon: string | null,
 ) => {
   const padding = tilePadding;
   const right = x + width - padding;
@@ -3076,18 +3076,30 @@ const drawInventoryTile = (
     'FD'
   );
 
-  const status = normalizeStatus(item.status).toUpperCase();
-  const ribbonWidth = 5;
-  const ribbonHeight = 31;
-  doc.setFillColor(...statusColor(item.status));
-  doc.roundedRect(x, y + 2, ribbonWidth, ribbonHeight, 1, 1, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6);
-  doc.setTextColor(255, 255, 255);
-  const statusBaseline = y + 2 + (ribbonHeight + doc.getTextWidth(status)) / 2;
-  doc.text(status, x + ribbonWidth / 2 + 0.9, statusBaseline, { angle: 90 });
+  const status = normalizeStatus(item.status);
+  const statusInk = statusColor(status);
+  if (['active', 'pending'].includes(status.toLowerCase())) {
+    doc.setFillColor(...statusInk);
+    doc.roundedRect(x + 2, y + 4, 1.2, height - 8, 0.6, 0.6, 'F');
+  }
 
   const textWidth = width - padding * 2;
+  const drawFullWidthLine = (value: string, baseline: number, fontSize: number) => {
+    doc.setFontSize(fontSize);
+    const measuredWidth = doc.getTextWidth(value);
+    if (measuredWidth > textWidth) doc.setFontSize(fontSize * textWidth / measuredWidth);
+    doc.text(value, x + padding, baseline);
+  };
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  drawFullWidthLine(safeText(item.address), y + 5.5, 8);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  drawFullWidthLine(safeText(item.community), y + 9.3, 7.3);
+
+  const builderTop = y + 11.5;
   const { color, label } = propertyTypeBadgeStyle(item.buildingType);
   let badgeWidth = 0;
   if (label) {
@@ -3100,18 +3112,16 @@ const drawInventoryTile = (
     if (labelWidth > maxLabelWidth) doc.setFontSize(6.5 * maxLabelWidth / labelWidth);
     badgeWidth = doc.getTextWidth(label) + iconSpace + 4;
     doc.setFillColor(color);
-    doc.roundedRect(x + padding, y + 2, badgeWidth, 5.8, 2.9, 2.9, 'F');
-    if (badgeIcon) doc.addImage(badgeIcon, 'PNG', x + padding + 2, y + 3.2, 3.4, 3.4);
+    doc.roundedRect(x + padding, builderTop, badgeWidth, 5.8, 2.9, 2.9, 'F');
+    if (badgeIcon) doc.addImage(badgeIcon, 'PNG', x + padding + 2, builderTop + 1.2, 3.4, 3.4);
     doc.setTextColor(255, 255, 255);
-    doc.text(label, x + padding + 2 + iconSpace, y + 5.7);
+    doc.text(label, x + padding + 2 + iconSpace, builderTop + 3.7);
   }
 
-  const drawFullWidthLine = (value: string, baseline: number, fontSize: number) => {
-    doc.setFontSize(fontSize);
-    const measuredWidth = doc.getTextWidth(value);
-    if (measuredWidth > textWidth) doc.setFontSize(fontSize * textWidth / measuredWidth);
-    doc.text(value, x + padding, baseline);
-  };
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.8);
+  doc.setTextColor(...statusInk);
+  doc.text(status.toUpperCase(), x + padding, y + 21);
 
   const drawBuilderName = () => {
     doc.setFont('helvetica', 'bold');
@@ -3121,7 +3131,7 @@ const drawInventoryTile = (
     if (builderWidth <= 0) return;
     const nameWidth = doc.getTextWidth(builderName);
     if (nameWidth > builderWidth) doc.setFontSize(5.5 * builderWidth / nameWidth);
-    doc.text(builderName, right, y + 6, { align: 'right' });
+    doc.text(builderName, right, builderTop + 3.7, { align: 'right' });
   };
 
   if (builderLogo) {
@@ -3129,7 +3139,7 @@ const drawInventoryTile = (
       const image = doc.getImageProperties(builderLogo);
       const logoWidth = Math.min(14, 5 * image.width / image.height);
       const logoHeight = logoWidth * image.height / image.width;
-      doc.addImage(builderLogo, image.fileType, right - logoWidth, y + 2, logoWidth, logoHeight);
+      doc.addImage(builderLogo, image.fileType, right - logoWidth, builderTop, logoWidth, logoHeight);
     } catch {
       drawBuilderName();
     }
@@ -3137,7 +3147,7 @@ const drawInventoryTile = (
     drawBuilderName();
   }
 
-  const priceBaseline = y + 13;
+  const priceBaseline = y + 21;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(2, 6, 23);
@@ -3156,14 +3166,6 @@ const drawInventoryTile = (
     doc.triangle(triangleRight - 1.3, baseline - 1.1, triangleRight, baseline - 1.1,
       triangleRight - 0.65, baseline, 'F');
   }
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  drawFullWidthLine(safeText(item.address), y + 21, 8);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 116, 139);
-  drawFullWidthLine(safeText(item.community), y + 25, 7.3);
 
   const photoY = y + 28;
   const photoWidth = width - padding * 2;
@@ -3456,6 +3458,15 @@ details.forEach((detail, index) => {
 };
 
   if (reportLayout === 'tiles') {
+    const tileItems = reportItems.map(item => {
+      const propertyType = propertyTypeBadgeStyle(item.buildingType).label;
+      const price = Number(item.listPrice);
+      return { item, propertyType, price: Number.isFinite(price) && price > 0 ? price : Infinity };
+    }).sort((a, b) =>
+      Number(!a.propertyType) - Number(!b.propertyType) ||
+      a.propertyType.localeCompare(b.propertyType, 'en-CA', { sensitivity: 'base' }) ||
+      (a.price === b.price ? 0 : a.price - b.price)
+    );
     const columns = 3;
     const rowsPerPage = 3;
     const tilesPerPage = columns * rowsPerPage;
@@ -3467,7 +3478,7 @@ details.forEach((detail, index) => {
     const cardHeight = (contentBottom - contentTop - verticalGap * (rowsPerPage - 1)) / rowsPerPage;
     const photoAspectRatio = (cardWidth - tilePadding * 2) / tilePhotoHeight;
     const photos = new Map<string, Promise<string | null>>();
-    const icons = new Map<ReturnType<typeof propertyTypeBadgeStyle>['Icon'], Promise<HTMLCanvasElement | null>>();
+    const icons = new Map<ReturnType<typeof propertyTypeBadgeStyle>['Icon'], Promise<string | null>>();
     const loadBadgeIcon = (buildingType: InventoryItem['buildingType']) => {
       const { Icon, label } = propertyTypeBadgeStyle(buildingType);
       if (!label) return Promise.resolve(null);
@@ -3484,7 +3495,7 @@ details.forEach((detail, index) => {
           const context = canvas.getContext('2d');
           if (!context) return null;
           context.drawImage(image, 0, 0);
-          return canvas;
+          return canvas.toDataURL('image/png');
         })().catch(() => null);
         icons.set(Icon, icon);
       }
@@ -3511,12 +3522,12 @@ details.forEach((detail, index) => {
       return null;
     };
 
-    for (let offset = 0; offset < Math.max(1, reportItems.length); offset += tilesPerPage) {
+    for (let offset = 0; offset < Math.max(1, tileItems.length); offset += tilesPerPage) {
       if (offset > 0) doc.addPage();
       addPageHeader(`${reportBranding.title} · Tile View`);
       addPageBackground();
 
-      const pageItems = reportItems.slice(offset, offset + tilesPerPage);
+      const pageItems = tileItems.slice(offset, offset + tilesPerPage).map(({ item }) => item);
       const [pagePhotos, pageIcons] = await Promise.all([
         Promise.all(pageItems.map(loadTilePhoto)),
         Promise.all(pageItems.map(item => loadBadgeIcon(item.buildingType))),
@@ -3524,15 +3535,17 @@ details.forEach((detail, index) => {
       pageItems.forEach((item, pageIndex) => {
         const column = pageIndex % columns;
         const row = Math.floor(pageIndex / columns);
-        drawInventoryTile(
-          item,
-          margin + column * (cardWidth + horizontalGap),
-          contentTop + row * (cardHeight + verticalGap),
-          cardWidth,
-          cardHeight,
-          pagePhotos[pageIndex],
-          pageIcons[pageIndex],
-        );
+        const x = margin + column * (cardWidth + horizontalGap);
+        const y = contentTop + row * (cardHeight + verticalGap);
+        drawInventoryTile(item, x, y, cardWidth, cardHeight, pagePhotos[pageIndex], pageIcons[pageIndex]);
+
+        const listingUrl = new URL('/inventory', window.location.origin);
+        listingUrl.search = new URLSearchParams({
+          community: item.community || community.name,
+          property: item.id,
+          view: 'tiles',
+        }).toString();
+        doc.link(x, y, cardWidth, cardHeight, { url: listingUrl.href });
       });
 
       if (!pageItems.length) {
