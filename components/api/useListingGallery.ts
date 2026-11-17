@@ -9,7 +9,7 @@ export const normalizeMediaName = (value: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 const cache = new Map<string, { expires: number; promise: Promise<ListingMedia> }>();
-function load(model: string, interior?: string | null, builder?: string | null) {
+export function loadListingGallery(model: string, interior?: string | null, builder?: string | null) {
   const key = JSON.stringify([normalizeMediaName(model), normalizeMediaName(interior || ''), normalizeMediaName(builder || '')]);
   const previous = cache.get(key);
   if (previous && previous.expires > Date.now()) return previous.promise;
@@ -42,7 +42,7 @@ export function useListingGallery(model?: string | null, interior?: string | nul
     let active = true;
     setState({ forModel: requestedKey, data: null, loading: !!model, error: '' });
     if (model)
-      load(model, interior, builder)
+      loadListingGallery(model, interior, builder)
         .then((data) => {
           if (active) setState({ forModel: requestedKey, data, loading: false, error: '' });
         })
