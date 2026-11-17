@@ -1451,6 +1451,24 @@ const formatBooleanLike = (value?: string | boolean | null) => {
 };
 
 
+const propertyTypeBadgeStyle = (buildingType?: string | null) => {
+  const label = buildingType?.trim() || '';
+  switch (label.toLowerCase()) {
+    case 'detached single family':
+    case 'detatched single family':
+    case 'single family':
+      return { Icon: House, color: '#275D91', label: 'Detached Single Family' };
+    case 'half duplex':
+      return { Icon: HousePlus, color: '#0F766E', label: 'Half Duplex' };
+    case 'residential attached':
+      return { Icon: PanelsTopLeft, color: '#7154A1', label: 'Residential Attached' };
+    case 'townhouse':
+      return { Icon: Building2, color: '#A36536', label: 'Townhouse' };
+    default:
+      return { Icon: House, color: '#1E293B', label };
+  }
+};
+
 const PropertyTypePhotoBadge = ({
   buildingType,
   propertyStyle,
@@ -1462,57 +1480,11 @@ const PropertyTypePhotoBadge = ({
 }) => {
   if (!buildingType && !propertyStyle) return null;
 
-  const normalized = (buildingType || '')
-    .trim()
-    .toLowerCase();
-
-  const config = (() => {
-
-switch (normalized) {
-  case 'detached single family':
-  case 'detatched single family':
-    return {
-      Icon: House,
-      bg: 'bg-[#275D91]/95',
-      label: 'Detached Single Family',
-    };
-
-  case 'half duplex':
-    return {
-      Icon: HousePlus,
-      bg: 'bg-[#0F766E]/95',
-      label: 'Half Duplex',
-    };
-
-  case 'residential attached':
-    return {
-      Icon: PanelsTopLeft,
-      bg: 'bg-[#7154A1]/95',
-      label: 'Residential Attached',
-    };
-
-  case 'townhouse':
-    return {
-      Icon: Building2,
-      bg: 'bg-[#A36536]/95',
-      label: 'Townhouse',
-    };
-
-  default:
-    return {
-      Icon: House,
-      bg: 'bg-slate-800/95',
-      label: buildingType || '',
-    };
-}
-
-  })();
-
-  const { Icon, bg, label } = config;
+  const { Icon, color, label } = propertyTypeBadgeStyle(buildingType);
 
 return (
   <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 flex max-w-[85%] flex-col items-start gap-1.5">
-    <span className={`inline-flex max-w-full items-center gap-2 rounded-lg border border-white/20 ${bg} px-3 py-1.5 text-[11px] font-semibold leading-tight tracking-tight text-white shadow-md backdrop-blur-md`}>
+    <span className={`inline-flex max-w-full items-center gap-2 rounded-lg border border-white/20 px-3 py-1.5 text-[11px] font-semibold leading-tight tracking-tight text-white shadow-md backdrop-blur-md`} style={{ backgroundColor: `${color}f2` }}>
       <Icon className="h-4 w-4 shrink-0 text-white/90" strokeWidth={1.8} aria-hidden="true" />
         <span className="min-w-0 whitespace-nowrap">{[label].filter(Boolean).join(' · ')}</span>    </span>
     {/*{interior && (*/}
@@ -2088,28 +2060,31 @@ const normalizeGarageType = (g?: string) => {
 };
 
 const preparePdfTilePhoto = async (source: string, aspectRatio: number) => {
-  const image = new Image();
-  image.src = listingThumbnail(source, 480);
-  try {
-    await image.decode();
-  } catch {
-    image.src = source;
-    await image.decode();
-  }
-
   const canvas = document.createElement('canvas');
   canvas.width = 480;
   canvas.height = Math.round(canvas.width / aspectRatio);
   const context = canvas.getContext('2d');
   if (!context) return null;
 
-  const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
-  const width = image.naturalWidth * scale;
-  const height = image.naturalHeight * scale;
-  context.fillStyle = '#ffffff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
-  return canvas.toDataURL('image/jpeg', 0.85);
+  for (const url of [listingThumbnail(source, 480), source]) {
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+
+      const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+      const width = image.naturalWidth * scale;
+      const height = image.naturalHeight * scale;
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+      return canvas.toDataURL('image/jpeg', 0.85);
+    } catch {
+      // Reset the canvas before trying the original file or another photo.
+      canvas.width = 480;
+    }
+  }
+  return null;
 };
 
 export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onBack, initialExpandedPropertyId, inventoryData, currentUser, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, onPropertyLink, onCloseProperty, initialResultsLayout, initialStatusFilter, onResultsLayoutChange, highlightQuery, onShareHotlist, onEmailHotlist, readOnlyShared = false, allowMapView = true, tilesOnly = false, showSharedHotlistProfessionalCard = false }) => {
@@ -3039,6 +3014,7 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
 
 const tilePadding = 5;
 const tilePhotoHeight = 25;
+type TilePhoto = { data: string; modelFallback?: boolean };
 
 const drawInventoryTile = (
   item: InventoryItem,
@@ -3046,7 +3022,7 @@ const drawInventoryTile = (
   y: number,
   width: number,
   height: number,
-  photo: string | null,
+  photo: TilePhoto | null,
 ) => {
   const padding = tilePadding;
   const right = x + width - padding;
@@ -3082,15 +3058,6 @@ const drawInventoryTile = (
     return 'No';
   };
 
-  type TileRibbonStyle = {
-    label: string;
-    fill: [number, number, number];
-    border: [number, number, number];
-    accent: [number, number, number];
-    text: [number, number, number];
-  };
-
-
   // ==============================
   // CARD
   // ==============================
@@ -3108,46 +3075,12 @@ const drawInventoryTile = (
     'FD'
   );
 
-  // A restrained full-width community and house-type ribbon keeps
-  // mixed-community pages easy to scan without overpowering property details.
-  // const communityName = String(item.community || 'Community not specified').trim();
-  // const ribbonStyle = tileHouseType(item.buildingType);
-  // const communityLabel = `${ribbonStyle.label}`.toUpperCase();
-  // const communityRibbonY = y - 3.2;
-  // doc.setFont('helvetica', 'bold');
-  // doc.setFontSize(7.8);
-  // doc.setFillColor(...ribbonStyle.fill);
-  // doc.setDrawColor(...ribbonStyle.border);
-  // doc.setLineWidth(0.3);
-  // doc.roundedRect(x, communityRibbonY, width, 7, 2.5, 2.5, 'FD');
-  // doc.setFillColor(...ribbonStyle.accent);
-  // doc.roundedRect(x, communityRibbonY, 2.2, 7, 1.1, 1.1, 'F');
-  // doc.setTextColor(...ribbonStyle.text);
-  // doc.text(communityLabel, x + padding, communityRibbonY + 5, { maxWidth: width - padding * 2 });
-
-  // ==============================
-  // STATUS ACCENT RAIL
-  // ==============================
-  const [statusR, statusG, statusB] =
-    statusColor(item.status);
-
-  doc.setFillColor(statusR, statusG, statusB);
-
-  doc.roundedRect(
-    x,
-    y,
-    1.8,
-    height,
-    0.9,
-    0.9,
-    'F'
-  );
-
   // ==============================
   // STATUS BADGE
   // ==============================
   const status =
     normalizeStatus(item.status).toUpperCase();
+  const [statusR, statusG, statusB] = statusColor(item.status);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(6.2);
@@ -3185,183 +3118,78 @@ const drawInventoryTile = (
     }
   );
 
-  // // ==============================
-  // // LIST PRICE
-  // // ==============================
-  // doc.setFont('helvetica', 'bold');
-  // doc.setFontSize(5.8);
-  // doc.setTextColor(148, 163, 184);
-  //
-  // doc.text(
-  //   'LIST PRICE',
-  //   right,
-  //   y + 6.9,
-  //   {
-  //     align: 'right'
-  //   }
-  // );
+  const textWidth = width - padding * 2;
+  const drawFullWidthLine = (value: string, baseline: number, fontSize: number) => {
+    doc.setFontSize(fontSize);
+    const measuredWidth = doc.getTextWidth(value);
+    if (measuredWidth > textWidth) doc.setFontSize(fontSize * textWidth / measuredWidth);
+    doc.text(value, x + padding, baseline);
+  };
 
-  doc.setFontSize(10.5);
-  doc.setTextColor(2, 6, 23);
-
-  doc.text(
-    money(item.listPrice),
-    right,
-    y + 20,
-    {
-      align: 'right'
-    }
-  );
-
-const promotionDelta = promotionDeltaText(item);
-
-if (promotionDelta) {
-  const baselineY = y + 17;
-
-  // Remove unsupported Unicode triangle for PDF
-  const amountText = promotionDelta.replace(/^▼\s*/, '');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(4.8);
-  doc.setTextColor(220, 38, 38);
-  doc.setFillColor(220, 38, 38);
-
-  // Draw amount right-aligned
-  doc.text(amountText, right, baselineY, {
-    align: 'right',
-  });
-
-  // Calculate where the text starts
-  const textWidth = doc.getTextWidth(amountText);
-
-  const triangleWidth = 1.3;
-  const gap = 1.2;
-
-  const triangleRight =
-    right - textWidth - gap;
-
-  // Draw ▼ manually
-  doc.triangle(
-    triangleRight - triangleWidth,
-    baselineY - 1.8,
-
-    triangleRight,
-    baselineY - 1.8,
-
-    triangleRight - triangleWidth / 2,
-    baselineY - 0.5,
-
-    'F'
-  );
-}
-
-  // ==============================
-  // ADDRESS
-  // ==============================
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(15, 23, 42);
-
-  doc.text(
-    safeText(item.address),
-    x + padding,
-    y + 17,
-    {
-      maxWidth: promotionDelta ? width * 0.55 : width - padding * 2
-    }
-  );
-
-  // ==============================
-  // MODEL (community is presented in the full-width ribbon above)
-  // ==============================
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.3);
-  doc.setTextColor(100, 116, 139);
-
-  doc.text(
-    safeText(item.community),
-    x + padding,
-    y + 21,
-    {
-      maxWidth: width * 0.7
-    }
-  );
-
-  // ==============================
-  // BUILDING TYPE + STYLE
-  // ==============================
-  // doc.setFont('helvetica', 'normal');
-  // doc.setFontSize(6.1);
-  // doc.setTextColor(100, 116, 139);
-  //
-  // doc.text(
-  //   `${safeText(item.model)}  •  ${safeText(item.propertyStyle)}`,
-  //   x + padding,
-  //   y + 25,
-  //   {
-  //     maxWidth: width * 0.7
-  //   }
-  // );
-
-  // ==============================
-  // BUILDER LOGO
-  // ==============================
-  if (builderLogo) {
-    try {
-      const imageProperties =
-        doc.getImageProperties(builderLogo);
-
-      const logoWidth = 14;
-
-      const logoHeight =
-        Math.min(
-          5,
-          (imageProperties.height * logoWidth) /
-            imageProperties.width
-        );
-
-      doc.addImage(
-        builderLogo,
-        builderKey.includes('rohit') ? 'PNG' : 'JPEG',
-        right - logoWidth,
-        y + 5,
-        logoWidth,
-        logoHeight
-      );
-    } catch {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(5.5);
-      doc.setTextColor(71, 85, 105);
-
-      doc.text(
-        builderName,
-        right,
-        y + 22.5,
-        {
-          align: 'right'
-        }
-      );
-    }
-  } else {
+  const drawBuilderName = () => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(5.5);
     doc.setTextColor(71, 85, 105);
+    const builderWidth = textWidth - statusWidth - 2;
+    if (builderWidth <= 0) return;
+    const nameWidth = doc.getTextWidth(builderName);
+    if (nameWidth > builderWidth) doc.setFontSize(5.5 * builderWidth / nameWidth);
+    doc.text(builderName, right, y + 6, { align: 'right' });
+  };
 
-    doc.text(
-      builderName,
-      right,
-      y + 22.5,
-      {
-        align: 'right',
-        maxWidth: width * 0.25
-      }
-    );
+  if (builderLogo) {
+    try {
+      const image = doc.getImageProperties(builderLogo);
+      const logoWidth = Math.min(14, 5 * image.width / image.height);
+      const logoHeight = logoWidth * image.height / image.width;
+      doc.addImage(builderLogo, image.fileType, right - logoWidth, y + 2, logoWidth, logoHeight);
+    } catch {
+      drawBuilderName();
+    }
+  } else {
+    drawBuilderName();
   }
+
+  const priceBaseline = y + 13;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(2, 6, 23);
+  doc.text(money(item.listPrice), right, priceBaseline, { align: 'right' });
+
+  const promotionDelta = promotionDeltaText(item);
+  if (promotionDelta) {
+    const baseline = priceBaseline + 3.8;
+    const amountText = promotionDelta.replace(/^▼\s*/, '');
+    doc.setFontSize(4.8);
+    doc.setTextColor(220, 38, 38);
+    doc.setFillColor(220, 38, 38);
+    doc.text(amountText, right, baseline, { align: 'right' });
+
+    const triangleRight = right - doc.getTextWidth(amountText) - 1.2;
+    doc.triangle(triangleRight - 1.3, baseline - 1.8, triangleRight, baseline - 1.8,
+      triangleRight - 0.65, baseline - 0.5, 'F');
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  drawFullWidthLine(safeText(item.address), y + 21, 9);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  drawFullWidthLine(safeText(item.community), y + 25, 7.3);
 
   const photoY = y + 28;
   const photoWidth = width - padding * 2;
   if (photo) {
-    doc.addImage(photo, 'JPEG', x + padding, photoY, photoWidth, tilePhotoHeight);
+    doc.addImage(photo.data, 'JPEG', x + padding, photoY, photoWidth, tilePhotoHeight);
+    if (photo.modelFallback) {
+      doc.setFillColor(15, 23, 42);
+      doc.rect(x + padding, photoY + tilePhotoHeight - 4, 19, 4, 'F');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(5.8);
+      doc.setTextColor(255, 255, 255);
+      doc.text('Model photo', x + padding + 1.5, photoY + tilePhotoHeight - 1.2);
+    }
   } else {
     doc.setFillColor(241, 245, 249);
     doc.rect(x + padding, photoY, photoWidth, tilePhotoHeight, 'F');
@@ -3369,6 +3197,24 @@ if (promotionDelta) {
     doc.setFontSize(7);
     doc.setTextColor(100, 116, 139);
     doc.text('Photo unavailable', x + width / 2, photoY + tilePhotoHeight / 2, { align: 'center' });
+  }
+
+  const { color: propertyTypeColor, label: propertyType } = propertyTypeBadgeStyle(item.buildingType);
+  if (propertyType) {
+    const badgeX = x + padding + 2;
+    const badgeY = photoY + 2;
+    const maxLabelWidth = photoWidth - 14;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    const labelWidth = doc.getTextWidth(propertyType);
+    if (labelWidth > maxLabelWidth) doc.setFontSize(6.5 * maxLabelWidth / labelWidth);
+    doc.setFillColor(propertyTypeColor);
+    doc.roundedRect(badgeX, badgeY, doc.getTextWidth(propertyType) + 10, 5, 2.5, 2.5, 'F');
+    doc.setDrawColor(255, 255, 255);
+    doc.setLineWidth(0.25);
+    doc.lines([[1.4, -1.1], [1.4, 1.1], [0, 1.5], [-2.8, 0], [0, -1.5]], badgeX + 2, badgeY + 2.3);
+    doc.setTextColor(255, 255, 255);
+    doc.text(propertyType, badgeX + 6, badgeY + 3.35);
   }
 
   const metricY = photoY + tilePhotoHeight + 2;
@@ -3653,23 +3499,24 @@ details.forEach((detail, index) => {
     const photoAspectRatio = (cardWidth - tilePadding * 2) / tilePhotoHeight;
     const photos = new Map<string, Promise<string | null>>();
 
-    const loadTilePhoto = async (item: InventoryItem) => {
-      if (!item.model) return null;
+    const loadTilePhoto = async (item: InventoryItem): Promise<TilePhoto | null> => {
+      const gallery = item.model
+        ? await loadListingGallery(item.model, item.interiors, item.propertyBuilder).catch(() => null)
+        : null;
+      const listingPhotos = gallery?.galleries.flatMap(group => group.photos) ?? [];
+      const candidates = new Set([...listingPhotos, ...(item.floorPlanPhotos ?? [])]);
 
-      try {
-        const gallery = await loadListingGallery(item.model, item.interiors, item.propertyBuilder);
-        const source = gallery.galleries.find(group => group.photos.length > 0)?.photos[0];
-        if (!source) return null;
-
+      for (const source of candidates) {
+        if (typeof source !== 'string' || !source.trim()) continue;
         let photo = photos.get(source);
         if (!photo) {
           photo = preparePdfTilePhoto(source, photoAspectRatio);
           photos.set(source, photo);
         }
-        return await photo;
-      } catch {
-        return null;
+        const data = await photo;
+        if (data) return { data, modelFallback: !listingPhotos.includes(source) };
       }
+      return null;
     };
 
     for (let offset = 0; offset < Math.max(1, reportItems.length); offset += tilesPerPage) {
