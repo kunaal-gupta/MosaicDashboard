@@ -10,6 +10,7 @@ import {
 
 export type ReportDataScope = 'all' | 'filtered';
 export type ReportLayout = 'list' | 'tiles';
+export type ReportProgress = (percentage: number) => Promise<void>;
 
 interface ReportDownloadDialogProps {
   open: boolean;
@@ -20,7 +21,8 @@ interface ReportDownloadDialogProps {
 
   onDownload: (
     scope: ReportDataScope,
-    layout: ReportLayout
+    layout: ReportLayout,
+    reportProgress: ReportProgress
   ) => Promise<void> | void;
 }
 
@@ -41,7 +43,8 @@ export const ReportDownloadDialog: React.FC<
     useState<ReportLayout>('list');
 
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const isGenerating = progress !== null;
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -57,11 +60,17 @@ export const ReportDownloadDialog: React.FC<
   const handleDownload = async () => {
     if (isGenerating) return;
     setError('');
-    setIsGenerating(true);
+    const reportProgress: ReportProgress = async percentage => {
+      setProgress(percentage);
+      // Let the browser paint the update before synchronous PDF work.
+      await new Promise(resolve => window.setTimeout(resolve, 40));
+    };
+
     try {
-      // Let the browser paint the progress bar before synchronous PDF work.
-      await new Promise(resolve => window.setTimeout(resolve, 80));
-      await onDownload(scope, layout);
+      await reportProgress(10);
+      await onDownload(scope, layout, reportProgress);
+      setProgress(100);
+      await new Promise(resolve => window.setTimeout(resolve, 350));
       onClose();
     } catch (error) {
       console.error('Failed to generate PDF:', error);
@@ -69,7 +78,7 @@ export const ReportDownloadDialog: React.FC<
         ? error.message
         : 'Could not generate the PDF. Please try again.');
     } finally {
-      setIsGenerating(false);
+      setProgress(null);
     }
   };
 
@@ -424,14 +433,22 @@ export const ReportDownloadDialog: React.FC<
       {error && <p role="alert" className="px-4 pb-3 text-sm text-red-700 sm:px-6 dark:text-red-300">{error}</p>}
       {isGenerating ? (
         <div className="shrink-0 border-t border-slate-100 px-4 py-4 sm:px-6 dark:border-slate-800">
-          <p role="status" className="text-sm font-semibold text-slate-950 dark:text-white">Creating your PDF</p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Your download will start automatically.</p>
+          <div className="flex items-center justify-between gap-3">
+            <p role="status" className="text-sm font-semibold text-slate-950 dark:text-white">
+              {progress === 100 ? 'PDF download started' : 'Creating your PDF'}
+            </p>
+            <span className="text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">{progress}%</span>
+          </div>
           <div
             role="progressbar"
-            aria-label="Creating your PDF"
+            aria-label="PDF generation progress"
+            aria-valuenow={progress ?? undefined}
             className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
           >
-            <div className={`report-progress-indicator h-full w-2/5 rounded-full bg-gradient-to-r ${accent === 'pink' ? 'from-pink-500 to-fuchsia-500' : 'from-emerald-500 to-teal-500'}`} />
+            <div
+              className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-200 motion-reduce:transition-none ${accent === 'pink' ? 'from-pink-500 to-fuchsia-500' : 'from-emerald-500 to-teal-500'}`}
+              style={{ width: `${progress}%` }}
+            />
           </div>
         </div>
       ) : (

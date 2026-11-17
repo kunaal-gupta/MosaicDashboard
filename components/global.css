@@ -217,18 +217,3 @@ textarea {
 .community-sales-history-table { font-family: var(--font-body, sans-serif); font-size: 14px; line-height: 1.6; }
 .community-sales-history-table th { font-family: var(--font-body, sans-serif); font-size: 14px; line-height: 1.5; font-weight: 600; padding: 14px 12px; }
 .community-sales-history-table td { font-family: var(--font-body, sans-serif); font-size: 14px; font-weight: 500; padding: 12px; }
-
-@keyframes report-progress-slide {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(250%); }
-}
-
-.report-progress-indicator {
-  animation: report-progress-slide 1.25s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .report-progress-indicator {
-    animation: none;
-  }
-}

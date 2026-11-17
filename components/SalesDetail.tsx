@@ -9,7 +9,7 @@ import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
 import radarLogo from '../assets/Radar.png';
 import { getCommunityClusterName } from '../constants';
-import { ReportDownloadDialog, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
+import { ReportDownloadDialog, ReportDataScope, ReportLayout, type ReportProgress } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
       import {Clock3, CalendarDays, Building2, Home, DoorOpen, Trees, Calendar, Hammer, GraduationCap} from "lucide-react";
 
@@ -1377,7 +1377,7 @@ const renderPaginationControls = () => {
     return { total, active, sold, expired, pending, avgSold, avgDom, statusData, typeData, garageTypeData, simpleTypeData, scatterData, prices };
   }, [filteredSales, garageTypeFilter.length, garageTypes, homeTypes, propertyTypeFilter.length]);
 
-const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout) => {
+const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, reportProgress: ReportProgress) => {
   const reportSales = scope === 'all' ? salesData : filteredSales;
 
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
@@ -1551,6 +1551,7 @@ const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout) =
     const chartRowTop = 0;
     const panelHeight = 66;
 
+    await reportProgress(45);
     autoTable(doc, {
       startY: chartRowTop + panelHeight + 15,
       margin: { left: margin, right: margin, bottom: 18 },
@@ -1624,6 +1625,7 @@ const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout) =
     }
 
     const fileName = `RADARR_Market_Report_${community.name.replace(/\s+/g, '_')}.pdf`;
+    await reportProgress(95);
     doc.save(fileName);
 
     trackReportDownload({
