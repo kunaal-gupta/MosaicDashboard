@@ -3046,6 +3046,14 @@ const drawPdfPromotionBadge = (delta: string, x: number, y: number, centered = f
     arrowLeft + 0.7, baseline, 'F');
 };
 
+const reportFontSizes = {
+  address: 9.5,
+  community: 7.3,
+  price: 10.5,
+  featureLabel: 5.3,
+  featureValue: 7.8,
+};
+
 const tilePadding = 5;
 const tilePhotoHeight = 25;
 type TilePhoto = { data: string; modelFallback?: boolean };
@@ -3121,11 +3129,11 @@ const drawInventoryTile = (
 
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42);
-  drawFullWidthLine(safeText(item.address), y + 5.5, 9.5);
+  drawFullWidthLine(safeText(item.address), y + 5.5, reportFontSizes.address);
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  drawFullWidthLine(safeText(item.community), y + 9.3, 7.3);
+  drawFullWidthLine(safeText(item.community), y + 9.3, reportFontSizes.community);
 
   const builderTop = y + 10;
   const statusTop = builderTop + 5.5;
@@ -3165,7 +3173,7 @@ const drawInventoryTile = (
   const priceLeft = x + padding;
   const priceBaseline = y + 16.5;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
+  doc.setFontSize(reportFontSizes.price);
   doc.setTextColor(2, 6, 23);
   doc.text(money(item.listPrice), priceLeft, priceBaseline);
 
@@ -3259,7 +3267,7 @@ const drawInventoryTile = (
     );
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(5.3);
+    doc.setFontSize(reportFontSizes.featureLabel);
     doc.setTextColor(...metric.color);
 
     doc.text(
@@ -3272,7 +3280,7 @@ const drawInventoryTile = (
     );
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.8);
+    doc.setFontSize(reportFontSizes.featureValue);
     doc.setTextColor(15, 23, 42);
 
     doc.text(
@@ -3623,8 +3631,7 @@ details.forEach((detail, index) => {
   };
   const listWidth = pageWidth - margin * 2;
   const addressWidth = 61;
-  const addressFontSize = 9;
-  const communityFontSize = 8;
+  const { address: addressFontSize, community: communityFontSize } = reportFontSizes;
   const listAddressLines = listItems.map(item => {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(addressFontSize);
@@ -3697,14 +3704,16 @@ details.forEach((detail, index) => {
         if (data.column.dataKey === 'price') {
           data.cell.styles.fillColor = data.section === 'head' ? [43, 63, 92] : [232, 239, 248];
           data.cell.styles.fontStyle = 'bold';
-          if (data.section === 'body' && promotionDeltaText(listItems[data.row.index])) {
-            data.cell.styles.minCellHeight = 14;
+          if (data.section === 'body') {
+            data.cell.styles.fontSize = reportFontSizes.price;
+            if (promotionDeltaText(listItems[data.row.index])) data.cell.styles.minCellHeight = 14;
           }
         }
         if (data.section === 'body' && data.column.dataKey === 'number') {
           const status = normalizeStatus(listItems[data.row.index]?.status).toLowerCase();
-          if (status === 'active') data.cell.styles.fillColor = [209, 250, 229];
-          if (status === 'pending') data.cell.styles.fillColor = [254, 243, 199];
+          if (status === 'active' || status === 'pending') {
+            data.cell.styles.fillColor = statusColor(status);
+          }
         }
         if (data.section === 'body' && data.column.dataKey === 'features') {
           data.cell.styles.minCellHeight = 15;
@@ -3765,20 +3774,21 @@ details.forEach((detail, index) => {
           const boxHeight = 9;
           const boxTop = y + (height - boxHeight) / 2;
 
-          doc.setDrawColor(203, 213, 225);
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(224, 242, 254);
           doc.setLineWidth(0.3);
           doc.setTextColor(0, 0, 0);
           features.forEach(({ label, value }, index) => {
             const left = x + 3 + index * (boxWidth + gap);
             const center = left + boxWidth / 2;
-            doc.roundedRect(left, boxTop, boxWidth, boxHeight, 1, 1, 'S');
+            doc.roundedRect(left, boxTop, boxWidth, boxHeight, 1.6, 1.6, 'FD');
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(6.2);
+            doc.setFontSize(reportFontSizes.featureLabel);
             doc.text(label, center, boxTop + 3.1, { align: 'center' });
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.8);
+            doc.setFontSize(reportFontSizes.featureValue);
             const valueWidth = doc.getTextWidth(value);
-            if (valueWidth > boxWidth - 2) doc.setFontSize(7.8 * (boxWidth - 2) / valueWidth);
+            if (valueWidth > boxWidth - 2) doc.setFontSize(reportFontSizes.featureValue * (boxWidth - 2) / valueWidth);
             doc.text(value, center, boxTop + 6.8, { align: 'center' });
           });
         }
@@ -3789,9 +3799,12 @@ details.forEach((detail, index) => {
             const center = x + width / 2;
             const top = y + (height - 10.5) / 2;
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8);
+            doc.setFontSize(reportFontSizes.price);
             doc.setTextColor(0, 0, 0);
-            doc.text(money(item.listPrice), center, top + 3.2, { align: 'center' });
+            const price = money(item.listPrice);
+            const priceWidth = doc.getTextWidth(price);
+            if (priceWidth > width - 4) doc.setFontSize(reportFontSizes.price * (width - 4) / priceWidth);
+            doc.text(price, center, top + 3.6, { align: 'center' });
             drawPdfPromotionBadge(delta, center, top + 6, true);
           }
         }
