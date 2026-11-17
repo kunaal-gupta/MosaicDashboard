@@ -2928,8 +2928,12 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setFontSize(8);
     doc.setTextColor(203, 213, 225);
 
+    const formattedPhone = userPhone
+      ? String(userPhone).replace(/\D/g, '').replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3')
+      : '';
+
     doc.text(
-      [userPhone, userEmail].filter(Boolean).join('  •  '),
+      [formattedPhone, userEmail].filter(Boolean).join('  •  '),
       pageWidth / 2,
       18,
       { align: 'center' },
@@ -3162,7 +3166,7 @@ const drawInventoryTile = (
 
   doc.roundedRect(
     x + padding,
-    y + 6,
+    y + 2,
     statusWidth,
     5.8,
     2.9,
@@ -3175,7 +3179,7 @@ const drawInventoryTile = (
   doc.text(
     status,
     x + padding + statusWidth / 2,
-    y + 10,
+    y + 6,
     {
       align: 'center'
     }
@@ -3196,18 +3200,18 @@ const drawInventoryTile = (
   //     align: 'right'
   //   }
   // );
-  //
-  // doc.setFontSize(10.5);
-  // doc.setTextColor(2, 6, 23);
-  //
-  // doc.text(
-  //   money(item.listPrice),
-  //   right,
-  //   y + 13,
-  //   {
-  //     align: 'right'
-  //   }
-  // );
+
+  doc.setFontSize(10.5);
+  doc.setTextColor(2, 6, 23);
+
+  doc.text(
+    money(item.listPrice),
+    right,
+    y + 20,
+    {
+      align: 'right'
+    }
+  );
 
 const promotionDelta = promotionDeltaText(item);
 
@@ -3271,13 +3275,13 @@ if (promotionDelta) {
   // MODEL (community is presented in the full-width ribbon above)
   // ==============================
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.3);
+  doc.setFontSize(7.3);
   doc.setTextColor(100, 116, 139);
 
   doc.text(
     safeText(item.community),
     x + padding,
-    y + 22.5,
+    y + 21,
     {
       maxWidth: width * 0.7
     }
@@ -3286,18 +3290,18 @@ if (promotionDelta) {
   // ==============================
   // BUILDING TYPE + STYLE
   // ==============================
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.1);
-  doc.setTextColor(100, 116, 139);
-
-  doc.text(
-    `${safeText(item.model)}  •  ${safeText(item.propertyStyle)}`,
-    x + padding,
-    y + 25,
-    {
-      maxWidth: width * 0.7
-    }
-  );
+  // doc.setFont('helvetica', 'normal');
+  // doc.setFontSize(6.1);
+  // doc.setTextColor(100, 116, 139);
+  //
+  // doc.text(
+  //   `${safeText(item.model)}  •  ${safeText(item.propertyStyle)}`,
+  //   x + padding,
+  //   y + 25,
+  //   {
+  //     maxWidth: width * 0.7
+  //   }
+  // );
 
   // ==============================
   // BUILDER LOGO
@@ -3320,7 +3324,7 @@ if (promotionDelta) {
         builderLogo,
         builderKey.includes('rohit') ? 'PNG' : 'JPEG',
         right - logoWidth,
-        y + 18,
+        y + 5,
         logoWidth,
         logoHeight
       );
@@ -3408,8 +3412,8 @@ if (promotionDelta) {
       metricY,
       metricWidth,
       12.5,
-      1.7,
-      1.7,
+      1.2,
+      1.2,
       'FD'
     );
 
@@ -3490,6 +3494,10 @@ const detailHeight =
   ) / detailRows;
 
 const details = [
+      {
+    label: 'MODEL',
+    value: compactText(item.model)
+  },
   {
     label: 'INTERIOR',
     value: compactText(item.interiors)
