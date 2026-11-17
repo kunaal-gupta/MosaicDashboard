@@ -1,8 +1,10 @@
+import { CHART_PRICE_BANDS as bands, type CommunityChartFilters, type ChartFilterKey } from "../backend/shared/communityChartFilters";
+import { orderHomeProfileGroups } from "./utils/homeProfileOrder";
+import { CommunityHomeProfileChart } from "./CommunityHomeProfileChart";
 import React, { useMemo, useState } from "react";
 import {
   Building2,
   ChartColumn,
-  Home,
   SlidersHorizontal,
   TrendingUp,
 } from "lucide-react";
@@ -26,36 +28,35 @@ const median = (values: number[]) => {
 const card =
   "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900";
 const muted = "text-sm text-slate-600 dark:text-slate-300";
-const bands = [
-  { label: "Under $400k", min: 0, max: 400000 },
-  { label: "$400–499k", min: 400000, max: 500000 },
-  { label: "$500–599k", min: 500000, max: 600000 },
-  { label: "$600–799k", min: 600000, max: 800000 },
-  { label: "$800k+", min: 800000, max: Infinity },
-];
 export function CommunityBuyerInsights({
   inventory,
   sales,
   onPropertyLink,
   onBrowseListings,
+  marketMonths,
+  marketMix,
+  marketStatus,
+  chartFilters, onChartFilterToggle, baselineMix, baselineMonths, marketBudget,
 }: {
+  chartFilters?: CommunityChartFilters;
+  onChartFilterToggle?: (key:ChartFilterKey,value:string)=>void;
+  baselineMix?: Record<string,[string,number][]>;
+  baselineMonths?: {key:string;count:number;price:number|null;perFoot:number|null}[];
+  marketBudget?: {label:string;count:number}[];
+  marketStatus?: string;
+  marketMix?: Record<string,[string,number][]>;
+  marketMonths?: {key:string;count:number;price:number|null;perFoot:number|null}[];
   inventory: InventoryItem[];
   sales: SalesItem[];
   onPropertyLink?: (id: string) => void;
   onBrowseListings?: () => void;
 }) {
   const [trend, setTrend] = useState<"price" | "sales">("price");
-  const [period, setPeriod] = useState("12");
+  const [period, setPeriod] = useState("all");
   const [highlightedMix, setHighlightedMix] = useState<string | null>(null);
   const [mix, setMix] = useState<"beds" | "buildingType" | "propertyBuilder">(
     "beds",
   );
-  const [budget, setBudget] = useState("");
-  const [bedrooms, setBedrooms] = useState("");
-  const [bathrooms, setBathrooms] = useState("");
-  const [minArea, setMinArea] = useState("");
-  const [maxArea, setMaxArea] = useState("");
-  const [garage, setGarage] = useState("");
   const [band, setBand] = useState<number | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const data = useMemo(() => {
@@ -88,10 +89,10 @@ export function CommunityBuyerInsights({
     return {
       available,
       priced,
-      months,
+      months: marketMonths ? (baselineMonths ?? marketMonths).map(original=>{const m=marketMonths.find(month=>month.key===original.key) ?? {...original,count:0,price:null,perFoot:null};return ({...m,label:new Date(`${m.key}-15T12:00:00Z`).toLocaleDateString("en-CA",{month:"short",year:"numeric",timeZone:"UTC"})});}) : months,
       bins: bands.map((b) => ({
         ...b,
-        count: priced.filter(
+        count: marketBudget ? marketBudget.find(item=>item.label===b.label)?.count ?? 0 : priced.filter(
           (p) => Number(p.listPrice) >= b.min && Number(p.listPrice) < b.max,
         ).length,
       })),
@@ -101,13 +102,14 @@ export function CommunityBuyerInsights({
           .map((p) => Number(p.listPrice) / Number(p.size)),
       ),
     };
-  }, [inventory, sales]);
+  }, [inventory, sales, marketMonths, baselineMonths, marketBudget]);
   const months =
     period === "all" ? data.months : data.months.slice(-Number(period));
-  const points = months.filter((m) => trend === "sales" || m.price != null);
+  const points = months;
   const maximum = Math.max(
     trend === "sales" ? 2 : 1,
     ...points.map((m) => (trend === "sales" ? m.count : Number(m.price))),
+    ...(baselineMonths ?? []).map(m=>trend === "sales" ? m.count : Number(m.price)),
   );
   const firstTime = months.length ? Date.parse(`${months[0].key}-01`) : 0;
   const lastTime = months.length
@@ -116,6 +118,10 @@ export function CommunityBuyerInsights({
   const selected =
     months.find((m) => m.key === selectedMonth) || points[points.length - 1];
   const groups = useMemo(() => {
+    if (marketMix) {
+      const source=baselineMix?.[mix] ?? marketMix[mix] ?? [];
+      return orderHomeProfileGroups(source.map(([name])=>[name,marketMix[mix]?.find(([key])=>key===name)?.[1] ?? 0]),mix);
+    }
     const map = new Map<string, number>();
     for (const p of data.available.length
       ? data.available
@@ -128,8 +134,8 @@ export function CommunityBuyerInsights({
           : String(p[mix] || "Unspecified");
       map.set(value, (map.get(value) || 0) + 1);
     }
-    return [...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [data.available, mix, sales]);
+    return orderHomeProfileGroups([...map].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), mix);
+  }, [data.available, mix, sales, marketMix, baselineMix]);
   const mixTotal = groups.reduce((sum, [, count]) => sum + count, 0);
   const selectedMix = groups.find(([name]) => name === highlightedMix);
   const mixColors = [
@@ -141,34 +147,7 @@ export function CommunityBuyerInsights({
     "#475569",
     "#65a30d",
   ];
-  const garageTypes = [
-    ...new Map<string,string>(
-      data.available
-        .filter((p) => p.garageType?.trim())
-        .map((p) => [p.garageType!.trim().toLowerCase(), p.garageType!.trim()]),
-    ).values(),
-  ].sort((a, b) => a.localeCompare(b));
-  const filterInputClass =
-    "mt-1 block w-full min-w-0 rounded-lg bg-[#f7f8f9] px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-800 dark:text-white";
   const maximumCount = Math.max(1, ...data.bins.map((b) => b.count));
-  const filtered = data.priced
-    .filter(
-      (p) =>
-        (!budget || Number(p.listPrice) <= Number(budget)) &&
-        (!bedrooms || (p.beds != null && Number(p.beds) >= Number(bedrooms))) &&
-        (!bathrooms ||
-          (p.baths != null && Number(p.baths) >= Number(bathrooms))) &&
-        (!minArea || (p.size != null && Number(p.size) >= Number(minArea))) &&
-        (!maxArea || (p.size != null && Number(p.size) <= Number(maxArea))) &&
-        (!garage || p.garageType?.trim().toLowerCase() === garage) &&
-        (band == null ||
-          (Number(p.listPrice) >= bands[band].min &&
-            Number(p.listPrice) < bands[band].max)),
-    )
-    .sort((a, b) => Number(a.listPrice) - Number(b.listPrice));
-  const cheapest = data.priced.length
-    ? Math.min(...data.priced.map((p) => Number(p.listPrice)))
-    : null;
   return (
     <section aria-label="Buyer insights" className="mt-6 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -303,32 +282,39 @@ export function CommunityBuyerInsights({
                     Math.min(28, 400 / Math.max(1, months.length)),
                   );
                   const h = (value / maximum) * 140;
+                  const original=baselineMonths?.find(month=>month.key===m.key);
+                  const originalHeight=original ? ((trend === 'sales' ? original.count : Number(original.price))/maximum)*140 : h;
+                  const hitHeight=Math.max(8,h,originalHeight);
+                  const hasFilters=chartFilters && Object.values(chartFilters).some(values=>values.length);
                   return (
                     <g key={m.key}>
+                      {hasFilters && <rect x={x-width/2} y={170-originalHeight} width={width} height={Math.max(2,originalHeight)} rx="3" className="fill-slate-200 dark:fill-slate-700" pointerEvents="none" />}
                       <rect
                         tabIndex={0}
                         role="button"
+                        aria-pressed={chartFilters?.months.includes(m.key) ?? false}
                         aria-label={`${m.label}: ${trend === "price" ? money(m.price) : `${m.count} sales`}`}
                         onMouseEnter={() => setSelectedMonth(m.key)}
                         onFocus={() => setSelectedMonth(m.key)}
-                        onClick={() => setSelectedMonth(m.key)}
+                        onClick={() => {setSelectedMonth(m.key);onChartFilterToggle?.("months",m.key);}}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            setSelectedMonth(m.key);
+                            setSelectedMonth(m.key);onChartFilterToggle?.("months",m.key);
                           }
                         }}
                         x={x - width / 2}
-                        y={170 - h}
+                        y={170 - hitHeight}
                         width={width}
-                        height={Math.max(2, h)}
+                        height={hitHeight}
                         rx="3"
-                        className={`cursor-pointer outline-offset-4 ${selected?.key === m.key ? "fill-emerald-500" : "fill-teal-700 dark:fill-teal-500"}`}
+                        className="cursor-pointer fill-transparent outline-offset-4"
                       >
                         <title>
                           {m.label}: {money(m.price)} · {m.count} sales
                         </title>
                       </rect>
+                      <rect x={x-width/2} y={170-h} width={width} height={Math.max(2,h)} rx="3" pointerEvents="none" className={chartFilters?.months.includes(m.key) ? "fill-emerald-500" : "fill-teal-700 dark:fill-teal-500"} />
                     </g>
                   );
                 })}
@@ -352,13 +338,13 @@ export function CommunityBuyerInsights({
                   {months.length > 1 ? months[months.length - 1]?.label : ""}
                 </text>
               </svg>
+              {chartFilters && Object.values(chartFilters).some(values=>values.length) && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Pale bars show the unfiltered months. Select more bars to add months.</p>}
             </>
           ) : (
             <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center">
               <ChartColumn className="text-slate-400" size={32} />
               <p className={muted}>
-                No {trend === "price" ? "priced, dated sales" : "dated sales"}{" "}
-                are available within your access yet.
+                {marketStatus || `No ${trend === "price" ? "priced, dated sales" : "dated sales"} have been recorded for this community yet.`}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Current listing prices are shown in the budget chart.
@@ -366,9 +352,10 @@ export function CommunityBuyerInsights({
             </div>
           )}
           <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
-            Based on recorded Radar sales, not the entire market. Missing months
-            are not zero sales. Median changes may reflect a different mix of
-            homes.
+            Based on all stored analytics sales for this community, including older
+            sales and homes that have since been relisted. Repeated updates to the
+            same sale count once. Missing months are not zero sales. Median changes
+            may reflect a different mix of homes.
           </p>
         </div>
         <div className={card}>
@@ -384,15 +371,15 @@ export function CommunityBuyerInsights({
               <button
                 type="button"
                 key={b.label}
-                aria-pressed={band === i}
-                onClick={() => setBand(band === i ? null : i)}
-                className={`block w-full rounded-lg p-2 text-left transition ${band === i ? "bg-sky-50 ring-1 ring-sky-300 dark:bg-sky-950 dark:ring-sky-700" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}
+                aria-pressed={chartFilters ? chartFilters.prices.includes(b.label) : band === i}
+                onClick={() => onChartFilterToggle ? onChartFilterToggle("prices",b.label) : setBand(band === i ? null : i)}
+                className={`block w-full rounded-lg p-2 text-left transition ${(chartFilters ? chartFilters.prices.includes(b.label) : band === i) ? "bg-sky-50 ring-1 ring-sky-300 dark:bg-sky-950 dark:ring-sky-700" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}
               >
-                <span className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold">
+                <span className="community-chart-legend mb-2 flex items-center justify-between gap-2 text-xs font-semibold">
                   <span>{b.label}</span>
                   <span className="text-slate-600 dark:text-slate-300">
                     {b.count} {b.count === 1 ? "home" : "homes"}
-                    {band === i ? " · Selected" : ""}
+                    {(chartFilters ? chartFilters.prices.includes(b.label) : band === i) ? " · Selected" : ""}
                   </span>
                 </span>
                 <span className="block h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
@@ -414,7 +401,7 @@ export function CommunityBuyerInsights({
         <div className={card}>
           <h3 className="flex items-center gap-2 font-semibold">
             <Building2 size={18} className="text-violet-600" />
-            {data.available.length
+            {marketMix ? "Recorded home mix" : data.available.length
               ? "Available home mix"
               : "Recorded sold home mix"}
           </h3>
@@ -466,23 +453,24 @@ export function CommunityBuyerInsights({
                         key={name}
                         role="button"
                         tabIndex={0}
+                        aria-pressed={chartFilters?.[mix].includes(name) ?? false}
                         aria-label={`${name}: ${count} ${count === 1 ? "home" : "homes"}`}
                         cx="60"
                         cy="60"
                         r="44"
                         fill="none"
                         stroke={mixColors[index % mixColors.length]}
-                        strokeWidth={selectedMix?.[0] === name ? 18 : 14}
-                        strokeDasharray={`${(count / mixTotal) * 276.46} 276.46`}
-                        strokeDashoffset={(-before / mixTotal) * 276.46}
+                        strokeWidth={chartFilters?.[mix].includes(name) || selectedMix?.[0] === name ? 18 : 14}
+                        strokeDasharray={`${(count / Math.max(1,mixTotal)) * 276.46} 276.46`}
+                        strokeDashoffset={(-before / Math.max(1,mixTotal)) * 276.46}
                         transform="rotate(-90 60 60)"
                         onMouseEnter={() => setHighlightedMix(name)}
                         onFocus={() => setHighlightedMix(name)}
-                        onClick={() => setHighlightedMix(name)}
+                        onClick={() => {setHighlightedMix(name);onChartFilterToggle?.(mix,name);}}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            setHighlightedMix(name);
+                            setHighlightedMix(name);onChartFilterToggle?.(mix,name);
                           }
                         }}
                         className="cursor-pointer transition-[stroke-width] motion-reduce:transition-none"
@@ -506,15 +494,13 @@ export function CommunityBuyerInsights({
                   </span>
                 </div>
               </div>
-              <div className="max-h-56 space-y-1 overflow-auto pr-1">
+              <div className="community-chart-legend max-h-56 space-y-1 overflow-auto pr-1">
                 {groups.map(([name, count], index) => (
                   <button
                     key={name}
                     type="button"
-                    aria-pressed={selectedMix?.[0] === name}
-                    onClick={() =>
-                      setHighlightedMix(highlightedMix === name ? null : name)
-                    }
+                    aria-pressed={chartFilters?.[mix].includes(name) ?? selectedMix?.[0] === name}
+                    onClick={() => {setHighlightedMix(highlightedMix === name ? null : name);onChartFilterToggle?.(mix,name);}}
                     onMouseEnter={() => setHighlightedMix(name)}
                     className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-xs transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 dark:hover:bg-slate-800"
                   >
@@ -541,211 +527,13 @@ export function CommunityBuyerInsights({
           )}
 
           <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-            {data.available.length
+            {marketMix ? "Stored active, pending and sold homes matching the chart filters." : data.available.length
               ? "Active and pending listings."
               : "Recorded sales only; no active and pending homes are available within your access."}{" "}
             Unspecified attributes stay visible.
           </p>
         </div>
-        <div
-          id="community-budget"
-          className={`${card} relative scroll-mt-24 overflow-hidden`}
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h3 className="flex items-center gap-2 font-semibold">
-                <Home size={18} className="text-emerald-600" />
-                Your shortlist starts here
-              </h3>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Lowest-priced active and pending homes matching your budget.
-              </p>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <label className="min-w-0 text-xs font-medium">
-              Maximum listing price
-              <input
-                type="number"
-                min="0"
-                step="25000"
-                inputMode="numeric"
-                aria-label="Maximum listing price"
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-                placeholder="No maximum"
-                className={filterInputClass}
-              />
-            </label>
-            <label className="min-w-0 text-xs font-medium">
-              Bedrooms
-              <select
-                aria-label="Minimum bedrooms"
-                value={bedrooms}
-                onChange={(e) => setBedrooms(e.target.value)}
-                className={filterInputClass}
-              >
-                <option value="">Any bedrooms</option>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {n}+ bedrooms
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="min-w-0 text-xs font-medium">
-              Bathrooms
-              <select
-                aria-label="Minimum bathrooms"
-                value={bathrooms}
-                onChange={(e) => setBathrooms(e.target.value)}
-                className={filterInputClass}
-              >
-                <option value="">Any bathrooms</option>
-                {[1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {n}+ bathrooms
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="min-w-0 text-xs font-medium">
-              Minimum area (sq. ft.)
-              <input
-                type="number"
-                min="0"
-                step="100"
-                inputMode="numeric"
-                aria-label="Minimum living area"
-                value={minArea}
-                onChange={(e) => setMinArea(e.target.value)}
-                placeholder="No minimum"
-                className={filterInputClass}
-              />
-            </label>
-            <label className="min-w-0 text-xs font-medium">
-              Maximum area (sq. ft.)
-              <input
-                type="number"
-                min="0"
-                step="100"
-                inputMode="numeric"
-                aria-label="Maximum living area"
-                value={maxArea}
-                onChange={(e) => setMaxArea(e.target.value)}
-                placeholder="No maximum"
-                className={filterInputClass}
-              />
-            </label>
-            <label className="min-w-0 text-xs font-medium">
-              Garage type
-              <select
-                aria-label="Garage type"
-                value={garage}
-                onChange={(e) => setGarage(e.target.value)}
-                className={filterInputClass}
-              >
-                <option value="">Any garage</option>
-                {garageTypes.map((name) => (
-                  <option key={name.toLowerCase()} value={name.toLowerCase()}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="my-4 flex flex-wrap gap-x-6 gap-y-2 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
-            <span>
-              Starting from <strong>{money(cheapest)}</strong>
-            </span>
-            <span>
-              Median listing $ / sq. ft. <strong>{money(data.perFoot)}</strong>
-            </span>
-          </div>
-          <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <span aria-live="polite">
-              {filtered.length} matching{" "}
-              {filtered.length === 1 ? "home" : "homes"}
-              {band != null ? ` · ${bands[band].label}` : ""}
-            </span>
-            {(budget ||
-              band != null ||
-              bedrooms ||
-              bathrooms ||
-              minArea ||
-              maxArea ||
-              garage) && (
-              <button
-                type="button"
-                className="font-semibold text-emerald-700 underline dark:text-emerald-300"
-                onClick={() => {
-                  setBudget("");
-                  setBand(null);
-                  setBedrooms("");
-                  setBathrooms("");
-                  setMinArea("");
-                  setMaxArea("");
-                  setGarage("");
-                }}
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-          <div
-            aria-label="Matching property shortlist"
-            role="group"
-            tabIndex={0}
-            className="max-h-64 overflow-y-auto overscroll-contain pr-2 divide-y divide-slate-100 dark:divide-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500"
-          >
-            {filtered.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                disabled={!onPropertyLink}
-                onClick={() => onPropertyLink?.(p.id)}
-                className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left disabled:cursor-default enabled:hover:text-emerald-700 dark:enabled:hover:text-emerald-300"
-              >
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">
-                    {p.address}
-                    <span
-                      className={`ml-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${p.status === "Pending" ? "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200" : "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"}`}
-                    >
-                      {p.status}
-                    </span>
-                  </span>
-                  <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                    {p.beds ?? "—"} beds · {p.baths ?? "—"} baths ·{" "}
-                    {p.size ? Number(p.size).toLocaleString() : "—"} sq. ft. ·{" "}
-                    {p.garageType || "—"}
-                  </span>
-                </span>
-                <span className="text-sm font-bold">
-                  {money(Number(p.listPrice))} {onPropertyLink ? "↗" : ""}
-                </span>
-              </button>
-            ))}
-            {!filtered.length && (
-              <p className={`${muted} py-6`}>
-                No priced active and pending homes match these filters. Try a
-                wider budget.
-              </p>
-            )}
-          </div>
-          <a
-            href="#community-listings"
-            onClick={(event) => {
-              if (onBrowseListings) {
-                event.preventDefault();
-                onBrowseListings();
-              }
-            }}
-            className="mt-3 inline-flex rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-          >
-            Browse all community listings ↓
-          </a>
-        </div>
+        <CommunityHomeProfileChart mix={marketMix} baselineMix={baselineMix} filters={chartFilters} onFilterToggle={onChartFilterToggle} status={marketStatus} />
       </div>
     </section>
   );

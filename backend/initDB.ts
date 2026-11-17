@@ -1,5 +1,8 @@
+import { BUILDBASE_ANNOUNCEMENT_SCHEMA } from './services/buildbaseFailureAnnouncements.js';
+import { ANONYMOUS_USAGE_SCHEMA } from './services/anonymousUsage.js';
 import { AMENITY_SCHEMA } from './services/communityAmenities.js';
 import { CLIENT_ACTIVITY_SCHEMA } from './services/clientActivitySchema.js';
+import { CONSTRUCTION_STAGE_SCHEMA } from './services/constructionStageSchema.js';
 import { pool } from './db.js';
 import { FLOOR_PLAN_INTERIORS_SCHEMA } from './services/floorPlanInteriorsSchema.js';
 import { ADMIN_NOTIFICATION_SCHEMA } from './services/adminNotificationSchema.js';
@@ -573,22 +576,24 @@ const initDb = async () => {
       FOR EACH ROW EXECUTE FUNCTION public.refresh_default_property_visibility();
     `);
 
+    await client.query(CONSTRUCTION_STAGE_SCHEMA);
+
     // Rewrite properties saved by earlier BuildBase syncs during startup. This
     // runs before the server starts or any scheduled BuildBase sync is checked,
     // so legacy records do not depend on appearing in a future API response.
     await client.query(`
       UPDATE public.properties
-      SET possession = CASE LOWER(TRIM(possession))
+      SET possession_buildbase = CASE LOWER(TRIM(possession_buildbase))
         WHEN 'quick possessions - homes ready immediately or within 6 months'
           THEN 'Ready now or within 6 months'
         WHEN 'under construction - homes ready within 6-12 months'
           THEN 'Expected possession in 6–12 months'
         WHEN 'under construction - homes ready within 12 months'
           THEN 'Expected possession within 12 months'
-        ELSE possession
+        ELSE possession_buildbase
       END
       WHERE LOWER(TRIM(property_builder)) = 'rohit homes'
-        AND LOWER(TRIM(possession)) IN (
+        AND LOWER(TRIM(possession_buildbase)) IN (
           'quick possessions - homes ready immediately or within 6 months',
           'under construction - homes ready within 6-12 months',
           'under construction - homes ready within 12 months'
@@ -874,7 +879,7 @@ SELECT
     p.basement,
     p.basement_dev,
     p.separate_entrance,
-    p.possession,
+    COALESCE(NULLIF(TRIM(p.possession), ''), NULLIF(TRIM(p.possession_buildbase), '')),
     p.landscaped,
     p.den_level,
     p.zero_lot_line,
@@ -1025,6 +1030,7 @@ WHERE p.is_our_inventory IS TRUE;
       CREATE INDEX IF NOT EXISTS idx_announcements_schedule
       ON public.announcements(is_active, starts_at, expires_at);
     `);
+    await client.query(BUILDBASE_ANNOUNCEMENT_SCHEMA);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.nhe_api_call_logs (
@@ -1052,6 +1058,7 @@ WHERE p.is_our_inventory IS TRUE;
 
 
     await client.query(CLIENT_ACTIVITY_SCHEMA);
+    await client.query(ANONYMOUS_USAGE_SCHEMA);
     await client.query(AMENITY_SCHEMA);
 
   } finally {

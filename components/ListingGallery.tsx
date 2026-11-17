@@ -130,6 +130,8 @@ export function ListingGallery({
         .map((url) => ({ url, label: group.title }))
     );
   }, [data, filter]);
+
+
   useEffect(() => {
     const matching = data?.galleries.find(
       (group) => !modelOnly && interior && normalizeMediaName(group.title) === normalizeMediaName(interior)
@@ -152,6 +154,20 @@ export function ListingGallery({
   const current = photos[index] || photos[0];
   const navigate = useRef(go);
   navigate.current = go;
+
+  // Advance compact property-card galleries every 3 seconds.
+  // Reuse go() so autoplay has the same smooth scrolling as the arrow buttons.
+  useEffect(() => {
+    if (!compact || !nearViewport || viewer || photos.length < 2) return;
+
+    const interval = window.setInterval(() => {
+      if (!document.hidden) {
+        navigate.current(indexRef.current + 1);
+      }
+    }, 3000);
+
+    return () => window.clearInterval(interval);
+  }, [compact, nearViewport, viewer, photos.length]);
   useEffect(() => {
     if (!viewer) return;
     const previousOverflow = document.body.style.overflow;
@@ -263,11 +279,6 @@ export function ListingGallery({
                 : 'Home gallery')}
             </h2>
           </div>
-          {!!photos.length && (
-            <span className="inline-flex items-center gap-2 text-xs text-slate-300">
-              <Camera size={14} /> {photos.length} photos
-            </span>
-          )}
         </div>
       )}
       <div
@@ -404,17 +415,6 @@ export function ListingGallery({
               ))}
             </div>
             <div className={`pointer-events-none absolute inset-x-0 bottom-0 ${inset ? "h-8" : "h-28"} bg-gradient-to-t from-black/65 to-transparent`} />
-            <div className={`pointer-events-none absolute flex items-end justify-between gap-2 text-white ${inset ? "inset-x-1 bottom-1" : "inset-x-3 bottom-3 sm:inset-x-5 sm:bottom-5"}`}>
-              {!inset && <span className="max-w-[70%] truncate rounded-full border border-white/20 bg-black/35 px-3 py-1.5 text-[10px] font-semibold backdrop-blur">
-                {current?.label === 'Model photos' ? 'Model photos' : `${current?.label}`}
-              </span>}
-              <span
-                aria-live="polite"
-                className={`rounded-full bg-black/45 text-[10px] font-semibold tabular-nums backdrop-blur ${inset ? "ml-auto px-1.5 py-0.5" : "px-3 py-1.5"}`}
-              >
-                {index + 1} / {photos.length}
-              </span>
-            </div>
             {photos.length > 1 && (
               <>
                 <button
@@ -511,7 +511,7 @@ export function ListingGallery({
               <div>
                 <h2 className="text-sm font-semibold">{address}</h2>
                 <p className="mt-1 text-xs text-slate-400">
-                  {current.label} · {index + 1} of {photos.length}
+                  {current.label}
                 </p>
               </div>
               <button
@@ -590,3 +590,4 @@ export function ListingGallery({
     </section>
   );
 }
+

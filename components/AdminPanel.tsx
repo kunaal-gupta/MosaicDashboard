@@ -1,3 +1,5 @@
+import { isQuickPossession } from '../backend/shared/possession';
+import { ConstructionStageImport } from './admin/ConstructionStageImport';
 import { UserRoleTables } from "./admin/UserRoleTables";
 import { ClientInquiries } from "./admin/ClientInquiries";
 import { AgentClients } from './admin/AgentClients';
@@ -106,7 +108,7 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'CLIENT_INQUIRIES' | 'CLIENTS' | 'FLOOR_PLANS' | 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
+type Tab = 'CLIENT_INQUIRIES' | 'CLIENTS' | 'FLOOR_PLANS' | 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'CONSTRUCTION_STAGES' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
@@ -263,6 +265,7 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
     { key: 'basement', label: 'Basement' },
     { key: 'basementDevelopment', label: 'Basement Development' },
     { key: 'separateEntrance', label: 'Separate Entrance', type: 'select', options: ['true', 'false'] },
+    { key: 'possessionBuildbase', label: 'PossessionBuildbase' },
     { key: 'possession', label: 'Possession' },
     { key: 'landscaped', label: 'Landscaped', type: 'select', options: ['true', 'false'] },
     { key: 'denLevel', label: 'Den Level' },
@@ -301,6 +304,7 @@ const TRANSACTION_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'Transaction ID', readOnly: true },
     { key: 'propertyId', label: 'Property ID', required: true },
     { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], required: true, defaultValue: 'Active' },
+    { key: 'constructionStage', label: 'Construction Stage', type: 'select', options: Array.from({ length: 20 }, (_, i) => String(i + 1)) },
     { key: 'dom', label: 'DOM', type: 'number' },
     { key: 'mlsNumber', label: 'MLS Number' },
     { key: 'mlsSource', label: 'MLS Source', type: 'select', options: ['Paragon RAE', 'Rohit Buildbase API', 'Happy Planet Data'] },
@@ -2806,7 +2810,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                             <table className="min-w-[2350px] w-full text-xs text-slate-900 dark:text-slate-100">
                                 <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
                                     <tr>
-                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Changed Fields</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Interiors</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">Possession</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
+                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Changed Fields</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Interiors</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">PossessionBuildbase</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -2930,24 +2934,6 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     };
 
 
-const isNheQuickPossession = (possession: unknown, referenceDate: Date) => {
-    if (typeof possession !== 'string' || !possession.trim()) return false;
-    const value = possession.trim();
-    const normalized = value.toLowerCase();
-    if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/.test(normalized)) return true;
-
-    const relative = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(day|days|wk|wks|week|weeks|mo|mos|month|months)\b/);
-    if (relative) {
-        const amount = Number(relative[2] || relative[1]);
-        const unit = relative[3];
-        const days = unit.startsWith('d') ? amount : unit.startsWith('w') ? amount * 7 : amount * 30;
-        return days <= 90;
-    }
-
-    const date = new Date(value);
-    return !Number.isNaN(date.getTime()) && date.getTime() <= referenceDate.getTime() + 90 * 24 * 60 * 60 * 1000;
-};
-
 const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success' | 'error') => void }) => {
     const [activity, setActivity] = useState<NheApiActivity | null>(null);
     const [loading, setLoading] = useState(true);
@@ -2986,23 +2972,9 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
     };
 
     const snapshot = activity?.lastResponse;
-    const previewDateValue = testPreview?.generatedAt || snapshot?.requestedAt;
-    const snapshotDate = previewDateValue ? new Date(previewDateValue) : new Date();
     const preview = testPreview?.data ?? (Array.isArray(snapshot?.data) ? snapshot.data : []);
     const isPromotionalItem = (item: Record<string, any>) => typeof item.isPromotional === 'boolean' ? item.isPromotional : Number(item.promotion_price_delta) < 0;
-    const isQuickPossessionItem = (item: Record<string, any>) => {
-        if (typeof item.isQuickPossesion === 'boolean') return item.isQuickPossesion;
-        const isRohit = String(item.property_builder ?? '').trim().toLowerCase().includes('rohit');
-        if (isRohit) return isNheQuickPossession(item.possession, snapshotDate);
-
-        const possession = String(item.possession ?? '').trim();
-        if (!possession) return false;
-        if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/i.test(possession)) return true;
-        const relativeDays = possession.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*days?\b/i);
-        if (relativeDays) return Number(relativeDays[2] || relativeDays[1]) <= 90;
-        const date = new Date(possession);
-        return !Number.isNaN(date.getTime()) && date.getTime() <= snapshotDate.getTime() + 90 * 24 * 60 * 60 * 1000;
-    };
+    const isQuickPossessionItem = (item: Record<string, any>) => isQuickPossession(item.possession);
     const activeCount = preview.filter(item => String(item.status).trim().toLowerCase() === 'active').length;
     const pendingCount = preview.filter(item => String(item.status).trim().toLowerCase() === 'pending').length;
     const uniqueValues = (field: string): string[] => Array.from(new Set<string>(preview.map(item => String(item[field] ?? '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
@@ -3704,10 +3676,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     const tabSlugs: Record<Tab, string> = {
         CLIENT_INQUIRIES: 'client-inquiries', CLIENTS: 'my-clients', FLOOR_PLANS: 'nhe-floor-plans', DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
         INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
-        DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
+        DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', CONSTRUCTION_STAGES: 'construction-stages', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
     const allowedTabs: Tab[] = isSuperAdmin
-        ? ['CLIENT_INQUIRIES', 'CLIENTS', 'FLOOR_PLANS', 'DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
+        ? ['CLIENT_INQUIRIES', 'CLIENTS', 'FLOOR_PLANS', 'DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'CONSTRUCTION_STAGES', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
         : isAgent ? ['INVITES', 'CLIENTS', 'CLIENT_INQUIRIES', 'PROFILE'] : ['PROFILE'];
     const sectionTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
     const [activeTab, setActiveTab] = useState<Tab>(sectionTab || defaultTab);
@@ -4323,6 +4295,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             basementDevelopment: row.basementDevelopment ?? '',
             separateEntrance: normalizeBoolean(row.separateEntrance),
             possession: row.possession ?? '',
+            possessionBuildbase: row.possessionBuildbase ?? '',
             landscaped: row.landscaped ?? '',
             denLevel: row.denLevel ?? '',
             zeroLotLine: normalizeBoolean(row.zeroLotLine),
@@ -4410,6 +4383,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
                 dom: normalizeNumber(row.dom),
+                constructionStage: normalizeNumber(row.constructionStage),
                 mlsNumber: row.mlsNumber ?? '',
                 mlsSource: row.mlsSource ?? '',
                 listPrice: normalizeNumber(row.listPrice),
@@ -4482,6 +4456,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
                 dom: normalizeNumber(row.dom),
+                constructionStage: normalizeNumber(row.constructionStage),
                 mlsNumber: row.mlsNumber ?? '',
                 mlsSource: row.mlsSource ?? '',
                 listPrice: normalizeNumber(row.listPrice),
@@ -4665,6 +4640,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                         propertyId: row.propertyId,
                         status: normalizeTransactionStatus(row.status),
                         dom: normalizeNumber(row.dom),
+                constructionStage: normalizeNumber(row.constructionStage),
                         mlsNumber: row.mlsNumber ?? '',
                         mlsSource: row.mlsSource ?? '',
                         listPrice: normalizeNumber(row.listPrice),
@@ -4755,6 +4731,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 <SidebarItem count={overview.data?.counts.agencies} tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
                                 <SidebarItem count={overview.data?.counts.floorPlans} tab="MODEL_DEFAULTS" label="Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
+                                <SidebarItem tab="CONSTRUCTION_STAGES" label="Construction Stages" activeTab={activeTab} onClick={handleTabChange} icon={<span aria-hidden="true">↥</span>} />
                                 <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-500">API Integrations</div>
                                 <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
@@ -4829,7 +4806,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
                         </button>
                         <div className="min-w-0">
-                        <h1 className="truncate text-base sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">{({ CLIENT_INQUIRIES: 'Client inquiries', CLIENTS: 'My clients', INVITES: 'Invite Center', FLOOR_PLANS: 'NHE Floor Plan Import', NHE_API: 'NHE Listing Export', BUILDBASE: 'Buildbase API', MODEL_DEFAULTS: 'Floor Plans' } as Partial<Record<Tab, string>>)[activeTab] || activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
+                        <h1 className="truncate text-base sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">{({ CLIENT_INQUIRIES: 'Client inquiries', CLIENTS: 'My clients', INVITES: 'Invite Center', FLOOR_PLANS: 'NHE Floor Plan Import', NHE_API: 'NHE Listing Export', CONSTRUCTION_STAGES: 'Construction Stages', BUILDBASE: 'Buildbase API', MODEL_DEFAULTS: 'Floor Plans' } as Partial<Record<Tab, string>>)[activeTab] || activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
                         <p className="hidden text-xs text-slate-500 sm:block">Welcome back, {currentUser.name}</p>
                         </div>
                      </div>
@@ -4921,6 +4898,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                             onModelDefaultsApplied={async () => { await Promise.all([refetchProperties(), loadModelDefaults()]); }}
                         />
                     )}
+                    {activeTab === 'CONSTRUCTION_STAGES' && isSuperAdmin && (
+                        <ConstructionStageImport onApplied={async () => { await Promise.all([refetchProperties(), refetchTransactions()]); }} />
+                    )}
+
                     {activeTab === 'BUILDBASE' && isSuperAdmin && (
                         <BuildbaseSyncView showToast={showToast} onApplied={async () => { await Promise.all([refetchProperties(), refetchTransactions()]); }} />
                     )}

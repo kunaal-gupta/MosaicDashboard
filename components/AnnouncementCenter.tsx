@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { Bell, ChevronRight, Megaphone, X } from 'lucide-react';
 import { Announcement } from '../types';
 
+const isBuildbaseNotice = (item: Announcement) => item.automationKey?.startsWith('buildbase-api:') === true;
 const seenKey = (item: Announcement) => `mozaic_announcement_${item.id}`;
 const canAutoShow = (item: Announcement) => {
   if (item.frequency === 'always') return true;
@@ -38,7 +39,7 @@ export const AnnouncementCenter: React.FC<{ path: string }> = ({ path }) => {
     if (next) { shownPopups.current.add(next.id);markSeen(next);setPopup(next); }
   }, [items,popup]);
 
-  const bars = useMemo(() => items.filter(item => item.display !== 'popup' && !dismissed.has(item.id) && canAutoShow(item)), [items, dismissed]);
+  const bars = useMemo(() => items.filter(item => item.display !== 'popup' && (isBuildbaseNotice(item) || !dismissed.has(item.id)) && canAutoShow(item)), [items, dismissed]);
   const dismiss = (item: Announcement) => { markSeen(item); setDismissed(previous => new Set(previous).add(item.id)); };
 
   return <>
@@ -52,7 +53,7 @@ export const AnnouncementCenter: React.FC<{ path: string }> = ({ path }) => {
       <div className={item.display === 'ticker' ? 'announcement-ticker whitespace-nowrap' : 'mx-auto flex max-w-5xl items-center justify-center gap-3 text-center'}>
         <span className="mr-3 inline-flex items-center gap-2 text-sm"><Megaphone className="inline h-4 w-4 text-emerald-300"/><strong>{item.title}</strong><span className="text-slate-200">{item.message}</span></span>
       </div>
-      <button onClick={() => dismiss(item)} aria-label="Dismiss announcement" className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-300 hover:bg-white/10 hover:text-white"><X className="h-4 w-4"/></button>
+      {!isBuildbaseNotice(item) && <button onClick={() => dismiss(item)} aria-label="Dismiss announcement" className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-300 hover:bg-white/10 hover:text-white"><X className="h-4 w-4"/></button>}
     </div>)}
 
     {open && <div className="fixed inset-0 z-[80] flex justify-end bg-slate-950/55 backdrop-blur-sm" onMouseDown={() => setOpen(false)}>

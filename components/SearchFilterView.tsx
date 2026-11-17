@@ -1,3 +1,4 @@
+import { useGuestSearch } from "./api/useAnonymousUsage";
 import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import {MapSearchPropertyTile} from './MapSearchPropertyTile';
 import {GroupedSearchPins} from './GroupedSearchPins';
@@ -368,6 +369,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  useGuestSearch(searchTerm);
   const { inventoryData } = useInventoryData();
 
   const [isLoading, setIsLoading] = useState(true);

@@ -1,4 +1,6 @@
 import './env.js'; // Must load before services read server configuration.
+import {cleanAnonymousUsage} from './services/anonymousUsage.js';
+import {createAnonymousUsageRouter} from './routes/createAnonymousUsageRouter.js';
 import {CommunityAmenityService} from './services/communityAmenities.js';
 import {createCommunityAmenitiesRouter} from './routes/createCommunityAmenitiesRouter.js';
 import {requireAuth,requireSuperAdmin} from './middleware/auth.js';
@@ -12,6 +14,7 @@ import path from 'path';
 
 import adminNotificationsRoutes from './routes/adminNotificationsRoutes.js';
 import adminOverviewRoutes from './routes/adminOverviewRoutes.js';
+import { advanceConstructionStages } from './services/constructionStageService.js';
 import initDb from './initDB.js';
 import authRoutes from './routes/authRoutes.js';
 import inventoryRoutes from './routes/inventoryRoutes.js';
@@ -175,6 +178,7 @@ const startServer = async () => {
     // IMPORTANT: routes mounted WITHOUT /api
     // server.ts
     app.use('/api/admin-notifications', adminNotificationsRoutes);
+    app.use('/api/anonymous-usage',createAnonymousUsageRouter(pool,requireAuth));
     app.use('/api/admin-overview', adminOverviewRoutes);
     app.use('/api/auth', authRoutes);
     const communityAmenities=new CommunityAmenityService(pool);
@@ -200,6 +204,8 @@ const startServer = async () => {
 
     app.listen(PORT, '0.0.0.0', () => {
       communityAmenities.start();
+      const pruneUsage=()=>cleanAnonymousUsage(pool).catch(()=>console.error('Anonymous usage retention cleanup failed'));
+      void pruneUsage();setInterval(()=>void pruneUsage(),24*60*60*1000);
       console.log(`🔥 SERVER LISTENING ON ${PORT}`);
       const notifications = async () => {
         try { await adminNotifications.dailyReport(); }
@@ -207,6 +213,12 @@ const startServer = async () => {
       };
       notifications().catch(() => console.error('Admin notification processing failed'));
       setInterval(() => { notifications().catch(() => console.error('Admin notification processing failed')); }, 60000);
+      const checkConstructionStages = () => advanceConstructionStages().catch((error) => {
+        console.error('Construction stage progression failed:', error);
+      });
+      void checkConstructionStages();
+      setInterval(checkConstructionStages, 60 * 1000);
+
       cleanupExpiredOtps();
       setInterval(cleanupExpiredOtps, 60 * 60 * 1000);
 

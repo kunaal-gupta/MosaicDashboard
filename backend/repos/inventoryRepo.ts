@@ -37,7 +37,7 @@ export const buildInventoryQuery = (section?: InventorySection) => {
       p.occupancy                   AS "occupancy",
       p.condo_fees                  AS "condoFees",
       p.c_dom                       AS "cDom",
-      p.possession                  AS "possession",
+      COALESCE(NULLIF(TRIM(p.possession), ''), NULLIF(TRIM(p.possession_buildbase), '')) AS "possession",
       COALESCE(
         schools.jr_high_school,
         p.jr_high_school

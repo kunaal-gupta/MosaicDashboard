@@ -1,3 +1,5 @@
+import { recordBuildbaseApiHealth } from './buildbaseFailureAnnouncements.js';
+import { fetchBuildbaseWithRetry } from './buildbaseApiFetch.js';
 import { pool } from '../db.js';
 import { resolveCommunityName } from './communityMatcher.js';
 import { fetch, Agent } from 'undici';
@@ -245,7 +247,7 @@ const previewPropertyFields = [
   ['beds', 'Beds'],
   ['baths', 'Baths'],
   ['size', 'Size'],
-  ['possession', 'Possession'],
+  ['possession', 'PossessionBuildbase'],
   ['model', 'Model'],
   ['zero_lot_line', 'Zero Lot Line']
 ] as const;
@@ -369,8 +371,7 @@ const buildbaseUrl = () => {
 const BUILDBASE_FETCH_ATTEMPTS = 3;
 
 
-const wait = (milliseconds: number) =>
-  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
 
 const refreshBuildbaseInventoryExport = async (client: any) => {
   await client.query(`
@@ -425,7 +426,7 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
       p.flooring,
       p.interiors,
       p.condo_fees,
-      p.possession,
+      COALESCE(NULLIF(TRIM(p.possession), ''), NULLIF(TRIM(p.possession_buildbase), '')),
       p.property_style,
       p.model,
       p.den_level,
@@ -459,65 +460,12 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
   `);
 };
 
-const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
-  let lastError: Error | null = null;
-
-  for (let attempt = 1; attempt <= BUILDBASE_FETCH_ATTEMPTS; attempt += 1) {
-    try {
-      const response = await fetch(buildbaseUrl(), {
-        headers: { Accept: 'application/json' },
-       dispatcher: buildbaseDispatcher
-      });
-      const responseBody = await response.text();
-
-      if (!response.ok) {
-        const message = responseBody.trim() || response.statusText || 'empty response body';
-        const error = new Error(`BuildBase sync failed (${response.status}): ${message.slice(0, 500)}`);
-
-        // Authentication and other client errors will not improve on retry.
-        if (response.status < 500 && response.status !== 429) throw error;
-        lastError = error;
-      } else if (!responseBody.trim()) {
-        // BuildBase occasionally closes a successful response without sending
-        // its JSON body. Treat that as transient rather than passing it to
-        // response.json(), which only produces "Unexpected end of JSON input".
-        lastError = new Error(`BuildBase returned an empty response (HTTP ${response.status})`);
-      } else {
-        let payload: BuildbasePayload | null = null;
-        try {
-          payload = JSON.parse(responseBody) as BuildbasePayload;
-        } catch {
-          lastError = new Error(
-            `BuildBase returned invalid JSON (HTTP ${response.status}): ${responseBody.slice(0, 500)}`
-          );
-        }
-
-        if (payload) return payload;
-      }
-    } catch (error) {
-      const caughtError =
-        error instanceof Error ? error : new Error(String(error));
-
-      lastError = caughtError;
-
-      // Do not retry explicit non-retryable HTTP errors.
-      if (
-        /BuildBase sync failed \(4\d\d\)/.test(lastError.message) &&
-        !/BuildBase sync failed \(429\)/.test(lastError.message)
-      ) {
-        throw lastError;
-      }
-}
-
-    if (attempt < BUILDBASE_FETCH_ATTEMPTS) {
-      await wait(attempt * 500);
-    }
-  }
-
-  throw new Error(
-    `BuildBase fetch failed after ${BUILDBASE_FETCH_ATTEMPTS} attempts: ${lastError?.message ?? 'Unknown error'}`
-  );
-};
+const fetchBuildbasePayload = (): Promise<BuildbasePayload> => fetchBuildbaseWithRetry<BuildbasePayload>({
+  request: () => fetch(buildbaseUrl(), { headers: { Accept: 'application/json' }, dispatcher: buildbaseDispatcher }),
+  attempts: BUILDBASE_FETCH_ATTEMPTS,
+  valid: (payload): payload is BuildbasePayload => Boolean(payload && typeof payload === 'object' && Array.isArray((payload as BuildbasePayload).communityListings)),
+  onHealth: healthy => recordBuildbaseApiHealth(pool, healthy),
+});
 
 const logBuildbaseEvent = async (
   eventType: string,
@@ -715,10 +663,11 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
     };
     const propertyDifferences = previewPropertyFields.flatMap(([field, label]) => {
       const newValue = row.property[field];
+      const existingValue = field === 'possession' ? existing.possession_buildbase : existing[field];
       if (newValue === null || newValue === undefined || newValue === '') return [];
-      return comparableValue(existing[field]) === comparableValue(newValue)
+      return comparableValue(existingValue) === comparableValue(newValue)
         ? []
-        : [{ section: 'property' as const, field, label, existingValue: existing[field] ?? null, newValue }];
+        : [{ section: 'property' as const, field, label, existingValue: existingValue ?? null, newValue }];
     });
     const transactionDifferences = previewTransactionFields.flatMap(([field, label]) => {
       const existingValue = row.existingTransaction?.[field] ?? null;
@@ -881,7 +830,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             beds = COALESCE($8, beds),
             baths = COALESCE($9, baths),
             size = COALESCE($10, size),
-            possession = COALESCE($11, possession),
+            possession_buildbase = COALESCE($11, possession_buildbase),
             model = COALESCE($12, model),
             zero_lot_line = $13,
             is_our_inventory = TRUE
@@ -921,7 +870,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             flooring,
             interiors,
             condo_fees,
-            possession,
+            possession_buildbase,
             property_style,
             model,
             den_level,
@@ -972,7 +921,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
       .map(field => [field, {before:before?.[field] ?? null,after:after[field] ?? null}]));
   const audit = {
     propertyId,
-    propertyChanges: changedFields(previous, upsertResult.rows[0], ['address','property_builder','property_class','building_type','garage_type','interiors','beds','baths','size','possession','model','zero_lot_line','flooring','basement','floor_plan_url']),
+    propertyChanges: changedFields(previous, upsertResult.rows[0], ['address','property_builder','property_class','building_type','garage_type','interiors','beds','baths','size','possession_buildbase','model','zero_lot_line','flooring','basement','floor_plan_url']),
     transactionChanges: changedFields(previousTransaction, effectiveTransactionPayload, ['status','dom','list_price','sold_price','sold_date'])
   };
 

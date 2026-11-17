@@ -1,3 +1,4 @@
+import { AnonymousUsage } from "./AnonymousUsage";
 import {CommunityAmenities} from './CommunityAmenities';
 import React, { useEffect, useState } from "react";
 import { ActiveUsers, type useAdminOverview } from "./ActiveUsers";
@@ -549,6 +550,7 @@ export function RadarOverview({
           Latest inquiry: {date(insights?.lastInquiryAt)}
         </p>
       </section>
+      <AnonymousUsage />
       <ActiveUsers overview={overview} />
       <section aria-label="Radar administrators" className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3">

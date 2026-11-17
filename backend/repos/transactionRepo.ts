@@ -31,6 +31,7 @@ export type DBTransaction = {
   list_price: number | null;
   sold_price: number | null;
   sold_date: string | null;
+  construction_stage?: number | null;
 };
 
 
@@ -41,6 +42,8 @@ export const TransactionRepo = {
         t.transaction_id AS "id",
         t.property_id AS "propertyId",
         t.status AS "status",
+        t.construction_stage AS "constructionStage",
+        t.construction_stage_updated_at AS "constructionStageUpdatedAt",
         t.dom AS "dom",
         t.mls_number AS "mlsNumber",
         t.mls_source AS "mlsSource",
@@ -63,6 +66,8 @@ export const TransactionRepo = {
         transaction_id,
         property_id,
         status,
+        construction_stage,
+        construction_stage_updated_at,
         dom,
         mls_number,
         mls_source,
@@ -85,6 +90,8 @@ export const TransactionRepo = {
         transaction_id,
         property_id,
         status,
+        construction_stage,
+        construction_stage_updated_at,
         dom,
         mls_number,
         mls_source,
@@ -124,12 +131,15 @@ export const TransactionRepo = {
         mls_source,
         list_price,
         sold_price,
-        sold_date
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        sold_date,
+        construction_stage
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
       RETURNING
         transaction_id AS "id",
         property_id AS "propertyId",
         status AS "status",
+        construction_stage AS "constructionStage",
+        construction_stage_updated_at AS "constructionStageUpdatedAt",
         dom AS "dom",
         mls_number AS "mlsNumber",
         mls_source AS "mlsSource",
@@ -147,7 +157,8 @@ export const TransactionRepo = {
         payload.mls_source,
         payload.list_price,
         payload.sold_price,
-        cleanSoldDate
+        cleanSoldDate,
+        payload.construction_stage ?? null
       ]
     );
     return rows[0];
@@ -167,12 +178,15 @@ export const TransactionRepo = {
         list_price = $7,
         sold_price = $8,
         sold_date = $9,
+        construction_stage = $10,
         updated_on = NOW()
       WHERE transaction_id = $1
       RETURNING
         transaction_id AS "id",
         property_id AS "propertyId",
         status AS "status",
+        construction_stage AS "constructionStage",
+        construction_stage_updated_at AS "constructionStageUpdatedAt",
         dom AS "dom",
         mls_number AS "mlsNumber",
         mls_source AS "mlsSource",
@@ -190,7 +204,8 @@ export const TransactionRepo = {
         payload.mls_source,
         payload.list_price,
         payload.sold_price,
-        cleanSoldDate
+        cleanSoldDate,
+        payload.construction_stage ?? null
       ]
     );
 

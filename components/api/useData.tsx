@@ -99,7 +99,7 @@ export const useInventoryData = (analyticsToken?: string | null) => {
           r.cDom !== null && r.cDom !== undefined
             ? Number(r.cDom)
             : null,
-        possession: r.possession ?? null,
+        possession: r.possession?.trim() || r.possessionBuildbase?.trim() || null,
         jrHighSchool: r.jrHighSchool ?? null,
         srHighSchool: r.srHighSchool ?? null,
 

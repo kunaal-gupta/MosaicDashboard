@@ -182,3 +182,38 @@ textarea {
 .community-profile-content [class*="divide-"] > * + * {
   border-width: 0 !important;
 }
+
+/* Keep map category controls distinct, including inside compact overlays. */
+.amenity-category-buttons { display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; padding: 2px 1px 4px; scrollbar-width: thin; }
+.amenity-category-button {
+  --amenity-ink: #065f46; --amenity-bg: #ecfdf5;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  flex: 0 0 auto; padding: 5px 7px; border: 1px solid var(--amenity-bg);
+  border-radius: 7px; background: var(--amenity-bg); color: var(--amenity-ink);
+  font-size: 10px; line-height: 1.4; font-weight: 600; white-space: nowrap;
+  cursor: pointer; transition: box-shadow 150ms, transform 150ms;
+}
+.amenity-category-button[data-category="school"] { --amenity-ink: #075985; --amenity-bg: #f0f9ff; }
+.amenity-category-button[data-category="restaurant"] { --amenity-ink: #9a3412; --amenity-bg: #fff7ed; }
+.amenity-category-button[data-category="mall"] { --amenity-ink: #5b21b6; --amenity-bg: #f5f3ff; }
+.amenity-category-button[data-category="hospital"] { --amenity-ink: #9f1239; --amenity-bg: #fff1f2; }
+.amenity-category-button[data-category="recreation"] { --amenity-ink: #115e59; --amenity-bg: #f0fdfa; }
+.amenity-category-button[aria-pressed="true"] { background: var(--amenity-ink); border-color: var(--amenity-ink); color: white; }
+.amenity-category-button:hover { transform: translateY(-1px); }
+.amenity-category-button:focus-visible { outline: 2px solid var(--amenity-ink); outline-offset: 3px; }
+.amenity-category-count { border-radius: 5px; background: rgb(255 255 255 / 16%); padding: 1px 3px; font-variant-numeric: tabular-nums; }
+
+/* Shared chart typography follows the budget chart's heading/body font roles. */
+.community-chart-section { font-family: var(--font-body, sans-serif); }
+.community-chart-section h3,
+.community-chart-section #community-history > h2 {
+  font-family: var(--font-heading, sans-serif);
+  font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -.02em;
+}
+.community-chart-section p.mt-1 { font-family: var(--font-body, sans-serif); font-size: 14px; line-height: 20px; }
+.community-chart-section svg text { font-family: var(--font-body, sans-serif); }
+.community-chart-legend,
+.community-chart-legend button { font-family: var(--font-body, sans-serif); font-size: 14px; line-height: 20px; font-weight: 600; }
+.community-sales-history-table { font-family: var(--font-body, sans-serif); font-size: 14px; line-height: 1.6; }
+.community-sales-history-table th { font-family: var(--font-body, sans-serif); font-size: 14px; line-height: 1.5; font-weight: 600; padding: 14px 12px; }
+.community-sales-history-table td { font-family: var(--font-body, sans-serif); font-size: 14px; font-weight: 500; padding: 12px; }

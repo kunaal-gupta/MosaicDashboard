@@ -1,4 +1,5 @@
 import express from 'express';
+import constructionStageImportRoutes from './constructionStageImportRoutes.js';
 import type { Pool, PoolClient } from 'pg';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
@@ -25,6 +26,7 @@ import {createBase44PreviewHandler} from "../services/base44Preview.js";
 import { saveFloorPlan, deleteFloorPlan } from '../services/floorPlanMutation.js';
 
 const router = express.Router();
+router.use('/construction-stages', constructionStageImportRoutes);
 router.use('/base44/sync', base44SyncRoutes);
 
 router.get('/base44/floor-plans', requireAuth, requireSuperAdmin, createBase44PreviewHandler());
@@ -1181,6 +1183,12 @@ router.post(
           );
             propertyId = insertedPropertyResult.rows[0].property_id as string;
             insertedProperties += 1;
+        }
+
+        const possessionBuildbase = getNormalizedValue(row, ['possession_buildbase', 'possessionbuildbase']);
+        if (possessionBuildbase !== undefined) {
+          await client.query('UPDATE properties SET possession_buildbase = $2 WHERE property_id = $1',
+            [propertyId, toNullableText(possessionBuildbase)]);
         }
 
         const transactionValues = [
