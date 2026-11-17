@@ -3622,10 +3622,24 @@ details.forEach((detail, index) => {
     return logo && size ? { logo, size } : null;
   };
   const listWidth = pageWidth - margin * 2;
+  const addressWidth = 61;
+  const addressFontSize = 9;
+  const communityFontSize = 8;
+  const listAddressLines = listItems.map(item => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(addressFontSize);
+    const address: string[] = doc.splitTextToSize(safeText(item.address), addressWidth - 6);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(communityFontSize);
+    const community: string[] = item.community?.trim()
+      ? doc.splitTextToSize(item.community.trim(), addressWidth - 6)
+      : [];
+    return { address, community };
+  });
   const tableRows = listItems.map((item, index) => ({
     number: String(index + 1),
     builder: listBuilderLogo(item) ? '' : safeText(item.propertyBuilder),
-    address: [safeText(item.address), item.community?.trim()].filter(Boolean).join('\n'),
+    address: [...listAddressLines[index].address, ...listAddressLines[index].community].join('\n'),
     model: safeText(item.model),
     interior: safeText(item.interiors),
     type: safeText(item.buildingType),
@@ -3670,7 +3684,7 @@ details.forEach((detail, index) => {
       columnStyles: {
         number: { cellWidth: 10, halign: 'center' },
         builder: { cellWidth: 24 },
-        address: { cellWidth: 61, fontStyle: 'bold' },
+        address: { cellWidth: addressWidth, fontSize: addressFontSize, overflow: 'visible' },
         model: { cellWidth: 25 },
         interior: { cellWidth: 40 },
         type: { cellWidth: 28 },
@@ -3684,12 +3698,23 @@ details.forEach((detail, index) => {
           data.cell.styles.fillColor = data.section === 'head' ? [43, 63, 92] : [232, 239, 248];
           data.cell.styles.fontStyle = 'bold';
           if (data.section === 'body' && promotionDeltaText(listItems[data.row.index])) {
-            data.cell.styles.valign = 'top';
             data.cell.styles.minCellHeight = 14;
           }
         }
+        if (data.section === 'body' && data.column.dataKey === 'number') {
+          const status = normalizeStatus(listItems[data.row.index]?.status).toLowerCase();
+          if (status === 'active') data.cell.styles.fillColor = [209, 250, 229];
+          if (status === 'pending') data.cell.styles.fillColor = [254, 243, 199];
+        }
         if (data.section === 'body' && data.column.dataKey === 'features') {
           data.cell.styles.minCellHeight = 15;
+        }
+      },
+      willDrawCell: data => {
+        if (data.section !== 'body') return;
+        if (data.column.dataKey === 'address' ||
+            (data.column.dataKey === 'price' && promotionDeltaText(listItems[data.row.index]))) {
+          data.cell.text = [];
         }
       },
       didDrawCell: data => {
@@ -3712,6 +3737,23 @@ details.forEach((detail, index) => {
           }
         }
 
+        if (data.column.dataKey === 'address') {
+          const { address, community } = listAddressLines[data.row.index];
+          const addressLineHeight = addressFontSize * doc.getLineHeightFactor() / doc.internal.scaleFactor;
+          const communityLineHeight = communityFontSize * doc.getLineHeightFactor() / doc.internal.scaleFactor;
+          const contentHeight = address.length * addressLineHeight + community.length * communityLineHeight;
+          const top = y + (height - contentHeight) / 2;
+          doc.setTextColor(0, 0, 0);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(addressFontSize);
+          doc.text(address, x + 3, top + addressLineHeight * 0.75);
+          if (community.length) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(communityFontSize);
+            doc.text(community, x + 3, top + address.length * addressLineHeight + communityLineHeight * 0.75);
+          }
+        }
+
         if (data.column.dataKey === 'features') {
           const features = [
             { label: 'Beds', value: safeText(item.beds) },
@@ -3730,10 +3772,10 @@ details.forEach((detail, index) => {
             const left = x + 3 + index * (boxWidth + gap);
             const center = left + boxWidth / 2;
             doc.roundedRect(left, boxTop, boxWidth, boxHeight, 1, 1, 'S');
-            doc.setFont('helvetica', 'normal');
+            doc.setFont('helvetica', 'bold');
             doc.setFontSize(6.2);
             doc.text(label, center, boxTop + 3.1, { align: 'center' });
-            doc.setFont('helvetica', 'bold');
+            doc.setFont('helvetica', 'normal');
             doc.setFontSize(7.8);
             const valueWidth = doc.getTextWidth(value);
             if (valueWidth > boxWidth - 2) doc.setFontSize(7.8 * (boxWidth - 2) / valueWidth);
@@ -3743,7 +3785,15 @@ details.forEach((detail, index) => {
 
         if (data.column.dataKey === 'price') {
           const delta = promotionDeltaText(item);
-          if (delta) drawPdfPromotionBadge(delta, x + width / 2, y + height - 5.5, true);
+          if (delta) {
+            const center = x + width / 2;
+            const top = y + (height - 10.5) / 2;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.setTextColor(0, 0, 0);
+            doc.text(money(item.listPrice), center, top + 3.2, { align: 'center' });
+            drawPdfPromotionBadge(delta, center, top + 6, true);
+          }
         }
         if (data.column.dataKey === 'possession') {
           const status = normalizeStatus(item.status).toLowerCase();
