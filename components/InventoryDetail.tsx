@@ -62,7 +62,7 @@ import HappyPlanetLogo from '../assets/HappyPlanetLogo.jpg';
 import { getCommunityClusterName } from '../constants';
 import { CommunityExplore } from './CommunityExplore';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
-import { ReportDownloadDialog, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
+import { ReportDownloadDialog, ReportDataScope, ReportLayout, type ReportProgress } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
 import { AgentCard } from './AgentCard';
 import { ListingGallery, GalleryImage, listingThumbnail } from './ListingGallery';
@@ -2738,7 +2738,7 @@ const reportBranding = useMemo(() => {
   }
 }, [community.id]);
 
-const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
+const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list', reportProgress?: ReportProgress) => {
   const doc = new jsPDF({
     orientation: reportLayout === 'tiles' ? 'portrait' : 'landscape',
     unit: 'mm',
@@ -3536,6 +3536,7 @@ details.forEach((detail, index) => {
       return null;
     };
 
+    await reportProgress?.(20);
     for (let offset = 0; offset < Math.max(1, tileItems.length); offset += tilesPerPage) {
       if (offset > 0) doc.addPage();
       addPageHeader(`${reportBranding.title} · Tile View`);
@@ -3568,6 +3569,8 @@ details.forEach((detail, index) => {
         doc.setTextColor(100, 116, 139);
         doc.text('No properties match the selected filters.', margin, contentTop + 5);
       }
+      const completed = tileItems.length ? (offset + pageItems.length) / tileItems.length : 1;
+      await reportProgress?.(20 + Math.round(completed * 70));
     }
 
     drawFooter();
@@ -3607,6 +3610,7 @@ details.forEach((detail, index) => {
       safeText(item.possession), safeText(item.interiors),
     ]);
 
+  await reportProgress?.(45);
   autoTable(doc, {
       startY: headerHeight + 4,
       margin: { left: margin, right: margin, top: headerHeight + 4, bottom: footerHeight + 4 },
@@ -3734,13 +3738,14 @@ details.forEach((detail, index) => {
   };
 
   // --- PDF Download Handler ---
-  const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout) => {
+  const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, reportProgress: ReportProgress) => {
     if (!currentUser) {
       throw new Error('Create an account to download inventory reports and keep a private record of your shortlist.');
     }
     const reportItems = scope === 'all' ? inventoryData : filteredInventory;
-    const doc = await buildInventoryPdf(reportItems, layout);
+    const doc = await buildInventoryPdf(reportItems, layout, reportProgress);
     const { fileName, payload } = getInventoryReportMeta(reportItems, scope, layout);
+    await reportProgress(95);
     doc.save(fileName);
     trackReportDownload(payload).catch(() => {});
   };
