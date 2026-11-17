@@ -3625,8 +3625,7 @@ details.forEach((detail, index) => {
   const tableRows = listItems.map((item, index) => ({
     number: String(index + 1),
     builder: listBuilderLogo(item) ? '' : safeText(item.propertyBuilder),
-    address: safeText(item.address),
-    community: safeText(item.community),
+    address: [safeText(item.address), item.community?.trim()].filter(Boolean).join('\n'),
     model: safeText(item.model),
     interior: safeText(item.interiors),
     type: safeText(item.buildingType),
@@ -3644,7 +3643,6 @@ details.forEach((detail, index) => {
         { header: '#', dataKey: 'number' },
         { header: 'Builder', dataKey: 'builder' },
         { header: 'Address', dataKey: 'address' },
-        { header: 'Community', dataKey: 'community' },
         { header: 'Model', dataKey: 'model' },
         { header: 'Interior', dataKey: 'interior' },
         { header: 'Property Type', dataKey: 'type' },
@@ -3659,35 +3657,39 @@ details.forEach((detail, index) => {
       rowPageBreak: 'avoid',
       styles: { font: 'helvetica', fontSize: 8, textColor: [0, 0, 0], cellPadding: 3, lineColor: [226, 232, 240], lineWidth: 0.25, valign: 'middle', overflow: 'linebreak' },
       headStyles: {
-        fillColor: [226, 232, 240],
-        textColor: [0, 0, 0],
+        fillColor: [30, 41, 59],
+        textColor: [255, 255, 255],
         fontStyle: 'bold',
         fontSize: 9,
-        cellPadding: { top: 4, right: 3, bottom: 4, left: 3 },
-        lineColor: [148, 163, 184],
-        lineWidth: { bottom: 0.5 },
+        cellPadding: 4,
+        lineColor: [226, 232, 240],
+        lineWidth: 0.4,
         halign: 'left',
       },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: {
         number: { cellWidth: 10, halign: 'center' },
         builder: { cellWidth: 24 },
-        address: { cellWidth: 49, fontStyle: 'bold' },
-        community: { cellWidth: 34 },
-        model: { cellWidth: 21 },
-        interior: { cellWidth: 35 },
+        address: { cellWidth: 61, fontStyle: 'bold' },
+        model: { cellWidth: 25 },
+        interior: { cellWidth: 40 },
         type: { cellWidth: 28 },
         price: { cellWidth: 25, fontStyle: 'bold', halign: 'center' },
-        features: { cellWidth: 48 },
-        garage: { cellWidth: 25 },
-        possession: { cellWidth: listWidth - 299 },
+        features: { cellWidth: 51 },
+        garage: { cellWidth: 27 },
+        possession: { cellWidth: listWidth - 291 },
       },
       didParseCell: data => {
-        if (data.section !== 'body') return;
-        if (data.column.dataKey === 'features') data.cell.styles.minCellHeight = 15;
-        if (data.column.dataKey === 'price' && promotionDeltaText(listItems[data.row.index])) {
-          data.cell.styles.valign = 'top';
-          data.cell.styles.minCellHeight = 14;
+        if (data.column.dataKey === 'price') {
+          data.cell.styles.fillColor = data.section === 'head' ? [43, 63, 92] : [232, 239, 248];
+          data.cell.styles.fontStyle = 'bold';
+          if (data.section === 'body' && promotionDeltaText(listItems[data.row.index])) {
+            data.cell.styles.valign = 'top';
+            data.cell.styles.minCellHeight = 14;
+          }
+        }
+        if (data.section === 'body' && data.column.dataKey === 'features') {
+          data.cell.styles.minCellHeight = 15;
         }
       },
       didDrawCell: data => {
