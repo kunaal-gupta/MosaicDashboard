@@ -1,3 +1,4 @@
+import { downloadFloorPlanPdf, storeFloorPlanPdf } from './floorPlanPdf.js';
 import type { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
@@ -147,7 +148,8 @@ export class Base44SyncService {
     private fetchSources: () => Promise<SourcePlan[]>,
     private store = new Base44ImageStore(),
     private download = downloadImage,
-    private maxPreviewBytes = 3 * 1024 * 1024 * 1024
+    private maxPreviewBytes = 3 * 1024 * 1024 * 1024,
+    private downloadPdf = downloadFloorPlanPdf
   ) {
     this.cleanupTimer = setInterval(() => {
       this.expire().catch(() => {});
@@ -163,7 +165,10 @@ export class Base44SyncService {
   }
   private async radar(client: Pool | PoolClient = this.pool): Promise<RadarPlan[]> {
     const { rows } = await client.query(
-      'SELECT floor_plan_id, model_type, interiors, photo_paths, starting_price, tour_3d_url, floor_plan_url, updated_at FROM public.floor_plans ORDER BY model_type, floor_plan_id'
+      `SELECT p.floor_plan_id, p.model_type, p.interiors, p.photo_paths, p.starting_price, p.tour_3d_url,
+         COALESCE(pdf.source_url, p.floor_plan_url, p.floor_plan_pdf_path) AS floor_plan_url, p.updated_at
+       FROM public.floor_plans p LEFT JOIN public.floor_plan_pdfs pdf USING (floor_plan_id)
+       ORDER BY p.model_type, p.floor_plan_id`
     );
     return rows.map((row) => ({ ...row, interiors: normalizeFloorPlanInteriors(row.interiors) }));
   }
@@ -534,6 +539,11 @@ export class Base44SyncService {
       }
       report.current = `Processing ${plan.sourceName}`;
       await this.saveReport(row.job_id, report);
+      const source: SourcePlan = row.payload.sources.find((item: SourcePlan) => item.id === plan.sourceId);
+      const sourceDetails = modelDetailsFromBase44(source);
+      const pdf = sourceDetails.floorPlanUrl
+        ? await this.downloadPdf(sourceDetails.floorPlanUrl).catch(() => null)
+        : undefined;
       const client = await this.pool.connect();
       const written: string[] = [];
       const before = structuredClone(report);
@@ -560,9 +570,6 @@ export class Base44SyncService {
             all.some((item) => normalizeName(item.model_type) === normalizeName(plan.sourceName))
           )
             throw new SyncError('The floor-plan match changed. Refresh the preview.');
-          const source: SourcePlan = row.payload.sources.find(
-            (item: SourcePlan) => item.id === plan.sourceId
-          );
           const numeric = (value: unknown, integer = false) => {
             if (value == null || value === '') return null;
             const number = Number(String(value).replace(/[$,\s]/g, ''));
@@ -573,19 +580,17 @@ export class Base44SyncService {
               ? number
               : null;
           };
-          const newModelDetails = modelDetailsFromBase44(source);
           const created = (
             await client.query(
-              `INSERT INTO public.floor_plans(model_type,beds,baths,size,starting_price,floor_plan_url,tour_3d_url)
-            VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+              `INSERT INTO public.floor_plans(model_type,beds,baths,size,starting_price,tour_3d_url)
+            VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,
               [
                 plan.sourceName.trim(),
                 numeric(source.beds, true),
                 numeric(source.baths),
                 numeric(source.size_sqft),
-                newModelDetails.startingPrice ?? null,
-                newModelDetails.floorPlanUrl ?? null,
-                newModelDetails.tourUrl ?? null
+                sourceDetails.startingPrice ?? null,
+                sourceDetails.tourUrl ?? null
               ]
             )
           ).rows[0];
@@ -599,16 +604,16 @@ export class Base44SyncService {
           target = {
             ...(
               await client.query(
-                'SELECT * FROM public.floor_plans WHERE floor_plan_id = $1 FOR UPDATE',
+                `SELECT p.*, COALESCE(pdf.source_url, p.floor_plan_url, p.floor_plan_pdf_path) AS floor_plan_url
+                 FROM public.floor_plans p LEFT JOIN public.floor_plan_pdfs pdf USING (floor_plan_id)
+                 WHERE p.floor_plan_id = $1 FOR UPDATE OF p`,
                 [target.floor_plan_id]
               )
             ).rows[0]
           };
           target!.interiors = normalizeFloorPlanInteriors(target!.interiors);
           if (planVersion(target!) !== plan.targetVersion)
-            throw new SyncError(
-              'Radar floor plan changed while acquiring the write lock. Refresh the preview.'
-            );
+            throw new SyncError('Radar floor plan changed while acquiring the write lock. Refresh the preview.');
         }
         const targetId = target!.floor_plan_id;
         const interiors = structuredClone(target!.interiors);
@@ -707,40 +712,36 @@ export class Base44SyncService {
           }
         }
         normalizeFloorPlanInteriors(interiors);
-        const sourceDetails = modelDetailsFromBase44(
-          row.payload.sources.find((source: SourcePlan) => source.id === plan.sourceId)
-        );
-        const detailsChanged =
-          plan.targetId &&
-          Object.keys(sourceDetails).some((key) => {
-            const field = {
-              startingPrice: 'starting_price',
-              floorPlanUrl: 'floor_plan_url',
-              tourUrl: 'tour_3d_url'
-            }[key as 'startingPrice' | 'floorPlanUrl' | 'tourUrl']!;
-            return key === 'startingPrice'
-              ? Number((target as any)[field]) !== sourceDetails.startingPrice
-              : (target as any)[field] !== (sourceDetails as any)[key];
+        if (pdf === null) {
+          this.event(report, {
+            ...base,
+            outcome: 'failed',
+            message: 'The Base44 floor-plan PDF could not be copied. Retry once its source is accessible.'
           });
-        if (detailsChanged)
+        }
+        const detailsChanged = plan.targetId && Boolean(
+          pdf ||
+          (sourceDetails.startingPrice !== undefined && Number(target!.starting_price) !== sourceDetails.startingPrice) ||
+          (sourceDetails.tourUrl !== undefined && target!.tour_3d_url !== sourceDetails.tourUrl)
+        );
+        let updated = (
+          await client.query(
+            `UPDATE public.floor_plans SET interiors = $2::jsonb, starting_price = COALESCE($3, starting_price),
+             tour_3d_url = COALESCE($4, tour_3d_url), updated_at = now()
+             WHERE floor_plan_id = $1 RETURNING *`,
+            [targetId, JSON.stringify(interiors), sourceDetails.startingPrice ?? null, sourceDetails.tourUrl ?? null]
+          )
+        ).rows[0];
+        if (pdf) {
+          updated = await storeFloorPlanPdf(client, targetId, pdf, `${updated.model_type}.pdf`, sourceDetails.floorPlanUrl);
+        }
+        if (detailsChanged) {
           this.event(report, {
             ...base,
             outcome: 'updated-model',
-            message:
-              'Updated starting price and available floor-plan/virtual-tour links from Base44.'
+            message: 'Updated the available model details and floor-plan PDF from Base44.'
           });
-        const updated = (
-          await client.query(
-            'UPDATE public.floor_plans SET interiors = $2::jsonb, starting_price = COALESCE($3, starting_price), floor_plan_url = COALESCE($4, floor_plan_url), tour_3d_url = COALESCE($5, tour_3d_url), updated_at = now() WHERE floor_plan_id = $1 RETURNING floor_plan_id, model_type, interiors, starting_price, floor_plan_url, tour_3d_url, updated_at',
-            [
-              targetId,
-              JSON.stringify(interiors),
-              sourceDetails.startingPrice ?? null,
-              sourceDetails.floorPlanUrl ?? null,
-              sourceDetails.tourUrl ?? null
-            ]
-          )
-        ).rows[0];
+        }
         await client.query(
           'INSERT INTO public.base44_floor_plan_links(source_id, floor_plan_id) VALUES($1,$2) ON CONFLICT(source_id) DO UPDATE SET floor_plan_id=EXCLUDED.floor_plan_id',
           [plan.sourceId, targetId]
@@ -752,9 +753,13 @@ export class Base44SyncService {
         await client.query('COMMIT');
         // Later source plans explicitly mapped to this same target must compare
         // against the version produced by this job, not its original snapshot.
+        const updatedVersion = planVersion({
+          ...updated,
+          floor_plan_url: pdf ? sourceDetails.floorPlanUrl : target!.floor_plan_url
+        });
         for (const later of plans)
           if (later !== plan && later.targetId === targetId)
-            later.targetVersion = planVersion(updated);
+            later.targetVersion = updatedVersion;
       } catch (error) {
         await client.query('ROLLBACK');
         for (const photo of written) await this.store.remove(photo);

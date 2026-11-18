@@ -69,7 +69,7 @@ export function publicModel(row: any): PublicModel {
 }
 export async function fetchPublicModels(pool: Pool): Promise<PublicModel[]> {
   const { rows } = await pool.query(
-    `SELECT floor_plan_id,model_type,beds,baths,size,starting_price,condo_fees,property_class,den_level,side_entry,landscaped,zero_lot_line,garage_type,building_type,property_style,flooring,basement,photo_paths,interiors,tour_3d_url,floor_plan_url,floor_plan_pdf_path FROM public.floor_plans ORDER BY model_type, floor_plan_id`,
+    `SELECT floor_plan_id,model_type,builder,beds,baths,size,starting_price,condo_fees,property_class,den_level,side_entry,landscaped,zero_lot_line,garage_type,building_type,property_style,flooring,basement,photo_paths,interiors,tour_3d_url,floor_plan_url,floor_plan_pdf_path FROM public.floor_plans WHERE NOT hidden_from_models ORDER BY model_type, floor_plan_id`,
   );
   const { rows: properties } = await pool.query<{
     model: string;
@@ -88,13 +88,13 @@ export async function fetchPublicModels(pool: Pool): Promise<PublicModel[]> {
   }
   return rows.map((row) => ({
     ...publicModel(row),
-    builders: [...(builders.get(normalizeName(row.model_type)) || [])].sort(),
+    builders: row.builder?.trim() ? [row.builder.trim()] : [...(builders.get(normalizeName(row.model_type)) || [])].sort(),
   }));
 }
 
 export async function fetchPublicModelCount(pool: Pool): Promise<number> {
   const { rows } = await pool.query(
-    "SELECT COUNT(*)::integer AS count FROM public.floor_plans",
+    "SELECT COUNT(*)::integer AS count FROM public.floor_plans WHERE NOT hidden_from_models",
   );
   return Number(rows[0]?.count || 0);
 }

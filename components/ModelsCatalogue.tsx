@@ -134,12 +134,19 @@ export function ModelsCatalogue({
     <div className="flex flex-wrap gap-2">
       {model.media.floorPlanUrl && (
         <a
-          href={model.media.floorPlanUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={`/models?${new URLSearchParams({ model: model.id })}#model-layout`}
+          onClick={(event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            if (selected?.id === model.id) {
+              document.getElementById('model-layout')?.scrollIntoView({ behavior: 'smooth' });
+            } else {
+              onSelectModel(model.id);
+            }
+          }}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold dark:border-slate-700"
         >
-          <FileText size={14} /> Floor plan <ArrowUpRight size={12} />
+          <FileText size={14} /> Floor plan
         </a>
       )}
       {model.media.tourUrl && (
@@ -380,6 +387,7 @@ export function ModelsCatalogue({
               <FloorPlanPdf
                 url={selected.media.floorPlanUrl}
                 address={`${selected.name} model`}
+                loadOnRequest
               />
             ) : (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 dark:border-slate-700 dark:bg-slate-900">

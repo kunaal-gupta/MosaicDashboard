@@ -17,6 +17,7 @@ interface ReportDownloadDialogProps {
   open: boolean;
   filteredCount: number;
   allCount: number;
+  defaultLayout: ReportLayout;
   accent?: 'emerald' | 'pink';
   onClose: () => void;
 
@@ -35,6 +36,7 @@ export const ReportDownloadDialog: React.FC<
   filteredCount,
   allCount,
   accent = 'emerald',
+  defaultLayout,
   onClose,
   onDownload,
 }) => {
@@ -42,7 +44,7 @@ export const ReportDownloadDialog: React.FC<
     useState<ReportDataScope>('filtered');
 
   const [layout, setLayout] =
-    useState<ReportLayout>('list');
+    useState<ReportLayout>(defaultLayout);
 
   const [logo, setLogo] = useState<ReportLogo>('radar');
 
@@ -53,9 +55,12 @@ export const ReportDownloadDialog: React.FC<
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (open && dialog && !dialog.open) dialog.showModal();
+    if (open && dialog && !dialog.open) {
+      setLayout(defaultLayout);
+      dialog.showModal();
+    }
     if (!open && dialog?.open) dialog.close();
-  }, [open]);
+  }, [open, defaultLayout]);
 
   useEffect(() => {
     if (!open) setError('');
@@ -380,6 +385,7 @@ export const ReportDownloadDialog: React.FC<
           <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
             <button
               type="button"
+              aria-pressed={layout === 'list'}
               onClick={() => setLayout('list')}
               className={`
                 flex min-h-[44px]
@@ -419,6 +425,7 @@ export const ReportDownloadDialog: React.FC<
 
             <button
               type="button"
+              aria-pressed={layout === 'tiles'}
               onClick={() => setLayout('tiles')}
               className={`
                 flex min-h-[44px]

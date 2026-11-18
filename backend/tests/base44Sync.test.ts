@@ -1,3 +1,4 @@
+import { FLOOR_PLAN_PDF_SCHEMA, floorPlanPdfPath } from '../services/floorPlanPdf.js';
 import test from 'node:test';
 import express from 'express';
 import { createBase44SyncRouter } from '../routes/createBase44SyncRouter.js';
@@ -139,6 +140,7 @@ test('PostgreSQL sync workflow', { skip: !process.env.RADAR_SYNC_TEST_DATABASE_U
   let sources: SourcePlan[] = [source()];
   let unavailable = new Set<string>();
   let changed = false;
+  const planPdf = Buffer.from('%PDF-1.7\n%%EOF\n');
   const service = new Base44SyncService(
     pool,
     async () => structuredClone(sources),
@@ -148,7 +150,9 @@ test('PostgreSQL sync workflow', { skip: !process.env.RADAR_SYNC_TEST_DATABASE_U
       return png(
         url.includes('a.png') ? 'a' : url.includes('b.png') ? (changed ? 'b-v2' : 'b') : url
       );
-    }
+    },
+    undefined,
+    async () => planPdf
   );
   const wait = async (id: string) => {
     for (let n = 0; n < 300; n++) {
@@ -182,6 +186,7 @@ test('PostgreSQL sync workflow', { skip: !process.env.RADAR_SYNC_TEST_DATABASE_U
     await pool.query(
       'ALTER TABLE floor_plans ADD COLUMN IF NOT EXISTS beds INT, ADD COLUMN IF NOT EXISTS baths NUMERIC(3,1), ADD COLUMN IF NOT EXISTS size NUMERIC(10,2), ADD COLUMN IF NOT EXISTS starting_price NUMERIC(12,2), ADD COLUMN IF NOT EXISTS floor_plan_url TEXT, ADD COLUMN IF NOT EXISTS tour_3d_url TEXT'
     );
+    await pool.query(FLOOR_PLAN_PDF_SCHEMA);
     await t.test('upgrades legacy models safely and persists 50 photos per interior', async () => {
       const modelPhoto = '/uploads/floor-plans/model.jpg';
       const legacy = (await pool.query(
@@ -428,7 +433,11 @@ test('PostgreSQL sync workflow', { skip: !process.env.RADAR_SYNC_TEST_DATABASE_U
         assert.equal(result.report.imported, 0);
         const saved = (await pool.query('SELECT * FROM floor_plans')).rows[0];
         assert.equal(Number(saved.starting_price), 474900);
-        assert.equal(saved.floor_plan_url, 'https://example.com/new-plan.pdf');
+        assert.equal(saved.floor_plan_url, null);
+        assert.equal(saved.floor_plan_pdf_path, floorPlanPdfPath(saved.floor_plan_id));
+        const stored = (await pool.query('SELECT contents, source_url FROM floor_plan_pdfs')).rows[0];
+        assert.deepEqual(stored.contents, planPdf);
+        assert.equal(stored.source_url, 'https://example.com/new-plan.pdf');
         assert.equal(saved.tour_3d_url, 'https://my.matterport.com/show/?m=new');
         sources = [source()];
         const without = await prepare();
@@ -436,6 +445,7 @@ test('PostgreSQL sync workflow', { skip: !process.env.RADAR_SYNC_TEST_DATABASE_U
         const retained = (await pool.query('SELECT * FROM floor_plans')).rows[0];
         assert.equal(Number(retained.starting_price), 474900);
         assert.equal(retained.tour_3d_url, saved.tour_3d_url);
+        assert.equal(retained.floor_plan_pdf_path, saved.floor_plan_pdf_path);
       }
     );
     await t.test(

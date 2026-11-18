@@ -279,6 +279,8 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
 const FLOOR_PLAN_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'ID', readOnly: true },
     { key: 'modelType', label: 'Model Type', type: 'select', options: MODEL_TYPE_OPTIONS, required: true, placeholder: 'Fen' },
+    { key: 'builder', label: 'Builder', type: 'select' },
+    { key: 'modelsVisibility', label: 'Models catalogue visibility', type: 'select', options: ['Visible', 'Hidden'], defaultValue: 'Visible' },
     { key: 'beds', label: 'Beds', type: 'number' },
     { key: 'baths', label: 'Bath', type: 'number' },
     { key: 'size', label: 'Size', type: 'number' },
@@ -294,7 +296,7 @@ const FLOOR_PLAN_TABLE_FIELDS: DataField[] = [
     { key: 'zeroLotLine', label: 'Zero Lot Line', type: 'select', options: BOOLEAN_OPTIONS },
     { key: 'basement', label: 'Basement', type: 'select', options: BASEMENT_OPTIONS },
     { key: 'startingPrice', label: 'Starting Price', type: 'number', placeholder: '450000' },
-    { key: 'floorPlanUrl', label: 'Floor Plan URL', placeholder: 'https://drive.google.com/file/d/...' },
+    { key: 'floorPlanPdf', label: 'Floor Plan PDF', type: 'file', accept: 'application/pdf,.pdf' },
     { key: 'tour3dUrl', label: '3D Tour URL', placeholder: 'https://my.matterport.com/show/...' },
     { key: 'interiors', label: 'Model Interiors', type: 'interiors', defaultValue: [] },
     { key: 'photos', label: 'Floor Plan Photos', type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true }
@@ -1096,6 +1098,9 @@ const DataRowModal = ({
                                             )}
                                         </div>
                                     )}
+                                    {!field.multiple && formData[field.key] instanceof File && (
+                                        <p className="text-xs text-slate-600 dark:text-slate-300">{formData[field.key].name}</p>
+                                    )}
                                     <input
                                         type="file"
                                         accept={field.accept}
@@ -1564,8 +1569,8 @@ const DataManagerView = ({
             addAlias('zero_lot_line', 'zeroLotLine');
             addAlias('starting_price', 'startingPrice');
             addAlias('price', 'startingPrice');
-            addAlias('floor_plan_url', 'floorPlanUrl');
-            addAlias('pdf_url', 'floorPlanUrl');
+            addAlias('floor_plan_url', 'legacyPdfUrl');
+            addAlias('pdf_url', 'legacyPdfUrl');
             addAlias('tour_3d_url', 'tour3dUrl');
             addAlias('tour_url', 'tour3dUrl');
         }
@@ -1661,7 +1666,7 @@ const DataManagerView = ({
     const handleDownloadTemplate = () => {
         if (!activeTable) return;
         const templateFields = activeTable.id === 'floor-plans'
-            ? activeTable.fields.filter(field => !field.readOnly && field.key !== 'photos' && field.type !== 'interiors')
+            ? activeTable.fields.filter(field => !field.readOnly && field.type !== 'file' && field.type !== 'interiors')
             : activeTable.fields;
         const headers = templateFields.map(field => `"${field.label}"`);
         const csvContent = `${headers.join(',')}\n`;
@@ -3928,6 +3933,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             inventoryStatuses.has(property.lastTransactionStatus ?? '')
     );
 
+    const floorPlanFields = useMemo(() => {
+        const builders = new Set<string>();
+        [...properties.map(row => row.propertyBuilder), ...modelDefaults.map(row => row.builder)].forEach(builder => {
+            if (typeof builder === 'string' && builder.trim()) builders.add(builder.trim());
+        });
+        const options = [...builders].sort((a, b) => a.localeCompare(b));
+        return FLOOR_PLAN_TABLE_FIELDS.map(field => field.key === 'builder' ? { ...field, options } : field);
+    }, [properties, modelDefaults]);
+
     const dataTables = useMemo<DataTable[]>(() => ([
         {
             id: 'properties-analytics',
@@ -3949,7 +3963,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             id: 'floor-plans',
             name: 'Floor Plans',
             description: 'Floor plan specifications, starting prices, 3D tours, photos, and property defaults by model.',
-            fields: FLOOR_PLAN_TABLE_FIELDS,
+            fields: floorPlanFields,
             rows: modelDefaults,
             allowBulkUpload: false,
             hiddenFromTabs: true
@@ -3972,7 +3986,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             allowBulkUpload: false,
             hiddenFromTabs: true
         }
-    ]), [modelDefaults, partners, propertyAnalyticsRows, propertyInventoryRows, reportDownloadLogs, transactions, users]);
+    ]), [floorPlanFields, modelDefaults, partners, propertyAnalyticsRows, propertyInventoryRows, reportDownloadLogs, transactions, users]);
 
 
     const modelDefaultsTables = useMemo<DataTable[]>(() => ([
@@ -3980,11 +3994,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             id: 'floor-plans',
             name: 'Floor Plans',
             description: 'Manage models, interior design packages, photos, pricing and tours, then sync matching property defaults.',
-            fields: FLOOR_PLAN_TABLE_FIELDS,
+            fields: floorPlanFields,
             rows: modelDefaults,
             allowBulkUpload: true
         }
-    ]), [modelDefaults]);
+    ]), [floorPlanFields, modelDefaults]);
 
     const normalizeUserRole = (value: string | undefined): User['role'] => {
         if (value === 'SuperAdmin' || value === 'Builder/Client' || value === 'Agent') {
@@ -4111,9 +4125,27 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         return { ...row, photos, interiors };
     };
 
+    const buildFloorPlanSavePayload = async (row: Record<string, any>) => {
+        const pdf = row.floorPlanPdf;
+        if (pdf instanceof File && pdf.size > 20 * 1024 * 1024) {
+            throw new Error('Floor plan PDFs must be 20 MB or smaller.');
+        }
+        const payload = buildModelDefaultPayload(await uploadPendingFloorPlanPhotos(row));
+        if (!(pdf instanceof File)) return payload;
+        const data = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = () => reject(new Error('Could not read the floor plan PDF.'));
+            reader.readAsDataURL(pdf);
+        });
+        return { ...payload, pdf_upload: { name: pdf.name, data } };
+    };
+
     const mapModelDefaultRow = (row: Record<string, any>) => ({
         id: row.floor_plan_id ?? row.id,
         modelType: row.model_type ?? row.modelType ?? '',
+        builder: row.builder ?? '',
+        modelsVisibility: row.hidden_from_models === true ? 'Hidden' : 'Visible',
         beds: row.beds ?? '',
         baths: row.baths ?? '',
         size: row.size ?? '',
@@ -4128,7 +4160,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         landscaped: row.landscaped === null || row.landscaped === undefined ? '' : (row.landscaped ? 'True' : 'False'),
         zeroLotLine: row.zero_lot_line === null || row.zero_lot_line === undefined ? '' : (row.zero_lot_line ? 'True' : 'False'),
         basement: row.basement ?? '',
-        floorPlanUrl: row.floor_plan_url ?? row.floorPlanUrl ?? '',
+        floorPlanPdf: row.floor_plan_pdf_path || row.floor_plan_url || '',
         startingPrice: row.starting_price ?? row.startingPrice ?? '',
         tour3dUrl: row.tour_3d_url ?? row.tour3dUrl ?? '',
         photos: normalizeStoredPhotos(row.photo_paths),
@@ -4137,6 +4169,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
 
     const buildModelDefaultPayload = (row: Record<string, any>) => ({
         model_type: row.modelType ?? '',
+        builder: String(row.builder ?? '').trim() || null,
+        hidden_from_models: row.modelsVisibility === 'Hidden',
         beds: normalizeNumber(row.beds),
         baths: normalizeNumber(row.baths),
         size: normalizeNumber(row.size),
@@ -4151,7 +4185,6 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         landscaped: normalizeBoolean(row.landscaped),
         zero_lot_line: normalizeBoolean(row.zeroLotLine),
         basement: row.basement || null,
-        floor_plan_url: row.floorPlanUrl || null,
         starting_price: normalizeNumber(row.startingPrice),
         tour_3d_url: row.tour3dUrl || null,
         photo_paths: JSON.stringify(normalizeStoredPhotos(row.photos)),
@@ -4401,8 +4434,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         }
 
         if (tableId === 'floor-plans') {
-            const rowWithPhotos = await uploadPendingFloorPlanPhotos(row);
-            const created = assertAdminResponse(await insertRow('floor_plans', buildModelDefaultPayload(rowWithPhotos)));
+            const created = assertAdminResponse(await insertRow('floor_plans', await buildFloorPlanSavePayload(row)));
             const normalized = mapModelDefaultRow(created);
             setModelDefaults(prev => [normalized, ...prev]);
             return;
@@ -4475,8 +4507,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         }
 
         if (tableId === 'floor-plans') {
-            const rowWithPhotos = await uploadPendingFloorPlanPhotos(row);
-            const updated = assertAdminResponse(await updateAdminRow('floor_plans', row.id, buildModelDefaultPayload(rowWithPhotos)));
+            const updated = assertAdminResponse(await updateAdminRow('floor_plans', row.id, await buildFloorPlanSavePayload(row)));
             const normalized = mapModelDefaultRow(updated);
             setModelDefaults(prev => prev.map(item => item.id === normalized.id ? normalized : item));
             return;
@@ -4699,7 +4730,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                 validRows,
                 10,
                 async row => {
-                    const created = assertAdminResponse(await insertRow('floor_plans', buildModelDefaultPayload(row)));
+                    const created = assertAdminResponse(await insertRow('floor_plans', { ...buildModelDefaultPayload(row), pdf_source_url: row.legacyPdfUrl || undefined }));
                     const normalized = mapModelDefaultRow(created);
                     setModelDefaults(previous => [normalized, ...previous]);
                 }

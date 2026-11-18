@@ -1,3 +1,4 @@
+import { matchesPossessionTimeline, possessionTimelineOptions } from './utils/possessionTimeline';
 import { inventoryPropertyPath } from './utils/inventoryPropertyPath';
 import {PropertyResultsToolbar} from './PropertyResultsToolbar';
 import { SimilarProperties } from './SimilarProperties';
@@ -2024,43 +2025,6 @@ const PropertyShowcase: React.FC<{
 };
 
 
-const possessionOptions = ['<6 months', '6-12 months', '12months +'];
-
-const getMonthsToPossession = (possession?: string | null): number | null => {
-  if (!possession) return null;
-
-  const normalized = possession.trim().toLowerCase();
-  if (!normalized) return null;
-  if (normalized.includes('immediate') || normalized.includes('quick') || normalized === 'now') return 0;
-
-  const monthMatches = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)/);
-  if (monthMatches) {
-    const first = Number(monthMatches[1]);
-    const second = monthMatches[2] ? Number(monthMatches[2]) : first;
-    return (first + second) / 2;
-  }
-
-  const numericMatches = normalized.match(/\d+(?:\.\d+)?/g);
-  if (numericMatches?.length) {
-    const values = numericMatches.map(Number);
-    return values.reduce((sum, value) => sum + value, 0) / values.length;
-  }
-
-  const parsedDate = new Date(possession);
-  if (!Number.isNaN(parsedDate.getTime())) {
-    const diffTime = parsedDate.getTime() - Date.now();
-    return diffTime / (1000 * 60 * 60 * 24 * 30);
-  }
-
-  return null;
-};
-
-const isWithinPossessionRange = (months: number, filter: string) => {
-  if (filter === '<6 months') return months < 6;
-  if (filter === '6-12 months') return months >= 6 && months <= 12;
-  return months > 12;
-};
-
 const normalizeGarageType = (g?: string) => {
   if (!g) return 'None';
 
@@ -2160,7 +2124,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [modelFilter, setModelFilter] = useState<string[]>(() => readInventoryFilterValues('model'));
   const [styleFilter, setStyleFilter] = useState<string[]>(() => readInventoryFilterValues('style'));
   const [garageFilter, setGarageFilter] = useState<string[]>(() => readInventoryFilterValues('garage'));
-  const [possessionFilter, setPossessionFilter] = useState<string[]>(() => readInventoryFilterValues('possession'));
+  const [possessionFilter, setPossessionFilter] = useState<string[]>(() => readInventoryFilterValues('possession').map(value => value === '12months +' ? '12+ months' : value));
   const [bedFilter, setBedFilter] = useState<number[]>(() => readNumberFilterValues('beds'));
   const [bathFilter, setBathFilter] = useState<number[]>(() => readNumberFilterValues('baths'));
   const [sqftRange, setSqftRange] = useState<[number, number]>(() => {
@@ -2245,7 +2209,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
       setModelFilter(readInventoryFilterValues('model'));
       setStyleFilter(readInventoryFilterValues('style'));
       setGarageFilter(readInventoryFilterValues('garage'));
-      setPossessionFilter(readInventoryFilterValues('possession'));
+      setPossessionFilter(readInventoryFilterValues('possession').map(value => value === '12months +' ? '12+ months' : value));
       setBedFilter(readNumberFilterValues('beds'));
       setBathFilter(readNumberFilterValues('baths'));
       const minimumSqft = Number(readInventoryFilterValue('minSqft'));
@@ -2363,10 +2327,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
     // 6. Possession Filter
     if (possessionFilter.length) {
-      result = result.filter(item => {
-        const months = getMonthsToPossession(item.possession);
-        return months !== null && possessionFilter.some(filter => isWithinPossessionRange(months, filter));
-      });
+      result = result.filter(item => possessionFilter.some(option => matchesPossessionTimeline(item.possession, option)));
     }
 
     // 7. Beds / Baths Filter
@@ -3942,7 +3903,7 @@ details.forEach((detail, index) => {
 
   return (
     <div className="bg-white dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
-      <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredInventory.length} allCount={inventoryData.length} onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
+      <ReportDownloadDialog open={showDownloadOptions} defaultLayout={resultsLayout === 'tiles' ? 'tiles' : 'list'} filteredCount={filteredInventory.length} allCount={inventoryData.length} onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
  {showHotlistShare &&
   createPortal(
     <div
@@ -4444,7 +4405,7 @@ details.forEach((detail, index) => {
                 <MultiSelectDropdown
                   label="Possession"
                   placeholder="All Possession Timelines"
-                  options={possessionOptions}
+                  options={possessionTimelineOptions}
                   values={possessionFilter}
                   onChange={setPossessionFilter}
                 />
@@ -4734,7 +4695,7 @@ details.forEach((detail, index) => {
               <div className="bg-slate-200 dark:bg-slate-900">
 
 
-<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3 p-3">
+<div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3 p-3">
 
                 {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
                   <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} hotlistKeySet={hotlistKeySet} onToggleHotlist={onToggleHotlist} hasNotes={notePropertyIdSet.has(item.id)} notes={notesByPropertyId[item.id] ?? []} onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />

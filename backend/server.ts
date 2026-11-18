@@ -1,3 +1,4 @@
+import { convertLegacyFloorPlanPdfs } from './services/floorPlanPdf.js';
 import './env.js'; // Must load before services read server configuration.
 import {cleanAnonymousUsage} from './services/anonymousUsage.js';
 import {createAnonymousUsageRouter} from './routes/createAnonymousUsageRouter.js';
@@ -204,6 +205,7 @@ const startServer = async () => {
 
     app.listen(PORT, '0.0.0.0', () => {
       communityAmenities.start();
+      void convertLegacyFloorPlanPdfs(pool).catch(() => console.error('Legacy floor-plan PDF conversion could not run.'));
       const pruneUsage=()=>cleanAnonymousUsage(pool).catch(()=>console.error('Anonymous usage retention cleanup failed'));
       void pruneUsage();setInterval(()=>void pruneUsage(),24*60*60*1000);
       console.log(`🔥 SERVER LISTENING ON ${PORT}`);
