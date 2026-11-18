@@ -1,3 +1,4 @@
+import { inventoryPropertyPath, readInventoryPropertyId } from './components/utils/inventoryPropertyPath';
 import { isQuickPossession } from './backend/shared/possession';
 import { useAnonymousUsage } from "./components/api/useAnonymousUsage";
 import {canAccessInviteModule, type InviteModule} from './backend/shared/invitePermissions';
@@ -63,6 +64,9 @@ const Dashboard: React.FC = () => {
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    const propertyId = readInventoryPropertyId(path);
+    if (propertyId) return { page: 'DASHBOARD', dashboardType: 'INVENTORY', propertyId };
+
     const params = new URLSearchParams(window.location.search);
     const requestedView = params.get('view');
     const view = requestedView === 'list' || requestedView === 'tiles' || requestedView === 'map' ? requestedView : undefined;
@@ -135,12 +139,12 @@ const Dashboard: React.FC = () => {
   const [sharedHotlist, setSharedHotlist] = useState<{ propertyIds: Set<string>; ownerId?: string; loading: boolean; error?: string }>({ propertyIds: new Set(), loading: false });
   const [authPrompt, setAuthPrompt] = useState<{ returnPath?: string } | null>(null);
 
-  const navigateTo = useCallback((path: string, options?: { replace?: boolean }) => {
+  const navigateTo = useCallback((path: string, options?: { replace?: boolean; fromInventoryList?: boolean }) => {
     const nextUrl = new URL(path, window.location.origin);
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
     if (`${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}` !== currentUrl) {
-      window.history[options?.replace ? 'replaceState' : 'pushState']({}, '', nextUrl);
+      window.history[options?.replace ? 'replaceState' : 'pushState']({ fromInventoryList: options?.fromInventoryList }, '', nextUrl);
     }
 
     setRoute(parseRoute());
@@ -790,12 +794,21 @@ const handleSearchByCommunity = () => {
 
 
 
+  const openInventoryProperty = useCallback((propertyId: string) => {
+    navigateTo(inventoryPropertyPath(propertyId), { fromInventoryList: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigateTo]);
+
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSearchDetailInventoryData(null);
     setSearchDetailSalesData(null);
     setSelectedClusterName(null);
     setSelectedCommunity(community);
     setSelectedPropertyId(propertyId);
+    if (dashboardType === 'INVENTORY' && propertyId) {
+      openInventoryProperty(propertyId);
+      return;
+    }
     navigateTo(buildDashboardPath(dashboardType, community.name, propertyId, 'tiles'));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -814,6 +827,10 @@ const handleSearchByCommunity = () => {
     : Object.values(analyticsData).flat();
 
   const handlePropertyLink = useCallback((propertyId: string) => {
+    if (dashboardType === 'INVENTORY') {
+      openInventoryProperty(propertyId);
+      return;
+    }
     if (!selectedCommunity) return;
     setSelectedPropertyId(propertyId);
 
@@ -821,7 +838,7 @@ const handleSearchByCommunity = () => {
     if (isVirtualDetailList) return;
 
     navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId, route.view || 'list', true));
-  }, [buildDashboardPath, dashboardType, navigateTo, route.view, selectedCommunity]);
+  }, [buildDashboardPath, dashboardType, navigateTo, route.view, selectedCommunity, openInventoryProperty]);
 
   const handleCollectionPropertyLink = useCallback((propertyId?: string, layout?: 'list' | 'tiles' | 'map') => {
     const params = new URLSearchParams(window.location.search);
@@ -1305,7 +1322,7 @@ const handleSearchByCommunity = () => {
               onToggleFavorite={handleToggleFavorite}
               initialExpandedPropertyId={route.propertyId}
               initialResultsLayout={route.view}
-              onPropertyLink={handleCollectionPropertyLink}
+              onPropertyLink={openInventoryProperty}
               onCloseProperty={() => handleCollectionPropertyLink()}
               onResultsLayoutChange={layout => handleCollectionPropertyLink(route.propertyId, layout)}
               allowMapView={false}
@@ -1399,6 +1416,10 @@ const handleSearchByCommunity = () => {
                     onResultsLayoutChange={handleDetailResultsLayoutChange}
                     highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
                     onCloseProperty={() => {
+                      if (readInventoryPropertyId(window.location.pathname) && window.history.state?.fromInventoryList) {
+                        window.history.back();
+                        return;
+                      }
                       setSelectedPropertyId(undefined);
                       const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
                       if (!isVirtualDetailList) navigateTo(buildDashboardPath('INVENTORY', selectedCommunity.name, undefined, route.view || 'list', true));

@@ -1,3 +1,4 @@
+import { inventoryPropertyPath } from './utils/inventoryPropertyPath';
 import RohitLogo from "../assets/Rohit-Logo.png";
 import HappyPlanetLogo from "../assets/HappyPlanetLogo.jpg";
 import {
@@ -46,7 +47,7 @@ function SimilarTile({ item, visible }: { item: Match; visible: boolean }) {
   );
   return (
     <a
-      href={`/inventory?${new URLSearchParams({ property: item.id, community: item.community || "" })}`}
+      href={inventoryPropertyPath(item.id)}
       tabIndex={visible ? 0 : -1}
       className="group block h-full overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:border-emerald-400 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
       aria-label={`View ${item.address}${item.community ? `, ${item.community}` : ""}`}

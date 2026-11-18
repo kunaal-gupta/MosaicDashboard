@@ -22,6 +22,13 @@ const parseApiResponse = async (r: Response) => {
 };
 
 
+export const fetchPropertyEditOptions = (signal: AbortSignal): Promise<Record<string, string[]>> =>
+  fetch(`${BASE}/properties/edit-options`, {
+    headers: getAuthHeaders(),
+    cache: 'no-store',
+    signal
+  }).then(parseApiResponse);
+
 export const fetchTable = (table: string) =>
   fetch(`${BASE}/${table}`, {
     headers: {

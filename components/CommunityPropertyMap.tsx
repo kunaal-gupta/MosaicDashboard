@@ -1,3 +1,4 @@
+import { inventoryPropertyPath } from './utils/inventoryPropertyPath';
 import { selectCommunityBoundary, boundaryToken } from "../backend/shared/communityBoundaries";
 import { amenityAppearance } from "./amenityAppearance";
 import { useGoogleMapsApi } from "./useGoogleMapsApi";
@@ -991,7 +992,19 @@ export function CommunityPropertyMap({
                     approximate area, not a confirmed future lot.
                   </p>
                 )}
-                {onPropertyLink && (
+                {onPropertyLink && (mode === "inventory" ? (
+                  <a
+                    href={inventoryPropertyPath(selectedProperty.id)}
+                    onClick={(event) => {
+                      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                      event.preventDefault();
+                      onPropertyLink(selectedProperty.id);
+                    }}
+                    className="mt-3 inline-block rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white"
+                  >
+                    View property details
+                  </a>
+                ) : (
                   <button
                     type="button"
                     onClick={() => onPropertyLink(selectedProperty.id)}
@@ -999,7 +1012,7 @@ export function CommunityPropertyMap({
                   >
                     View property details
                   </button>
-                )}
+                ))}
               </div>
             </InfoWindow>
           )}

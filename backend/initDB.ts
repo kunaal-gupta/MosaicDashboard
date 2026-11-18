@@ -1,3 +1,4 @@
+import { BUILDING_TYPE_SCHEMA } from './services/buildingTypeSchema.js';
 import { BUILDBASE_ANNOUNCEMENT_SCHEMA } from './services/buildbaseFailureAnnouncements.js';
 import { ANONYMOUS_USAGE_SCHEMA } from './services/anonymousUsage.js';
 import { AMENITY_SCHEMA } from './services/communityAmenities.js';
@@ -577,6 +578,7 @@ const initDb = async () => {
     `);
 
     await client.query(CONSTRUCTION_STAGE_SCHEMA);
+    await client.query(BUILDING_TYPE_SCHEMA);
 
     // Rewrite properties saved by earlier BuildBase syncs during startup. This
     // runs before the server starts or any scheduled BuildBase sync is checked,

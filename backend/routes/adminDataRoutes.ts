@@ -715,6 +715,42 @@ router.put('/community-schools/:community', requireAuth, requireSuperAdmin, asyn
 });
 
 /* ---------- READ ALL ---------- */
+router.get('/properties/edit-options', requireAuth, requireSuperAdmin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query<{ field: string; options: string[] }>(`
+      WITH option_values AS (
+        SELECT option.field, trim(option.value) AS value
+        FROM public.properties p
+        CROSS JOIN LATERAL (VALUES
+          ('community', p.community),
+          ('propertyClass', p.property_class),
+          ('buildingType', p.building_type),
+          ('propertyStyle', p.property_style)
+        ) AS option(field, value)
+
+        UNION
+
+        SELECT option.field, trim(option.value) AS value
+        FROM public.floor_plans f
+        CROSS JOIN LATERAL (VALUES
+          ('propertyClass', f.property_class),
+          ('buildingType', f.building_type),
+          ('propertyStyle', f.property_style),
+          ('model', f.model_type)
+        ) AS option(field, value)
+      )
+      SELECT field, array_agg(value ORDER BY value) AS options
+      FROM option_values
+      WHERE value <> ''
+      GROUP BY field
+    `);
+    res.set('Cache-Control', 'no-store');
+    res.json(Object.fromEntries(rows.map(({ field, options }) => [field, options])));
+  } catch (err) {
+    res.status(500).json({ error: getErrorMessage(err) });
+  }
+});
+
 router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
   const table = req.params.table as AdminTable;
 

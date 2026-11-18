@@ -1,3 +1,4 @@
+import { inventoryPropertyPath } from './utils/inventoryPropertyPath';
 import {PropertyResultsToolbar} from './PropertyResultsToolbar';
 import { SimilarProperties } from './SimilarProperties';
 import { SchoolTags } from './SchoolTags';
@@ -859,7 +860,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         <React.Fragment>
           <tr
             ref={rowRef}
-            onClick={() => { if (onPropertyLink) onPropertyLink(item.id); else setIsOpen(!isOpen); }}
+            onClick={(event) => { if (onPropertyLink) openInventoryListing(event, item.id, onPropertyLink); else setIsOpen(!isOpen); }}
             className={`
               group cursor-pointer transition-all duration-200 animate-slide-up
               ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
@@ -908,7 +909,11 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             <td className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a>
+                  <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{onPropertyLink && (
+                    <a href={inventoryPropertyPath(item.id)} onClick={(event) => inventoryLinkClick(event, () => onPropertyLink(item.id))} className="hover:underline">
+                      {item.address}
+                    </a>
+                  )}<a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{onPropertyLink ? 'Map' : item.address}</a>
                       <PropertyClassBadge propertyClass={item.propertyClass} />
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">{item.community}</div>
@@ -1575,6 +1580,21 @@ const GarageIcon = ({
 
 
 
+function openInventoryListing(event: React.MouseEvent, propertyId: string, onOpen: (id: string) => void) {
+  if (event.ctrlKey || event.metaKey) {
+    window.open(inventoryPropertyPath(propertyId), '_blank', 'noopener,noreferrer');
+  } else {
+    onOpen(propertyId);
+  }
+}
+
+function inventoryLinkClick(event: React.MouseEvent<HTMLAnchorElement>, onOpen: () => void) {
+  event.stopPropagation();
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  onOpen();
+}
+
 const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hotlistKeySet?: Set<string>; onToggleHotlist?: (propertyId: string) => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
@@ -1586,7 +1606,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
     <div
       role="button"
       tabIndex={0}
-      onClick={() => { if (onPropertyLink) onPropertyLink(item.id); else setIsFlipped((flipped) => !flipped); }}
+      onClick={(event) => { if (onPropertyLink) openInventoryListing(event, item.id, onPropertyLink); else setIsFlipped((flipped) => !flipped); }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
@@ -1609,6 +1629,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
             model={item.model}
             interior={item.interiors}
             address={item.address}
+            photoHref={onPropertyLink ? inventoryPropertyPath(item.id) : undefined}
             onPhotoClick={() => {
               if (onPropertyLink) onPropertyLink(item.id);
               else setIsFlipped(true);
@@ -1660,7 +1681,11 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
 
 
                   <span className="min-w-0 truncate">
-                    {item.address}
+                    {onPropertyLink ? (
+                      <a href={inventoryPropertyPath(item.id)} onClick={(event) => inventoryLinkClick(event, () => onPropertyLink(item.id))} className="hover:underline">
+                        {item.address}
+                      </a>
+                    ) : item.address}
                   </span>
                 </h2>
 
