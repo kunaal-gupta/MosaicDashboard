@@ -56,7 +56,7 @@ import { jsPDF } from "jspdf";
 import { shareReportPdf, trackReportDownload } from "./api/reportDownloads";
 import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
-import radarLogo from '../assets/Radar.png';
+import { reportLogos, type ReportLogo } from './reportLogos';
 import RohitLogo from '../assets/Rohit-Logo.png';
 import HappyPlanetLogo from '../assets/HappyPlanetLogo.jpg';
 import { getCommunityClusterName } from '../constants';
@@ -2738,7 +2738,8 @@ const reportBranding = useMemo(() => {
   }
 }, [community.id]);
 
-const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list', reportProgress?: ReportProgress) => {
+const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list', reportProgress?: ReportProgress, logo: ReportLogo = 'radar') => {
+  const logoImage = reportLogos[logo].image;
   const doc = new jsPDF({
     orientation: reportLayout === 'tiles' ? 'portrait' : 'landscape',
     unit: 'mm',
@@ -2871,24 +2872,10 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setFillColor(15, 23, 42);
     doc.rect(0, 0, pageWidth, headerHeight, 'F');
 
-    try {
-      const logoWidth = 40;
-      const imageProperties = doc.getImageProperties(radarLogo);
-
-      const logoHeight =
-        (imageProperties.height * logoWidth) / imageProperties.width;
-
-      doc.addImage(
-        radarLogo,
-        'PNG',
-        margin,
-        (headerHeight - logoHeight) / 2,
-        logoWidth,
-        logoHeight,
-      );
-    } catch {
-      // Continue generating the report if the logo cannot be rendered.
-    }
+    const logoWidth = 40;
+    const { width, height } = doc.getImageProperties(logoImage);
+    const logoHeight = (height * logoWidth) / width;
+    doc.addImage(logoImage, 'PNG', margin, (headerHeight - logoHeight) / 2, logoWidth, logoHeight);
 
     doc.setTextColor(255, 255, 255);
 
@@ -3856,12 +3843,12 @@ details.forEach((detail, index) => {
   };
 
   // --- PDF Download Handler ---
-  const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, reportProgress: ReportProgress) => {
+  const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, logo: ReportLogo, reportProgress: ReportProgress) => {
     if (!currentUser) {
       throw new Error('Create an account to download inventory reports and keep a private record of your shortlist.');
     }
     const reportItems = scope === 'all' ? inventoryData : filteredInventory;
-    const doc = await buildInventoryPdf(reportItems, layout, reportProgress);
+    const doc = await buildInventoryPdf(reportItems, layout, reportProgress, logo);
     const { fileName, payload } = getInventoryReportMeta(reportItems, scope, layout);
     await reportProgress(95);
     doc.save(fileName);
