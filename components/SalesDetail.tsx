@@ -7,7 +7,7 @@ import autoTable from "jspdf-autotable";
 import { trackReportDownload } from "./api/reportDownloads";
 import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
-import radarLogo from '../assets/Radar.png';
+import { reportLogos, type ReportLogo } from './reportLogos';
 import { getCommunityClusterName } from '../constants';
 import { ReportDownloadDialog, ReportDataScope, ReportLayout, type ReportProgress } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
@@ -1377,7 +1377,7 @@ const renderPaginationControls = () => {
     return { total, active, sold, expired, pending, avgSold, avgDom, statusData, typeData, garageTypeData, simpleTypeData, scatterData, prices };
   }, [filteredSales, garageTypeFilter.length, garageTypes, homeTypes, propertyTypeFilter.length]);
 
-const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, reportProgress: ReportProgress) => {
+const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, logo: ReportLogo, reportProgress: ReportProgress) => {
   const reportSales = scope === 'all' ? salesData : filteredSales;
 
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
@@ -1399,10 +1399,11 @@ const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, r
     doc.setFillColor(30, 41, 59);
     doc.rect(0, 0, pageWidth, 28, 'F');
 
+    const logoImage = reportLogos[logo].image;
     const logoWidth = 50;
-    const imgProps = doc.getImageProperties(radarLogo);
+    const imgProps = doc.getImageProperties(logoImage);
     const logoHeight = (imgProps.height * logoWidth) / imgProps.width;
-    doc.addImage(radarLogo, 'PNG', margin, (28 - logoHeight) / 2, logoWidth, logoHeight);
+    doc.addImage(logoImage, 'PNG', margin, (28 - logoHeight) / 2, logoWidth, logoHeight);
 
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');

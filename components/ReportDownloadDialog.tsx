@@ -7,6 +7,7 @@ import {
   List,
   X,
 } from 'lucide-react';
+import { reportLogos, type ReportLogo } from './reportLogos';
 
 export type ReportDataScope = 'all' | 'filtered';
 export type ReportLayout = 'list' | 'tiles';
@@ -22,6 +23,7 @@ interface ReportDownloadDialogProps {
   onDownload: (
     scope: ReportDataScope,
     layout: ReportLayout,
+    logo: ReportLogo,
     reportProgress: ReportProgress
   ) => Promise<void> | void;
 }
@@ -41,6 +43,8 @@ export const ReportDownloadDialog: React.FC<
 
   const [layout, setLayout] =
     useState<ReportLayout>('list');
+
+  const [logo, setLogo] = useState<ReportLogo>('radar');
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -68,7 +72,7 @@ export const ReportDownloadDialog: React.FC<
 
     try {
       await reportProgress(10);
-      await onDownload(scope, layout, reportProgress);
+      await onDownload(scope, layout, logo, reportProgress);
       setProgress(100);
       await new Promise(resolve => window.setTimeout(resolve, 350));
       onClose();
@@ -160,7 +164,7 @@ export const ReportDownloadDialog: React.FC<
             </h2>
 
             <p className="mt-1 text-xs leading-5 text-slate-500 sm:text-sm dark:text-slate-400">
-              Choose the data and PDF layout you want to export.
+              Choose the data, layout, and logo for your PDF.
             </p>
           </div>
         </div>
@@ -335,6 +339,31 @@ export const ReportDownloadDialog: React.FC<
             </button>
           </div>
         </div>
+
+        <fieldset>
+          <legend className="mb-3 text-sm font-bold text-slate-800 dark:text-slate-200">
+            PDF logo
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(Object.keys(reportLogos) as ReportLogo[]).map(option => (
+              <label
+                key={option}
+                className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm font-semibold text-slate-900 dark:text-white ${
+                  logo === option ? accentStyles.selected : 'border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="pdf-logo"
+                  value={option}
+                  checked={logo === option}
+                  onChange={() => setLogo(option)}
+                />
+                {reportLogos[option].label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         {/* PDF Layout */}
         <div>
