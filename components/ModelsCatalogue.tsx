@@ -1,3 +1,4 @@
+import { inventoryPropertyPath } from './utils/inventoryPropertyPath';
 import { useGuestSearch } from "./api/useAnonymousUsage";
 import { InvalidUrl } from "./InvalidUrl";
 import {
@@ -428,9 +429,8 @@ export function ModelsCatalogue({
                 currentUser={currentUser}
                 onBack={() => onSelectModel()}
                 onPropertyLink={(id) => {
-                  const params = new URLSearchParams({ property: id });
                   window.open(
-                    `/inventory?${params}`,
+                    inventoryPropertyPath(id),
                     "_blank",
                     "noopener,noreferrer",
                   );

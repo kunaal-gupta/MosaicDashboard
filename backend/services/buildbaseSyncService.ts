@@ -272,7 +272,7 @@ const normalizeBuildingType = (value: any): string | null => {
 
   if (normalized === 'townhome') return 'Townhouse';
   if (normalized === 'bungalow') return 'Bunglow';
-  if (normalized === 'single family') return 'Detached Single Family';
+  if (normalized === 'single family' || normalized === 'detatched single family') return 'Detached Single Family';
   if (normalized === 'duplex') return 'Half Duplex';
 
   return toTitleCase(normalized);

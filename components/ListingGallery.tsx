@@ -74,6 +74,7 @@ export function ListingGallery({
   compact = false,
   inset = false,
   onPhotoClick,
+  photoHref,
   media: suppliedMedia,
   builderName,
   modelHref
@@ -84,6 +85,7 @@ export function ListingGallery({
   compact?: boolean;
   inset?: boolean;
   onPhotoClick?: () => void;
+  photoHref?: string;
   media?: ListingMedia;
   builderName?: string | null;
   modelHref?: string;
@@ -224,7 +226,16 @@ export function ListingGallery({
     }
     drag.current = null;
   };
-  const open = (event: React.MouseEvent<HTMLButtonElement>) => {
+  const PhotoTrigger = photoHref ? 'a' : 'button';
+  const open = (event: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>) => {
+    if (photoHref) {
+      event.stopPropagation();
+      if (suppressClick.current || !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) {
+        event.preventDefault();
+      } else {
+        return;
+      }
+    }
     if (suppressClick.current) {
       suppressClick.current = false;
       return;
@@ -287,11 +298,14 @@ export function ListingGallery({
         {!photos.length ? (
           <div
             onClick={(event) => {
-              if (compact && onPhotoClick && !(event.target as HTMLElement).closest('button,a'))
+              if (!photoHref && compact && onPhotoClick && !(event.target as HTMLElement).closest('button,a'))
                 onPhotoClick();
             }}
             className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_top_right,#164e45,transparent_60%),linear-gradient(135deg,#0f172a,#172d31)] px-6 text-center"
           >
+            {photoHref && (
+              <a href={photoHref} onClick={open} aria-label={`View ${address}`} className="absolute inset-0" />
+            )}
             {loading && nearViewport && <CarouselLoader compact={compact} />}
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/5">
               <Home className="h-8 w-8 text-emerald-200/70" strokeWidth={1.25} />
@@ -317,7 +331,7 @@ export function ListingGallery({
             {!loading && !error && !suppliedMedia && model && (
               <a
                 href={`/models?${new URLSearchParams({ model })}`}
-                className="rounded-full border border-white/20 px-4 py-2 text-xs font-bold text-white"
+                className="relative rounded-full border border-white/20 px-4 py-2 text-xs font-bold text-white"
               >
                 Browse model interiors
               </a>
@@ -326,7 +340,7 @@ export function ListingGallery({
               <button
                 type="button"
                 onClick={reload}
-                className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white"
+                className="relative rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white"
               >
                 Retry photos
               </button>
@@ -387,9 +401,11 @@ export function ListingGallery({
               }}
             >
               {photos.map((photo, position) => (
-                <button
+                <PhotoTrigger
                   key={photo.url}
-                  type="button"
+                  href={photoHref}
+                  type={photoHref ? undefined : 'button'}
+                  draggable={photoHref ? false : undefined}
                   tabIndex={position === index ? 0 : -1}
                   onClick={open}
                   aria-label={
@@ -411,7 +427,7 @@ export function ListingGallery({
                   ) : (
                     <div className="h-full w-full bg-slate-900" />
                   )}
-                </button>
+                </PhotoTrigger>
               ))}
             </div>
             <div className={`pointer-events-none absolute inset-x-0 bottom-0 ${inset ? "h-8" : "h-28"} bg-gradient-to-t from-black/65 to-transparent`} />

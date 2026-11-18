@@ -17,7 +17,7 @@ import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCo
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchNheApiActivity, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, previewNheApiInventory, rejectAccessRequest, rollbackLatestBuildbaseSync, setListingVisibility, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow, uploadFloorPlanPhotos } from './api/adminData';
+import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchNheApiActivity, fetchPropertyEditOptions, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, previewNheApiInventory, rejectAccessRequest, rollbackLatestBuildbaseSync, setListingVisibility, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow, uploadFloorPlanPhotos } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { AgentInviteManager } from './admin/AgentInviteManager';
 import { deleteInventoryInquiry, fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
@@ -932,7 +932,8 @@ const DataRowModal = ({
     isSaving,
     customValidation,
     onDelete,
-    isDeleting = false
+    isDeleting = false,
+    loadPropertyOptions = false
 }: {
     title: string;
     fields: DataField[];
@@ -943,9 +944,27 @@ const DataRowModal = ({
     customValidation?: (values: Record<string, any>) => Record<string, string>;
     onDelete?: () => Promise<void>;
     isDeleting?: boolean;
+    loadPropertyOptions?: boolean;
 }) => {
     const [formData, setFormData] = useState<Record<string, any>>(initialValues);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [propertyOptions, setPropertyOptions] = useState<Record<string, string[]> | null>(null);
+    const [optionsError, setOptionsError] = useState(false);
+    const [optionsAttempt, setOptionsAttempt] = useState(0);
+
+    useEffect(() => {
+        if (!loadPropertyOptions) return;
+        const controller = new AbortController();
+        fetchPropertyEditOptions(controller.signal).then(options => {
+            if (!controller.signal.aborted) setPropertyOptions(options);
+        }).catch(() => {
+            if (!controller.signal.aborted) setOptionsError(true);
+        });
+        return () => controller.abort();
+    }, [loadPropertyOptions, optionsAttempt]);
+
+    const waitingForOptions = loadPropertyOptions && !propertyOptions;
+
 
     const validate = () => {
         const nextErrors: Record<string, string> = {};
@@ -995,13 +1014,29 @@ const DataRowModal = ({
                         </svg>
                     </button>
                 </div>
+                {waitingForOptions && (
+                    <div className="px-6 pt-4 text-sm text-slate-600 dark:text-slate-300">
+                        {optionsError ? (
+                            <p role="alert">
+                                The latest property options could not be loaded.{' '}
+                                <button type="button" className="underline" onClick={() => {
+                                    setOptionsError(false);
+                                    setOptionsAttempt(attempt => attempt + 1);
+                                }}>Retry</button>
+                            </p>
+                        ) : <p role="status">Loading the latest property options…</p>}
+                    </div>
+                )}
                 <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
                     {fields.map(field => {
                         const isReadOnly = field.readOnly || (field.readOnlyOnEdit && initialValues?.id);
-                        const currentSelectValue = String(formData[field.key] ?? '').trim();
+                        const currentSelectValue = String(formData[field.key] ?? '');
+                        const isLiveSelect = loadPropertyOptions && ['community', 'propertyClass', 'buildingType', 'propertyStyle', 'model'].includes(field.key);
+                        const defaults = loadPropertyOptions && field.key === 'model' ? [] : field.options ?? [];
                         const selectOptions = field.type === 'select'
-                            ? [...new Set([...(field.options ?? []), ...(currentSelectValue ? [currentSelectValue] : [])])]
+                            ? [...new Set([...defaults, ...(propertyOptions?.[field.key] ?? []), ...(currentSelectValue ? [currentSelectValue] : [])])]
                             : [];
+                        if (isLiveSelect) selectOptions.sort((a, b) => a.localeCompare(b));
                         return (
                         <div key={field.key} className={field.type === 'textarea' || field.type === 'interiors' ? 'md:col-span-2' : ''}>
                             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors[field.key] ? 'text-red-500' : 'text-slate-500'}`}>
@@ -1082,6 +1117,7 @@ const DataRowModal = ({
                             ) : field.type === 'select' ? (
                                 <select
                                     value={formData[field.key] ?? ''}
+                                    disabled={isLiveSelect && waitingForOptions}
                                     onChange={(e) => setFormData(prev => ({ ...prev, [field.key]: e.target.value }))}
                                     className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                                 >
@@ -1305,7 +1341,7 @@ const DataManagerView = ({
             return acc;
         }, {} as Record<string, any>) ?? {};
 
-    const validateRow = (table: DataTable, row: Record<string, any>): ValidationResult => {
+    const validateRow = (table: DataTable, row: Record<string, any>, isBulkUpload = false): ValidationResult => {
         const errors: Record<string, string> = {};
         const rowErrors: string[] = [];
 
@@ -1329,7 +1365,7 @@ const DataManagerView = ({
             }
         });
 
-        if (table.id === 'properties-analytics' || table.id === 'properties-inventory') {
+        if (isBulkUpload && table.id.startsWith('properties-')) {
             if (!String(row.community ?? '').trim()) {
                 errors.community = 'Community is required for matching';
             }
@@ -1594,7 +1630,7 @@ const DataManagerView = ({
             const invalidRows: { row: Record<string, any>; errors: string[]; rowNumber: number }[] = [];
             const validRows: BulkPreviewRow[] = [];
             parsed.rows.forEach((row, index) => {
-                const validation = validateRow(activeTable, row);
+                const validation = validateRow(activeTable, row, true);
                 if (validation.isValid) {
                     validRows.push({ row, rowNumber: index + 2 });
                 } else {
@@ -2036,6 +2072,7 @@ const DataManagerView = ({
                 <DataRowModal
                     title={modalState.mode === 'create' ? `Add ${activeTable.name}` : `Edit ${activeTable.name}`}
                     fields={activeTable.fields}
+                    loadPropertyOptions={activeTable.id === 'properties-inventory'}
                     initialValues={modalState.row}
                     onClose={() => setModalState(null)}
                     onSave={handleSaveRow}
