@@ -1,3 +1,4 @@
+import { assertFloorPlanPdf, downloadFloorPlanPdf, MAX_FLOOR_PLAN_PDF_BYTES, storeFloorPlanPdf } from './floorPlanPdf.js';
 import type { Pool } from 'pg';
 import { buildInsertQuery, buildUpdateQuery } from '../util/sqlBuilder.js';
 import {
@@ -29,6 +30,9 @@ export const parseModelPhotos = (value: unknown): string[] => {
 // Manual edits and Base44 imports share the same transaction lock. Otherwise a
 // differently cased manual creation could race a sync creation after matching.
 export async function saveFloorPlan(pool: Pool, body: Record<string, unknown>, id?: string) {
+  const { pdf_upload: pdfUpload, pdf_source_url: pdfSource, ...data } = body;
+  const sourceUrl = typeof pdfSource === 'string' && pdfSource.trim() ? pdfSource.trim() : undefined;
+  const importedPdf = sourceUrl && pdfUpload === undefined ? await downloadFloorPlanPdf(sourceUrl) : undefined;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -41,7 +45,17 @@ export async function saveFloorPlan(pool: Pool, body: Record<string, unknown>, i
         ).rows[0]
       : undefined;
     if (id && !current) throw new Error('Floor plan not found.');
-    const data = { ...body };
+    let pdf: { bytes: Buffer; name: string } | undefined;
+    if (pdfUpload !== undefined) {
+      const upload = pdfUpload as { data?: unknown; name?: unknown } | null;
+      if (typeof upload?.data !== 'string' || typeof upload.name !== 'string' ||
+          upload.data.length > 4 * Math.ceil(MAX_FLOOR_PLAN_PDF_BYTES / 3)) {
+        throw new Error('Select a floor plan PDF of 20 MB or smaller.');
+      }
+      const bytes = Buffer.from(upload.data, 'base64');
+      assertFloorPlanPdf(bytes);
+      pdf = { bytes, name: upload.name.trim().slice(0, 255) || 'floor-plan.pdf' };
+    }
     if (!id || (data.model_type !== undefined && data.model_type !== current.model_type)) {
       if (typeof data.model_type !== 'string' || !normalizeName(data.model_type))
         throw new Error('A floor-plan model name is required.');
@@ -73,7 +87,9 @@ export async function saveFloorPlan(pool: Pool, body: Record<string, unknown>, i
     const statement = id
       ? buildUpdateQuery('floor_plans', id, data)
       : buildInsertQuery('floor_plans', data);
-    const row = (await client.query(statement.query, statement.values)).rows[0];
+    let row = (await client.query(statement.query, statement.values)).rows[0];
+    if (pdf) row = await storeFloorPlanPdf(client, row.floor_plan_id, pdf.bytes, pdf.name);
+    else if (importedPdf) row = await storeFloorPlanPdf(client, row.floor_plan_id, importedPdf, `${row.model_type}.pdf`, sourceUrl);
     await client.query('COMMIT');
     return { row, removed };
   } catch (error) {

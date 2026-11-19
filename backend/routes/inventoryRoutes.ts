@@ -10,6 +10,25 @@ const router = express.Router();
 router.get('/community-market', createCommunityMarketHandler(pool));
 
 const thumbnails = new ListingThumbnails();
+router.get('/floor-plan-pdf/:id', async (req, res) => {
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(req.params.id)) return res.sendStatus(404);
+  try {
+    const { rows } = await pool.query<{ contents: Buffer }>(
+      'SELECT contents FROM public.floor_plan_pdfs WHERE floor_plan_id = $1',
+      [req.params.id]
+    );
+    if (!rows[0]) return res.sendStatus(404);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': 'inline; filename="floor-plan.pdf"',
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff'
+    }).send(rows[0].contents);
+  } catch {
+    res.sendStatus(500);
+  }
+});
+
 router.get('/model-gallery', async (req, res) => {
   const model = typeof req.query.model === 'string' ? req.query.model.trim() : '';
   if (!model || model.length > 200)

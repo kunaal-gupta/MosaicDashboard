@@ -1,3 +1,4 @@
+import { matchesPossessionTimeline, possessionTimelineOptions } from './utils/possessionTimeline';
 import { useGuestSearch } from "./api/useAnonymousUsage";
 import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import {MapSearchPropertyTile} from './MapSearchPropertyTile';
@@ -425,25 +426,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
 
     useEffect(()=>{if(!isLoaded)return;let cancelled=false;setIsLoading(true);void locateSearchItems(allInventory,()=>cancelled).then(results=>{if(!cancelled){setGeocodedInventory(results);setIsLoading(false);}});return()=>{cancelled=true;};},[isLoaded,allInventory]);
 
-  const getMonthsToPossession = (possession: string): number | null => {
-      const p = possession.toLowerCase();
-      if (p.includes('immediate')) return 0;
-      if (p.includes('month')) {
-          const matches = p.match(/(\d+)/g);
-          if (matches) {
-              const avg = matches.reduce((sum, v) => sum + parseInt(v), 0) / matches.length;
-              return avg;
-          }
-      }
-      const date = new Date(possession);
-      if (!isNaN(date.getTime())) {
-          const now = new Date();
-          const diffTime = date.getTime() - now.getTime();
-          const diffMonths = diffTime / (1000 * 60 * 60 * 24 * 30);
-          return diffMonths;
-      }
-      return null;
-  };
+
 const mapRef = useRef<google.maps.Map | null>(null);
 const [mapZoom,setMapZoom]=useState(12);
 const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
@@ -459,10 +442,7 @@ const boundsSyncFrameRef = useRef<number | null>(null);
       if (modelFilter.length && (!item.model || !modelFilter.includes(item.model))) return false;
       if (styleFilter.length && (!item.propertyStyle || !styleFilter.includes(item.propertyStyle))) return false;
       if (garageFilter.length && !garageFilter.includes(item.garageType || 'Not specified')) return false;
-      if (possessionFilter.length) {
-        const months = item.possession ? getMonthsToPossession(item.possession) : null;
-        if (months === null || !possessionFilter.some(value => value === '<6 months' ? months < 6 : value === '6-12 months' ? months >= 6 && months <= 12 : months > 12)) return false;
-      }
+      if (possessionFilter.length && !possessionFilter.some(option => matchesPossessionTimeline(item.possession, option))) return false;
       if (bedFilter.length && (item.beds === null || !bedFilter.includes(item.beds))) return false;
       if (bathFilter.length && (item.baths === null || !bathFilter.includes(item.baths))) return false;
       if (item.size < sqftRange[0] || item.size > sqftRange[1]) return false;
@@ -921,7 +901,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                               <FilterMultiSelect label="Model Type" placeholder="All models" options={filterOptions.models} values={modelFilter} onChange={setModelFilter} />
                               <FilterMultiSelect label="Style Type" placeholder="All styles" options={filterOptions.styles} values={styleFilter} onChange={setStyleFilter} />
                               <FilterMultiSelect label="Garage Type" placeholder="All garage types" options={filterOptions.garages} values={garageFilter} onChange={setGarageFilter} />
-                              <FilterMultiSelect label="Possession" placeholder="All timelines" options={['<6 months', '6-12 months', '12+ months']} values={possessionFilter} onChange={setPossessionFilter} />
+                              <FilterMultiSelect label="Possession" placeholder="All timelines" options={possessionTimelineOptions} values={possessionFilter} onChange={setPossessionFilter} />
                               <div><label className={SECTION_LABEL_CLASS}>Beds</label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setBedFilter([])} className={`rounded-lg border px-3 py-2 text-xs font-bold transition ${bedFilter.length === 0 ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>Any</button>{filterOptions.beds.map(option => <button type="button" key={option} onClick={() => setBedFilter(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option])} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${bedFilter.includes(option) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}><BedDouble className="h-3.5 w-3.5"/>{option}</button>)}</div></div><div><label className={SECTION_LABEL_CLASS}>Baths</label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setBathFilter([])} className={`rounded-lg border px-3 py-2 text-xs font-bold transition ${bathFilter.length === 0 ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>Any</button>{filterOptions.baths.map(option => <button type="button" key={option} onClick={() => setBathFilter(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option])} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${bathFilter.includes(option) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}><Bath className="h-3.5 w-3.5"/>{option}</button>)}</div></div>
                             </div>
                           </section>

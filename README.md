@@ -62,6 +62,8 @@ Run `npm run build` in both the repository root and `backend`. Run the normal ba
 
 ## Listing photography and detail pages
 
+**Admin → Floor Plans** lets you pick a builder, hide a model from the Models catalogue, and upload a PDF up to 20 MB. A hidden floor plan can still supply inventory listing media. The backend copies accessible legacy links into PDF storage after startup and keeps the link when a copy fails. Base44 sync stores the PDF bytes and reports download failures in its retryable job report. For a trusted custom PDF host, set the backend's `FLOOR_PLAN_PDF_ALLOWED_HOSTS` to comma-separated domain names. Replace private, expired, or non-PDF links by uploading a file.
+
 Listing detail pages and inventory/map-search tiles share swipeable photo galleries. A listing receives photos only when **both its model name and interior package name match uniquely** after normalization. Missing, unknown or ambiguous interior packages show an explicit empty state and a link to browse the model catalogue. No other interior or generic model photography is attached to that property.
 
 The detail page uses the dashboard's configured heading and body fonts, with client-facing pricing, possession, home details, location, floor-plan and virtual-tour actions. Thumbnail navigation, touch swiping, keyboard/full-screen viewing, inquiry, saved-property and hotlist actions remain available. Tile-gallery controls do not open or flip the card; clicking a photo opens the listing.

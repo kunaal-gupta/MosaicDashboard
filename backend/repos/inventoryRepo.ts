@@ -51,6 +51,7 @@ export const buildInventoryQuery = (section?: InventorySection) => {
       p.appliances_included         AS "appliancesIncluded",
       COALESCE(
         p.floor_plan_url,
+        md.floor_plan_pdf_path,
         md.floor_plan_url
       )                             AS "floorPlanUrl",
       md.tour_3d_url                AS "tour3dUrl",

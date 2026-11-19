@@ -1689,7 +1689,7 @@ const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, l
 
   return (
     <div className="bg-white dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
-      <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredSales.length} allCount={salesData.length} accent="pink" onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
+      <ReportDownloadDialog open={showDownloadOptions} defaultLayout={resultsLayout === 'tiles' ? 'tiles' : 'list'} filteredCount={filteredSales.length} allCount={salesData.length} accent="pink" onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
       <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">

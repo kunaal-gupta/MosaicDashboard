@@ -18,6 +18,7 @@ const photos = (value: unknown): string[] =>
   Array.isArray(value) ? [...new Set(value.filter(storedPhoto))] : [];
 const publicLink = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return;
+  if (/^\/api\/inventory\/floor-plan-pdf\/[a-f0-9-]{36}$/i.test(value)) return value;
   if (/^\/uploads\/[a-zA-Z0-9/_.-]+$/.test(value) && !value.split('/').includes('..')) return value;
   try {
     const url = new URL(value);
@@ -46,7 +47,7 @@ export function resolveModelMedia(rows: any[], model: string): ListingMedia {
     model: row.model_type,
     galleries,
     tourUrl: publicLink(row.tour_3d_url),
-    floorPlanUrl: publicLink(row.floor_plan_url || row.floor_plan_pdf_path)
+    floorPlanUrl: publicLink(row.floor_plan_pdf_path || row.floor_plan_url)
   };
 }
 export function resolveListingMedia(rows: any[], model: string, interior = '', builder = ''): ListingMedia {

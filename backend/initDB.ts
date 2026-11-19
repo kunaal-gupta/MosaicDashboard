@@ -1,3 +1,4 @@
+import { FLOOR_PLAN_PDF_SCHEMA } from './services/floorPlanPdf.js';
 import { BUILDING_TYPE_SCHEMA } from './services/buildingTypeSchema.js';
 import { BUILDBASE_ANNOUNCEMENT_SCHEMA } from './services/buildbaseFailureAnnouncements.js';
 import { ANONYMOUS_USAGE_SCHEMA } from './services/anonymousUsage.js';
@@ -264,6 +265,8 @@ const initDb = async () => {
 
     await client.query(`
       ALTER TABLE public.floor_plans
+      ADD COLUMN IF NOT EXISTS builder TEXT,
+      ADD COLUMN IF NOT EXISTS hidden_from_models BOOLEAN NOT NULL DEFAULT FALSE,
       ADD COLUMN IF NOT EXISTS property_class TEXT,
       ADD COLUMN IF NOT EXISTS building_type TEXT,
       ADD COLUMN IF NOT EXISTS property_style TEXT,
@@ -273,9 +276,7 @@ const initDb = async () => {
       ADD COLUMN IF NOT EXISTS floor_plan_url TEXT,
       ADD COLUMN IF NOT EXISTS starting_price NUMERIC(12, 2),
       ADD COLUMN IF NOT EXISTS tour_3d_url TEXT,
-      ADD COLUMN IF NOT EXISTS photo_paths JSONB NOT NULL DEFAULT '[]'::jsonb,
-      ADD COLUMN IF NOT EXISTS floor_plan_pdf_path TEXT,
-      ADD COLUMN IF NOT EXISTS floor_plan_pdf_name TEXT;
+      ADD COLUMN IF NOT EXISTS photo_paths JSONB NOT NULL DEFAULT '[]'::jsonb;
 
       ALTER TABLE public.floor_plans
       DROP COLUMN IF EXISTS property_type;
@@ -291,6 +292,8 @@ const initDb = async () => {
     `);
 
     await client.query(FLOOR_PLAN_INTERIORS_SCHEMA);
+    await client.query(FLOOR_PLAN_PDF_SCHEMA);
+
     await client.query(BASE44_SYNC_SCHEMA);
     await client.query(ADMIN_NOTIFICATION_SCHEMA);
 
