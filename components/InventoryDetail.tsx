@@ -1891,7 +1891,6 @@ const PropertyShowcase: React.FC<{
   const pricePerSqft = Number.isFinite(priceValue) && priceValue > 0 && Number.isFinite(sizeValue) && sizeValue > 0
     ? Math.round(priceValue / sizeValue)
     : null;
-  const typeDescription = [item.model, item.buildingType?.replace(/detatched/gi, 'Detached'), item.propertyStyle].filter(Boolean).join(' · ');
   const facts: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
     { label: 'Bedrooms', value: item.beds ?? '—', icon: BedDouble },
     { label: 'Bathrooms', value: item.baths ?? '—', icon: Bath },
@@ -1900,7 +1899,8 @@ const PropertyShowcase: React.FC<{
   ];
   const detailItems: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
     { label: 'Property Style', value: item.propertyClass, icon: Building2 },
-    { label: 'Property type', value: [item.buildingType, item.propertyStyle].filter(Boolean).join(' · '), icon: Building2 },
+    { label: 'Property type', value: item.buildingType, icon: Building2 },
+    { label: 'Floors', value: item.propertyStyle?.trim() || item.floors, icon: Layers3 },
     { label: 'Model', value: item.model, icon: Home },
     { label: 'Builder', value: item.propertyBuilder, icon: Building2 },
     { label: 'Possession', value: item.possession, icon: Calendar },
@@ -1911,13 +1911,12 @@ const PropertyShowcase: React.FC<{
     { label: 'Landscaping', value: formatBooleanLike(item.landscaped), icon: Trees },
     { label: 'Side entrance', value: formatBooleanLike(item.separateEntrance), icon: DoorOpen },
     { label: 'Zero lot line', value: formatBooleanLike(item.zeroLotLine), icon: Building2 },
-    { label: 'Floors', value: item.floors, icon: Layers3 },
     { label: 'Occupancy', value: item.occupancy, icon: Calendar },
     { label: 'Appliances', value: formatBooleanLike(item.appliancesIncluded), icon: Utensils },
     { label: 'Block / lot', value: item.blockLot, icon: Hash },
-    { label: 'Days on market', value: item.dom, icon: Calendar },
   ];
-  const shownDetails = allDetailsVisible ? detailItems : detailItems.slice(0, 8);
+  const visibleDetailsCount = 9;
+  const shownDetails = allDetailsVisible ? detailItems : detailItems.slice(0, visibleDetailsCount);
   const featureBadges = [
     ['Side entrance', item.separateEntrance],
     ['Landscaped', item.landscaped],
@@ -1998,7 +1997,7 @@ const PropertyShowcase: React.FC<{
             <nav aria-label="Property sections" className="flex gap-6 overflow-x-auto border-b border-slate-200 pb-3 text-xs font-semibold text-slate-500 dark:border-slate-800">
                 <a href="#property-details" className="shrink-0 hover:text-emerald-700">Home details</a>{item.listingNotes && <a href="#property-notes" className="shrink-0 hover:text-emerald-700">Notes</a>}<a href="#property-schools" className="shrink-0 hover:text-emerald-700">Schools</a>{floorPlanDocumentUrl && <a href="#property-floor-plan" className="shrink-0 hover:text-emerald-700">Floor Plan</a>}{tour3dUrl && <a href="#property-3d-tour" className="shrink-0 hover:text-emerald-700">3D Tour</a>}</nav>
             {/*<section id="property-overview" className={`${panel} scroll-mt-24 p-6 sm:p-8`}><p className="text-[11px] font-bold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-400">Property overview</p><h2 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Discover {item.model || 'this home'} in {item.community}</h2><p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">{sizeValue > 0 ? `This property offers ${sizeValue.toLocaleString('en-CA')} sq. ft. of living space` : 'Explore this property and its available features'}{item.beds != null ? `, ${item.beds} bedroom${Number(item.beds) === 1 ? '' : 's'}` : ''}{item.baths != null ? `, and ${item.baths} bathroom${Number(item.baths) === 1 ? '' : 's'}` : ''}. {item.possession ? `Listed possession: ${item.possession}. ` : ''}Contact us to confirm current availability, pricing and included finishes.</p>{featureBadges.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{featureBadges.map(([label]) => <span key={String(label)} className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">✓ {String(label)}</span>)}</div>}</section>*/}
-            <section id="property-details" className={`${panel} scroll-mt-24 p-6 sm:p-8`}><div className="flex items-center justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-400">Specifications</p><h2 className="mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">Home details</h2></div><Building2 className="h-6 w-6 text-emerald-700 dark:text-emerald-400" /></div><dl className="mt-5 grid gap-x-8 sm:grid-cols-2">{shownDetails.map(({ label, value }) => <div key={label} className="flex justify-between gap-4 border-b border-slate-100 py-3.5 dark:border-slate-800"><dt className="text-sm text-slate-500 dark:text-slate-400">{label}</dt><dd className="max-w-[60%] break-words text-right text-sm font-semibold">{value === '' || value == null ? 'Not specified' : value}</dd></div>)}</dl>{detailItems.length > 8 && <button type="button" onClick={() => setAllDetailsVisible(value => !value)} aria-expanded={allDetailsVisible} className="mt-5 rounded-lg px-4 py-2.5 text-xs font-semibold bg-emerald-700 text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400 dark:focus-visible:ring-offset-slate-900">{allDetailsVisible ? 'Show fewer details' : `View all ${detailItems.length} details`}</button>}</section>
+            <section id="property-details" className={`${panel} scroll-mt-24 p-6 sm:p-8`}><div className="flex items-center justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-400">Specifications</p><h2 className="mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">Home details</h2></div><Building2 className="h-6 w-6 text-emerald-700 dark:text-emerald-400" /></div><dl className="mt-5 grid gap-x-8 sm:grid-cols-2">{shownDetails.map(({ label, value }) => <div key={label} className="flex justify-between gap-4 border-b border-slate-100 py-3.5 dark:border-slate-800"><dt className="text-sm text-slate-500 dark:text-slate-400">{label}</dt><dd className="max-w-[60%] break-words text-right text-sm font-semibold">{value === '' || value == null ? 'Not specified' : value}</dd></div>)}</dl>{detailItems.length > visibleDetailsCount && <button type="button" onClick={() => setAllDetailsVisible(value => !value)} aria-expanded={allDetailsVisible} className="mt-5 rounded-lg px-4 py-2.5 text-xs font-semibold bg-emerald-700 text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400 dark:focus-visible:ring-offset-slate-900">{allDetailsVisible ? 'Show fewer details' : `View all ${detailItems.length} details`}</button>}</section>
             {item.listingNotes && (
               <section id="property-notes" aria-labelledby="property-notes-heading" className={`${panel} scroll-mt-24 p-6 sm:p-8`}>
                 <div className="flex items-center gap-3">
@@ -2020,7 +2019,7 @@ const PropertyShowcase: React.FC<{
               </dl>
             </section>
             <ListingMediaViewer key={item.id} floorPlanUrl={floorPlanDocumentUrl} tourUrl={tour3dUrl} address={item.address} />
-            <details className={`${panel} p-5 text-xs`}><summary className="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">Listing reference & disclaimer</summary><dl className="mt-4 space-y-3 text-slate-500 dark:text-slate-400"><div className="flex justify-between gap-3"><dt>Property ID</dt><dd className="break-all text-right font-mono">{item.id}</dd></div>{item.dom != null && <div className="flex justify-between"><dt>Days on market</dt><dd>{item.dom}</dd></div>}</dl><p className="mt-4 leading-5 text-slate-400">Information reflects recorded inventory data. Confirm specifications, school boundaries, pricing and availability before making a decision.</p></details>
+            <details className={`${panel} p-5 text-xs`}><summary className="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">Listing reference & disclaimer</summary><dl className="mt-4 space-y-3 text-slate-500 dark:text-slate-400"><div className="flex justify-between gap-3"><dt>Property ID</dt><dd className="break-all text-right font-mono">{item.id}</dd></div></dl><p className="mt-4 leading-5 text-slate-400">Information reflects recorded inventory data. Confirm specifications, school boundaries, pricing and availability before making a decision.</p></details>
           </div>
           <aside aria-label="Listing price and status" className="space-y-4 lg:sticky lg:top-6"><div className={`${panel} p-6 shadow-xl shadow-slate-900/[0.035]`}><div className="mb-4"><span className={propertyStatusBadgeClass(item.status, 'px-3 py-1 text-[11px]')}>{formatPropertyStatusLabel(item.status)}</span></div><div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-slate-400">Listing price</p><p className="mt-2 text-3xl font-bold tracking-tight">{price}</p></div><PriceTracker item={item} /></div>{erpBonus && (
               <p className="mt-3 inline-flex rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{erpBonus}</p>
