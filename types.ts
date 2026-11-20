@@ -82,6 +82,7 @@ export interface InventoryItem {
 
   /* transaction snapshot */
   status: 'Active' | 'Pending' | 'Sold' | 'Expired' ;
+  listingNotes?: string | null;
   listPrice: number | null;
   previousListPrice?: number | null;
   priceHistory?: Array<{

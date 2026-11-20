@@ -581,6 +581,18 @@ const initDb = async () => {
     `);
 
     await client.query(CONSTRUCTION_STAGE_SCHEMA);
+    await client.query(`
+      ALTER TABLE public.properties ADD COLUMN IF NOT EXISTS listing_notes TEXT;
+      CREATE TABLE IF NOT EXISTS public.variance_sheet_import_log (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        file_name TEXT NOT NULL,
+        actor_id TEXT NOT NULL,
+        imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        added INTEGER NOT NULL,
+        updated INTEGER NOT NULL,
+        details JSONB NOT NULL
+      );
+    `);
     await client.query(BUILDING_TYPE_SCHEMA);
 
     // Rewrite properties saved by earlier BuildBase syncs during startup. This

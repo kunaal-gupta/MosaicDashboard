@@ -1884,6 +1884,7 @@ const PropertyShowcase: React.FC<{
   };
   const priceValue = Number(item.listPrice);
   const sizeValue = Number(item.size);
+  const erpBonus = getErpBonus(item.listingNotes);
   const price = Number.isFinite(priceValue) && priceValue > 0
     ? `$${priceValue.toLocaleString('en-CA')}`
     : 'Price on request';
@@ -1995,9 +1996,20 @@ const PropertyShowcase: React.FC<{
           ))}
         </div>
             <nav aria-label="Property sections" className="flex gap-6 overflow-x-auto border-b border-slate-200 pb-3 text-xs font-semibold text-slate-500 dark:border-slate-800">
-                <a href="#property-details" className="shrink-0 hover:text-emerald-700">Home details</a><a href="#property-schools" className="shrink-0 hover:text-emerald-700">Schools</a>{floorPlanDocumentUrl && <a href="#property-floor-plan" className="shrink-0 hover:text-emerald-700">Floor Plan</a>}{tour3dUrl && <a href="#property-3d-tour" className="shrink-0 hover:text-emerald-700">3D Tour</a>}</nav>
+                <a href="#property-details" className="shrink-0 hover:text-emerald-700">Home details</a>{item.listingNotes && <a href="#property-notes" className="shrink-0 hover:text-emerald-700">Notes</a>}<a href="#property-schools" className="shrink-0 hover:text-emerald-700">Schools</a>{floorPlanDocumentUrl && <a href="#property-floor-plan" className="shrink-0 hover:text-emerald-700">Floor Plan</a>}{tour3dUrl && <a href="#property-3d-tour" className="shrink-0 hover:text-emerald-700">3D Tour</a>}</nav>
             {/*<section id="property-overview" className={`${panel} scroll-mt-24 p-6 sm:p-8`}><p className="text-[11px] font-bold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-400">Property overview</p><h2 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Discover {item.model || 'this home'} in {item.community}</h2><p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">{sizeValue > 0 ? `This property offers ${sizeValue.toLocaleString('en-CA')} sq. ft. of living space` : 'Explore this property and its available features'}{item.beds != null ? `, ${item.beds} bedroom${Number(item.beds) === 1 ? '' : 's'}` : ''}{item.baths != null ? `, and ${item.baths} bathroom${Number(item.baths) === 1 ? '' : 's'}` : ''}. {item.possession ? `Listed possession: ${item.possession}. ` : ''}Contact us to confirm current availability, pricing and included finishes.</p>{featureBadges.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{featureBadges.map(([label]) => <span key={String(label)} className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">✓ {String(label)}</span>)}</div>}</section>*/}
             <section id="property-details" className={`${panel} scroll-mt-24 p-6 sm:p-8`}><div className="flex items-center justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-400">Specifications</p><h2 className="mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">Home details</h2></div><Building2 className="h-6 w-6 text-emerald-700 dark:text-emerald-400" /></div><dl className="mt-5 grid gap-x-8 sm:grid-cols-2">{shownDetails.map(({ label, value }) => <div key={label} className="flex justify-between gap-4 border-b border-slate-100 py-3.5 dark:border-slate-800"><dt className="text-sm text-slate-500 dark:text-slate-400">{label}</dt><dd className="max-w-[60%] break-words text-right text-sm font-semibold">{value === '' || value == null ? 'Not specified' : value}</dd></div>)}</dl>{detailItems.length > 8 && <button type="button" onClick={() => setAllDetailsVisible(value => !value)} aria-expanded={allDetailsVisible} className="mt-5 rounded-lg px-4 py-2.5 text-xs font-semibold bg-emerald-700 text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400 dark:focus-visible:ring-offset-slate-900">{allDetailsVisible ? 'Show fewer details' : `View all ${detailItems.length} details`}</button>}</section>
+            {item.listingNotes && (
+              <section id="property-notes" aria-labelledby="property-notes-heading" className={`${panel} scroll-mt-24 p-6 sm:p-8`}>
+                <div className="flex items-center gap-3">
+                  <span className="rounded-xl bg-emerald-50 p-3 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                    <FileText aria-hidden="true" className="h-5 w-5" />
+                  </span>
+                  <h2 id="property-notes-heading" className="text-lg font-bold">Notes</h2>
+                </div>
+                <p className="mt-4 whitespace-pre-line break-words text-sm leading-7 text-slate-600 dark:text-slate-300">{item.listingNotes}</p>
+              </section>
+            )}
             <section id="property-schools" className={`${panel} scroll-mt-24 p-6 sm:p-8`}>
               <div className="flex items-center gap-3">
                 <span className="rounded-xl bg-sky-50 p-3 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"><GraduationCap className="h-5 w-5" /></span>
@@ -2010,7 +2022,9 @@ const PropertyShowcase: React.FC<{
             <ListingMediaViewer key={item.id} floorPlanUrl={floorPlanDocumentUrl} tourUrl={tour3dUrl} address={item.address} />
             <details className={`${panel} p-5 text-xs`}><summary className="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">Listing reference & disclaimer</summary><dl className="mt-4 space-y-3 text-slate-500 dark:text-slate-400"><div className="flex justify-between gap-3"><dt>Property ID</dt><dd className="break-all text-right font-mono">{item.id}</dd></div>{item.dom != null && <div className="flex justify-between"><dt>Days on market</dt><dd>{item.dom}</dd></div>}</dl><p className="mt-4 leading-5 text-slate-400">Information reflects recorded inventory data. Confirm specifications, school boundaries, pricing and availability before making a decision.</p></details>
           </div>
-          <aside aria-label="Listing price and status" className="space-y-4 lg:sticky lg:top-6"><div className={`${panel} p-6 shadow-xl shadow-slate-900/[0.035]`}><div className="mb-4"><span className={propertyStatusBadgeClass(item.status, 'px-3 py-1 text-[11px]')}>{formatPropertyStatusLabel(item.status)}</span></div><div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-slate-400">Listing price</p><p className="mt-2 text-3xl font-bold tracking-tight">{price}</p></div><PriceTracker item={item} /></div><div className="my-6 border-t border-slate-100 dark:border-slate-800" /><div className="flex gap-3"></div>{item.condoFees != null && <p className="mt-4 text-xs text-slate-500">Condo fees: <span className="font-semibold text-slate-800 dark:text-slate-200">${Number(item.condoFees).toLocaleString('en-CA')} / month</span></p>}<button type="button" onClick={requestViewing} className={`${actionButton} mt-6 w-full bg-emerald-700 text-white shadow-lg shadow-emerald-600/15 hover:bg-emerald-800`}><MessageCircle className="h-4 w-4" /> Schedule a private viewing</button><ListingQuickActions item={item} isHotlisted={isHotlisted} onToggleHotlist={onToggleHotlist} />{floorPlanDocumentUrl && <a href={floorPlanDocumentUrl} target="_blank" rel="noopener noreferrer" className={`${actionButton} mt-3 w-full border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800`}><FileText className="h-4 w-4" /> View floor plan <ExternalLink className="h-3.5 w-3.5" /></a>}{tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className={`${actionButton} mt-3 w-full border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800`}><Play className="h-4 w-4" /> 3D virtual tour <ExternalLink className="h-3.5 w-3.5" /></a>}<p className="mt-4 text-center text-xs leading-5 text-slate-400">Ask about incentives, finishes and current availability.</p></div><div className="flex gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/30"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-300" /><p className="text-xs leading-5 text-emerald-900/80 dark:text-emerald-100/80">Photos show the matching home model and, where applicable, interior package. Confirm finishes and inclusions for this property.</p></div></aside>
+          <aside aria-label="Listing price and status" className="space-y-4 lg:sticky lg:top-6"><div className={`${panel} p-6 shadow-xl shadow-slate-900/[0.035]`}><div className="mb-4"><span className={propertyStatusBadgeClass(item.status, 'px-3 py-1 text-[11px]')}>{formatPropertyStatusLabel(item.status)}</span></div><div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-slate-400">Listing price</p><p className="mt-2 text-3xl font-bold tracking-tight">{price}</p></div><PriceTracker item={item} /></div>{erpBonus && (
+              <p className="mt-3 inline-flex rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{erpBonus}</p>
+            )}<div className="my-6 border-t border-slate-100 dark:border-slate-800" /><div className="flex gap-3"></div>{item.condoFees != null && <p className="mt-4 text-xs text-slate-500">Condo fees: <span className="font-semibold text-slate-800 dark:text-slate-200">${Number(item.condoFees).toLocaleString('en-CA')} / month</span></p>}<button type="button" onClick={requestViewing} className={`${actionButton} mt-6 w-full bg-emerald-700 text-white shadow-lg shadow-emerald-600/15 hover:bg-emerald-800`}><MessageCircle className="h-4 w-4" /> Schedule a private viewing</button><ListingQuickActions item={item} isHotlisted={isHotlisted} onToggleHotlist={onToggleHotlist} />{floorPlanDocumentUrl && <a href={floorPlanDocumentUrl} target="_blank" rel="noopener noreferrer" className={`${actionButton} mt-3 w-full border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800`}><FileText className="h-4 w-4" /> View floor plan <ExternalLink className="h-3.5 w-3.5" /></a>}{tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className={`${actionButton} mt-3 w-full border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800`}><Play className="h-4 w-4" /> 3D virtual tour <ExternalLink className="h-3.5 w-3.5" /></a>}<p className="mt-4 text-center text-xs leading-5 text-slate-400">Ask about incentives, finishes and current availability.</p></div><div className="flex gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/30"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-300" /><p className="text-xs leading-5 text-emerald-900/80 dark:text-emerald-100/80">Photos show the matching home model and, where applicable, interior package. Confirm finishes and inclusions for this property.</p></div></aside>
         </div>
         <ListingAddressRow item={item} />
         <SimilarProperties key={item.id} propertyId={item.id} />
@@ -2024,6 +2038,16 @@ const PropertyShowcase: React.FC<{
   );
 };
 
+
+const getErpBonus = (notes?: string | null) => {
+  if (!notes || !/\bERP\s+bonus\b/i.test(notes)) return null;
+  const match = notes.match(/\$\s*(\d[\d,]*(?:\.\d{1,2})?)\s*ERP\s+bonus\b|\bERP\s+bonus\s*(?:of\s+|[:–—-]\s*)?\$\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
+  const amount = Number((match?.[1] ?? match?.[2] ?? '').replace(/,/g, ''));
+  const formatted = amount > 0 ? new Intl.NumberFormat('en-CA', {
+    style: 'currency', currency: 'CAD', minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+  }).format(amount) : null;
+  return formatted ? `${formatted} ERP bonus` : 'ERP bonus';
+};
 
 const normalizeGarageType = (g?: string) => {
   if (!g) return 'None';
@@ -3144,6 +3168,13 @@ const drawInventoryTile = (
 
   const promotionDelta = promotionDeltaText(item);
   if (promotionDelta) drawPdfPromotionBadge(promotionDelta, priceLeft, priceBaseline + 1.2);
+  const erpBonus = getErpBonus(item.listingNotes);
+  if (erpBonus) {
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(6, 95, 70);
+    drawFullWidthLine(erpBonus, y + (promotionDelta ? 26.4 : 21.5), 6.5);
+  }
+
 
   const photoY = y + 28;
   const photoWidth = width - padding * 2;
@@ -3609,6 +3640,7 @@ details.forEach((detail, index) => {
       : [];
     return { address, community };
   });
+  const bonuses = listItems.map(item => getErpBonus(item.listingNotes));
   const tableRows = listItems.map((item, index) => ({
     number: String(index + 1),
     builder: listBuilderLogo(item) ? '' : safeText(item.propertyBuilder),
@@ -3670,8 +3702,9 @@ details.forEach((detail, index) => {
         if (data.column.dataKey === 'price') {
           data.cell.styles.fillColor = data.section === 'head' ? [43, 63, 92] : [232, 239, 248];
           data.cell.styles.fontStyle = 'bold';
-          if (data.section === 'body' && promotionDeltaText(listItems[data.row.index])) {
-            data.cell.styles.minCellHeight = 14;
+          if (data.section === 'body') {
+            const extras = Number(Boolean(bonuses[data.row.index])) + Number(Boolean(promotionDeltaText(listItems[data.row.index])));
+            if (extras) data.cell.styles.minCellHeight = 14 + (extras - 1) * 5;
           }
         }
         if (data.section === 'body' && data.column.dataKey === 'number') {
@@ -3686,7 +3719,7 @@ details.forEach((detail, index) => {
       willDrawCell: data => {
         if (data.section !== 'body') return;
         if (data.column.dataKey === 'address' ||
-            (data.column.dataKey === 'price' && promotionDeltaText(listItems[data.row.index]))) {
+            (data.column.dataKey === 'price' && (bonuses[data.row.index] || promotionDeltaText(listItems[data.row.index])))) {
           data.cell.text = [];
         }
       },
@@ -3772,14 +3805,22 @@ details.forEach((detail, index) => {
 
         if (data.column.dataKey === 'price') {
           const delta = promotionDeltaText(item);
-          if (delta) {
+          const bonus = bonuses[data.row.index];
+          if (delta || bonus) {
             const center = x + width / 2;
-            const top = y + (height - 10.5) / 2;
+            const top = y + (height - (delta && bonus ? 15 : 10.5)) / 2;
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(8);
             doc.setTextColor(0, 0, 0);
             doc.text(money(item.listPrice), center, top + 3.2, { align: 'center' });
-            drawPdfPromotionBadge(delta, center, top + 6, true);
+            if (delta) drawPdfPromotionBadge(delta, center, top + 6, true);
+            if (bonus) {
+              doc.setFontSize(6.5);
+              doc.setTextColor(6, 95, 70);
+              const textWidth = doc.getTextWidth(bonus);
+              if (textWidth > width - 3) doc.setFontSize(6.5 * (width - 3) / textWidth);
+              doc.text(bonus, center, top + (delta ? 14 : 8), { align: 'center' });
+            }
           }
         }
         if (data.column.dataKey === 'possession') {
