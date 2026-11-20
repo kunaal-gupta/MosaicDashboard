@@ -12,6 +12,7 @@ export const buildInventoryQuery = (section?: InventorySection) => {
       p.property_class              AS "propertyClass",
       p.building_type               AS "buildingType",
       p.model                       AS "model",
+      p.listing_notes               AS "listingNotes",
       p.property_style              AS "propertyStyle",
 
       p.community                   AS "community",

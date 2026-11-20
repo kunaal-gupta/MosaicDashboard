@@ -1,5 +1,5 @@
 import { Community, InventoryItem } from "../../types";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { COMMUNITIES, resolveCommunityName } from "../../constants";
 
 const parseNullableNumber = (value: unknown): number | null => {
@@ -62,6 +62,7 @@ export const useInventoryData = (analyticsToken?: string | null) => {
         buildingType: r.buildingType ?? null,
         propertyStyle: r.propertyStyle ?? null,
         model: r.model ?? null,
+        listingNotes: typeof r.listingNotes === 'string' ? r.listingNotes : null,
 
         community: canonicalCommunity,
         address: r.address ?? "",
@@ -168,8 +169,12 @@ export const useInventoryData = (analyticsToken?: string | null) => {
   const [inventoryError,setInventoryError]=useState(false);
   const [analyticsLoading,setAnalyticsLoading]=useState(Boolean(analyticsToken));
   const [analyticsError,setAnalyticsError]=useState(false);
+  const [inventoryRevision, setInventoryRevision] = useState(0);
+  const refreshInventory = useCallback(() => setInventoryRevision(revision => revision + 1), []);
   useEffect(() => {
-    fetch("/api/inventory")
+    const controller = new AbortController();
+    setInventoryError(false);
+    fetch("/api/inventory", { signal: controller.signal })
       .then((res) => {if(!res.ok)throw new Error("Unable to fetch inventory");return res.json();})
       .then((data) => {
         const normalizedAll = normalizeInventory(data);
@@ -184,11 +189,12 @@ export const useInventoryData = (analyticsToken?: string | null) => {
           );
         });
 
-        setInventoryData(inventoryOnly);
+        if (!controller.signal.aborted) setInventoryData(inventoryOnly);
       })
-      .catch(()=>setInventoryError(true))
-      .finally(()=>setInventoryLoading(false));
-  }, []);
+      .catch(() => { if (!controller.signal.aborted) setInventoryError(true); })
+      .finally(() => { if (!controller.signal.aborted) setInventoryLoading(false); });
+    return () => controller.abort();
+  }, [inventoryRevision]);
 
   useEffect(() => {
     if (!analyticsToken) {
@@ -284,6 +290,7 @@ export const useInventoryData = (analyticsToken?: string | null) => {
 
   return {
     inventoryData,
+    refreshInventory,
     analyticsData,
     communitiesWithInventory,
     communitiesWithAnalytics,
