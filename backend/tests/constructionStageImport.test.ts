@@ -3,7 +3,7 @@ import test from 'node:test';
 import ExcelJS from 'exceljs';
 import { PGlite } from '@electric-sql/pglite';
 import { CONSTRUCTION_STAGE_SCHEMA } from '../services/constructionStageSchema.js';
-import { applyStageImport, normalizeBlockLot, parseStageLabel, previewStageRows, readStageWorkbook, splitStageDescription, STAGE_IMPORT_PROPERTIES_QUERY, type StageProperty, type StageSourceRow } from '../services/constructionStageImport.js';
+import { applyStageImport, normalizeBlockLot, parseStageLabel, previewStageRows, previewVarianceSheet, readStageWorkbook, splitStageDescription, STAGE_IMPORT_PROPERTIES_QUERY, type StageProperty, type StageSourceRow } from '../services/constructionStageImport.js';
 
 const source = (overrides: Partial<StageSourceRow> = {}): StageSourceRow => ({ sheet: 'Price Sheet', rowNumber: 3, project: 'Cambrian Duplexes', description: 'U 10-09, 34 Cheval Close', stageLabel: 'Stage16', ...overrides });
 const property = (overrides: Partial<StageProperty> = {}): StageProperty => ({ property_id: 'property1', community: 'Cambrian', block_lot: '10-9', address: '34 CHEVAL CLOSE', transaction_id: 'transaction1', construction_stage: 14, construction_stage_updated_at: '2026-11-01T00:00:00Z', ...overrides });
@@ -16,22 +16,43 @@ test('extracts block/lot and address independently and maps confirmed stage labe
   assert.equal(parseStageLabel('Completed'), 20);
   for (const label of ['Stage16', 'Stage 16', '16']) assert.equal(parseStageLabel(label), 16);
   for (const label of ['', 'Stage0', 'Stage21', 'Stage1.5', '16 weeks', '=1+1']) assert.throws(() => parseStageLabel(label));
-  assert.throws(() => splitStageDescription('U 10-09'));
+  assert.deepEqual(splitStageDescription('U 10-09'), { blockLot: '10-09', address: '' });
 });
 
-test('uses Project community mapping and all three identity fields, including Glenridding Ravine', () => {
+test('matches by community and block/lot regardless of address', () => {
   const [row] = previewStageRows([source({ project: 'Glenridding   Ravine Townhomes' })], [property({ community: 'Glenridding Ravine' })]);
   assert.equal(row.community, 'Glenridding Ravine');
   assert.equal(row.status, 'Ready');
   assert.equal(row.stage, 16);
-  for (const overrides of [{ community: 'Cherot' }, { address: '46 Cheval Close' }, { block_lot: '10-12' }]) {
+  for (const overrides of [{ community: 'Cherot' }, { block_lot: '10-12' }]) {
     assert.equal(previewStageRows([source()], [property(overrides)])[0].status, 'Unmatched');
   }
+  for (const description of ['U 10-09', 'U 10-09, 46 Cheval Close']) {
+    assert.equal(previewStageRows([source({ description })], [property()])[0].status, 'Ready');
+  }
+  assert.equal(previewStageRows([source({ description: 'U 10-09', saleStatus: 'Available', listPrice: '500000' })], [])[0].status, 'Unmatched');
   assert.equal(previewStageRows([source()], [property({ construction_stage: 16 })])[0].status, 'Unchanged');
   assert.equal(previewStageRows([source()], [property({ transaction_id: null })])[0].status, 'No transaction');
-  assert.equal(previewStageRows([source()], [property(), property({ property_id: 'other' })])[0].status, 'Ambiguous');
-  assert.ok(previewStageRows([source(), source({ rowNumber: 4 })], [property()]).every(row => row.status === 'Duplicate'));
-  assert.equal(previewStageRows([source({ stageLabel: 'Unknown' })], [property()])[0].status, 'Invalid');
+  assert.equal(previewStageRows([source()], [property(), property({ property_id: 'other', address: '46 Cheval Close' })])[0].status, 'Ambiguous');
+  const duplicateLot = source({ rowNumber: 4, description: 'U 10-09, 46 Cheval Close' });
+  assert.ok(previewStageRows([source(), duplicateLot], [property()]).every(row => row.status === 'Duplicate'));
+  assert.ok(previewStageRows([source(), duplicateLot], []).every(row => row.status === 'Duplicate'));
+  const invalid = previewStageRows([source({ stageLabel: 'Unknown' })], [property()])[0];
+  assert.equal(invalid.status, 'Invalid');
+  assert.deepEqual(invalid.changes[0], { field: 'Stage', before: 14, after: 'Unknown', changed: true });
+});
+
+test('shows only Rohit inventory lots absent from the workbook as unaffected', () => {
+  const rohit = { property_builder: 'Rohit Homes', is_our_inventory: true };
+  const { unaffectedRows } = previewVarianceSheet([source()], [
+    property(rohit),
+    property({ ...rohit, property_id: 'unaffected', block_lot: '10-12', address: '46 Cheval Close', list_price: '480000' }),
+    property({ ...rohit, property_id: 'external', block_lot: '10-13', is_our_inventory: false }),
+    property({ ...rohit, property_id: 'other builder', block_lot: '10-14', property_builder: 'Other' }),
+  ]);
+  assert.deepEqual(unaffectedRows.map(row => row.propertyId), ['unaffected']);
+  assert.equal(unaffectedRows[0].status, 'Not in sheet');
+  assert.deepEqual(unaffectedRows[0].changes[2], { field: 'List price', before: 480000, after: 480000, changed: false });
 });
 
 test('reads stage column by header and ignores completed-unit sheet without evaluating formulas', async () => {
@@ -62,7 +83,7 @@ test('applies only current matched stages, preserves source possession and rejec
   try {
     await db.exec(`CREATE TABLE properties (property_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), community TEXT, block_lot TEXT,
       address TEXT, possession TEXT, is_our_inventory BOOLEAN, legal_plan TEXT DEFAULT '',
-      listing_notes TEXT, model TEXT, interiors TEXT);
+      listing_notes TEXT, model TEXT, interiors TEXT, property_builder TEXT);
       CREATE TABLE transactions (transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), property_id UUID REFERENCES properties,
         list_price NUMERIC, updated_on TIMESTAMP DEFAULT now(), status TEXT NOT NULL DEFAULT 'Active',
         dom INTEGER, mls_number TEXT, mls_source TEXT, sold_price NUMERIC, sold_date TIMESTAMP);

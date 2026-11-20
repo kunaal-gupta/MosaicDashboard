@@ -9,7 +9,7 @@ export type StageProperty = {
   transaction_id: string | null; construction_stage: number | null;
   construction_stage_updated_at: Date | string | null;
   sale_status?: string | null; list_price?: string | number | null; listing_notes?: string | null;
-  is_our_inventory?: boolean | null; legal_plan?: string;
+  is_our_inventory?: boolean | null; property_builder?: string | null;
 };
 export type StageImportRow = StageSourceRow & {
   community: string; blockLot: string; address: string; stage: number | null;
@@ -17,6 +17,7 @@ export type StageImportRow = StageSourceRow & {
   message: string; propertyId: string | null; transactionId: string | null;
   currentStage: number | null; expectedVersion: string | null;
   changes: FieldComparison[];
+  matchedAddress: string | null;
   importStatus: string | null; importPrice: number | null; importNotes: string | null;
 };
 
@@ -40,9 +41,9 @@ export const parseStageLabel = (value: string): number => {
   return stage;
 };
 export const splitStageDescription = (value: string) => {
-  const match = text(value).match(/^(?:U\s+)?(\d+\s*[-–—/]\s*\d+)\s*,\s*(.+)$/i);
-  if (!match) throw new Error('Description must contain block/lot and address, e.g. U 10-09, 34 Cheval Close');
-  return { blockLot: match[1].replace(/\s/g, '').replace(/[–—/]/g, '-'), address: match[2].trim() };
+  const match = text(value).match(/^(?:U\s+)?(\d+\s*[-–—/]\s*\d+)(?:\s*,\s*(.*))?$/i);
+  if (!match) throw new Error('Description must start with a block/lot, e.g. U 10-09');
+  return { blockLot: match[1].replace(/\s/g, '').replace(/[–—/]/g, '-'), address: match[2]?.trim() ?? '' };
 };
 const cellText = (cell: ExcelJS.Cell) => {
   const value = cell.value;
@@ -106,8 +107,8 @@ export const stageVersion = (p: StageProperty) => JSON.stringify([
   p.construction_stage_updated_at ? new Date(p.construction_stage_updated_at).toISOString() : null
 ]);
 
-const identity = (community: string, blockLot: string, address: string) =>
-  [token(resolveCommunityName(community)), normalizeBlockLot(blockLot), token(address)].join('|');
+const identity = (community: string, blockLot: string) =>
+  [token(resolveCommunityName(community)), normalizeBlockLot(blockLot)].join('|');
 
 const parseSaleStatus = (value: string) => {
   switch (text(value).toLowerCase()) {
@@ -153,55 +154,65 @@ export const validateStageInput = (input: unknown): StageSourceRow[] => {
 
 export const previewStageRows = (sources: StageSourceRow[], properties: StageProperty[]): StageImportRow[] => {
   const byIdentity = new Map<string, StageProperty[]>();
-  const knownAddresses = new Set<string>();
-  const unregisteredLots = new Set<string>();
   for (const property of properties) {
-    const key = identity(property.community, property.block_lot, property.address);
+    const key = identity(property.community, property.block_lot);
     byIdentity.set(key, [...(byIdentity.get(key) ?? []), property]);
-    knownAddresses.add(token(property.address));
-    if (property.legal_plan === '') unregisteredLots.add(identity(property.community, property.block_lot, ''));
   }
 
   const rows = sources.map(source => {
     const row: StageImportRow = { ...source, community: resolveCommunityName(source.project), blockLot: '', address: '', stage: null,
       status: 'Invalid', message: '', propertyId: null, transactionId: null, currentStage: null, expectedVersion: null,
-      changes: [], importStatus: null, importPrice: null, importNotes: null };
+      changes: [], matchedAddress: null, importStatus: null, importPrice: null, importNotes: null };
     try {
       if (!text(source.project)) throw new Error('Project is required');
       Object.assign(row, splitStageDescription(source.description));
-      const matches = byIdentity.get(identity(row.community, row.blockLot, row.address)) ?? [];
-      if (matches.length > 1) { row.status = 'Ambiguous'; row.message = 'Multiple properties match these identifiers'; return row; }
+      const matches = byIdentity.get(identity(row.community, row.blockLot)) ?? [];
+      if (matches.length > 1) { row.status = 'Ambiguous'; row.message = 'Multiple properties share this community and block/lot'; return row; }
       const property = matches[0];
       if (property && property.is_our_inventory !== undefined && property.is_our_inventory !== true) {
         row.status = 'Ambiguous'; row.message = 'This property already exists outside your inventory'; return row;
       }
       row.propertyId = property?.property_id ?? null;
+      row.matchedAddress = property?.address ?? null;
       row.transactionId = property?.transaction_id ?? null;
       row.currentStage = property?.construction_stage ?? null;
       row.expectedVersion = property ? stageVersion(property) : null;
-      row.stage = text(source.stageLabel) ? parseStageLabel(source.stageLabel) : null;
-      row.importStatus = text(source.saleStatus) ? parseSaleStatus(source.saleStatus!) : null;
+      const errors: string[] = [];
+      const read = <T extends string | number>(value: string, parse: (value: string) => T): T | null => {
+        if (!value) return null;
+        try { return parse(value); }
+        catch (error) {
+          errors.push(error instanceof Error ? error.message : 'Invalid value');
+          return null;
+        }
+      };
+      const stageLabel = text(source.stageLabel);
+      const saleStatus = text(source.saleStatus);
       const price = text(source.newListPrice) || text(source.listPrice);
-      row.importPrice = price ? parseListPrice(price) : null;
+      row.stage = read(stageLabel, parseStageLabel);
+      row.importStatus = read(saleStatus, parseSaleStatus);
+      row.importPrice = read(price, parseListPrice);
       row.importNotes = source.notes?.trim() || null;
       row.changes = [
-        compare('Stage', row.currentStage, row.stage),
-        compare('Status', property?.sale_status ?? null, row.importStatus),
-        compare('List price', property?.list_price == null ? null : Number(property.list_price), row.importPrice),
+        compare('Stage', row.currentStage, row.stage ?? (stageLabel || null)),
+        compare('Status', property?.sale_status ?? null, row.importStatus ?? (saleStatus || null)),
+        compare('List price', property?.list_price == null ? null : Number(property.list_price), row.importPrice ?? (price || null)),
         compare('Notes', property?.listing_notes ?? null, row.importNotes),
       ];
+      if (errors.length) {
+        row.message = errors.join('. ');
+        return row;
+      }
 
       if (!property) {
         row.status = 'Unmatched';
         row.message = 'A valid sale status and list price are required to add this property';
-        const hasListing = row.importStatus && row.importPrice !== null;
-        if (hasListing && (knownAddresses.has(token(row.address)) || unregisteredLots.has(identity(row.community, row.blockLot, '')))) {
-          row.status = 'Ambiguous';
-          row.message = 'An existing property has this address or block/lot. Verify its identifiers before adding.';
-        } else if (hasListing) {
+        if (!row.address) {
+          row.message = 'An address is required to add a new property';
+        } else if (row.importStatus && row.importPrice !== null) {
           row.status = 'New property';
-          row.message = 'Choose Add to create this property and its first listing';
-          row.expectedVersion = identity(row.community, row.blockLot, row.address);
+          row.message = 'Add is selected by default. Choose Skip to leave this property out.';
+          row.expectedVersion = identity(row.community, row.blockLot);
         }
       } else if (!row.changes.some(field => field.changed)) {
         row.status = 'Unchanged';
@@ -218,32 +229,45 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
   });
   const counts = new Map<string, number>();
   for (const row of rows) {
-    if (!row.blockLot || !row.address) continue;
-    const key = row.propertyId ?? identity(row.community, row.blockLot, row.address);
+    if (!row.blockLot) continue;
+    const key = identity(row.community, row.blockLot);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  const newAddresses = new Map<string, number>();
-  const newLots = new Map<string, number>();
-  for (const row of rows.filter(row => row.status === 'New property')) {
-    const address = token(row.address);
-    const lot = identity(row.community, row.blockLot, '');
-    newAddresses.set(address, (newAddresses.get(address) ?? 0) + 1);
-    newLots.set(lot, (newLots.get(lot) ?? 0) + 1);
-  }
   for (const row of rows) {
-    const key = row.propertyId ?? identity(row.community, row.blockLot, row.address);
-    const conflictingNew = row.status === 'New property' &&
-      ((newAddresses.get(token(row.address)) ?? 0) > 1 || (newLots.get(identity(row.community, row.blockLot, '')) ?? 0) > 1);
-    if (conflictingNew || (counts.get(key) ?? 0) > 1) {
-      row.status = 'Duplicate';
-      row.message = 'Conflicting property rows in the workbook; check the property identifiers';
-    }
+    if (!row.blockLot || (counts.get(identity(row.community, row.blockLot)) ?? 0) <= 1) continue;
+    row.status = 'Duplicate';
+    row.message = 'More than one workbook row has this community and block/lot';
   }
   return rows;
 };
 
+export const previewVarianceSheet = (sources: StageSourceRow[], properties: StageProperty[]) => {
+  const rows = previewStageRows(sources, properties);
+  const workbookLots = new Set(rows.filter(row => row.blockLot).map(row => identity(row.community, row.blockLot)));
+  const unaffectedRows = properties
+    .filter(property => property.is_our_inventory === true && ['rohithome', 'rohithomes'].includes(token(property.property_builder ?? '')) &&
+      !workbookLots.has(identity(property.community, property.block_lot)))
+    .map(property => ({
+      propertyId: property.property_id,
+      matchedAddress: property.address,
+      address: property.address,
+      description: '',
+      community: property.community,
+      blockLot: property.block_lot,
+      status: 'Not in sheet',
+      message: 'Rohit Homes inventory. This lot is absent from the workbook.',
+      changes: [
+        compare('Stage', property.construction_stage, null),
+        compare('Status', property.sale_status ?? null, null),
+        compare('List price', property.list_price == null ? null : Number(property.list_price), null),
+        compare('Notes', property.listing_notes ?? null, null),
+      ],
+    }));
+  return { rows, unaffectedRows };
+};
+
 export const STAGE_IMPORT_PROPERTIES_QUERY = `
-  SELECT p.property_id, p.community, p.block_lot, p.address, p.legal_plan, p.is_our_inventory, p.listing_notes,
+  SELECT p.property_id, p.community, p.block_lot, p.address, p.property_builder, p.is_our_inventory, p.listing_notes,
     t.transaction_id, t.construction_stage, t.construction_stage_updated_at, t.sale_status, t.list_price
   FROM public.properties p
   LEFT JOIN LATERAL (
@@ -295,8 +319,8 @@ export const applyStageImport = async (client: { query: (...args: any[]) => Prom
   const added = fresh.filter(row => row.status === 'New property').length;
   const updated = fresh.length - added;
   if (log) {
-    const details = fresh.map(({ propertyId, address, community, status, changes }) => ({
-      propertyId, address, community, action: status === 'New property' ? 'Added' : 'Updated',
+    const details = fresh.map(({ propertyId, address, matchedAddress, community, status, changes }) => ({
+      propertyId, address: matchedAddress ?? address, community, action: status === 'New property' ? 'Added' : 'Updated',
       changes: changes.filter(field => field.changed),
     }));
     await client.query(`INSERT INTO public.variance_sheet_import_log (file_name, actor_id, added, updated, details)
