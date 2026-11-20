@@ -1,30 +1,29 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 const fields = [
-  ['project', 'Project'],
-  ['description', 'Description'],
-  ['stageLabel', 'Current Stage'],
-  ['saleStatus', 'Sale Status'],
-  ['listPrice', 'List Price'],
-  ['newListPrice', 'New List Price'],
+  ['stageLabel', 'Stage'],
+  ['saleStatus', 'Status'],
+  ['newListPrice', 'List price'],
   ['notes', 'Notes'],
-  ['model', 'Model'],
-  ['style', 'Style'],
 ] as const;
 type Cell = typeof fields[number][0];
+type RowFilter = 'all' | 'changed' | 'unchanged';
 type Comparison = { field: string; before: string | number | null; after: string | number | null; changed: boolean };
 type ImportRow = Partial<Record<Cell, string>> & {
-  sheet: string;
-  rowNumber: number;
+  description: string;
+  sheet?: string;
+  rowNumber?: number;
+  propertyId?: string;
   community: string;
   blockLot: string;
   address: string;
+  matchedAddress: string | null;
   status: string;
   message: string;
   changes: Comparison[];
-  expectedVersion: string | null;
+  expectedVersion?: string | null;
 };
-type Preview = { fileName: string; rows: ImportRow[]; ignoredSheets: string[] };
+type Preview = { fileName: string; rows: ImportRow[]; unaffectedRows: ImportRow[]; ignoredSheets: string[] };
 type ImportLog = { id: string; fileName: string; actorId: string; importedAt: string; updated: number; added: number };
 type LogDetail = { propertyId: string; address: string; community: string; action: string; changes: Comparison[] };
 
@@ -46,18 +45,37 @@ const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD
 const formatValue = (field: string, value: string | number | null) =>
   value == null ? '—' : field === 'List price' && typeof value === 'number' ? money.format(value) : value;
 
-const FieldValues = ({ comparison }: { comparison: Comparison }) => (
-  <div className="min-w-24 whitespace-pre-line break-words">
-    {comparison.changed ? <>
-      <div className="text-slate-500 dark:text-slate-400"><span className="text-xs">Current </span>{formatValue(comparison.field, comparison.before)}</div>
-      <div className="font-semibold text-emerald-700 dark:text-emerald-400"><span className="text-xs font-medium">Proposed </span>{formatValue(comparison.field, comparison.after)}</div>
-      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Changed</span>
-    </> : <>
-      <div>{formatValue(comparison.field, comparison.after)}</div>
-      <span className="text-xs text-slate-500 dark:text-slate-400">Unchanged</span>
-    </>}
+const changedText = 'text-emerald-700 dark:text-emerald-400';
+const FieldValues = ({ comparison, proposed, edited }: { comparison: Comparison; proposed?: React.ReactNode; edited?: boolean }) => (
+  <div className="min-w-28 space-y-2 whitespace-pre-line break-words">
+    <div>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Original</p>
+      <p className="text-slate-950 dark:text-slate-100">{formatValue(comparison.field, comparison.before)}</p>
+    </div>
+    <div>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Proposed</p>
+      <div className={comparison.changed || edited ? changedText : 'text-slate-950 dark:text-slate-100'}>
+        {proposed ?? <p className="font-semibold">{formatValue(comparison.field, comparison.after)}</p>}
+      </div>
+    </div>
+    <p className={comparison.changed || edited ? `text-xs font-medium ${changedText}` : 'text-xs text-slate-500 dark:text-slate-400'}>
+      {edited ? 'Edited' : comparison.changed ? 'Changed' : 'Unchanged'}
+    </p>
   </div>
 );
+
+const editableRow = (row: ImportRow) => ['Ready', 'New property', 'Unchanged', 'Invalid', 'Unmatched', 'No transaction'].includes(row.status);
+const changedRow = (row: ImportRow) => ['Ready', 'New property'].includes(row.status);
+const unchangedRow = (row: ImportRow) => ['Unchanged', 'Not in sheet'].includes(row.status);
+const rowOrder = (row: ImportRow) => changedRow(row) ? 0 : unchangedRow(row) ? 2 : 1;
+
+const rowAction = (row: ImportRow, selected: boolean, saved: boolean, applied: boolean) => {
+  if (unchangedRow(row)) return 'No change';
+  if (!changedRow(row)) return row.status;
+  const isNew = row.status === 'New property';
+  if (applied) return saved ? (isNew ? 'Added' : 'Updated') : 'Skipped';
+  return selected ? (isNew ? 'Add new' : 'Update') : 'Skip';
+};
 
 const panel = 'rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900';
 const button = 'rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50';
@@ -67,19 +85,28 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [edits, setEdits] = useState<Record<number, Partial<Record<Cell, string>>>>({});
-  const [editing, setEditing] = useState<number | null>(null);
+  const [editing, setEditing] = useState<{ index: number; cell: Cell } | null>(null);
+  const [filter, setFilter] = useState<RowFilter>('all');
   const [selected, setSelected] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [applied, setApplied] = useState(false);
+  const [savedRows, setSavedRows] = useState<number[] | null>(null);
+  const applied = savedRows !== null;
   const [logs, setLogs] = useState<ImportLog[] | null>(null);
   const [logError, setLogError] = useState('');
   const [openedLog, setOpenedLog] = useState<string | null>(null);
   const [logDetails, setLogDetails] = useState<Record<string, LogDetail[]>>({});
   const dirty = Object.keys(edits).length > 0;
-  const ready = preview?.rows.flatMap((row, index) => row.status === 'Ready' ? [index] : []) ?? [];
+  const readyCount = preview?.rows.filter(row => row.status === 'Ready').length ?? 0;
+  const visibleRows = (preview ? [...preview.rows, ...preview.unaffectedRows] : []).map((row, index) => ({ row, index }))
+    .filter(({ row }) => filter === 'all' || (filter === 'changed' ? changedRow(row) : unchangedRow(row)))
+    .sort((a, b) => rowOrder(a.row) - rowOrder(b.row));
+  const ready = visibleRows.flatMap(({ row, index }) => row.status === 'Ready' ? [index] : []);
+  const visibleIndexes = new Set(visibleRows.map(({ index }) => index));
+  const hiddenSelected = selected.filter(index => !visibleIndexes.has(index)).length;
   const newCount = preview?.rows.filter(row => row.status === 'New property').length ?? 0;
+  const unaffected = preview?.unaffectedRows.length ?? 0;
   const unchanged = preview?.rows.filter(row => row.status === 'Unchanged').length ?? 0;
 
   const loadLogs = useCallback(async () => {
@@ -104,10 +131,11 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
 
   const resetPreview = () => {
     setPreview(null);
+    setFilter('all');
     setSelected([]);
     setEdits({});
     setEditing(null);
-    setApplied(false);
+    setSavedRows(null);
     setError('');
     setSuccess('');
   };
@@ -121,7 +149,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
       form.append('file', file);
       const data: Preview = await request('/preview', { method: 'POST', body: form });
       setPreview(data);
-      setSelected(data.rows.flatMap((row, index) => row.status === 'Ready' ? [index] : []));
+      setSelected(data.rows.flatMap((row, index) => changedRow(row) ? [index] : []));
     } catch (err) { setError(errorText(err)); }
     finally { setBusy(false); }
   };
@@ -131,13 +159,24 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     setBusy(true);
     setError('');
     try {
-      const { rows }: { rows: ImportRow[] } = await post('/preview-edits', {
-        rows: preview.rows.map((row, index) => ({ ...row, ...edits[index] })),
+      const { rows, unaffectedRows }: Pick<Preview, 'rows' | 'unaffectedRows'> = await post('/preview-edits', {
+        rows: preview.rows.map((row, index) => {
+          const edit = edits[index];
+          // An edited effective price replaces either workbook price column.
+          return edit?.newListPrice !== undefined ? { ...row, ...edit, listPrice: '' } : { ...row, ...edit };
+        }),
       });
-      setSelected(previous => previous.filter(index => !edits[index] && rows[index].status === preview.rows[index].status &&
-        rows[index].expectedVersion === preview.rows[index].expectedVersion &&
-        ['Ready', 'New property'].includes(rows[index].status)));
-      setPreview({ ...preview, rows });
+      setSelected(previous => {
+        const selectedBefore = new Set(previous);
+        return rows.flatMap((row, index) => {
+          const before = preview.rows[index];
+          if (row.status === 'New property') return before.status !== 'New property' || selectedBefore.has(index) ? [index] : [];
+          const keep = row.status === 'Ready' && row.expectedVersion === before.expectedVersion &&
+            (before.status === 'Ready' ? selectedBefore.has(index) : Boolean(edits[index]));
+          return keep ? [index] : [];
+        });
+      });
+      setPreview({ ...preview, rows, unaffectedRows });
       setEdits({});
       setEditing(null);
     } catch (err) { setError(errorText(err)); }
@@ -152,7 +191,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
       const { updated, added } = await post('/apply', {
         fileName: preview.fileName, rows: selected.map(index => preview.rows[index]),
       });
-      setApplied(true);
+      setSavedRows(selected);
       setSelected([]);
       setEditing(null);
       setSuccess(`Import saved. ${updated} updated · ${added} added.`);
@@ -186,15 +225,27 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="font-bold text-slate-900 dark:text-white">{preview.fileName}</h3>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{ready.length} to review · {newCount} new · {unchanged} unchanged · {preview.rows.length - ready.length - newCount - unchanged} need attention</p>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{readyCount} changed · {newCount} new · {unchanged} unchanged in workbook · {unaffected} Rohit Homes lots absent · {preview.rows.length - readyCount - newCount - unchanged} need attention</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {dirty && <button type="button" disabled={busy} onClick={reviewEdits} className={button}>Review edited cells</button>}
           <button type="button" disabled={busy || applied || dirty || !selected.length} onClick={apply} className={button}>{applied ? 'Import complete' : `Apply ${selected.length} selected`}</button>
         </div>
       </div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          Show
+          <select className={input} value={filter} onChange={event => { setFilter(event.target.value as RowFilter); setEditing(null); }}>
+            <option value="all">All rows</option>
+            <option value="changed">Rows with changes</option>
+            <option value="unchanged">Unchanged rows</option>
+          </select>
+        </label>
+        {hiddenSelected > 0 && <p className="text-sm text-slate-500">{hiddenSelected} selected outside this filter will also be applied.</p>}
+      </div>
       {!!preview.ignoredSheets.length && <p className="mt-3 text-sm text-slate-500">Skipped sheets without supported headers ({preview.ignoredSheets.join(', ')}).</p>}
       {dirty && <p role="status" className="mt-3 text-sm text-amber-800 dark:text-amber-300">Review your edited cells to refresh the matches and comparisons before applying.</p>}
+      {visibleRows.length === 0 && <p className="mt-3 text-sm text-slate-500">No rows match this filter.</p>}
       <div className="mt-4 max-h-[65vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
         <table className="w-full text-left text-sm text-slate-700 dark:text-slate-200">
           <thead className="sticky top-0 bg-slate-100 text-xs uppercase dark:bg-slate-800"><tr>
@@ -207,51 +258,60 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
                 Select updates
               </label>
             </th>
-            {['Property', 'Stage', 'Status', 'List price', 'Notes', 'Result'].map(label => <th key={label} className="whitespace-nowrap p-3">{label}</th>)}
+            {['Property', 'Stage', 'Status', 'List price', 'Notes', 'Import action'].map(label => <th key={label} className="whitespace-nowrap p-3">{label}</th>)}
           </tr></thead>
-          <tbody>{preview.rows.map((row, index) => <React.Fragment key={`${row.sheet}-${row.rowNumber}`}>
-            <tr className="border-t border-slate-100 align-top dark:border-slate-800">
+          <tbody>{visibleRows.map(({ row, index }) => (
+            <tr key={row.status === 'Not in sheet' ? `inventory-${row.propertyId}` : `${row.sheet}-${row.rowNumber}`} className="border-t border-slate-100 align-top dark:border-slate-800">
               <td className="p-3">
                 {row.status === 'New property' ? <select aria-label={`Import choice for ${row.address}`} className={input} disabled={busy || applied || dirty} value={selected.includes(index) ? 'add' : 'skip'}
                   onChange={event => selectRow(index, event.target.value === 'add')}>
                   <option value="skip">Skip</option><option value="add">Add</option>
-                </select> : row.status === 'Ready' && <input aria-label={`Select update for ${row.address}`} type="checkbox" disabled={busy || applied || dirty} checked={selected.includes(index)} onChange={event => selectRow(index, event.target.checked)} />}
+                </select> : row.status === 'Ready' && <input aria-label={`Select update for ${row.matchedAddress || row.address || row.blockLot}`} type="checkbox" disabled={busy || applied || dirty} checked={selected.includes(index)} onChange={event => selectRow(index, event.target.checked)} />}
               </td>
               <td className="min-w-48 p-3">
-                <p className="font-semibold">{row.address || row.description || 'Missing description'}</p>
+                <p className="font-semibold">{row.matchedAddress || row.address || row.description || 'Missing description'}</p>
                 <p>{row.community} {row.blockLot && `· ${row.blockLot}`}</p>
-                <p className="mt-1 text-xs text-slate-500">{row.sheet} · Row {row.rowNumber}</p>
+                <p className="mt-1 text-xs text-slate-500">{row.status === 'Not in sheet' ? 'Inventory only' : `${row.sheet} · Row ${row.rowNumber}`}</p>
               </td>
-              {['Stage', 'Status', 'List price', 'Notes'].map(field => {
+              {fields.map(([cell, field]) => {
                 const comparison = row.changes.find(change => change.field === field);
-                return <td key={field} className={`p-3 ${field === 'Notes' ? 'min-w-48 max-w-80' : ''}`}>{comparison && <FieldValues comparison={comparison} />}</td>;
+                const draft = edits[index]?.[cell];
+                const label = `Proposed ${field.toLowerCase()} for ${row.community}, lot ${row.blockLot}`;
+                const isEditing = editing?.index === index && editing.cell === cell;
+                const editProps = {
+                  className: input,
+                  disabled: busy,
+                  value: draft ?? comparison?.after ?? '',
+                  'aria-label': label,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                    const value = event.target.value;
+                    setEdits(previous => ({ ...previous, [index]: { ...previous[index], [cell]: value } }));
+                  },
+                  onBlur: () => setEditing(null),
+                };
+                const proposedText = draft === undefined ? formatValue(field, comparison?.after ?? null)
+                  : !draft.trim() ? formatValue(field, comparison?.before ?? null) : draft;
+                let proposed: React.ReactNode;
+                if (!applied && editableRow(row)) {
+                  proposed = isEditing
+                    ? (cell === 'notes' ? <textarea {...editProps} rows={3} autoFocus /> : <input {...editProps} autoFocus />)
+                    : <button type="button" aria-label={`Edit ${label}`} disabled={busy} onClick={() => setEditing({ index, cell })}
+                        className="w-full rounded-md border border-dashed border-slate-300 px-2 py-1 text-left font-semibold hover:border-emerald-600 dark:border-slate-600">
+                        {proposedText}
+                      </button>;
+                }
+                return <td key={cell} className={`p-3 ${cell === 'notes' ? 'min-w-48 max-w-80' : 'min-w-32'}`}>
+                  {comparison && <FieldValues comparison={comparison} proposed={proposed} edited={draft !== undefined} />}
+                </td>;
               })}
               <td className="min-w-52 p-3">
-                <p className="font-semibold">{edits[index] ? 'Edited' : row.status}</p>
-                <p className="mt-1 text-xs">{row.message}</p>
-                {!applied && <button type="button" disabled={busy} aria-expanded={editing === index} onClick={() => setEditing(editing === index ? null : index)} className="mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-                  {editing === index ? 'Close editor' : 'Edit cells'}
-                </button>}
+                <p className={`font-semibold ${changedRow(row) && (savedRows ?? selected).includes(index) ? changedText : ''}`}>
+                  {edits[index] ? 'Edited' : rowAction(row, selected.includes(index), Boolean(savedRows?.includes(index)), applied)}
+                </p>
+                {(!applied || !changedRow(row)) && <p className="mt-1 text-xs">{row.message}</p>}
               </td>
             </tr>
-            {editing === index && <tr><td colSpan={7} className="bg-slate-50 p-4 dark:bg-slate-800">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {fields.map(([key, label]) => {
-                  const props = {
-                    className: input, disabled: busy, value: edits[index]?.[key] ?? row[key] ?? '',
-                    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-                      const value = event.target.value;
-                      setEdits(previous => ({ ...previous, [index]: { ...previous[index], [key]: value } }));
-                    },
-                  };
-                  return <label key={key} className={`flex flex-col gap-1 font-medium ${key === 'notes' ? 'sm:col-span-2' : ''}`}>
-                    {label}
-                    {key === 'notes' ? <textarea {...props} rows={3} /> : <input {...props} />}
-                  </label>;
-                })}
-              </div>
-            </td></tr>}
-          </React.Fragment>)}</tbody>
+          ))}</tbody>
         </table>
       </div>
     </section>}

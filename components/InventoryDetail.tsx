@@ -2007,7 +2007,7 @@ const PropertyShowcase: React.FC<{
                   </span>
                   <h2 id="property-notes-heading" className="text-lg font-bold">Notes</h2>
                 </div>
-                <p className="mt-4 whitespace-pre-line break-words text-sm leading-7 text-slate-600 dark:text-slate-300">{item.listingNotes}</p>
+                <p className="mt-4 whitespace-pre-line break-words text-sm leading-7 text-slate-600 dark:text-slate-300">{formatListingNotes(item.listingNotes)}</p>
               </section>
             )}
             <section id="property-schools" className={`${panel} scroll-mt-24 p-6 sm:p-8`}>
@@ -2038,6 +2038,13 @@ const PropertyShowcase: React.FC<{
   );
 };
 
+
+const formatListingNotes = (notes: string) => notes
+  .toLowerCase()
+  .replace(/(^|[.!?]\s+|\r?\n)([\s"'“‘(]*)(\p{L})/gu,
+    (_, boundary, prefix, letter) => boundary + prefix + letter.toUpperCase())
+  .replace(/\b(?:erp|ac|hvac|gst|mls)\b/gi, acronym => acronym.toUpperCase())
+  .replace(/\bblack friday\b/gi, 'Black Friday');
 
 const getErpBonus = (notes?: string | null) => {
   if (!notes || !/\bERP\s+bonus\b/i.test(notes)) return null;
