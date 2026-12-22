@@ -2,8 +2,6 @@ import {PropertyResultsToolbar} from './PropertyResultsToolbar';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { AnalyticsLayout } from './AnalyticsLayout';
 import { Community, SalesItem, User } from '../types';
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 import { trackReportDownload } from "./api/reportDownloads";
 import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
@@ -1380,6 +1378,8 @@ const renderPaginationControls = () => {
 const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, logo: ReportLogo, reportProgress: ReportProgress) => {
   const reportSales = scope === 'all' ? salesData : filteredSales;
 
+    // The PDF stack is large, so load it only when a report is requested.
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -1693,16 +1693,16 @@ const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, l
       <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
-                <button onClick={onBack} className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-all hover:-translate-x-1"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg></button>
+                <button type="button" aria-label="Back" onClick={onBack} className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-all hover:-translate-x-1"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg></button>
                 <div>
                     <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Market Analytics </h1>
                     {highlightQuery ? <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">Showing matches for <mark className="rounded-md bg-yellow-300 px-2 py-0.5 font-black text-slate-950 ring-1 ring-yellow-400">{highlightQuery}</mark></p> : null}
                     <p className="text-xs text-slate-500">Sales Trends • Pricing • Inventory Performance </p>
                 </div>
             </div>
-            <div className="flex-1 flex justify-center px-6">
+            <div className="flex w-full flex-1 justify-center sm:px-6">
               <div className="relative w-full max-w-xl">
-                <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 z-10 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
                 </svg>
 
@@ -1712,7 +1712,7 @@ const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, l
                   placeholder="Search address, community, builder, model, status, or possession..."
                   value={searchTerm}
                   onChange={(event) => setSearchTerm(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
+                  className="w-full text-ellipsis rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
                 />
               </div>
             </div>

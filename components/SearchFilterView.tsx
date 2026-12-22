@@ -3,12 +3,12 @@ import { useGuestSearch } from "./api/useAnonymousUsage";
 import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import {MapSearchPropertyTile} from './MapSearchPropertyTile';
 import {GroupedSearchPins} from './GroupedSearchPins';
-import {locateSearchItems} from './geocodeSearchItems';
+import { BatchedList } from './BatchedList';
+import {locateSearchItems, placeSearchItems} from './geocodeSearchItems';
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import { InventoryItem, Community } from '../types';
-import { useInventoryData } from "../components/api/useData";
 import {BedDouble, Bath, Heart, Ruler, MapPin, Pentagon, Square, X, Maximize2, Home, DollarSign, Search} from 'lucide-react';
 import {
   GoogleMap,
@@ -22,6 +22,8 @@ import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/pro
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
+  inventoryData: Record<string, InventoryItem[]>;
+  isLoading?: boolean;
   onSelectCommunity?: (community: Community, propertyId?: string) => void;
   onOpenFilteredList?: (properties: InventoryItem[]) => void;
   favoriteKeySet?: Set<string>;
@@ -347,9 +349,9 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
 
-export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
+export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, inventoryData, isLoading, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
-    const { isLoaded } = useGoogleMapsApi();
+    const { isLoaded, loadError } = useGoogleMapsApi();
     const [geocodedInventory, setGeocodedInventory] = useState<ExtendedInventoryItem[]>([]);
 
   // --- UI State ---
@@ -371,9 +373,7 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [maxPrice, setMaxPrice] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   useGuestSearch(searchTerm);
-  const { inventoryData } = useInventoryData();
-
-  const [isLoading, setIsLoading] = useState(true);
+  
     const [searchArea, setSearchArea] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawingPath, setDrawingPath] = useState<{ lat: number; lng: number }[]>([]);
@@ -424,7 +424,15 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       baths: [...new Set(allInventory.map(item => item.baths).filter((v): v is number => v !== null))].sort((a,b) => a-b),
     }), [allInventory]);
 
-    useEffect(()=>{if(!isLoaded)return;let cancelled=false;setIsLoading(true);void locateSearchItems(allInventory,()=>cancelled).then(results=>{if(!cancelled){setGeocodedInventory(results);setIsLoading(false);}});return()=>{cancelled=true;};},[isLoaded,allInventory]);
+    useEffect(() => { setGeocodedInventory(placeSearchItems(allInventory)); }, [allInventory]);
+    useEffect(() => {
+      if (!isLoaded || !allInventory.length) return;
+      let cancelled = false;
+      void locateSearchItems(allInventory, () => cancelled)
+        .then(results => { if (!cancelled) setGeocodedInventory(results); })
+        .catch(() => undefined); // Approximate positions stay in place.
+      return () => { cancelled = true; };
+    }, [isLoaded, allInventory]);
 
 
 const mapRef = useRef<google.maps.Map | null>(null);
@@ -582,7 +590,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
 
 
   return (
-    <div className="flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:min-h-0 lg:h-[calc(100dvh-80px)] lg:flex-row lg:overflow-hidden animate-fade-in relative">
+    <div className={`flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:min-h-0 lg:h-[calc(100dvh-80px)] lg:flex-row lg:overflow-hidden animate-fade-in relative ${isFilterModalOpen ? 'z-[60]' : 'z-0'}`}>
         {isLoading && (
               <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/90 dark:bg-slate-950/90 backdrop-blur">
                 <div className="flex flex-col items-center gap-6 animate-fade-in">
@@ -632,7 +640,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
             {/* List */}
             <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 bg-white dark:bg-slate-900">
                 <div className="space-y-2.5">
-                    {visibleInventory.map(item=><MapSearchPropertyTile key={item.id} item={item} community={COMMUNITIES.find(community=>community.id===item.communityId)?.name||item.community||''} extra={<PriceDeltaBadge item={item}/>} isFavorite={favoriteKeySet?.has('INVENTORY'+':'+item.id)??false} onFavorite={()=>onToggleFavorite?.(item.id,'INVENTORY')} onOpen={()=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community)onSelectCommunity?.(community,item.id);}} />)}
+                    <BatchedList items={visibleInventory} renderItem={(item: ExtendedInventoryItem)=><MapSearchPropertyTile key={item.id} item={item} community={COMMUNITIES.find(community=>community.id===item.communityId)?.name||item.community||''} extra={<PriceDeltaBadge item={item}/>} isFavorite={favoriteKeySet?.has('INVENTORY'+':'+item.id)??false} onFavorite={()=>onToggleFavorite?.(item.id,'INVENTORY')} onOpen={()=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community)onSelectCommunity?.(community,item.id);}} />} />
                     {visibleInventory.length === 0 && (
                         <div className="flex flex-col items-center justify-center py-16 text-slate-400">
                             <svg className="w-12 h-12 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
@@ -646,6 +654,11 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
         {/* RIGHT PANEL: Map */}
         <div className={`${mobilePane === 'map' ? 'block' : 'hidden'} min-h-[calc(100svh-64px)] flex-1 relative bg-slate-100 dark:bg-slate-900 lg:block lg:min-h-0`}>
             <button type="button" onClick={() => setMobilePane('list')} className="absolute left-4 top-4 z-[600] rounded-full bg-white/95 px-4 py-2 text-xs font-black text-slate-700 shadow-xl ring-1 ring-slate-200 backdrop-blur lg:hidden dark:bg-slate-900/95 dark:text-white dark:ring-slate-700">← Results</button>
+            {loadError && (
+              <div role="alert" className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
+                The map could not load. You can still search and open homes from the list.
+              </div>
+            )}
             {isLoaded && (
 
               <GoogleMap
@@ -798,7 +811,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
 
             )}
 
-            <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
+            <div className={`absolute bottom-8 left-6 z-[500] flex-col gap-3 ${loadError ? 'hidden' : 'flex'}`}>
               <button
                 onClick={() => { setDrawingMode('polygon'); setDrawingPath([]); updateDrawingPreview([]); }}
                 className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-emerald-600 hover:text-white transition-all hover:scale-105"

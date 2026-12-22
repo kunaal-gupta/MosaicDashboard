@@ -21,7 +21,7 @@ const LockIcon = ({ className = 'w-6 h-6' }: { className?: string }) => (
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M16 11V7a4 4 0 00-8 0v4M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" />
     </svg>
 );
-const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { label: string; children: React.ReactNode; accentClass?: string }) => (
+const InfoTooltip = ({ label, children, accentClass = 'text-slate-500', mobileAlign = 'right-0' }: { label: string; children: React.ReactNode; accentClass?: string; mobileAlign?: 'left-0' | 'right-0' }) => (
     <span className="relative inline-flex" onClick={(event) => event.stopPropagation()}>
         <span
             className={`peer inline-flex h-7 w-7 items-center justify-center rounded-full border border-current/25 bg-white/80 dark:bg-slate-950/80 ${accentClass} shadow-sm transition-transform hover:scale-110`}
@@ -31,7 +31,7 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M12 21a9 9 0 100-18 9 9 0 000 18z" />
             </svg>
         </span>
-        <span className="pointer-events-none absolute left-1/2 top-full z-30 mt-3 w-56 -translate-x-1/2 rounded-2xl border border-slate-200 bg-white p-4 text-left text-xs font-semibold normal-case tracking-normal text-slate-600 opacity-0 shadow-2xl transition-all duration-200 peer-hover:opacity-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+        <span className={`pointer-events-none absolute ${mobileAlign} top-full z-30 mt-3 w-56 md:left-1/2 md:right-auto md:-translate-x-1/2 rounded-2xl border border-slate-200 bg-white p-4 text-left text-xs font-semibold normal-case tracking-normal text-slate-600 opacity-0 shadow-2xl transition-all duration-200 peer-hover:opacity-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300`}>
             {children}
         </span>
     </span>
@@ -118,7 +118,7 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
 
                         {/* Top Right */}
                         <div className="absolute top-5 right-5 z-20 flex items-center gap-3">
-                            <InfoTooltip label="Analytics summary" accentClass="text-brand-accent">
+                            <InfoTooltip label="Analytics summary" accentClass="text-brand-accent" mobileAlign={isGuest ? "left-0" : "right-0"}>
                                 <span className="block font-black uppercase tracking-widest text-brand-accent">
                                     Analytics
                                 </span>

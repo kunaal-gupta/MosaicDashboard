@@ -133,7 +133,7 @@ export const PropertySearchBar: React.FC<PropertySearchBarProps> = ({ properties
           onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}
           onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
           placeholder="Search address, price, status, builder, model, or any detail..."
-          className="h-16 w-full rounded-2xl border border-white/20 bg-white/95 pl-14 pr-36 text-base font-semibold text-slate-950 shadow-[0_18px_50px_-18px_rgba(15,23,42,0.55)] outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:bg-white focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/20 dark:border-slate-700 dark:bg-slate-900/95 dark:text-white dark:hover:bg-slate-900"
+          className={`h-16 w-full text-ellipsis [&::-webkit-search-cancel-button]:hidden rounded-2xl border border-white/20 bg-white/95 pl-14 ${query ? "pr-36" : "pr-16 sm:pr-36"} text-base font-semibold text-slate-950 shadow-[0_18px_50px_-18px_rgba(15,23,42,0.55)] outline-none transition placeholder:font-normal placeholder:text-slate-400 hover:bg-white focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/20 dark:border-slate-700 dark:bg-slate-900/95 dark:text-white dark:hover:bg-slate-900`}
         />
         {isSearching ? <span className="absolute right-20 top-1/2 h-5 w-5 -translate-y-1/2 animate-spin rounded-full border-2 border-slate-300 border-t-emerald-500" role="status" aria-label="Searching properties" /> : null}
         {query ? (

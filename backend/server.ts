@@ -11,6 +11,7 @@ import { adminNotifications } from './services/adminNotifications.js';
 
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import path from 'path';
 
 import adminNotificationsRoutes from './routes/adminNotificationsRoutes.js';
@@ -91,6 +92,8 @@ const startServer = async () => {
     console.log('✅ DB initialized');
 
     const app = express();
+    // Listing payloads are large, repetitive JSON; gzip cuts them by about 90%.
+    app.use(compression());
 
     app.get("/api/nhe/inventory", async (req, res) => {
       const startedAt = Date.now();

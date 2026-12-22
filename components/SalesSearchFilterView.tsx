@@ -2,7 +2,8 @@ import { useGuestSearch } from "./api/useAnonymousUsage";
 import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import {MapSearchPropertyTile} from './MapSearchPropertyTile';
 import {GroupedSearchPins} from './GroupedSearchPins';
-import {locateSearchItems} from './geocodeSearchItems';
+import { BatchedList } from './BatchedList';
+import {locateSearchItems, placeSearchItems} from './geocodeSearchItems';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
@@ -205,6 +206,7 @@ return (
 };
 
 type SalesSearchFilterViewProps = {
+  isLoading?: boolean;
   analyticsData: Record<string, SalesItem[]>;
   onSelectCommunity: (c: Community, propertyId?: string) => void;
   onOpenFilteredList?: (properties: SalesItem[]) => void;
@@ -212,7 +214,7 @@ type SalesSearchFilterViewProps = {
   onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void;
 };
 
-export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ analyticsData, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
+export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ analyticsData, isLoading, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'list' | 'map'>('list');
@@ -225,7 +227,7 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
     const drawingFrameRef=useRef<number|null>(null);
     const pendingDrawingPath=useRef<{lat:number;lng:number}[]>([]);
     useEffect(()=>()=>{if(drawingFrameRef.current!==null)cancelAnimationFrame(drawingFrameRef.current);},[]);
-    const { isLoaded } = useGoogleMapsApi();
+    const { isLoaded, loadError } = useGoogleMapsApi();
 
     // --- Filter States ---
     const [minPrice, setMinPrice] = useState('');
@@ -240,7 +242,6 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
     const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
     const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 
-    const [isLoading, setIsLoading] = useState(true);
     const [geocodedSales, setGeocodedSales] = useState<ExtendedSalesItem[]>([]);
 
     const allSales = useMemo(() => {
@@ -274,7 +275,15 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
       baths: [...new Set(allSales.map(item => item.baths).filter((v): v is number => v !== null))].sort((a,b) => a-b),
     }), [allSales]);
 
-    useEffect(()=>{if(!isLoaded)return;let cancelled=false;setIsLoading(true);void locateSearchItems(allSales,()=>cancelled).then(results=>{if(!cancelled){setGeocodedSales(results);setIsLoading(false);}});return()=>{cancelled=true;};},[isLoaded,allSales]);
+    useEffect(() => { setGeocodedSales(placeSearchItems(allSales)); }, [allSales]);
+    useEffect(() => {
+      if (!isLoaded || !allSales.length) return;
+      let cancelled = false;
+      void locateSearchItems(allSales, () => cancelled)
+        .then(results => { if (!cancelled) setGeocodedSales(results); })
+        .catch(() => undefined); // Approximate positions stay in place.
+      return () => { cancelled = true; };
+    }, [isLoaded, allSales]);
 
 
     const filtered = useMemo(() => geocodedSales.filter(item => {
@@ -434,7 +443,7 @@ const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | nul
 
 
     return (
-        <div className="flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:min-h-0 lg:h-[calc(100dvh-80px)] lg:flex-row lg:overflow-hidden animate-fade-in relative">
+        <div className={`flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:min-h-0 lg:h-[calc(100dvh-80px)] lg:flex-row lg:overflow-hidden animate-fade-in relative ${isFilterModalOpen ? 'z-[60]' : 'z-0'}`}>
 
             {isLoading && (
               <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/90 dark:bg-slate-950/90 backdrop-blur">
@@ -481,7 +490,7 @@ const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | nul
 
             <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-slate-100/70 p-3 dark:bg-slate-950">
               <div className="space-y-2.5">
-                {visibleSales.map(item=><MapSearchPropertyTile key={item.id} item={item} community={COMMUNITIES.find(community=>community.id===item.communityId)?.name||item.community||''} analytics isFavorite={favoriteKeySet?.has('ANALYTICS'+':'+item.id)??false} onFavorite={()=>onToggleFavorite?.(item.id,'ANALYTICS')} onOpen={()=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community)onSelectCommunity?.(community,item.id);}} />)}
+                <BatchedList items={visibleSales} renderItem={(item: ExtendedSalesItem)=><MapSearchPropertyTile key={item.id} item={item} community={COMMUNITIES.find(community=>community.id===item.communityId)?.name||item.community||''} analytics isFavorite={favoriteKeySet?.has('ANALYTICS'+':'+item.id)??false} onFavorite={()=>onToggleFavorite?.(item.id,'ANALYTICS')} onOpen={()=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community)onSelectCommunity?.(community,item.id);}} />} />
 
                 {visibleSales.length === 0 && (
                   <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/70 py-16 text-slate-400 dark:border-slate-700 dark:bg-slate-900/60">
@@ -497,7 +506,12 @@ const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | nul
 
             <div className={`${mobilePane === 'map' ? 'block' : 'hidden'} min-h-[calc(100svh-64px)] flex-1 relative bg-slate-100 dark:bg-slate-900 lg:block lg:min-h-0`}>
                 <button type="button" onClick={() => setMobilePane('list')} className="absolute left-4 top-4 z-[600] rounded-full bg-white/95 px-4 py-2 text-xs font-black text-slate-700 shadow-xl ring-1 ring-slate-200 backdrop-blur lg:hidden dark:bg-slate-900/95 dark:text-white dark:ring-slate-700">← Results</button>
-                {isLoaded && (
+                {loadError && (
+              <div role="alert" className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
+                The map could not load. You can still search and open homes from the list.
+              </div>
+            )}
+            {isLoaded && (
                   <GoogleMap
                     mapContainerClassName="absolute inset-0 z-0"
                     options={{
@@ -570,7 +584,7 @@ const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | nul
                     })()}
                   </GoogleMap>
                 )}
-                <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
+                <div className={`absolute bottom-8 left-6 z-[500] flex-col gap-3 ${loadError ? 'hidden' : 'flex'}`}>
                   <button
                     onClick={() => { setDrawingMode('polygon'); setDrawingPath([]); updateDrawingPreview([]); }}
                     className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-pink-600 hover:text-white transition-all hover:scale-105"

@@ -12,6 +12,22 @@ type SearchItem = {
   lat?: unknown;
   lng?: unknown;
 };
+// Community-centre positions that need no network, so results can render at once
+// while locateSearchItems refines them in the background.
+export function placeSearchItems<T extends SearchItem>(items: T[]) {
+  return items.flatMap((item) => {
+    const community = COMMUNITIES.find((value) => value.id === item.communityId);
+    if (!community) return [];
+    const center = { lat: community.lat, lng: community.lng };
+    const supplied = validMapPoint(item.lat, item.lng);
+    const nearby = supplied && distanceMeters(supplied, center) < 15000;
+    return [{
+      ...item,
+      ...(nearby ? supplied : center),
+      accuracy: (nearby && distanceMeters(supplied, center) >= 30 ? "provided" : "approximate") as "provided" | "approximate",
+    }];
+  });
+}
 export async function locateSearchItems<T extends SearchItem>(
   items: T[],
   isCancelled: () => boolean,
