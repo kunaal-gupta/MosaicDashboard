@@ -36,7 +36,7 @@ export const NHE_INVENTORY_QUERY = `
     ORDER BY tx.updated_on ASC, tx.transaction_id ASC
     LIMIT 1
   ) previous_price ON true
-  WHERE LOWER(TRIM(latest_tx.status)) IN ('active', 'pending')
+  WHERE LOWER(TRIM(inventory.status)) IN ('active', 'pending')
     AND visible_property.is_hidden IS NOT TRUE
 `;
 const toPositiveNumber = (value: unknown): number | null => {
@@ -49,10 +49,10 @@ const toPositiveNumber = (value: unknown): number | null => {
 export const filterNheInventory = (
   rows: NheInventoryRow[]
 ) => rows.flatMap((row) => {
-  const status = String(row.current_status ?? '').trim().toLowerCase();
+  const status = String(row.status ?? '').trim().toLowerCase();
   if (status !== 'active' && status !== 'pending') return [];
 
-  const listPrice = toPositiveNumber(row.current_list_price);
+  const listPrice = toPositiveNumber(row.list_price);
   const previousListPrice = toPositiveNumber(row.previous_list_price);
   const promotionPriceDelta = listPrice !== null && previousListPrice !== null
     ? listPrice - previousListPrice
@@ -60,13 +60,7 @@ export const filterNheInventory = (
   const isPromotion = promotionPriceDelta !== null && promotionPriceDelta < 0;
   const isQuickPossessionUnit = isQuickPossession(row.possession);
 
-  const {
-    previous_list_price: _previousListPrice,
-    current_list_price: _currentListPrice,
-    current_status: _currentStatus,
-    ...inventory
-  } = row;
-
+  const { previous_list_price: _previousListPrice, ...inventory } = row;
   return [{
     ...inventory,
     list_price: listPrice,

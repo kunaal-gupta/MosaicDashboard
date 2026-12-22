@@ -984,7 +984,7 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
 };
 
 
-export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery, tilesOnly = false }) => {
+export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, salesData, currentUser, favoriteKeySet, onToggleFavorite, onPropertyLink, initialResultsLayout, onResultsLayoutChange, highlightQuery }) => {
   const [searchTerm, setSearchTerm] = useState(() => readAnalyticsFilterValue('search'));
   const [communityFilter, setCommunityFilter] = useState<string[]>(() => readAnalyticsFilterValues('community'));
   const [minPrice, setMinPrice] = useState(() => readAnalyticsFilterValue('minPrice'));

@@ -224,7 +224,6 @@ const Dashboard: React.FC = () => {
   const buildDashboardPath = useCallback((type: 'INVENTORY' | 'ANALYTICS', community?: string, propertyId?: string, view?: 'list' | 'tiles' | 'map', preserveFilters = false) => {
     const params = new URLSearchParams();
     if (preserveFilters && typeof window !== 'undefined') {
-      if (new URLSearchParams(window.location.search).get('profile') === '1') params.set('profile', '1');
       new URLSearchParams(window.location.search).forEach((value, key) => {
         if (key.startsWith('filter.')) params.append(key, value);
       });
@@ -856,17 +855,7 @@ const handleSearchByCommunity = () => {
     if (isVirtualDetailList) return;
 
     navigateTo(buildDashboardPath(dashboardType, selectedCommunity.name, propertyId, route.view || 'list', true));
-  }, [buildDashboardPath, dashboardType, navigateTo, route.view, selectedCommunity, openInventoryProperty]);
-
-  const handleCollectionPropertyLink = useCallback((propertyId?: string, layout?: 'list' | 'tiles' | 'map') => {
-    const params = new URLSearchParams(window.location.search);
-    if (propertyId) params.set('property', propertyId);
-    else params.delete('property');
-    if (layout) params.set('view', layout);
-    const query = params.toString();
-    navigateTo(`${window.location.pathname}${query ? `?${query}` : ''}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [navigateTo]);
+  }, [buildDashboardPath, dashboardType, navigateTo, route.view, selectedCommunity]);
 
   const handleDetailResultsLayoutChange = (layout: 'list' | 'tiles' | 'map') => {
     if (!selectedCommunity) return;
@@ -1432,16 +1421,11 @@ const handleSearchByCommunity = () => {
                     hotlistKeySet={hotlistPropertyIdSet}
                     onToggleHotlist={handleToggleHotlist}
                     onToggleFavorite={handleToggleFavorite}
-                    tilesOnly={Boolean(route.communityProfile && !selectedPropertyId)}
-                     initialResultsLayout={route.communityProfile && !selectedPropertyId ? 'tiles' : route.view}
+                    initialResultsLayout={route.view}
                     initialStatusFilter={route.page === 'ACTIVE_HOMES' ? ['Active'] : undefined}
                     onResultsLayoutChange={handleDetailResultsLayoutChange}
                     highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
                     onCloseProperty={() => {
-                      if (readInventoryPropertyId(window.location.pathname) && window.history.state?.fromInventoryList) {
-                        window.history.back();
-                        return;
-                      }
                       setSelectedPropertyId(undefined);
                       const isVirtualDetailList = selectedCommunity.id.startsWith('filtered-') || selectedCommunity.id.startsWith('matched-') || selectedCommunity.id.startsWith('cluster-');
                       if (!isVirtualDetailList) navigateTo(buildDashboardPath('INVENTORY', selectedCommunity.name, undefined, route.view || 'list', true));
