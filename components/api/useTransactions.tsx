@@ -19,6 +19,10 @@ export type TransactionRecord = TransactionPayload & {
 };
 
 const BASE_URL = '/api/transactions';
+const authHeaders = (): Record<string, string> => {
+  const token = localStorage.getItem('mozaic_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
 export const useTransactions = (enabled = true) => {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
@@ -29,7 +33,7 @@ export const useTransactions = (enabled = true) => {
     if (!enabled) { setTransactions([]); setError(null); setLoading(false); return; }
     try {
       setLoading(true);
-      const res = await fetch(BASE_URL);
+      const res = await fetch(BASE_URL, { headers: authHeaders() });
       if (!res.ok) throw new Error('Failed to fetch transactions');
       const data = await res.json();
       setTransactions(data);
@@ -48,7 +52,7 @@ export const useTransactions = (enabled = true) => {
   const createTransaction = async (payload: TransactionPayload) => {
     const res = await fetch(BASE_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -60,7 +64,7 @@ export const useTransactions = (enabled = true) => {
   const updateTransaction = async (id: string, payload: TransactionPayload) => {
     const res = await fetch(`${BASE_URL}/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -70,7 +74,7 @@ export const useTransactions = (enabled = true) => {
   };
 
   const deleteTransaction = async (id: string) => {
-    const res = await fetch(`${BASE_URL}/${id}`, { method: 'DELETE' });
+    const res = await fetch(`${BASE_URL}/${id}`, { method: 'DELETE', headers: authHeaders() });
     if (!res.ok) {
       const data = await res.json();
       throw data;

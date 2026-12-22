@@ -1,7 +1,10 @@
 import { Router } from 'express';
+import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
 import { TransactionService } from '../services/transactionService.js';
 
 const router = Router();
+// Only the admin panel uses these routes; public listings come from /api/inventory.
+router.use(requireAuth, requireSuperAdmin);
 
 router.get('/', async (_req, res) => {
   try {
