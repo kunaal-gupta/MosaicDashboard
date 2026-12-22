@@ -54,7 +54,6 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AnalyticsLayout } from './AnalyticsLayout';
 import { createPortal } from 'react-dom';
 import { Community, InventoryItem, User } from '../types';
-import { jsPDF } from "jspdf";
 import { shareReportPdf, trackReportDownload } from "./api/reportDownloads";
 import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
@@ -283,7 +282,6 @@ const MultiSelectDropdown = ({
 
 // --- Icons ---
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
-import autoTable from "jspdf-autotable";
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -1678,7 +1676,7 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
 
 
 
-                <h2 className="mt-3 flex min-w-0 items-center gap-2 text-[176px] font-semibold leading-snug tracking-tight text-slate-950 dark:text-slate-100 sm:text-[18px]">
+                <h2 className="mt-3 flex min-w-0 items-center gap-2 text-[17px] font-semibold leading-snug tracking-tight text-slate-950 dark:text-slate-100 sm:text-[18px]">
 
 
                   <span className="min-w-0 truncate">
@@ -1748,7 +1746,7 @@ className="h-[26px] w-[36px] text-[#42658c] dark:text-slate-300"/>
 
   <span className="inline-flex min-w-0 bold flex-wrap items-center justify-end gap-1.5 text-[12px] leading-5">
     <span className="font-semibold">
-      {(item.possession || 'Possession TBD').split(':')[0]+":"}
+      {item.possession?.includes(':') ? `${item.possession.split(':')[0]}:` : item.possession || 'Possession TBD'}
     </span>
 
     {item.possession?.includes(':') && (
@@ -2756,6 +2754,8 @@ const reportBranding = useMemo(() => {
 
 const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list', reportProgress?: ReportProgress, logo: ReportLogo = 'radar') => {
   const logoImage = reportLogos[logo].image;
+  // The PDF stack is large, so load it only when a report is requested.
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({
     orientation: reportLayout === 'tiles' ? 'portrait' : 'landscape',
     unit: 'mm',
@@ -4256,9 +4256,9 @@ details.forEach((detail, index) => {
                 </div>
 
             </div>
-             <div className="flex-1 flex justify-center px-6">
+             <div className="flex w-full flex-1 justify-center sm:px-6">
               <div className="relative w-full max-w-xl">
-                <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 z-10 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
                 </svg>
 
@@ -4268,7 +4268,7 @@ details.forEach((detail, index) => {
                   placeholder="Search address, community, builder, model, status, or possession..."
                   value={searchTerm}
                   onChange={(event) => setSearchTerm(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
+                  className="w-full text-ellipsis rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
                 />
               </div>
             </div>

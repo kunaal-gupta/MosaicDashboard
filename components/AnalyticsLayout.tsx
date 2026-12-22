@@ -16,10 +16,14 @@ export function AnalyticsLayout({
 }) {
   const [collapsed, setCollapsed] = useState(() => {
     try {
-      return sessionStorage.getItem(storageKey) === 'true';
+      const saved = sessionStorage.getItem(storageKey);
+      if (saved !== null) return saved === 'true';
     } catch {
-      return false;
+      /* Optional preference storage. */
     }
+    // Charts stack above the listings on small screens, so start with them
+    // closed there and let people reach the homes first.
+    return sidebarLabel === 'analytics' && window.matchMedia('(max-width: 1023px)').matches;
   });
   const viewportRef = useRef<HTMLDivElement>(null);
   const mapLayout = sidebarLabel !== 'analytics';

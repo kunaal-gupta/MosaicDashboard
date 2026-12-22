@@ -3,39 +3,84 @@ import { isQuickPossession } from './backend/shared/possession';
 import { useAnonymousUsage } from "./components/api/useAnonymousUsage";
 import {canAccessInviteModule, type InviteModule} from './backend/shared/invitePermissions';
 import { trackClientView } from './components/api/clientActivity';
-import { ModelsCatalogue } from './components/ModelsCatalogue';
-import React, {useState, useMemo, useEffect, useRef, useCallback} from 'react';
+import React, {useState, useMemo, useEffect, useRef, useCallback, lazy, Suspense} from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
 import { InvalidUrl } from './components/InvalidUrl';
 import { Header } from './components/Header';
 import { PropertySearchBar, propertyMatchesQuery } from './components/PropertySearchBar';
 import { AgentCard } from './components/AgentCard';
-import { InventoryMap } from './components/InventoryMap';
-import { CommunityInsights } from './components/CommunityInsights';
-import { InventoryDetail } from './components/InventoryDetail';
-import { SearchFilterView } from './components/SearchFilterView';
 import { LegalFooter } from './components/LegalFooter';
-import AdminPanel from './components/AdminPanel';
-import { AdminLogin } from './components/AdminLogin';
 import { LandingPage } from './components/LandingPage';
-import { SalesMap } from './components/SalesMap';
-import { SalesDetail } from './components/SalesDetail';
-import { SalesSearchFilterView } from './components/SalesSearchFilterView';
-import { InviteAcceptancePage } from './components/InviteAcceptancePage';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { useFavorites } from './components/api/useFavorites';
-import { FavoritesView, MyPropertyRecord } from './components/FavoritesView';
+import type { MyPropertyRecord } from './components/FavoritesView';
 import { AGENT_DATA, COMMUNITIES, getCommunityClusterName } from './constants';
 import { useInventoryData } from "./components/api/useData";
 import { usePropertyNotes } from './components/api/usePropertyNotes';
 import { useHotlist } from './components/api/useHotlist';
 import { AnnouncementCenter } from './components/AnnouncementCenter';
 
+// Each view is its own chunk, so a visitor only downloads the screen they open.
+const ModelsCatalogue = lazy(() => import('./components/ModelsCatalogue').then(module => ({ default: module.ModelsCatalogue })));
+const InventoryMap = lazy(() => import('./components/InventoryMap').then(module => ({ default: module.InventoryMap })));
+const CommunityInsights = lazy(() => import('./components/CommunityInsights').then(module => ({ default: module.CommunityInsights })));
+const InventoryDetail = lazy(() => import('./components/InventoryDetail').then(module => ({ default: module.InventoryDetail })));
+const SearchFilterView = lazy(() => import('./components/SearchFilterView').then(module => ({ default: module.SearchFilterView })));
+const AdminLogin = lazy(() => import('./components/AdminLogin').then(module => ({ default: module.AdminLogin })));
+const SalesMap = lazy(() => import('./components/SalesMap').then(module => ({ default: module.SalesMap })));
+const SalesDetail = lazy(() => import('./components/SalesDetail').then(module => ({ default: module.SalesDetail })));
+const SalesSearchFilterView = lazy(() => import('./components/SalesSearchFilterView').then(module => ({ default: module.SalesSearchFilterView })));
+const InviteAcceptancePage = lazy(() => import('./components/InviteAcceptancePage').then(module => ({ default: module.InviteAcceptancePage })));
+const FavoritesView = lazy(() => import('./components/FavoritesView').then(module => ({ default: module.FavoritesView })));
+const AdminPanel = lazy(() => import('./components/AdminPanel'));
+
+const ViewLoader = () => (
+  <div className="flex min-h-[50vh] w-full items-center justify-center" role="status">
+    <span className="h-9 w-9 animate-spin rounded-full border-4 border-slate-300 border-t-brand-primary" aria-hidden="true" />
+    <span className="sr-only">Loading…</span>
+  </div>
+);
+
+type CountUpProps = {
+  value: number;
+  duration?: number; // ms
+  formatter?: (v: number) => string;
+};
+
+// Defined at module scope so it keeps its identity: declared inside Dashboard it
+// remounted, and re-counted from zero, on every dashboard render.
+const CountUp = ({
+  value,
+  duration = 900,
+  formatter = (v) => Math.round(v).toString(),
+}: CountUpProps) => {
+  const [display, setDisplay] = useState(0);
+  const displayRef = useRef(0);
+
+  useEffect(() => {
+    const start = displayRef.current;
+    const startTime = performance.now();
+    let frame = 0;
+
+    const animate = (now: number) => {
+      const progress = Math.min(Math.max((now - startTime) / duration, 0), 1);
+      displayRef.current = start + (value - start) * progress;
+      setDisplay(displayRef.current);
+      if (progress < 1) frame = requestAnimationFrame(animate);
+    };
+
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
+
+  return <>{formatter(display)}</>;
+};
+
 const Dashboard: React.FC = () => {
 
   const { config, updateConfig } = useConfig();
   const wrapInDesktopScale = (content: React.ReactNode) => (
-    <div className="desktop-zoom-shell">{content}</div>
+    <div className="desktop-zoom-shell"><Suspense fallback={<ViewLoader />}>{content}</Suspense></div>
   );
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -224,47 +269,20 @@ const Dashboard: React.FC = () => {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [parseRoute]);
-  console.log('Inventory Data:', inventoryData);
-  // console.log('Analytics Data:', analyticsData);
-  // console.log('Communities with Inventory:', communitiesWithInventory);
 
-
-  // console.log('Communities with Analytics:', communitiesWithAnalytics);
-
-    type CountUpProps = {
-      value: number;
-      duration?: number; // ms
-      formatter?: (v: number) => string;
+  // Fetch the most likely next screens while the browser is idle so the first
+  // navigation does not wait on the network.
+  useEffect(() => {
+    const preload = () => {
+      void Promise.all([import('./components/InventoryMap'), import('./components/InventoryDetail')]).catch(() => undefined);
     };
-
-    const CountUp = ({
-      value,
-      duration = 900,
-      formatter = (v) => Math.round(v).toString(),
-    }: CountUpProps) => {
-      const [display, setDisplay] = useState(0);
-
-      useEffect(() => {
-        let start = 0;
-        const startTime = performance.now();
-
-        const animate = (now: number) => {
-          const progress = Math.min((now - startTime) / duration, 1);
-          const current = start + (value - start) * progress;
-          setDisplay(current);
-
-          if (progress < 1) {
-            requestAnimationFrame(animate);
-          }
-        };
-
-        requestAnimationFrame(animate);
-      }, [value, duration]);
-
-      return <>{formatter(display)}</>;
-    };
-
-
+    if ('requestIdleCallback' in window) {
+      const handle = window.requestIdleCallback(preload, { timeout: 4000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const timer = setTimeout(preload, 2000);
+    return () => clearTimeout(timer);
+  }, []);
 
   // 2️⃣ ADD JWT-based session restore
   useEffect(() => {
@@ -1193,11 +1211,11 @@ const handleSearchByCommunity = () => {
   if(route.page==='DASHBOARD'&&(route.propertyId||route.community)&&routeFetchError){return <main className="p-10 text-center" role="alert">The listing could not be loaded. Please try again. <button type="button" onClick={()=>window.location.reload()} className="underline">Retry</button></main>;}
 
   if (route.page === 'INVITE' && route.token) {
-    return <InviteAcceptancePage token={route.token} onDone={() => navigateTo('/', { replace: true })} />;
+    return <Suspense fallback={<ViewLoader />}><InviteAcceptancePage token={route.token} onDone={() => navigateTo('/', { replace: true })} /></Suspense>;
   }
 
   const loginOverlay = authPrompt ? (
-    <AdminLogin
+    <Suspense fallback={null}><AdminLogin
       isOpen={true}
       onClose={() => setAuthPrompt(null)}
       title={authPrompt.title}
@@ -1210,7 +1228,7 @@ const handleSearchByCommunity = () => {
         setAuthPrompt(null);
         navigateTo(returnPath || '/', { replace: true });
       }}
-    />
+    /></Suspense>
   ) : null;
 
   const restrictedModule = ({QUICK_POSSESSION:'quickPossession',PRICE_DROPS:'promotionals',MODELS:'models'} as Record<string,InviteModule>)[route.page];
@@ -1281,6 +1299,7 @@ const handleSearchByCommunity = () => {
         />
         <AnnouncementCenter key={currentUser?.id ?? "guest"} path={window.location.pathname} viewerKey={currentUser?.id} />
         <main className="flex-grow w-full relative">
+          <Suspense fallback={<ViewLoader />}>
           {route.page === 'MODELS' ? (
             <ModelsCatalogue
               inventoryActions={{favoriteKeySet,hotlistKeySet:hotlistPropertyIdSet,onToggleFavorite:handleToggleFavorite,onToggleHotlist:handleToggleHotlist}}
@@ -1372,6 +1391,8 @@ const handleSearchByCommunity = () => {
             dashboardType === 'INVENTORY' ? (
               <SearchFilterView
                 isDarkMode={isDarkMode}
+                inventoryData={inventoryData}
+                isLoading={inventoryLoading}
                 onSelectCommunity={handleSelectCommunity}
                 onOpenFilteredList={handleOpenFilteredInventoryList}
                 favoriteKeySet={favoriteKeySet}
@@ -1380,6 +1401,7 @@ const handleSearchByCommunity = () => {
             ) : (
               <SalesSearchFilterView
                 analyticsData={analyticsData}
+                isLoading={analyticsLoading}
                 onSelectCommunity={handleSelectCommunity}
                 onOpenFilteredList={handleOpenFilteredSalesList}
                 favoriteKeySet={favoriteKeySet}
@@ -1579,8 +1601,8 @@ const handleSearchByCommunity = () => {
                      </div>
                      {viewMode === ViewMode.MAP ? (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-[600px] relative">
-                              {dashboardType === 'INVENTORY' ? <InventoryMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithInventory}/> :
-                                  <SalesMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithAnalytics} />}
+                              <Suspense fallback={<ViewLoader />}>{dashboardType === 'INVENTORY' ? <InventoryMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithInventory}/> :
+                                  <SalesMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithAnalytics} />}</Suspense>
 
                          </div>
                      ) : (
@@ -1702,6 +1724,7 @@ const handleSearchByCommunity = () => {
               </div>
             </>
           )}
+          </Suspense>
         </main>
         <LegalFooter isDarkMode={isDarkMode} />
         {loginOverlay}

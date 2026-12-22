@@ -48,6 +48,10 @@ export type PropertyRecord = PropertyPayload & {
 };
 
 const BASE_URL = '/api/properties';
+const authHeaders = (): Record<string, string> => {
+  const token = localStorage.getItem('mozaic_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
 export const useProperties = (includeHiddenForAdmin = false, enabled = true) => {
   const [properties, setProperties] = useState<PropertyRecord[]>([]);
@@ -58,10 +62,7 @@ export const useProperties = (includeHiddenForAdmin = false, enabled = true) => 
     if (!enabled) { setProperties([]); setError(null); setLoading(false); return; }
     try {
       setLoading(true);
-      const token = localStorage.getItem('mozaic_token');
-      const res = await fetch(includeHiddenForAdmin ? '/api/admin-data/properties' : BASE_URL, {
-        headers: includeHiddenForAdmin && token ? { Authorization: `Bearer ${token}` } : {}
-      });
+      const res = await fetch(includeHiddenForAdmin ? '/api/admin-data/properties' : BASE_URL, { headers: authHeaders() });
       if (!res.ok) throw new Error('Failed to fetch properties');
       const data = await res.json();
       setProperties(data);
@@ -74,14 +75,13 @@ export const useProperties = (includeHiddenForAdmin = false, enabled = true) => 
   };
 
   useEffect(() => {
-      console.log('hiii1')
     fetchProperties();
   }, [includeHiddenForAdmin, enabled]);
 
   const createProperty = async (payload: PropertyPayload) => {
     const res = await fetch(BASE_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -93,7 +93,7 @@ export const useProperties = (includeHiddenForAdmin = false, enabled = true) => 
   const updateProperty = async (id: string, payload: PropertyPayload) => {
     const res = await fetch(`${BASE_URL}/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -103,7 +103,7 @@ export const useProperties = (includeHiddenForAdmin = false, enabled = true) => 
   };
 
   const deleteProperty = async (id: string) => {
-    const res = await fetch(`${BASE_URL}/${id}`, { method: 'DELETE' });
+    const res = await fetch(`${BASE_URL}/${id}`, { method: 'DELETE', headers: authHeaders() });
     if (!res.ok) {
       const data = await res.json();
       throw data;

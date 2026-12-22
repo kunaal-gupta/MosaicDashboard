@@ -26,6 +26,15 @@ canvas {
   max-width: 100%;
 }
 
+/* iOS Safari zooms the whole page when a focused field is smaller than 16px. */
+@media (pointer: coarse) and (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 button,
 a,
 input,
@@ -132,8 +141,9 @@ textarea {
 .mozaic-app-theme.light .bg-white,
 .mozaic-app-theme.light .bg-white\/90,
 .mozaic-app-theme.light .bg-white\/95 {
-  background-color: rgba(255, 255, 255, 0.92) !important;
-  backdrop-filter: blur(18px);
+  /* Opaque rather than translucent + backdrop-filter: blurring behind every card
+     is costly on phones and painted inputs over their own search icons. */
+  background-color: rgb(255 255 255) !important;
 }
 
 .mozaic-app-theme.light .bg-slate-100,

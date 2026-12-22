@@ -165,15 +165,15 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({ inventoryPropertie
             </p>
           </div>
           <div className="grid grid-cols-3 gap-3 rounded-3xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-700 dark:bg-slate-800/70">
-            <div className="rounded-2xl bg-white px-4 py-3 text-center shadow-sm dark:bg-slate-900/80">
+            <div className="rounded-2xl bg-white px-1.5 py-3 sm:px-4 text-center shadow-sm dark:bg-slate-900/80">
               <p className="text-2xl font-black text-slate-950 dark:text-white">{totals.total}</p>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total</p>
             </div>
-            <div className="rounded-2xl bg-white px-4 py-3 text-center shadow-sm dark:bg-slate-900/80">
+            <div className="rounded-2xl bg-white px-1.5 py-3 sm:px-4 text-center shadow-sm dark:bg-slate-900/80">
               <p className="text-2xl font-black text-rose-500">{totals.favorites}</p>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Favorites</p>
             </div>
-            <div className="rounded-2xl bg-white px-4 py-3 text-center shadow-sm dark:bg-slate-900/80">
+            <div className="rounded-2xl bg-white px-1.5 py-3 sm:px-4 text-center shadow-sm dark:bg-slate-900/80">
               <p className="text-2xl font-black text-amber-500">{totals.noted}</p>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Notes</p>
             </div>
