@@ -1,0 +1,5 @@
+/* Imported last in index.tsx so utilities win over global.css, as they did
+   when the Tailwind CDN script appended its stylesheet to <head>. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

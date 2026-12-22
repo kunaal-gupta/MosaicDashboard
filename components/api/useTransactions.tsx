@@ -5,6 +5,7 @@ export type TransactionPayload = {
   propertyId: string;
   status?: string;
   dom?: number | null;
+  constructionStage?: number | string | null;
   mlsNumber?: string;
   mlsSource?: string;
   listPrice?: number | null;
@@ -18,16 +19,21 @@ export type TransactionRecord = TransactionPayload & {
 };
 
 const BASE_URL = '/api/transactions';
+const authHeaders = (): Record<string, string> => {
+  const token = localStorage.getItem('mozaic_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
-export const useTransactions = () => {
+export const useTransactions = (enabled = true) => {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchTransactions = async () => {
+    if (!enabled) { setTransactions([]); setError(null); setLoading(false); return; }
     try {
       setLoading(true);
-      const res = await fetch(BASE_URL);
+      const res = await fetch(BASE_URL, { headers: authHeaders() });
       if (!res.ok) throw new Error('Failed to fetch transactions');
       const data = await res.json();
       setTransactions(data);
@@ -41,12 +47,12 @@ export const useTransactions = () => {
 
   useEffect(() => {
     fetchTransactions();
-  }, []);
+  }, [enabled]);
 
   const createTransaction = async (payload: TransactionPayload) => {
     const res = await fetch(BASE_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -58,7 +64,7 @@ export const useTransactions = () => {
   const updateTransaction = async (id: string, payload: TransactionPayload) => {
     const res = await fetch(`${BASE_URL}/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(payload)
     });
     const data = await res.json();
@@ -68,7 +74,7 @@ export const useTransactions = () => {
   };
 
   const deleteTransaction = async (id: string) => {
-    const res = await fetch(`${BASE_URL}/${id}`, { method: 'DELETE' });
+    const res = await fetch(`${BASE_URL}/${id}`, { method: 'DELETE', headers: authHeaders() });
     if (!res.ok) {
       const data = await res.json();
       throw data;

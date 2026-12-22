@@ -1,130 +1,94 @@
-import React, {useState, useMemo, useEffect, useRef, useCallback} from 'react';
+import { inventoryPropertyPath, readInventoryPropertyId } from './components/utils/inventoryPropertyPath';
+import { isQuickPossession } from './backend/shared/possession';
+import { useAnonymousUsage } from "./components/api/useAnonymousUsage";
+import {canAccessInviteModule, type InviteModule} from './backend/shared/invitePermissions';
+import { trackClientView } from './components/api/clientActivity';
+import React, {useState, useMemo, useEffect, useRef, useCallback, lazy, Suspense} from 'react';
 import { ConfigProvider, useConfig } from './contexts/ConfigContext';
+import { InvalidUrl } from './components/InvalidUrl';
 import { Header } from './components/Header';
-import { PropertySearchBar } from './components/PropertySearchBar';
+import { PropertySearchBar, propertyMatchesQuery } from './components/PropertySearchBar';
 import { AgentCard } from './components/AgentCard';
-import { InventoryMap } from './components/InventoryMap';
-import { InventoryDetail } from './components/InventoryDetail';
-import { SearchFilterView } from './components/SearchFilterView';
 import { LegalFooter } from './components/LegalFooter';
-import AdminPanel from './components/AdminPanel';
-import { AdminLogin } from './components/AdminLogin';
 import { LandingPage } from './components/LandingPage';
-import { SalesMap } from './components/SalesMap';
-import { SalesDetail } from './components/SalesDetail';
-import { SalesSearchFilterView } from './components/SalesSearchFilterView';
-import { InviteAcceptancePage } from './components/InviteAcceptancePage';
 import { ViewMode, Community, User, InventoryItem, SalesItem } from './types';
 import { useFavorites } from './components/api/useFavorites';
-import { FavoritesView, MyPropertyRecord } from './components/FavoritesView';
+import type { MyPropertyRecord } from './components/FavoritesView';
 import { AGENT_DATA, COMMUNITIES, getCommunityClusterName } from './constants';
 import { useInventoryData } from "./components/api/useData";
 import { usePropertyNotes } from './components/api/usePropertyNotes';
 import { useHotlist } from './components/api/useHotlist';
 import { AnnouncementCenter } from './components/AnnouncementCenter';
 
-const getSeasonStartDate = (value: string): Date | null => {
-  const match = value.match(/\b(spring|summer|fall|autumn|winter)\s+(20\d{2})\b/i);
-  if (!match) return null;
+// Each view is its own chunk, so a visitor only downloads the screen they open.
+const ModelsCatalogue = lazy(() => import('./components/ModelsCatalogue').then(module => ({ default: module.ModelsCatalogue })));
+const InventoryMap = lazy(() => import('./components/InventoryMap').then(module => ({ default: module.InventoryMap })));
+const CommunityInsights = lazy(() => import('./components/CommunityInsights').then(module => ({ default: module.CommunityInsights })));
+const InventoryDetail = lazy(() => import('./components/InventoryDetail').then(module => ({ default: module.InventoryDetail })));
+const SearchFilterView = lazy(() => import('./components/SearchFilterView').then(module => ({ default: module.SearchFilterView })));
+const AdminLogin = lazy(() => import('./components/AdminLogin').then(module => ({ default: module.AdminLogin })));
+const SalesMap = lazy(() => import('./components/SalesMap').then(module => ({ default: module.SalesMap })));
+const SalesDetail = lazy(() => import('./components/SalesDetail').then(module => ({ default: module.SalesDetail })));
+const SalesSearchFilterView = lazy(() => import('./components/SalesSearchFilterView').then(module => ({ default: module.SalesSearchFilterView })));
+const InviteAcceptancePage = lazy(() => import('./components/InviteAcceptancePage').then(module => ({ default: module.InviteAcceptancePage })));
+const FavoritesView = lazy(() => import('./components/FavoritesView').then(module => ({ default: module.FavoritesView })));
+const AdminPanel = lazy(() => import('./components/AdminPanel'));
 
-  const year = Number(match[2]);
-  const monthBySeason: Record<string, number> = {
-    spring: 2,
-    summer: 5,
-    fall: 8,
-    autumn: 8,
-    winter: 11,
-  };
-  return new Date(year, monthBySeason[match[1].toLowerCase()], 1);
+const ViewLoader = () => (
+  <div className="flex min-h-[50vh] w-full items-center justify-center" role="status">
+    <span className="h-9 w-9 animate-spin rounded-full border-4 border-slate-300 border-t-brand-primary" aria-hidden="true" />
+    <span className="sr-only">Loading…</span>
+  </div>
+);
+
+type CountUpProps = {
+  value: number;
+  duration?: number; // ms
+  formatter?: (v: number) => string;
 };
 
-const isRohitQuickPossession = (possession?: string | null, referenceDate = new Date()): boolean => {
-  const value = possession?.trim();
-  if (!value) return false;
+// Defined at module scope so it keeps its identity: declared inside Dashboard it
+// remounted, and re-counted from zero, on every dashboard render.
+const CountUp = ({
+  value,
+  duration = 900,
+  formatter = (v) => Math.round(v).toString(),
+}: CountUpProps) => {
+  const [display, setDisplay] = useState(0);
+  const displayRef = useRef(0);
 
-  const normalized = value.toLowerCase();
+  useEffect(() => {
+    const start = displayRef.current;
+    const startTime = performance.now();
+    let frame = 0;
 
-  // Some Rohit/BuildBase records provide the quick-possession group label as
-  // the possession value instead of a specific date.
-  if (/quick\s+possessions?[^a-z0-9]+homes?\s+ready\s+immediately\s+or\s+within\s+6\s+months/.test(normalized)) {
-    return true;
-  }
+    const animate = (now: number) => {
+      const progress = Math.min(Math.max((now - startTime) / duration, 0), 1);
+      displayRef.current = start + (value - start) * progress;
+      setDisplay(displayRef.current);
+      if (progress < 1) frame = requestAnimationFrame(animate);
+    };
 
-  if (/(?:<|less than|under)\s*6\s*(?:mo|mos|month|months)\b/.test(normalized)) {
-    return true;
-  }
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
 
-  // A stated timeline takes precedence over words such as "ready". This keeps
-  // values like "ready in 6-12 months" out of the quick-possession list.
-  const relativeMonths = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)\b/);
-  if (relativeMonths) {
-    const latestMonth = Number(relativeMonths[2] || relativeMonths[1]);
-    return latestMonth <= 6;
-  }
-
-  const relativeWeeks = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:wk|wks|week|weeks)\b/);
-  if (relativeWeeks) {
-    const latestWeek = Number(relativeWeeks[2] || relativeWeeks[1]);
-    return latestWeek <= 26;
-  }
-
-  if (normalized === 'ready' || /\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|now)\b/.test(normalized)) {
-    return true;
-  }
-
-  const seasonalDate = getSeasonStartDate(value);
-  const possessionDate = seasonalDate ?? new Date(value);
-  if (Number.isNaN(possessionDate.getTime())) return false;
-
-  const sixMonthsFromReference = new Date(referenceDate);
-  sixMonthsFromReference.setMonth(sixMonthsFromReference.getMonth() + 6);
-  // A past possession date describes a home that should already be ready, so
-  // it remains part of the quick-possession inventory.
-  return possessionDate <= sixMonthsFromReference;
+  return <>{formatter(display)}</>;
 };
-
-const isPossessionWithin90Days = (possession?: string | null, referenceDate = new Date()): boolean => {
-  const value = possession?.trim();
-  if (!value) return false;
-
-  const normalized = value.toLowerCase();
-  const relativeDays = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:day|days)\b/);
-  if (relativeDays) return Number(relativeDays[2] || relativeDays[1]) <= 90;
-
-  const relativeWeeks = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:wk|wks|week|weeks)\b/);
-  if (relativeWeeks) return Number(relativeWeeks[2] || relativeWeeks[1]) * 7 <= 90;
-
-  const relativeMonths = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)\b/);
-  if (relativeMonths) return Number(relativeMonths[2] || relativeMonths[1]) * 30 <= 90;
-
-  if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/.test(normalized)) return true;
-
-  const possessionDate = getSeasonStartDate(value) ?? new Date(value);
-  if (Number.isNaN(possessionDate.getTime())) return false;
-  return possessionDate.getTime() <= referenceDate.getTime() + 90 * 24 * 60 * 60 * 1000;
-};
-
-const isQuickPossession = (
-  possession?: string | null,
-  propertyBuilder?: string | null,
-  referenceDate = new Date()
-): boolean => String(propertyBuilder ?? '').trim().toLowerCase().includes('rohit')
-  ? isRohitQuickPossession(possession, referenceDate)
-  : isPossessionWithin90Days(possession, referenceDate);
 
 const Dashboard: React.FC = () => {
 
   const { config, updateConfig } = useConfig();
   const wrapInDesktopScale = (content: React.ReactNode) => (
-    <div className="desktop-zoom-shell">{content}</div>
+    <div className="desktop-zoom-shell"><Suspense fallback={<ViewLoader />}>{content}</Suspense></div>
   );
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
-  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST'>('HOME');
+  const [navigationMode, setNavigationMode] = useState<'HOME' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'MODELS'>('HOME');
   const [dashboardType, setDashboardType] = useState<'INVENTORY' | 'ANALYTICS'>('INVENTORY');
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.MAP);
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => localStorage.getItem('mozaic_theme_guest') === 'dark');
   const themeStorageKey = currentUser ? `mozaic_theme_${currentUser.id}` : 'mozaic_theme_guest';
   const [filterType, setFilterType] = useState<string>('All');
   const [sortBy, setSortBy] = useState<string>('name');
@@ -140,38 +104,50 @@ const Dashboard: React.FC = () => {
   const { hotlistKeySet: hotlistPropertyIdSet, toggleHotlist: toggleHotlistProperty } = useHotlist();
   const { notesByPropertyId, notePropertyIdSet, addNote, updateNote, deleteNote } = usePropertyNotes();
   const authToken = currentUser ? localStorage.getItem('mozaic_token') : null;
-  const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics } = useInventoryData(authToken);
-  type AppRoute = { page: 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string };
+  const { analyticsData, inventoryData, communitiesWithInventory, communitiesWithAnalytics, inventoryLoading, inventoryError, analyticsLoading, analyticsError, refreshInventory } = useInventoryData(authToken);
+  type AppRoute = { page: 'NOT_FOUND' | 'LANDING' | 'DASHBOARD' | 'SEARCH' | 'FAVORITES' | 'QUICK_POSSESSION' | 'PRICE_DROPS' | 'HOTLIST' | 'SHARED_HOTLIST' | 'MODELS' | 'ACTIVE_HOMES' | 'SOLD_HOMES' | 'ADMIN' | 'INVITE'; dashboardType?: 'INVENTORY' | 'ANALYTICS'; token?: string; community?: string; communityProfile?: boolean; propertyId?: string; view?: 'list' | 'tiles' | 'map'; adminSection?: string; model?: string; query?: string };
 
   const parseRoute = useCallback((): AppRoute => {
     const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    const propertyId = readInventoryPropertyId(path);
+    if (propertyId) return { page: 'DASHBOARD', dashboardType: 'INVENTORY', propertyId };
+
     const params = new URLSearchParams(window.location.search);
+    const requestedView = params.get('view');
+    const view = requestedView === 'list' || requestedView === 'tiles' || requestedView === 'map' ? requestedView : undefined;
+    if (requestedView && !view) return {page:'NOT_FOUND'};
+    if (['property','community','model'].some(key=>params.has(key)&&!params.get(key)?.trim())) return {page:'NOT_FOUND'};
+    if (params.has('profile')&&!['0','1'].includes(params.get('profile')!))return {page:'NOT_FOUND'};
+    const collectionDetail = { propertyId: params.get('property') || undefined, view };
     const invite = params.get('invite');
 
-    if (invite || path === '/invite') {
-      return { page: 'INVITE', token: invite || params.get('token') || undefined };
+    if ((invite && path === '/') || path === '/invite') {
+      const token=invite || params.get('token');return token?{page:'INVITE',token}:{page:'NOT_FOUND'};
     }
-
-    if (path === '/admin' || path.startsWith('/admin/')) return { page: 'ADMIN', adminSection: path.split('/')[2] || undefined };
+    if(path==='/admin'||path.startsWith('/admin/')){
+      const parts=path.split('/');const section=parts[2];
+      const sections=['overview','client-inquiries','my-clients','nhe-floor-plans','visual-style','profile','site-content','announcements','inquiries','inquiry-emails','users-roles','invite-center','agencies','data-manager','floor-plans','construction-stages','buildbase','nhe-api','community-schools','my-settings'];
+      return parts.length>3||(section&&!sections.includes(section))?{page:'NOT_FOUND'}:{page:'ADMIN',adminSection:section};
+    }
     if (path === '/my-properties') return { page: 'FAVORITES' };
-    if (path === '/quick-possession') return { page: 'QUICK_POSSESSION', dashboardType: 'INVENTORY' };
-    if (path === '/price-drops') return { page: 'PRICE_DROPS', dashboardType: 'INVENTORY' };
-    if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY' };
-    if (path.startsWith('/shared-hotlist/')) return { page: 'SHARED_HOTLIST', dashboardType: 'INVENTORY', token: path.split('/')[2] || undefined };
+    if (path === '/quick-possession') return { page: 'QUICK_POSSESSION', dashboardType: 'INVENTORY', ...collectionDetail };
+    if (path === '/price-drops') return { page: 'PRICE_DROPS', dashboardType: 'INVENTORY', ...collectionDetail };
+    if (path === '/models') return { page: 'MODELS', dashboardType: 'INVENTORY', model: params.get('model') || undefined };
+    if (path === '/hotlist') return { page: 'HOTLIST', dashboardType: 'INVENTORY', ...collectionDetail };
+    if (/^\/shared-hotlist\/[^/]+$/.test(path)) return { page: 'SHARED_HOTLIST', dashboardType: 'INVENTORY', token: path.split('/')[2] || undefined };
     if (path === '/view-active-homes') return { page: 'ACTIVE_HOMES', dashboardType: 'INVENTORY' };
     if (path === '/view-sold-homes') return { page: 'SOLD_HOMES', dashboardType: 'ANALYTICS' };
+    if (path === '/search' && params.has('dashboard') && !['inventory','analytics'].includes(params.get('dashboard')!)) return {page:'NOT_FOUND'};
     if (path === '/search') {
       return {
         page: 'SEARCH',
         dashboardType: params.get('dashboard') === 'analytics' ? 'ANALYTICS' : 'INVENTORY',
       };
     }
-    const requestedView = params.get('view');
-    const view = requestedView === 'list' || requestedView === 'tiles' || requestedView === 'map' ? requestedView : undefined;
-    if (path === '/analytics') return { page: 'DASHBOARD', dashboardType: 'ANALYTICS', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, view };
-    if (path === '/inventory') return { page: 'DASHBOARD', dashboardType: 'INVENTORY', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, view };
+    if (path === '/analytics') return { communityProfile: params.get('profile') === '1', page: 'DASHBOARD', dashboardType: 'ANALYTICS', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, query: params.get('q') || undefined, view };
+    if (path === '/inventory') return { communityProfile: params.get('profile') === '1', page: 'DASHBOARD', dashboardType: 'INVENTORY', community: params.get('community') || undefined, propertyId: params.get('property') || undefined, query: params.get('q') || undefined, view };
 
-    return { page: 'LANDING' };
+    return { page: path === '/' ? 'LANDING' : 'NOT_FOUND' };
   }, []);
 
   useEffect(() => {
@@ -194,15 +170,26 @@ const Dashboard: React.FC = () => {
   }, [currentUser]);
 
   const [route, setRoute] = useState<AppRoute>(() => parseRoute());
+  useAnonymousUsage({ready:authChecked && (Boolean(currentUser) || (route.dashboardType!=='ANALYTICS' && (!route.propertyId || (!inventoryLoading && !inventoryError)))),user:currentUser,view:{page:route.page,community:route.community,propertyId:route.propertyId && Object.values(inventoryData).some(rows=>rows.some(row=>row.id===route.propertyId)) ? route.propertyId : undefined,model:route.model,searchText:route.query}});
+  const [modelCount,setModelCount]=useState<number|null>(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch('/api/models/count',{signal:controller.signal,cache:'no-store'}).then(async response=>{
+      if(!response.ok)return;
+      const data=await response.json();
+      if(Number.isInteger(data.count)&&data.count>=0)setModelCount(data.count);
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[route.page]);
   const [sharedHotlist, setSharedHotlist] = useState<{ propertyIds: Set<string>; ownerId?: string; loading: boolean; error?: string }>({ propertyIds: new Set(), loading: false });
   const [authPrompt, setAuthPrompt] = useState<{ returnPath?: string } | null>(null);
 
-  const navigateTo = useCallback((path: string, options?: { replace?: boolean }) => {
+  const navigateTo = useCallback((path: string, options?: { replace?: boolean; fromInventoryList?: boolean }) => {
     const nextUrl = new URL(path, window.location.origin);
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
     if (`${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}` !== currentUrl) {
-      window.history[options?.replace ? 'replaceState' : 'pushState']({}, '', nextUrl);
+      window.history[options?.replace ? 'replaceState' : 'pushState']({ fromInventoryList: options?.fromInventoryList }, '', nextUrl);
     }
 
     setRoute(parseRoute());
@@ -257,7 +244,7 @@ const Dashboard: React.FC = () => {
   }, [navigateTo]);
 
   const handleSwitchDashboard = useCallback((type: 'INVENTORY' | 'ANALYTICS') => {
-    const currentLayout = route.view || (viewMode === ViewMode.LIST ? 'list' : 'map');
+    const currentLayout = route.view || 'tiles';
     const targetPath = navigationMode === 'SEARCH'
       ? buildSearchPath(type)
       : selectedCommunity && !selectedCommunity.id.startsWith('filtered-')
@@ -281,47 +268,20 @@ const Dashboard: React.FC = () => {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [parseRoute]);
-  console.log('Inventory Data:', inventoryData);
-  // console.log('Analytics Data:', analyticsData);
-  // console.log('Communities with Inventory:', communitiesWithInventory);
 
-
-  // console.log('Communities with Analytics:', communitiesWithAnalytics);
-
-    type CountUpProps = {
-      value: number;
-      duration?: number; // ms
-      formatter?: (v: number) => string;
+  // Fetch the most likely next screens while the browser is idle so the first
+  // navigation does not wait on the network.
+  useEffect(() => {
+    const preload = () => {
+      void Promise.all([import('./components/InventoryMap'), import('./components/InventoryDetail')]).catch(() => undefined);
     };
-
-    const CountUp = ({
-      value,
-      duration = 900,
-      formatter = (v) => Math.round(v).toString(),
-    }: CountUpProps) => {
-      const [display, setDisplay] = useState(0);
-
-      useEffect(() => {
-        let start = 0;
-        const startTime = performance.now();
-
-        const animate = (now: number) => {
-          const progress = Math.min((now - startTime) / duration, 1);
-          const current = start + (value - start) * progress;
-          setDisplay(current);
-
-          if (progress < 1) {
-            requestAnimationFrame(animate);
-          }
-        };
-
-        requestAnimationFrame(animate);
-      }, [value, duration]);
-
-      return <>{formatter(display)}</>;
-    };
-
-
+    if ('requestIdleCallback' in window) {
+      const handle = window.requestIdleCallback(preload, { timeout: 4000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const timer = setTimeout(preload, 2000);
+    return () => clearTimeout(timer);
+  }, []);
 
   // 2️⃣ ADD JWT-based session restore
   useEffect(() => {
@@ -396,12 +356,9 @@ const Dashboard: React.FC = () => {
       return;
     }
 
-    setIsDarkMode(true);
+    setIsDarkMode(false);
   }, [themeStorageKey]);
 
-  useEffect(() => {
-    localStorage.setItem(themeStorageKey, isDarkMode ? 'dark' : 'light');
-  }, [themeStorageKey, isDarkMode]);
 
   const handleLogout = () => {
       const token = localStorage.getItem('mozaic_token');
@@ -418,7 +375,11 @@ const Dashboard: React.FC = () => {
       navigateTo('/', { replace: true });
     };
 
-  const toggleTheme = () => setIsDarkMode(!isDarkMode);
+  const toggleTheme = () => {
+    const next = !isDarkMode;
+    setIsDarkMode(next);
+    localStorage.setItem(themeStorageKey, next ? 'dark' : 'light');
+  };
 
 const handleSearchByCommunity = () => {
   setNavigationMode('SEARCH');
@@ -479,8 +440,8 @@ const handleSearchByCommunity = () => {
     const filteredCommunities = useMemo(() => {
       let result = dashboardType === 'INVENTORY'
         ? scopedCommunities.inventory
-            .filter(c => c.inventoryCount > 0)
-            .map(c => ({ ...c, count: c.inventoryCount }))
+            .filter(c => c.inventoryCount + (c.pendingCount || 0) > 0)
+            .map(c => ({ ...c, count: c.inventoryCount + (c.pendingCount || 0) }))
         : scopedCommunities.analytics
             .map(c => ({ ...c, count: c.soldCount, total: c.totalCount }))
 
@@ -525,15 +486,16 @@ const handleSearchByCommunity = () => {
     const dashboardCommunities = useMemo<(Community & { count: number; total?: number })[]>(() => (
       dashboardType === 'INVENTORY'
         ? scopedCommunities.inventory
-            .filter((community) => community.inventoryCount > 0)
-            .map((community) => ({ ...community, count: community.inventoryCount }))
+            .filter((community) => community.inventoryCount + (community.pendingCount || 0) > 0)
+            .map((community) => ({ ...community, count: community.inventoryCount + (community.pendingCount || 0) }))
         : scopedCommunities.analytics
             .filter((community) => community.soldCount > 0)
             .map((community) => ({ ...community, count: community.soldCount, total: community.totalCount }))
     ), [dashboardType, scopedCommunities]);
 
     const priceDropsInventoryProperties = useMemo<InventoryItem[]>(() => {
-      const allowedCommunities = new Set(scopedCommunities.inventory.map((community) => community.name));
+      const scope = currentUser?.accessScope?.permissions.inventoryCommunities;
+      const allowedCommunities = new Set(communitiesWithInventory.filter(community => !scope?.length || scope.includes(community.name)).map(community=>community.name));
 
       return Object.values(inventoryData)
         .flat()
@@ -553,13 +515,13 @@ const handleSearchByCommunity = () => {
           const bDrop = Number(b.previousListPrice) - Number(b.listPrice);
           return bDrop - aDrop;
         });
-    }, [inventoryData, scopedCommunities.inventory]);
+    }, [inventoryData, communitiesWithInventory, currentUser?.accessScope?.permissions.inventoryCommunities]);
 
     const allInventoryProperties = useMemo<InventoryItem[]>(() => Object.values(inventoryData).flat(), [inventoryData]);
 
     const quickPossessionInventoryProperties = useMemo<InventoryItem[]>(() => (
-      allInventoryProperties.filter((property) => isQuickPossession(property.possession, property.propertyBuilder))
-    ), [allInventoryProperties]);
+      allInventoryProperties.filter((property) => isQuickPossession(property.possession) && (!currentUser?.accessScope?.permissions.inventoryCommunities?.length || currentUser.accessScope.permissions.inventoryCommunities.includes(property.community)))
+    ), [allInventoryProperties, currentUser?.accessScope?.permissions.inventoryCommunities]);
 
     const hotlistInventoryProperties = useMemo<InventoryItem[]>(() => (
       allInventoryProperties.filter((property) => hotlistPropertyIdSet.has(property.id))
@@ -773,6 +735,18 @@ const handleSearchByCommunity = () => {
     setAuthPrompt({ title, message, returnPath });
   }, []);
 
+  const handleToggleHotlist = useCallback((propertyId: string) => {
+    if (!currentUser) {
+      requireAccount(
+        'Log in to unlock your hotlist',
+        'Log in to unlock more features, bookmark properties, and add them to your personal hotlist.',
+        window.location.pathname + window.location.search
+      );
+      return;
+    }
+    return toggleHotlistProperty(propertyId);
+  }, [currentUser, requireAccount, toggleHotlistProperty]);
+
   const handleToggleFavorite = useCallback((propertyId: string, type: 'INVENTORY' | 'ANALYTICS') => {
     if (!currentUser) {
       requireAccount(
@@ -837,13 +811,22 @@ const handleSearchByCommunity = () => {
 
 
 
+  const openInventoryProperty = useCallback((propertyId: string) => {
+    navigateTo(inventoryPropertyPath(propertyId), { fromInventoryList: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigateTo]);
+
   const handleSelectCommunity = (community: Community, propertyId?: string) => {
     setSearchDetailInventoryData(null);
     setSearchDetailSalesData(null);
     setSelectedClusterName(null);
     setSelectedCommunity(community);
     setSelectedPropertyId(propertyId);
-    navigateTo(buildDashboardPath(dashboardType, community.name, propertyId, 'list'));
+    if (dashboardType === 'INVENTORY' && propertyId) {
+      openInventoryProperty(propertyId);
+      return;
+    }
+    navigateTo(buildDashboardPath(dashboardType, community.name, propertyId, 'tiles'));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -861,6 +844,10 @@ const handleSearchByCommunity = () => {
     : Object.values(analyticsData).flat();
 
   const handlePropertyLink = useCallback((propertyId: string) => {
+    if (dashboardType === 'INVENTORY') {
+      openInventoryProperty(propertyId);
+      return;
+    }
     if (!selectedCommunity) return;
     setSelectedPropertyId(propertyId);
 
@@ -1005,6 +992,15 @@ const handleSearchByCommunity = () => {
       return;
     }
 
+    if (route.page === 'MODELS') {
+      setNavigationMode('MODELS');
+      setDashboardType('INVENTORY');
+      setSelectedCommunity(null);
+      setSelectedPropertyId(undefined);
+      setSelectedClusterName(null);
+      return;
+    }
+
     if (route.page === 'QUICK_POSSESSION' || route.page === 'PRICE_DROPS' || route.page === 'HOTLIST') {
       setNavigationMode(route.page);
       setDashboardType('INVENTORY');
@@ -1041,6 +1037,12 @@ const handleSearchByCommunity = () => {
     }
 
     if (route.page === 'DASHBOARD') {
+      // Community summaries are public even when linked from analytics.
+      if (route.dashboardType === 'ANALYTICS' && !currentUser && route.communityProfile && route.community && !route.propertyId) {
+        const publicProfile = new URLSearchParams({ community: route.community, profile: '1', view: route.view || 'tiles' });
+        navigateTo(`/inventory?${publicProfile}`, { replace: true });
+        return;
+      }
       if (route.dashboardType === 'ANALYTICS' && !currentUser) {
         setAuthPrompt({
           title: '',
@@ -1051,11 +1053,43 @@ const handleSearchByCommunity = () => {
         return;
       }
 
+      if (route.query) {
+        const source = route.dashboardType === 'ANALYTICS' ? Object.values(analyticsData).flat() : Object.values(inventoryData).flat();
+        const matches = source.filter(property => propertyMatchesQuery(property, route.query!.trim().toLowerCase()));
+        setNavigationMode('HOME');
+        handleOpenMatchedResults(matches, route.query);
+        return;
+      }
       setNavigationMode('HOME');
       setViewMode(route.view === 'list' ? ViewMode.LIST : ViewMode.MAP);
       setSelectedClusterName(null);
       setSearchDetailInventoryData(null);
       setSearchDetailSalesData(null);
+
+      // A property-only URL is used when opening a listing from a model.
+      // Resolve its community after inventory arrives instead of dropping the ID.
+      if (route.dashboardType === 'INVENTORY' && route.propertyId) {
+        const entry = Object.entries(inventoryData).find(([, properties]) =>
+          properties.some(property => property.id === route.propertyId));
+        if (entry) {
+          const [communityName, properties] = entry;
+          const community = scopedCommunities.inventory.find(candidate =>
+            candidate.name.toLowerCase() === communityName.toLowerCase());
+          setSelectedCommunity(community || {
+            id: `property-${route.propertyId}`,
+            name: communityName,
+            inventoryCount: properties.filter(property => property.status === 'Active').length,
+            pendingCount: properties.filter(property => property.status === 'Pending').length,
+            soldCount: 0,
+            lat: 0,
+            lng: 0,
+            type: 'Single Family',
+          });
+          setSearchDetailInventoryData(properties);
+          setSelectedPropertyId(route.propertyId);
+          return;
+        }
+      }
 
       if (route.community) {
         const communities = route.dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory;
@@ -1080,6 +1114,19 @@ const handleSearchByCommunity = () => {
       setSearchDetailSalesData(null);
     }
   }, [route, dashboardType, scopedCommunities.analytics, scopedCommunities.inventory, authChecked, currentUser, navigateTo, inventoryData, analyticsData]);
+
+  useEffect(() => {
+    if (!authChecked || currentUser?.role !== 'Builder/Client') return;
+    const module = ({QUICK_POSSESSION:'quickPossession',PRICE_DROPS:'promotionals',MODELS:'models'} as Record<string,InviteModule>)[route.page];
+    if (module && !canAccessInviteModule(currentUser.accessScope?.permissions,module)) return;
+    const propertyId = route.propertyId || selectedPropertyId;
+    const property = propertyId ? inventoryById.get(propertyId) || analyticsById.get(propertyId) : undefined;
+    const community = property?.community || route.community || (selectedCommunity && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) ? selectedCommunity.name : undefined);
+    if (propertyId) trackClientView({ kind:'PROPERTY_VIEW',propertyId,label:property?.address,community,dashboardType:route.dashboardType || dashboardType });
+    else if (route.model) trackClientView({ kind:'MODEL_VIEW',label:route.model });
+    else if (community) trackClientView({ kind:'COMMUNITY_VIEW',community,label:community,dashboardType:route.dashboardType || dashboardType });
+    else if (['QUICK_POSSESSION','PRICE_DROPS','HOTLIST','MODELS','ACTIVE_HOMES','SOLD_HOMES','SEARCH'].includes(route.page)) trackClientView({ kind:'PAGE_VIEW',label:route.page,dashboardType:route.dashboardType || dashboardType });
+  }, [authChecked,currentUser?.id,currentUser?.role,route,selectedPropertyId,selectedCommunity?.id,selectedCommunity?.name,inventoryById,analyticsById,dashboardType]);
 
   const mainStats = useMemo(() => {
       const allSales: SalesItem[] = Object.values(analyticsData).flat();
@@ -1142,12 +1189,22 @@ const handleSearchByCommunity = () => {
       );
     }
 
+  const routeSource=route.dashboardType==='ANALYTICS'?analyticsData:inventoryData;
+  const routeLoading=route.dashboardType==='ANALYTICS'?analyticsLoading:inventoryLoading;
+  const routeFetchError=route.dashboardType==='ANALYTICS'?analyticsError:inventoryError;
+  const linkedProperty=route.propertyId?Object.values(routeSource).flat().find(p=>p.id===route.propertyId):undefined;
+  const invalidCommunity=route.page==='DASHBOARD'&&route.community&&!routeLoading&&!routeFetchError&&!COMMUNITIES.some(c=>c.name.toLowerCase()===route.community!.toLowerCase())&&!Object.keys(routeSource).some(name=>name.toLowerCase()===route.community!.toLowerCase());
+  const invalidProperty=route.page==='DASHBOARD'&&route.propertyId&&!routeLoading&&!routeFetchError&&(!linkedProperty||(route.community&&linkedProperty.community.toLowerCase()!==route.community.toLowerCase()));
+  if(route.page==='NOT_FOUND'||invalidCommunity||invalidProperty){return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode?'dark':'light'}`}><InvalidUrl message={invalidProperty?'This property link does not match an available listing. It may have been removed or is unavailable to this account.':invalidCommunity?'This community link does not match a community in Radar. Check the community name and try again.':undefined} onHome={()=>navigateTo('/')} onBrowse={()=>navigateTo('/inventory')}/><LegalFooter isDarkMode={isDarkMode}/></div>);}
+  if(route.page==='DASHBOARD'&&(route.propertyId||route.community)&&routeLoading){return <main className="p-10 text-center text-slate-600" role="status">Loading listing…</main>;}
+  if(route.page==='DASHBOARD'&&(route.propertyId||route.community)&&routeFetchError){return <main className="p-10 text-center" role="alert">The listing could not be loaded. Please try again. <button type="button" onClick={()=>window.location.reload()} className="underline">Retry</button></main>;}
+
   if (route.page === 'INVITE' && route.token) {
-    return <InviteAcceptancePage token={route.token} onDone={() => navigateTo('/', { replace: true })} />;
+    return <Suspense fallback={<ViewLoader />}><InviteAcceptancePage token={route.token} onDone={() => navigateTo('/', { replace: true })} /></Suspense>;
   }
 
   const loginOverlay = authPrompt ? (
-    <AdminLogin
+    <Suspense fallback={null}><AdminLogin
       isOpen={true}
       onClose={() => setAuthPrompt(null)}
       title={authPrompt.title}
@@ -1160,8 +1217,13 @@ const handleSearchByCommunity = () => {
         setAuthPrompt(null);
         navigateTo(returnPath || '/', { replace: true });
       }}
-    />
+    /></Suspense>
   ) : null;
+
+  const restrictedModule = ({QUICK_POSSESSION:'quickPossession',PRICE_DROPS:'promotionals',MODELS:'models'} as Record<string,InviteModule>)[route.page];
+  if (restrictedModule && currentUser?.accessScope?.permissions && !canAccessInviteModule(currentUser.accessScope.permissions,restrictedModule)) {
+    return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><main className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950"><section className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"><h1 className="text-xl font-bold">Module access required</h1><p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Your invitation does not include access to this module. Contact your agent to request access.</p><button type="button" onClick={()=>navigateTo('/')} className="mt-5 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Back to home</button></section></main></div>);
+  }
 
   if ((route.page === 'ADMIN' || isAdminPanelOpen) && !currentUser) {
     return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
@@ -1181,10 +1243,18 @@ const handleSearchByCommunity = () => {
     navigateTo('/', { replace: true });
     return null;
   }
-  if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
-  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout} showNav={false} onNavigate={() => navigateTo('/')} activePath={route.page} />
-      <AnnouncementCenter path={window.location.pathname} />
-      <LandingPage user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
+  if ((route.page === 'ADMIN' || isAdminPanelOpen) && currentUser) return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><AdminPanel user={currentUser} onInventoryChanged={refreshInventory} initialSection={route.adminSection} onSectionChange={handleAdminSectionChange} onUpdateUser={u => { setCurrentUser(u) }} onExit={() => { setIsAdminPanelOpen(false); navigateTo('/'); }} /><LegalFooter isDarkMode={isDarkMode} />{loginOverlay}</div>);
+  if (route.page === 'LANDING') return wrapInDesktopScale(<div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}><div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col"><Header communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount + (item.pendingCount || 0)}))} onCommunitySelect={name=>navigateTo(`${buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles')}&profile=1`)} modelCount={modelCount} isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} onAdminClick={() => navigateTo('/admin')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout} showNav={true} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard} hotlistCount={hotlistInventoryProperties.length} quickPossessionCount={quickPossessionInventoryProperties.length} priceDropsCount={priceDropsInventoryProperties.length} onNavigate={m => {
+        if(m==='HOME')navigateTo('/');
+        if(m==='SEARCH')navigateTo(buildSearchPath(dashboardType));
+        if(m==='FAVORITES')navigateTo('/my-properties');
+        if(m==='QUICK_POSSESSION')navigateTo('/quick-possession');
+        if(m==='PRICE_DROPS')navigateTo('/price-drops');
+        if(m==='HOTLIST')navigateTo('/hotlist');
+        if(m==='MODELS')navigateTo('/models');
+      }} activePath={route.page} />
+      <AnnouncementCenter key={currentUser?.id ?? "guest"} path={window.location.pathname} viewerKey={currentUser?.id} />
+      <LandingPage search={<PropertySearchBar properties={globalSearchProperties} onSelect={handleGlobalPropertySelect} onViewAll={(_matches,query)=>navigateTo(`${dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'}?${new URLSearchParams({q:query,view:'tiles'})}`)}/>} user={currentUser} inventoryCommunityCount={communitiesWithInventory.length} inventoryPropertyCount={Object.values(inventoryData).flat().length}
                    onSelectDashboard={type => type === 'ANALYTICS' && !currentUser ? requireAccount('', '', '/analytics') :
                        navigateTo(type === 'ANALYTICS' ? '/analytics' : '/inventory')} />
       <LegalFooter isDarkMode={isDarkMode} />
@@ -1194,9 +1264,12 @@ const handleSearchByCommunity = () => {
   return wrapInDesktopScale(
     <div className={`mozaic-app-theme ${isDarkMode ? 'dark' : 'light'}`}>
       <div className="min-h-screen bg-slate-200 dark:bg-slate-900 flex flex-col transition-colors duration-300">
-        <Header 
+        <Header
+            communities={(dashboardType === 'ANALYTICS' ? scopedCommunities.analytics : scopedCommunities.inventory).map(item=>({name:item.name,count:dashboardType === 'ANALYTICS' ? item.soldCount : item.inventoryCount + (item.pendingCount || 0)}))}
+            onCommunitySelect={name=>navigateTo(`${buildDashboardPath(dashboardType, name, undefined, route.view || 'tiles')}&profile=1`)}
+            modelCount={modelCount}
             isDarkMode={isDarkMode} toggleTheme={toggleTheme} user={currentUser} 
-            onAdminClick={() => navigateTo('/admin')} onLogout={handleLogout}
+            onAdminClick={() => navigateTo('/admin')} onLogin={() => requireAccount('', '', window.location.pathname + window.location.search)} onLogout={handleLogout}
             showNav={route.page !== 'SHARED_HOTLIST'} currentDashboard={dashboardType} onSwitchDashboard={handleSwitchDashboard}
             activePath={route.page}
 
@@ -1210,11 +1283,21 @@ const handleSearchByCommunity = () => {
               if (m === 'QUICK_POSSESSION') navigateTo('/quick-possession');
               if (m === 'PRICE_DROPS') navigateTo('/price-drops');
               if (m === 'HOTLIST') navigateTo('/hotlist');
+              if (m === 'MODELS') navigateTo('/models');
             }}
         />
-        <AnnouncementCenter path={window.location.pathname} />
+        <AnnouncementCenter key={currentUser?.id ?? "guest"} path={window.location.pathname} viewerKey={currentUser?.id} />
         <main className="flex-grow w-full relative">
-          {route.page === 'SHARED_HOTLIST' ? (
+          <Suspense fallback={<ViewLoader />}>
+          {route.page === 'MODELS' ? (
+            <ModelsCatalogue
+              inventoryActions={{favoriteKeySet,hotlistKeySet:hotlistPropertyIdSet,onToggleFavorite:handleToggleFavorite,onToggleHotlist:handleToggleHotlist}}
+              inventoryItems={allInventoryProperties}
+              currentUser={currentUser}
+              selectedModel={route.model}
+              onSelectModel={model => navigateTo(model ? `/models?${new URLSearchParams({ model })}` : '/models')}
+            />
+          ) : route.page === 'SHARED_HOTLIST' ? (
             sharedHotlist.loading ? (
               <div className="mx-auto mt-24 max-w-lg rounded-3xl bg-white p-10 text-center shadow-xl dark:bg-slate-800 dark:text-white">Loading shared hotlist…</div>
             ) : sharedHotlist.error ? (
@@ -1228,6 +1311,8 @@ const handleSearchByCommunity = () => {
                 onBack={() => undefined}
                 inventoryData={sharedHotlistInventoryProperties}
                 readOnlyShared
+                hotlistKeySet={hotlistPropertyIdSet}
+                onToggleHotlist={handleToggleHotlist}
                 currentUser={null}
                 allowMapView={false}
                 showSharedHotlistProfessionalCard={isExternalSharedHotlist}
@@ -1241,9 +1326,13 @@ const handleSearchByCommunity = () => {
               currentUser={currentUser}
               favoriteKeySet={favoriteKeySet}
               hotlistKeySet={hotlistPropertyIdSet}
-              onToggleHotlist={toggleHotlistProperty}
+              onToggleHotlist={handleToggleHotlist}
               onToggleFavorite={handleToggleFavorite}
-              onPropertyLink={() => undefined}
+              initialExpandedPropertyId={route.propertyId}
+              initialResultsLayout={route.view}
+              onPropertyLink={openInventoryProperty}
+              onCloseProperty={() => handleCollectionPropertyLink()}
+              onResultsLayoutChange={layout => handleCollectionPropertyLink(route.propertyId, layout)}
               allowMapView={false}
               onShareHotlist={route.page === 'HOTLIST' && ['Agent', 'SuperAdmin'].includes(currentUser?.role || '') ? async (regenerate = false) => {
                 const token = localStorage.getItem('mozaic_token');
@@ -1291,6 +1380,8 @@ const handleSearchByCommunity = () => {
             dashboardType === 'INVENTORY' ? (
               <SearchFilterView
                 isDarkMode={isDarkMode}
+                inventoryData={inventoryData}
+                isLoading={inventoryLoading}
                 onSelectCommunity={handleSelectCommunity}
                 onOpenFilteredList={handleOpenFilteredInventoryList}
                 favoriteKeySet={favoriteKeySet}
@@ -1299,6 +1390,7 @@ const handleSearchByCommunity = () => {
             ) : (
               <SalesSearchFilterView
                 analyticsData={analyticsData}
+                isLoading={analyticsLoading}
                 onSelectCommunity={handleSelectCommunity}
                 onOpenFilteredList={handleOpenFilteredSalesList}
                 favoriteKeySet={favoriteKeySet}
@@ -1306,7 +1398,19 @@ const handleSearchByCommunity = () => {
               />
             )
           ) : selectedCommunity ? (
-            dashboardType === 'INVENTORY' ?
+            <div className={route.communityProfile && !selectedPropertyId ? 'community-profile-content bg-[#f7f8f9] dark:bg-slate-950' : undefined}>
+            {route.communityProfile && !selectedPropertyId && !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id) && <CommunityInsights listingMode={dashboardType === "ANALYTICS" ? "analytics" : "inventory"} onBack={()=>navigateTo(dashboardType==='ANALYTICS'?'/analytics':'/inventory')} onPropertyLink={handlePropertyLink} community={selectedCommunity} inventory={scopedCommunities.inventory.some(c=>c.name===selectedCommunity.name) ? inventoryData[selectedCommunity.name] || [] : []} sales={scopedCommunities.analytics.some(c=>c.name===selectedCommunity.name) ? analyticsData[selectedCommunity.name] || [] : []} />}
+<div
+  id="community-listings"
+  className={
+    route.communityProfile &&
+    !selectedPropertyId &&
+    !/^(filtered-|matched-|cluster-)/.test(selectedCommunity.id)
+      ? "community-embedded-listings mx-2 mb-8 scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mx-3 lg:mx-auto lg:w-[calc(100%-1.5rem)] lg:max-w-[1400px] dark:border-slate-700 dark:bg-slate-900"
+      : "scroll-mt-24"
+  }
+>
+  {dashboardType === 'INVENTORY' ?
                 <InventoryDetail
                     community={selectedCommunity}
                     onBack={() => { setSelectedCommunity(null); setSelectedClusterName(null); setSearchDetailInventoryData(null); setSearchDetailSalesData(null); setSelectedPropertyId(undefined); navigateTo(dashboardType === 'ANALYTICS' ? '/analytics' : '/inventory'); }}
@@ -1315,7 +1419,7 @@ const handleSearchByCommunity = () => {
                     initialExpandedPropertyId={selectedPropertyId}
                     favoriteKeySet={favoriteKeySet}
                     hotlistKeySet={hotlistPropertyIdSet}
-                    onToggleHotlist={toggleHotlistProperty}
+                    onToggleHotlist={handleToggleHotlist}
                     onToggleFavorite={handleToggleFavorite}
                     initialResultsLayout={route.view}
                     initialStatusFilter={route.page === 'ACTIVE_HOMES' ? ['Active'] : undefined}
@@ -1334,10 +1438,11 @@ const handleSearchByCommunity = () => {
                      currentUser={currentUser}
                      favoriteKeySet={favoriteKeySet}
                      onToggleFavorite={handleToggleFavorite}
-                     initialResultsLayout={route.view}
+                     tilesOnly={Boolean(route.communityProfile && !selectedPropertyId)}
+                     initialResultsLayout={route.communityProfile && !selectedPropertyId ? 'tiles' : route.view}
                      onResultsLayoutChange={handleDetailResultsLayoutChange}
                      highlightQuery={selectedCommunity.id.startsWith('matched-') ? matchedResultsQuery : undefined}
-                     onPropertyLink={handlePropertyLink} />
+                     onPropertyLink={handlePropertyLink} />}</div></div>
           ) : (
             <>
               {/* Specialized Hero Content */}
@@ -1480,8 +1585,8 @@ const handleSearchByCommunity = () => {
                      </div>
                      {viewMode === ViewMode.MAP ? (
                          <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-[600px] relative">
-                              {dashboardType === 'INVENTORY' ? <InventoryMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithInventory}/> :
-                                  <SalesMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithAnalytics} />}
+                              <Suspense fallback={<ViewLoader />}>{dashboardType === 'INVENTORY' ? <InventoryMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithInventory}/> :
+                                  <SalesMap onSelectCommunity={handleSelectCommunity} communities={communitiesWithAnalytics} />}</Suspense>
 
                          </div>
                      ) : (
@@ -1574,7 +1679,7 @@ const handleSearchByCommunity = () => {
                                   <p className="font-black text-2xl text-slate-900 dark:text-white">
                                     {dashboardType === 'INVENTORY' ? (
                                       <>
-                                        {c.count}
+                                        {c.inventoryCount}
                                         <span className="text-base text-slate-500 dark:text-slate-500">
                                           {" "} / {c.pendingCount ?? 0}
                                         </span>
@@ -1603,6 +1708,7 @@ const handleSearchByCommunity = () => {
               </div>
             </>
           )}
+          </Suspense>
         </main>
         <LegalFooter isDarkMode={isDarkMode} />
         {loginOverlay}

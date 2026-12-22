@@ -1,13 +1,26 @@
+import { convertLegacyFloorPlanPdfs } from './services/floorPlanPdf.js';
+import './env.js'; // Must load before services read server configuration.
+import {cleanAnonymousUsage} from './services/anonymousUsage.js';
+import {createAnonymousUsageRouter} from './routes/createAnonymousUsageRouter.js';
+import {CommunityAmenityService} from './services/communityAmenities.js';
+import {createCommunityAmenitiesRouter} from './routes/createCommunityAmenitiesRouter.js';
+import {requireAuth,requireSuperAdmin} from './middleware/auth.js';
 // src/server.ts
-import './env.js'; // ✅ MUST be first (compiled from env.ts)
+import agentClientsRoutes from './routes/agentClientsRoutes.js';
+import { adminNotifications } from './services/adminNotifications.js';
 
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import path from 'path';
 
+import adminNotificationsRoutes from './routes/adminNotificationsRoutes.js';
+import adminOverviewRoutes from './routes/adminOverviewRoutes.js';
+import { advanceConstructionStages } from './services/constructionStageService.js';
 import initDb from './initDB.js';
 import authRoutes from './routes/authRoutes.js';
 import inventoryRoutes from './routes/inventoryRoutes.js';
+import modelRoutes from './routes/modelRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import userRoutes from './routes/usersRoutes.js';
 import propertiesRoutes from './routes/propertiesRoutes.js';
@@ -23,7 +36,6 @@ import announcementRoutes from './routes/announcementRoutes.js';
 import { cleanupExpiredOtps } from './services/otpCleanup.js';
 import { cleanupAuthenticationHistory } from './services/authRetention.js';
 import {
-  cleanupBuildbaseSyncHistory,
   executeScheduledBuildbaseSync
 } from './services/buildbaseSyncService.js';
 import {pool} from "./db.js";
@@ -80,6 +92,8 @@ const startServer = async () => {
     console.log('✅ DB initialized');
 
     const app = express();
+    // Listing payloads are large, repetitive JSON; gzip cuts them by about 90%.
+    app.use(compression());
 
     app.get("/api/nhe/inventory", async (req, res) => {
       const startedAt = Date.now();
@@ -167,8 +181,14 @@ const startServer = async () => {
 
     // IMPORTANT: routes mounted WITHOUT /api
     // server.ts
+    app.use('/api/admin-notifications', adminNotificationsRoutes);
+    app.use('/api/anonymous-usage',createAnonymousUsageRouter(pool,requireAuth));
+    app.use('/api/admin-overview', adminOverviewRoutes);
     app.use('/api/auth', authRoutes);
+    const communityAmenities=new CommunityAmenityService(pool);
+    app.use('/api/community-amenities',createCommunityAmenitiesRouter(pool,communityAmenities,requireAuth,requireSuperAdmin));
     app.use('/api/inventory', inventoryRoutes);
+    app.use('/api/models', modelRoutes);
     app.use('/api/analytics', analyticsRoutes);
     app.use('/api/users', userRoutes);
     app.use('/api/properties', propertiesRoutes);
@@ -177,6 +197,7 @@ const startServer = async () => {
     app.use('/api/report-downloads', reportDownloadRoutes);
     app.use('/api/favorites', favoritesRoutes);
     app.use('/api/client-invites', clientInvitesRoutes);
+    app.use('/api/agent-clients', agentClientsRoutes);
     app.use('/api/inquiries', inquiryRoutes);
     app.use('/api/property-notes', propertyNotesRoutes);
     app.use('/api/hotlist', hotlistRoutes);
@@ -186,7 +207,23 @@ const startServer = async () => {
     const PORT = Number(process.env.PORT || 3001);
 
     app.listen(PORT, '0.0.0.0', () => {
+      communityAmenities.start();
+      void convertLegacyFloorPlanPdfs(pool).catch(() => console.error('Legacy floor-plan PDF conversion could not run.'));
+      const pruneUsage=()=>cleanAnonymousUsage(pool).catch(()=>console.error('Anonymous usage retention cleanup failed'));
+      void pruneUsage();setInterval(()=>void pruneUsage(),24*60*60*1000);
       console.log(`🔥 SERVER LISTENING ON ${PORT}`);
+      const notifications = async () => {
+        try { await adminNotifications.dailyReport(); }
+        finally { await adminNotifications.processQueue(); }
+      };
+      notifications().catch(() => console.error('Admin notification processing failed'));
+      setInterval(() => { notifications().catch(() => console.error('Admin notification processing failed')); }, 60000);
+      const checkConstructionStages = () => advanceConstructionStages().catch((error) => {
+        console.error('Construction stage progression failed:', error);
+      });
+      void checkConstructionStages();
+      setInterval(checkConstructionStages, 60 * 1000);
+
       cleanupExpiredOtps();
       setInterval(cleanupExpiredOtps, 60 * 60 * 1000);
 
@@ -198,16 +235,6 @@ const startServer = async () => {
           console.error('Scheduled authentication retention cleanup failed:', error);
         });
       }, 24 * 60 * 60 * 1000);
-
-      cleanupBuildbaseSyncHistory().catch((error) => {
-        console.error('Initial BuildBase history cleanup failed:', error);
-      });
-      // Enforce the 30-day activity retention window throughout long-running deployments.
-      setInterval(() => {
-        cleanupBuildbaseSyncHistory().catch((error) => {
-          console.error('Scheduled BuildBase history cleanup failed:', error);
-        });
-      }, 60 * 60 * 1000);
 
       executeScheduledBuildbaseSync().catch((error) => {
         console.error('Initial scheduled BuildBase check failed:', error);

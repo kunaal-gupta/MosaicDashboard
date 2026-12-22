@@ -12,10 +12,13 @@ export const buildInventoryQuery = (section?: InventorySection) => {
       p.property_class              AS "propertyClass",
       p.building_type               AS "buildingType",
       p.model                       AS "model",
+      p.listing_notes               AS "listingNotes",
       p.property_style              AS "propertyStyle",
 
       p.community                   AS "community",
       p.address                     AS "address",
+      p.block_lot                   AS "blockLot",
+      p.legal_plan                  AS "legalPlan",
 
       p.year_built                  AS "yearBuilt",
       p.beds                        AS "beds",
@@ -34,7 +37,8 @@ export const buildInventoryQuery = (section?: InventorySection) => {
 
       p.occupancy                   AS "occupancy",
       p.condo_fees                  AS "condoFees",
-      p.possession                  AS "possession",
+      p.c_dom                       AS "cDom",
+      COALESCE(NULLIF(TRIM(p.possession), ''), NULLIF(TRIM(p.possession_buildbase), '')) AS "possession",
       COALESCE(
         schools.jr_high_school,
         p.jr_high_school
@@ -48,8 +52,11 @@ export const buildInventoryQuery = (section?: InventorySection) => {
       p.appliances_included         AS "appliancesIncluded",
       COALESCE(
         p.floor_plan_url,
+        md.floor_plan_pdf_path,
         md.floor_plan_url
       )                             AS "floorPlanUrl",
+      md.tour_3d_url                AS "tour3dUrl",
+      COALESCE(md.photo_paths, '[]'::jsonb) AS "floorPlanPhotos",
       p.added_date                  AS "addedDate",
       p.is_our_inventory            AS "isOurInventory",
 
@@ -107,7 +114,7 @@ export const buildInventoryQuery = (section?: InventorySection) => {
       FROM community_schools
       WHERE LOWER(TRIM(community)) = LOWER(TRIM(p.community))
     ) schools ON true
-    LEFT JOIN model_defaults md
+    LEFT JOIN floor_plans md
       ON LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
 
     WHERE

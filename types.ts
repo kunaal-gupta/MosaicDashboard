@@ -35,6 +35,10 @@ export interface InventoryItem {
   /* location */
   community: string;
   address: string;
+  city?: string | null;
+  province?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
   blockLot?: string | null;
   legalPlan?: string | null;
 
@@ -72,10 +76,13 @@ export interface InventoryItem {
   interiors?: string | null;
   appliancesIncluded?: boolean | null;
   floorPlanUrl?: string | null;
+  tour3dUrl?: string | null;
+  floorPlanPhotos?: string[];
   addedDate?: string; // ISO timestamp
 
   /* transaction snapshot */
   status: 'Active' | 'Pending' | 'Sold' | 'Expired' ;
+  listingNotes?: string | null;
   listPrice: number | null;
   previousListPrice?: number | null;
   priceHistory?: Array<{
@@ -235,6 +242,9 @@ export interface User {
     permissions: {
       inventoryAccess: boolean;
       analyticsAccess: boolean;
+  quickPossessionAccess?: boolean;
+  promotionalsAccess?: boolean;
+  modelsAccess?: boolean;
       inventoryCommunities: string[];
       analyticsCommunities: string[];
     };
@@ -250,6 +260,7 @@ export type AnnouncementDisplay = 'banner' | 'ticker' | 'popup';
 export type AnnouncementFrequency = 'always' | 'once_per_session' | 'once_per_day';
 
 export interface Announcement {
+  automationKey?: string | null;
   id: string;
   title: string;
   message: string;
@@ -264,6 +275,8 @@ export interface Announcement {
 }
 
 export interface Partner {
+  createdAt?: string;
+  updatedAt?: string;
   id: string;
   slug: string;
   companyName: string;

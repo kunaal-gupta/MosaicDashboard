@@ -1,6 +1,6 @@
+import { useGoogleMapsApi } from "./useGoogleMapsApi";
 import React, {useEffect, useRef, useState} from 'react';
 import { Community } from '../types';
-import {useLoadScript} from "@react-google-maps/api";
 
 interface InventoryMapProps {
   onSelectCommunity: (community: Community) => void;
@@ -19,7 +19,6 @@ const MARKER_COLORS = {
   low: '#0284c7'
 };
 
-const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
 
 const getMarkerColor = (inventoryCount: number) => {
   if (inventoryCount >= 30) return MARKER_COLORS.high;
@@ -33,10 +32,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
   const markersRef = useRef<any[]>([]);
   const infoWindowRef = useRef<any>(null);
   const [mapReady, setMapReady] = useState(false);
-  const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-    libraries: GOOGLE_LIBRARIES,
-  });
+  const { isLoaded, loadError } = useGoogleMapsApi();
 
   useEffect(() => {
     if (!isLoaded || !mapContainerRef.current || mapRef.current) return;
@@ -98,7 +94,8 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
     const bounds = new window.google.maps.LatLngBounds();
 
     communities.forEach((community: Community) => {
-      if (!community.inventoryCount) return;
+      const totalListings=community.inventoryCount+(community.pendingCount||0);
+      if (!totalListings) return;
 
       const lat = Number(community.lat);
       const lng = Number(community.lng);
@@ -112,13 +109,13 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
         icon: {
           path: window.google.maps.SymbolPath.CIRCLE,
           scale: 18,
-          fillColor: getMarkerColor(community.inventoryCount),
+          fillColor: getMarkerColor(totalListings),
           fillOpacity: 1,
           strokeColor: '#ffffff',
           strokeWeight: 4,
         },
         label: {
-          text: String(community.inventoryCount),
+          text: String(totalListings),
           color: '#ffffff',
           fontSize: '13px',
           fontWeight: '800',
@@ -129,7 +126,7 @@ export const InventoryMap: React.FC<InventoryMapProps> = ({ onSelectCommunity, c
         <div style="min-width:200px;padding:6px 4px 2px 4px;font-family:'Plus Jakarta Sans',sans-serif;">
           <h3 style="margin:0 0 6px 0;color:#0f172a;font-size:14px;font-weight:800;">${community.name}</h3>
           <div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;">
-            <span style="display:inline-flex;align-items:center;background:#ecfeff;color:#155e75;padding:3px 8px;border-radius:9999px;font-weight:700;">${community.inventoryCount} Homes</span>
+            <span style="display:inline-flex;align-items:center;background:#ecfeff;color:#155e75;padding:3px 8px;border-radius:9999px;font-weight:700;">${totalListings} Homes · ${community.inventoryCount} active / ${community.pendingCount||0} pending</span>
             <span style="color:#334155;font-weight:600;">From ${community.minPrice}</span>
           </div>
         </div>

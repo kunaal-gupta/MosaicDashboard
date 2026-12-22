@@ -1,3 +1,6 @@
+import { normalizeInvitePermissions as normalizePermissions } from '../shared/invitePermissions.js';
+import { requireAuth } from '../middleware/auth.js';
+import { requireInviteOwner } from '../middleware/inviteOwner.js';
 import { Router } from 'express';
 import crypto from 'crypto';
 import { pool } from '../db.js';
@@ -5,29 +8,7 @@ import { sendClientInviteEmail } from '../services/emailService.js';
 import { upload } from '../middleware/upload.js';
 
 const router = Router();
-
-const normalizePermissions = (input: any) => {
-  const inventoryAccess = Boolean(input?.inventoryAccess ?? true);
-  const analyticsAccess = Boolean(input?.analyticsAccess ?? false);
-
-  const normalizeList = (value: any) => {
-    if (!Array.isArray(value)) return [];
-    const cleaned = value
-      .map((item) => String(item || '').trim())
-      .filter(Boolean);
-    return Array.from(new Set(cleaned));
-  };
-
-  const inventoryCommunities = normalizeList(input?.inventoryCommunities);
-  const analyticsCommunities = normalizeList(input?.analyticsCommunities);
-
-  return {
-    inventoryAccess,
-    analyticsAccess,
-    inventoryCommunities: inventoryAccess ? inventoryCommunities : [],
-    analyticsCommunities: analyticsAccess ? analyticsCommunities : [],
-  };
-};
+router.use((_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
 
 const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
@@ -66,7 +47,7 @@ const getAppBaseUrl = (req: any): string => {
   return 'https://radarre.tech';
 };
 
-router.get('/', async (req, res) => {
+router.get('/', requireAuth, requireInviteOwner, async (req, res) => {
   try {
     const agentId = String(req.query.agentId || '').trim();
     if (!agentId) {
@@ -95,7 +76,6 @@ router.get('/', async (req, res) => {
       LEFT JOIN public.users u ON u.userid = ci.accepted_client_id
       WHERE ci.agent_id = $1
       ORDER BY ci.created_at DESC
-      LIMIT 200
       `,
       [agentId]
     );
@@ -123,7 +103,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, requireInviteOwner, async (req, res) => {
   try {
     const agentId = String(req.body.agentId || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
@@ -138,7 +118,7 @@ router.post('/', async (req, res) => {
     }
 
     const agentResult = await pool.query(
-      `SELECT userid, full_name, email FROM public.users WHERE userid = $1 AND access_role IN ('Agent', 'SuperAdmin') LIMIT 1`,
+      `SELECT userid, full_name, email FROM public.users WHERE userid = $1 AND access_role IN ('Agent', 'Admin', 'SuperAdmin') LIMIT 1`,
       [agentId]
     );
 
@@ -158,7 +138,7 @@ router.post('/', async (req, res) => {
 
     if (existingUserResult.rowCount) {
       const existingUserRole = String(existingUserResult.rows[0].access_role || '');
-      if (['SuperAdmin', 'Agent'].includes(existingUserRole)) {
+      if (['SuperAdmin', 'Admin', 'Agent'].includes(existingUserRole)) {
         return res.status(409).json({ message: "You can't invite a superadmin or agent" });
       }
     }
@@ -187,7 +167,7 @@ router.post('/', async (req, res) => {
     }
 
     const permissions = normalizePermissions(req.body.permissions);
-    if (!permissions.inventoryAccess && !permissions.analyticsAccess) {
+    if (!permissions.inventoryAccess && !permissions.analyticsAccess && !permissions.quickPossessionAccess && !permissions.promotionalsAccess && !permissions.modelsAccess) {
       return res.status(400).json({ message: 'At least one access scope must be enabled' });
     }
 
@@ -472,7 +452,7 @@ router.post('/accept/:token', upload.single('profilePhoto'), async (req, res) =>
   }
 });
 
-router.post('/:inviteId/resend', async (req, res) => {
+router.post('/:inviteId/resend', requireAuth, requireInviteOwner, async (req, res) => {
   try {
     const inviteId = String(req.params.inviteId || '').trim();
     const agentId = String(req.body.agentId || '').trim();
@@ -551,7 +531,7 @@ router.post('/:inviteId/resend', async (req, res) => {
   }
 });
 
-router.post('/:inviteId/revoke', async (req, res) => {
+router.post('/:inviteId/revoke', requireAuth, requireInviteOwner, async (req, res) => {
   const client = await pool.connect();
   try {
     const inviteId = String(req.params.inviteId || '').trim();

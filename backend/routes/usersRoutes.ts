@@ -1,3 +1,4 @@
+import { createSelfProfileHandler } from './createSelfProfileHandler.js';
 import { Router } from 'express';
 import { upload } from '../middleware/upload.js';
 import { UserService } from '../services/userService.js';
@@ -18,7 +19,10 @@ const maskIpAddress = (ip?: string | null) => {
   return `${parts.slice(0, 2).join(':') || 'IPv6'}:xxxx:xxxx`;
 };
 
-router.use(requireAuth, requireSuperAdmin);
+router.use(requireAuth);
+// All other user-management routes remain superadmin-only.
+router.put('/self/profile', upload.any(), createSelfProfileHandler(UserService));
+router.use(requireSuperAdmin);
 
 /* ✅ GET USERS (MISSING) */
 router.get('/', async (_req, res) => {

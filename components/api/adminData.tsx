@@ -22,6 +22,13 @@ const parseApiResponse = async (r: Response) => {
 };
 
 
+export const fetchPropertyEditOptions = (signal: AbortSignal): Promise<Record<string, string[]>> =>
+  fetch(`${BASE}/properties/edit-options`, {
+    headers: getAuthHeaders(),
+    cache: 'no-store',
+    signal
+  }).then(parseApiResponse);
+
 export const fetchTable = (table: string) =>
   fetch(`${BASE}/${table}`, {
     headers: {
@@ -48,6 +55,22 @@ export const deleteRow = (table: string, id: string) =>
     method: 'DELETE',
     headers: { ...getAuthHeaders() }
   });
+
+export const uploadFloorPlanPhotos = async (photos: File[]): Promise<{ photos: string[] }> => {
+  // Keep each request within the server's 20-file limit, including 50+ selections.
+  const uploaded: string[] = [];
+  for (let offset = 0; offset < photos.length; offset += 20) {
+    const body = new FormData();
+    photos.slice(offset, offset + 20).forEach(photo => body.append('photos', photo));
+    const result = await fetch(`${BASE}/floor-plans/photos`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders() },
+      body
+    }).then(parseApiResponse);
+    uploaded.push(...result.photos);
+  }
+  return { photos: uploaded };
+};
 
 export const setListingVisibility = (id: string, hidden: boolean) =>
   fetch(`${BASE}/properties/${encodeURIComponent(id)}/visibility`, {
@@ -180,14 +203,14 @@ export type ModelDefaultsSyncRow = {
 };
 
 export const previewModelDefaultsSync = (): Promise<{ success: boolean; total: number; rows: ModelDefaultsSyncRow[] }> => {
-  return fetch(`${BASE}/model-defaults/sync-preview`, {
+  return fetch(`${BASE}/floor-plans/sync-preview`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
   }).then(parseApiResponse);
 };
 
 export const applyModelDefaultsSync = (): Promise<{ success: boolean; updated: number; rows: ModelDefaultsSyncRow[] }> => {
-  return fetch(`${BASE}/model-defaults/sync-apply`, {
+  return fetch(`${BASE}/floor-plans/sync-apply`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getAuthHeaders() }
   }).then(parseApiResponse);

@@ -1,5 +1,5 @@
 import { Community, InventoryItem } from "../../types";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { COMMUNITIES, resolveCommunityName } from "../../constants";
 
 const parseNullableNumber = (value: unknown): number | null => {
@@ -62,9 +62,14 @@ export const useInventoryData = (analyticsToken?: string | null) => {
         buildingType: r.buildingType ?? null,
         propertyStyle: r.propertyStyle ?? null,
         model: r.model ?? null,
+        listingNotes: typeof r.listingNotes === 'string' ? r.listingNotes : null,
 
         community: canonicalCommunity,
         address: r.address ?? "",
+        city: r.city ?? null,
+        province: r.province ?? null,
+        postalCode: r.postalCode ?? r.postal_code ?? null,
+        country: r.country ?? null,
         blockLot: r.blockLot ?? null,
         legalPlan: r.legalPlan ?? null,
 
@@ -95,7 +100,7 @@ export const useInventoryData = (analyticsToken?: string | null) => {
           r.cDom !== null && r.cDom !== undefined
             ? Number(r.cDom)
             : null,
-        possession: r.possession ?? null,
+        possession: r.possession?.trim() || r.possessionBuildbase?.trim() || null,
         jrHighSchool: r.jrHighSchool ?? null,
         srHighSchool: r.srHighSchool ?? null,
 
@@ -106,6 +111,10 @@ export const useInventoryData = (analyticsToken?: string | null) => {
             ? null
             : Boolean(r.appliancesIncluded),
         floorPlanUrl: r.floorPlanUrl ?? null,
+        tour3dUrl: r.tour3dUrl ?? null,
+        floorPlanPhotos: Array.isArray(r.floorPlanPhotos)
+          ? r.floorPlanPhotos.map((photo: unknown) => String(photo)).filter(Boolean)
+          : [],
         addedDate: r.addedDate ?? null,
 
         status: normalizeTransactionStatus(
@@ -156,9 +165,17 @@ export const useInventoryData = (analyticsToken?: string | null) => {
     Record<string, InventoryItem[]>
   >({});
 
+  const [inventoryLoading,setInventoryLoading]=useState(true);
+  const [inventoryError,setInventoryError]=useState(false);
+  const [analyticsLoading,setAnalyticsLoading]=useState(Boolean(analyticsToken));
+  const [analyticsError,setAnalyticsError]=useState(false);
+  const [inventoryRevision, setInventoryRevision] = useState(0);
+  const refreshInventory = useCallback(() => setInventoryRevision(revision => revision + 1), []);
   useEffect(() => {
-    fetch("/api/inventory")
-      .then((res) => res.json())
+    const controller = new AbortController();
+    setInventoryError(false);
+    fetch("/api/inventory", { signal: controller.signal })
+      .then((res) => {if(!res.ok)throw new Error("Unable to fetch inventory");return res.json();})
       .then((data) => {
         const normalizedAll = normalizeInventory(data);
         const inventoryOnly: Record<string, InventoryItem[]> = {};
@@ -172,17 +189,23 @@ export const useInventoryData = (analyticsToken?: string | null) => {
           );
         });
 
-        setInventoryData(inventoryOnly);
+        if (!controller.signal.aborted) setInventoryData(inventoryOnly);
       })
-      .catch(console.error);
-  }, []);
+      .catch(() => { if (!controller.signal.aborted) setInventoryError(true); })
+      .finally(() => { if (!controller.signal.aborted) setInventoryLoading(false); });
+    return () => controller.abort();
+  }, [inventoryRevision]);
 
   useEffect(() => {
     if (!analyticsToken) {
       setAnalyticsData({});
+      setAnalyticsLoading(false);
       return;
     }
 
+    let cancelled=false;
+    setAnalyticsLoading(true);
+    setAnalyticsError(false);
     fetch("/api/analytics", {
       headers: { Authorization: `Bearer ${analyticsToken}` },
     })
@@ -190,11 +213,11 @@ export const useInventoryData = (analyticsToken?: string | null) => {
         if (!res.ok) throw new Error("Unable to fetch analytics");
         return res.json();
       })
-      .then((data) => setAnalyticsData(normalizeInventory(data)))
+      .then((data) => {if(!cancelled)setAnalyticsData(normalizeInventory(data));})
       .catch((error) => {
-        console.error(error);
-        setAnalyticsData({});
-      });
+        if(!cancelled){setAnalyticsError(true);setAnalyticsData({});}
+      }).finally(()=>{if(!cancelled)setAnalyticsLoading(false);});
+    return()=>{cancelled=true;};
   }, [analyticsToken]);
 
   const communitiesWithInventory = useMemo<Community[]>(() => {
@@ -267,8 +290,10 @@ export const useInventoryData = (analyticsToken?: string | null) => {
 
   return {
     inventoryData,
+    refreshInventory,
     analyticsData,
     communitiesWithInventory,
     communitiesWithAnalytics,
+    inventoryLoading,inventoryError,analyticsLoading,analyticsError,
   };
 };

@@ -1,21 +1,29 @@
+import { matchesPossessionTimeline, possessionTimelineOptions } from './utils/possessionTimeline';
+import { useGuestSearch } from "./api/useAnonymousUsage";
+import { useGoogleMapsApi } from "./useGoogleMapsApi";
+import {MapSearchPropertyTile} from './MapSearchPropertyTile';
+import {GroupedSearchPins} from './GroupedSearchPins';
+import { BatchedList } from './BatchedList';
+import {locateSearchItems, placeSearchItems} from './geocodeSearchItems';
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import { InventoryItem, Community } from '../types';
-import { useInventoryData } from "../components/api/useData";
 import {BedDouble, Bath, Heart, Ruler, MapPin, Pentagon, Square, X, Maximize2, Home, DollarSign, Search} from 'lucide-react';
 import {
   GoogleMap,
-  useLoadScript,
   Marker,
   InfoWindow,
   Polygon,
 } from "@react-google-maps/api";
+import { ListingGallery } from './ListingGallery';
 import { FilterMultiSelect } from './FilterMultiSelect';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
 
 interface SearchFilterViewProps {
   isDarkMode: boolean;
+  inventoryData: Record<string, InventoryItem[]>;
+  isLoading?: boolean;
   onSelectCommunity?: (community: Community, propertyId?: string) => void;
   onOpenFilteredList?: (properties: InventoryItem[]) => void;
   favoriteKeySet?: Set<string>;
@@ -24,6 +32,7 @@ interface SearchFilterViewProps {
 
 // Extension to InventoryItem to include location for map placement
 interface ExtendedInventoryItem extends InventoryItem {
+  accuracy?: string;
   lat: number;
   lng: number;
   communityId: string;
@@ -132,7 +141,7 @@ interface DualRangeWithInputsProps {
         Math.min(Math.max(v, lo), hi);
 
       return (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
 
           {/* Slider */}
           <div className="relative w-full">
@@ -339,23 +348,10 @@ const IconTree = ({ className, accentClass }: { className?: string, accentClass?
 );
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
-const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
-const COMMUNITY_CITY_MAP: Record<string, string> = {
-  erin_ridge: "St. Albert",
-  nouveau: "St. Albert",
-  jensen_lakes: "St. Albert",
-  cherot: "St. Albert",
-  riverside: "St. Albert",
 
-  cambrian: "Sherwood Park",
-  hearthstone: "Sherwood Park",
-  hillshire: "Sherwood Park",
-};
-export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
+export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, inventoryData, isLoading, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
-    const { isLoaded } = useLoadScript({
-      googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-        libraries: GOOGLE_LIBRARIES,    });
+    const { isLoaded, loadError } = useGoogleMapsApi();
     const [geocodedInventory, setGeocodedInventory] = useState<ExtendedInventoryItem[]>([]);
 
   // --- UI State ---
@@ -376,13 +372,15 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const { inventoryData } = useInventoryData();
-
-  const [isLoading, setIsLoading] = useState(true);
+  useGuestSearch(searchTerm);
+  
     const [searchArea, setSearchArea] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawingPath, setDrawingPath] = useState<{ lat: number; lng: number }[]>([]);
     const drawingPreviewRef = useRef<google.maps.Polygon | null>(null);
+    const drawingFrameRef=useRef<number|null>(null);
+    const pendingDrawingPath=useRef<{lat:number;lng:number}[]>([]);
+    useEffect(()=>()=>{if(drawingFrameRef.current!==null)cancelAnimationFrame(drawingFrameRef.current);},[]);
 
   // --- Reset Function ---
   const resetFilters = () => {
@@ -426,95 +424,19 @@ export const SearchFilterView: React.FC<SearchFilterViewProps> = ({ isDarkMode, 
       baths: [...new Set(allInventory.map(item => item.baths).filter((v): v is number => v !== null))].sort((a,b) => a-b),
     }), [allInventory]);
 
+    useEffect(() => { setGeocodedInventory(placeSearchItems(allInventory)); }, [allInventory]);
     useEffect(() => {
-      if (!isLoaded || allInventory.length === 0) return;
-
-      const geocoder = new google.maps.Geocoder();
+      if (!isLoaded || !allInventory.length) return;
       let cancelled = false;
-
-      const runGeocoding = async () => {
-        setIsLoading(true);
-
-        const results: ExtendedInventoryItem[] = [];
-
-        for (const item of allInventory) {
-          const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
-
-          const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
-          const cacheKey = `sales-geo:${fullAddress}`;
-
-          const cached = localStorage.getItem(cacheKey);
-
-          if (cached) {
-            const coords = JSON.parse(cached);
-
-            results.push({
-              ...item,
-              lat: coords.lat,
-              lng: coords.lng,
-            });
-
-            continue;
-          }
-
-          try {
-            const response = await geocoder.geocode({ address: fullAddress });
-            const location = response.results[0]?.geometry.location;
-
-            if (!location) {
-              console.warn("No geocode result:", fullAddress);
-              continue;
-            }
-
-            const coords = {
-              lat: location.lat(),
-              lng: location.lng(),
-            };
-
-            localStorage.setItem(cacheKey, JSON.stringify(coords));
-
-            results.push({
-              ...item,
-              ...coords,
-            });
-          } catch (error) {
-            console.warn("Geocode failed:", fullAddress, error);
-          }
-        }
-
-        if (!cancelled) {
-          setGeocodedInventory(results);
-          setIsLoading(false);
-        }
-      };
-
-      runGeocoding();
-
-      return () => {
-        cancelled = true;
-      };
+      void locateSearchItems(allInventory, () => cancelled)
+        .then(results => { if (!cancelled) setGeocodedInventory(results); })
+        .catch(() => undefined); // Approximate positions stay in place.
+      return () => { cancelled = true; };
     }, [isLoaded, allInventory]);
 
-  const getMonthsToPossession = (possession: string): number | null => {
-      const p = possession.toLowerCase();
-      if (p.includes('immediate')) return 0;
-      if (p.includes('month')) {
-          const matches = p.match(/(\d+)/g);
-          if (matches) {
-              const avg = matches.reduce((sum, v) => sum + parseInt(v), 0) / matches.length;
-              return avg;
-          }
-      }
-      const date = new Date(possession);
-      if (!isNaN(date.getTime())) {
-          const now = new Date();
-          const diffTime = date.getTime() - now.getTime();
-          const diffMonths = diffTime / (1000 * 60 * 60 * 24 * 30);
-          return diffMonths;
-      }
-      return null;
-  };
+
 const mapRef = useRef<google.maps.Map | null>(null);
+const [mapZoom,setMapZoom]=useState(12);
 const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
 const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
 const hoverCloseTimerRef = useRef<number | null>(null);
@@ -528,10 +450,7 @@ const boundsSyncFrameRef = useRef<number | null>(null);
       if (modelFilter.length && (!item.model || !modelFilter.includes(item.model))) return false;
       if (styleFilter.length && (!item.propertyStyle || !styleFilter.includes(item.propertyStyle))) return false;
       if (garageFilter.length && !garageFilter.includes(item.garageType || 'Not specified')) return false;
-      if (possessionFilter.length) {
-        const months = item.possession ? getMonthsToPossession(item.possession) : null;
-        if (months === null || !possessionFilter.some(value => value === '<6 months' ? months < 6 : value === '6-12 months' ? months >= 6 && months <= 12 : months > 12)) return false;
-      }
+      if (possessionFilter.length && !possessionFilter.some(option => matchesPossessionTimeline(item.possession, option))) return false;
       if (bedFilter.length && (item.beds === null || !bedFilter.includes(item.beds))) return false;
       if (bathFilter.length && (item.baths === null || !bathFilter.includes(item.baths))) return false;
       if (item.size < sqftRange[0] || item.size > sqftRange[1]) return false;
@@ -587,7 +506,10 @@ const boundsSyncFrameRef = useRef<number | null>(null);
     ];
 
     const updateDrawingPreview = (path: { lat: number; lng: number }[]) => {
-      drawingPreviewRef.current?.setPath(path);
+      pendingDrawingPath.current=path;
+      if(!path.length){if(drawingFrameRef.current!==null)cancelAnimationFrame(drawingFrameRef.current);drawingFrameRef.current=null;drawingPreviewRef.current?.setPath([]);return;}
+      if(drawingFrameRef.current!==null)return;
+      drawingFrameRef.current=requestAnimationFrame(()=>{drawingFrameRef.current=null;drawingPreviewRef.current?.setPath(pendingDrawingPath.current);});
     };
 
     const handleMapClick = (event: google.maps.MapMouseEvent) => {
@@ -620,10 +542,10 @@ const boundsSyncFrameRef = useRef<number | null>(null);
     };
 
     const handleMapMouseMove = (event: google.maps.MapMouseEvent) => {
-      if (drawingMode !== 'rectangle' || drawingPath.length === 0 || !event.latLng) return;
+      if (!drawingMode || drawingPath.length === 0 || !event.latLng) return;
 
       const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
-      updateDrawingPreview(rectangleFromBounds(drawingPath[0], point));
+      updateDrawingPreview(drawingMode === 'rectangle' ? rectangleFromBounds(drawingPath[0], point) : [...drawingPath,point]);
     };
 
     const finishPolygonDrawing = () => {
@@ -668,7 +590,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
 
 
   return (
-    <div className="flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:h-[calc(100vh-64px)] lg:flex-row lg:overflow-hidden animate-fade-in relative">
+    <div className={`flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:min-h-0 lg:h-[calc(100dvh-80px)] lg:flex-row lg:overflow-hidden animate-fade-in relative ${isFilterModalOpen ? 'z-[60]' : 'z-0'}`}>
         {isLoading && (
               <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/90 dark:bg-slate-950/90 backdrop-blur">
                 <div className="flex flex-col items-center gap-6 animate-fade-in">
@@ -716,73 +638,9 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
             </div>
 
             {/* List */}
-            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 sm:p-4 bg-white dark:bg-slate-900">
-                <div className="space-y-4">
-                    {visibleInventory.map(item => (
-                        <div
-                            key={item.id}
-                            onClick={() => {
-                              const community = COMMUNITIES.find(c => c.id === item.communityId);
-                              if (community) onSelectCommunity?.(community, item.id);
-                            }}
-                            className="group relative bg-white dark:bg-slate-800 p-5 rounded-2xl dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-emerald-900/5 hover:border-emerald-500/50 transition-all duration-300 cursor-pointer"
-                        >
-                            <div className="flex justify-between items-start mb-1">
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-2 block">
-                                    {COMMUNITIES.find(c => c.id === item.communityId)?.name}
-                                </span>
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            onToggleFavorite?.(item.id, 'INVENTORY');
-                                        }}
-                                        className="p-1.5 rounded-full hover:bg-rose-100 dark:hover:bg-rose-900/30 transition-colors"
-                                        title="Add to favorites"
-                                    >
-                                        <Heart strokeWidth={3.00}
-                                            className={`w-5 h-5 text-rose-600 ${favoriteKeySet?.has(`INVENTORY:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`}
-                                        />
-                                    </button>
-                                    <span className={propertyStatusBadgeClass(item.status, 'px-3 py-1 text-[12px]')}>
-                                        {formatPropertyStatusLabel(item.status)}
-                                    </span>
-                                </div>
-                            </div>
-                            <h4 className="flex items-center gap-2 font-serif font-bold text-lg text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
-                              <span>{item.address}</span>
-                              <PropertyClassBadge propertyClass={item.propertyClass} />
-                            </h4>
-
-                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-5">
-                               {item.buildingType}
-                            </p>
-
-                            {/*// --- Icons ---*/}
-
-                            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                                    <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                                        <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-black">  {item.beds ?? '—'}</span>
-                                    </div>
-                                    <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                                        <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-black">{item.baths ?? '—'}</span>
-                                    </div>
-                                    <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                                        <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                                        <span className="text-xs font-bold text-slate-700 dark:text-black">{formatValue(item.size)}</span>
-                                    </div>
-                                </div>
-
-                                <div className="text-right">
-                                    <span className="block text-lg font-bold text-slate-900 dark:text-white tracking-tight">{formatPrice(item.listPrice)}</span>
-                                    <div className="mt-1 flex justify-end"><PriceDeltaBadge item={item} /></div>
-                                </div>
-                            </div>
-                        </div>
-                    ))}
+            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-3 bg-white dark:bg-slate-900">
+                <div className="space-y-2.5">
+                    <BatchedList items={visibleInventory} renderItem={(item: ExtendedInventoryItem)=><MapSearchPropertyTile key={item.id} item={item} community={COMMUNITIES.find(community=>community.id===item.communityId)?.name||item.community||''} extra={<PriceDeltaBadge item={item}/>} isFavorite={favoriteKeySet?.has('INVENTORY'+':'+item.id)??false} onFavorite={()=>onToggleFavorite?.(item.id,'INVENTORY')} onOpen={()=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community)onSelectCommunity?.(community,item.id);}} />} />
                     {visibleInventory.length === 0 && (
                         <div className="flex flex-col items-center justify-center py-16 text-slate-400">
                             <svg className="w-12 h-12 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
@@ -796,6 +654,11 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
         {/* RIGHT PANEL: Map */}
         <div className={`${mobilePane === 'map' ? 'block' : 'hidden'} min-h-[calc(100svh-64px)] flex-1 relative bg-slate-100 dark:bg-slate-900 lg:block lg:min-h-0`}>
             <button type="button" onClick={() => setMobilePane('list')} className="absolute left-4 top-4 z-[600] rounded-full bg-white/95 px-4 py-2 text-xs font-black text-slate-700 shadow-xl ring-1 ring-slate-200 backdrop-blur lg:hidden dark:bg-slate-900/95 dark:text-white dark:ring-slate-700">← Results</button>
+            {loadError && (
+              <div role="alert" className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
+                The map could not load. You can still search and open homes from the list.
+              </div>
+            )}
             {isLoaded && (
 
               <GoogleMap
@@ -818,7 +681,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
     map.setZoom(10);
     syncVisibleMapBounds();
   }}
-  onIdle={syncVisibleMapBounds}
+  onIdle={()=>{syncVisibleMapBounds();setMapZoom(mapRef.current?.getZoom()||12);}}
   onClick={handleMapClick}
   onMouseMove={handleMapMouseMove}
   onDblClick={finishPolygonDrawing}
@@ -854,25 +717,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                   />
                 )}
 
-                {filteredInventory.map((item) => (
-                    // console.log(item.lat, item.lng)
-                  <Marker
-                    key={item.id}
-                    position={{ lat: item.lat, lng: item.lng }}
-                      optimized={true}   // 🔥 THIS FIXES FLOATING/JITTER
-                    onMouseOver={() => openPinPreview(item.id)}
-                    onMouseOut={scheduleClosePinPreview}
-                    onClick={() => {
-                      const community = COMMUNITIES.find(c => c.id === item.communityId);
-                      if (community) {
-                        onSelectCommunity?.(community, item.id);
-
-                        mapRef.current?.panTo({ lat: item.lat, lng: item.lng }); // smooth move
-                        mapRef.current?.setZoom(16); // smooth zoom-in
-                      }
-                    }}
-                  />
-                ))}
+                <GroupedSearchPins items={filteredInventory} zoom={mapZoom}  onPreview={id=>{if(id)openPinPreview(id);else setHoveredPinId(null);}} onLeave={scheduleClosePinPreview} onSelect={item=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community){onSelectCommunity?.(community,item.id);mapRef.current?.panTo({lat:item.lat,lng:item.lng});mapRef.current?.setZoom(16);}}} />
 {hoveredPinId &&
   (() => {
     const item = filteredInventory.find(
@@ -908,7 +753,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                 </p>
 
                 <p className="mt-0.5 line-clamp-2 text-sm font-bold leading-snug text-slate-900">
-                  {item.address}
+                  {item.address}{item.accuracy==='approximate' && <span className="mt-1 block text-xs text-amber-700">Approximate map location · not a confirmed lot</span>}
                 </p>
               </div>
             </div>
@@ -966,7 +811,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
 
             )}
 
-            <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
+            <div className={`absolute bottom-8 left-6 z-[500] flex-col gap-3 ${loadError ? 'hidden' : 'flex'}`}>
               <button
                 onClick={() => { setDrawingMode('polygon'); setDrawingPath([]); updateDrawingPreview([]); }}
                 className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-emerald-600 hover:text-white transition-all hover:scale-105"
@@ -1069,7 +914,7 @@ const PropertyClassBadge = ({ propertyClass }: { propertyClass?: string | null }
                               <FilterMultiSelect label="Model Type" placeholder="All models" options={filterOptions.models} values={modelFilter} onChange={setModelFilter} />
                               <FilterMultiSelect label="Style Type" placeholder="All styles" options={filterOptions.styles} values={styleFilter} onChange={setStyleFilter} />
                               <FilterMultiSelect label="Garage Type" placeholder="All garage types" options={filterOptions.garages} values={garageFilter} onChange={setGarageFilter} />
-                              <FilterMultiSelect label="Possession" placeholder="All timelines" options={['<6 months', '6-12 months', '12+ months']} values={possessionFilter} onChange={setPossessionFilter} />
+                              <FilterMultiSelect label="Possession" placeholder="All timelines" options={possessionTimelineOptions} values={possessionFilter} onChange={setPossessionFilter} />
                               <div><label className={SECTION_LABEL_CLASS}>Beds</label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setBedFilter([])} className={`rounded-lg border px-3 py-2 text-xs font-bold transition ${bedFilter.length === 0 ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>Any</button>{filterOptions.beds.map(option => <button type="button" key={option} onClick={() => setBedFilter(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option])} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${bedFilter.includes(option) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}><BedDouble className="h-3.5 w-3.5"/>{option}</button>)}</div></div><div><label className={SECTION_LABEL_CLASS}>Baths</label><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setBathFilter([])} className={`rounded-lg border px-3 py-2 text-xs font-bold transition ${bathFilter.length === 0 ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>Any</button>{filterOptions.baths.map(option => <button type="button" key={option} onClick={() => setBathFilter(current => current.includes(option) ? current.filter(value => value !== option) : [...current, option])} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition ${bathFilter.includes(option) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}><Bath className="h-3.5 w-3.5"/>{option}</button>)}</div></div>
                             </div>
                           </section>

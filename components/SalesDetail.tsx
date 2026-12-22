@@ -1,13 +1,13 @@
+import {PropertyResultsToolbar} from './PropertyResultsToolbar';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { AnalyticsLayout } from './AnalyticsLayout';
 import { Community, SalesItem, User } from '../types';
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 import { trackReportDownload } from "./api/reportDownloads";
 import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
-import radarLogo from '../assets/Radar.png';
+import { reportLogos, type ReportLogo } from './reportLogos';
 import { getCommunityClusterName } from '../constants';
-import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
+import { ReportDownloadDialog, ReportDataScope, ReportLayout, type ReportProgress } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
       import {Clock3, CalendarDays, Building2, Home, DoorOpen, Trees, Calendar, Hammer, GraduationCap} from "lucide-react";
 
@@ -20,6 +20,7 @@ interface SalesDetailProps {
   onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void;
   onPropertyLink?: (propertyId: string) => void;
   initialResultsLayout?: 'list' | 'tiles' | 'map';
+  tilesOnly?: boolean;
   onResultsLayoutChange?: (layout: 'list' | 'tiles' | 'map') => void;
   highlightQuery?: string;
 }
@@ -440,8 +441,8 @@ const padding = { top: 32, right: 48, bottom: 56, left: 72 };
                 cy={scaleY(item.y)}
                 r="4"
                 className={`transition-all duration-300 cursor-pointer hover:r-6 ${
-                    item.status === 'Active' ? 'fill-emerald-500 stroke-white dark:stroke-slate-900 stroke-2' : 
-                    item.status === 'Pending' ? 'fill-amber-500 stroke-white dark:stroke-slate-900 stroke-2' : 
+                    item.status === 'Active' ? 'fill-emerald-500 stroke-white dark:stroke-slate-900 stroke-2' :
+                    item.status === 'Pending' ? 'fill-amber-500 stroke-white dark:stroke-slate-900 stroke-2' :
                     item.status === 'Sold' ? 'fill-red-500 stroke-white dark:stroke-slate-900 stroke-2' :
                     'fill-slate-400 stroke-white dark:stroke-slate-900 stroke-2'
                 }`}
@@ -905,7 +906,7 @@ const SalesTile: React.FC<{ item: SalesItem; onPropertyLink?: (propertyId: strin
           toggleTile();
         }
       }}
-      className="group cursor-pointer rounded-2xl border border-pink-100/80 bg-gradient-to-br from-white via-pink-50/35 to-sky-50/45 p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-pink-200 hover:shadow-[0_22px_45px_rgba(236,72,153,0.14)] focus:outline-none focus:ring-2 focus:ring-pink-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
+      className="group cursor-pointer rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_18px_35px_rgba(15,23,42,0.10)] focus:outline-none focus:ring-2 focus:ring-pink-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
       aria-pressed={isFlipped}
       aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
     >
@@ -1005,18 +1006,23 @@ export const SalesDetail: React.FC<SalesDetailProps> = ({ community, onBack, sal
   const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date; }>(() => ({ from: readAnalyticsDate('soldFrom'), to: readAnalyticsDate('soldTo') }));
 
   const [showFilters, setShowFilters] = useState(false);
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => initialResultsLayout
+  const [preferredResultsLayout, setResultsLayout] = useState<'list' | 'tiles'>(() => initialResultsLayout
     ? (initialResultsLayout === 'tiles' ? 'tiles' : 'list')
-    : (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+    : 'tiles');
+  const resultsLayout = tilesOnly ? 'tiles' : preferredResultsLayout;
   const changeResultsLayout = (layout: 'list' | 'tiles') => {
     setResultsLayout(layout);
     onResultsLayoutChange?.(layout);
   };
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
-  const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
+  const [listPageSize,setListPageSize]=useState<number|'all'>(25);
+  const [tilePageSize,setTilePageSize]=useState<number|'all'>(20);
+  const itemsPerPage=resultsLayout==='tiles'?tilePageSize:listPageSize;
+  const setItemsPerPage=resultsLayout==='tiles'?setTilePageSize:setListPageSize;
+  const pageSizeOptions:(number|'all')[]=resultsLayout==='tiles'?[6,12,20,24,'all']:[25,50,100,'all'];
+
+
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1294,54 +1300,9 @@ useEffect(() => {
 }, [totalPages]);
 
 const renderPaginationControls = () => {
-  const startItem = sortedSales.length === 0 ? 0 : (currentPage - 1) * effectiveItemsPerPage + 1;
-  const endItem = Math.min(currentPage * effectiveItemsPerPage, sortedSales.length);
-
-  return (
-    <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-y border-slate-200 dark:border-slate-700 flex flex-col gap-3 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-      <span>
-        Showing {startItem}–{endItem} of {sortedSales.length} properties
-      </span>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300">
-          Properties per page
-          <select
-            value={itemsPerPage}
-            onChange={(event) => setItemsPerPage(event.target.value === 'all' ? 'all' : Number(event.target.value))}
-            className="rounded border border-slate-200 bg-white px-2 py-1 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            {pageSizeOptions.map((option) => (
-              <option key={option} value={option}>{option === 'all' ? 'All' : option}</option>
-            ))}
-          </select>
-        </label>
-
-        <button
-          type="button"
-          onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-          disabled={currentPage === 1}
-          className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-        >
-          Previous
-        </button>
-
-        <span className="px-2 py-1 font-medium">
-          Page {currentPage} of {totalPages}
-        </span>
-
-        <button
-          type="button"
-          onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-          disabled={currentPage === totalPages}
-          className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-        >
-          Next
-        </button>
-      </div>
-    </div>
-  );
-};
+    return <PropertyResultsToolbar total={sortedSales.length} page={currentPage} pageSize={itemsPerPage} options={pageSizeOptions} onPage={setCurrentPage} onPageSize={setItemsPerPage}
+      sortValue={sortConfig?`${sortConfig.key}:${sortConfig.direction}`:''} onSort={resultsLayout==='tiles'?value=>{const[key,direction]=value.split(':');setSortConfig({key:key as SalesSortKey,direction:direction as 'asc'|'desc'});setCurrentPage(1);}:undefined} sortOptions={[{value:'soldDate:desc',label:'Recently sold'},...([{key:'size',label:'Area'},{key:'soldPrice',label:'Price'},{key:'beds',label:'Beds'},{key:'baths',label:'Baths'}] as const).flatMap(option=>[{value:`${option.key}:asc`,label:`${option.label}: low to high`},{value:`${option.key}:desc`,label:`${option.label}: high to low`}])]} />;
+  };
 
 
   const stats = useMemo(() => {
@@ -1414,13 +1375,11 @@ const renderPaginationControls = () => {
     return { total, active, sold, expired, pending, avgSold, avgDom, statusData, typeData, garageTypeData, simpleTypeData, scatterData, prices };
   }, [filteredSales, garageTypeFilter.length, garageTypes, homeTypes, propertyTypeFilter.length]);
 
-const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
-  setShowDownloadOptions(false);
+const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, logo: ReportLogo, reportProgress: ReportProgress) => {
   const reportSales = scope === 'all' ? salesData : filteredSales;
-  setIsGeneratingPdf(true);
-  window.setTimeout(async () => {
-  try {
 
+    // The PDF stack is large, so load it only when a report is requested.
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -1440,10 +1399,11 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
     doc.setFillColor(30, 41, 59);
     doc.rect(0, 0, pageWidth, 28, 'F');
 
+    const logoImage = reportLogos[logo].image;
     const logoWidth = 50;
-    const imgProps = doc.getImageProperties(radarLogo);
+    const imgProps = doc.getImageProperties(logoImage);
     const logoHeight = (imgProps.height * logoWidth) / imgProps.width;
-    doc.addImage(radarLogo, 'PNG', margin, (28 - logoHeight) / 2, logoWidth, logoHeight);
+    doc.addImage(logoImage, 'PNG', margin, (28 - logoHeight) / 2, logoWidth, logoHeight);
 
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
@@ -1592,6 +1552,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
     const chartRowTop = 0;
     const panelHeight = 66;
 
+    await reportProgress(45);
     autoTable(doc, {
       startY: chartRowTop + panelHeight + 15,
       margin: { left: margin, right: margin, bottom: 18 },
@@ -1665,6 +1626,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
     }
 
     const fileName = `RADARR_Market_Report_${community.name.replace(/\s+/g, '_')}.pdf`;
+    await reportProgress(95);
     doc.save(fileName);
 
     trackReportDownload({
@@ -1693,25 +1655,8 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
     }).catch(() => {
       // Don't block user downloads when activity logging fails.
     });
-  } finally {
-    setIsGeneratingPdf(false);
-  }
-  }, 80);
 };
 
-    const renderTileSortButton = (label: string, sortKey: SalesSortKey) => (
-      <button
-        type="button"
-        onClick={() => handleSort(sortKey)}
-        className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-black uppercase tracking-wider transition ${sortConfig?.key === sortKey ? 'border-pink-500 bg-pink-50 text-pink-700 shadow-sm dark:border-pink-400 dark:bg-pink-500/10 dark:text-pink-200' : 'border-slate-200 bg-white/80 text-slate-500 hover:border-pink-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-pink-500 dark:hover:text-white'}`}
-      >
-        {label}
-        <SortIcon
-          active={sortConfig?.key === sortKey}
-          direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
-        />
-      </button>
-    );
 
     const renderSortableHeader = (
       label: string,
@@ -1743,22 +1688,21 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
     );
 
   return (
-    <div className="bg-[radial-gradient(circle_at_top_left,rgba(236,72,153,0.13),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.13),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#fff1f7_42%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
-      <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredSales.length} allCount={salesData.length} accent="pink" onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
-      {isGeneratingPdf && <ReportGenerationLoader label="Building your analytics report…" />}
-      <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-pink-100/80 dark:border-slate-800 sticky top-16 z-30 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
+    <div className="bg-white dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
+      <ReportDownloadDialog open={showDownloadOptions} defaultLayout={resultsLayout === 'tiles' ? 'tiles' : 'list'} filteredCount={filteredSales.length} allCount={salesData.length} accent="pink" onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
-                <button onClick={onBack} className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-all hover:-translate-x-1"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg></button>
+                <button type="button" aria-label="Back" onClick={onBack} className="mr-4 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-all hover:-translate-x-1"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg></button>
                 <div>
                     <h1 className="text-xl md:text-2xl font-bold font-serif text-slate-900 dark:text-white">{community.name} Market Analytics </h1>
                     {highlightQuery ? <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">Showing matches for <mark className="rounded-md bg-yellow-300 px-2 py-0.5 font-black text-slate-950 ring-1 ring-yellow-400">{highlightQuery}</mark></p> : null}
                     <p className="text-xs text-slate-500">Sales Trends • Pricing • Inventory Performance </p>
                 </div>
             </div>
-            <div className="flex-1 flex justify-center px-6">
+            <div className="flex w-full flex-1 justify-center sm:px-6">
               <div className="relative w-full max-w-xl">
-                <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 z-10 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
                 </svg>
 
@@ -1768,15 +1712,15 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
                   placeholder="Search address, community, builder, model, status, or possession..."
                   value={searchTerm}
                   onChange={(event) => setSearchTerm(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
+                  className="w-full text-ellipsis rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
                 />
               </div>
             </div>
             <div className="flex flex-wrap gap-3 w-full md:w-auto">
-                <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">
+                {!tilesOnly && <div className="flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Analytics results layout">
                   <button type="button" onClick={() => changeResultsLayout('list')} className={`hidden md:inline-flex px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'list' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>List</button>
                   <button type="button" onClick={() => changeResultsLayout('tiles')} className={`px-3 py-1.5 rounded-md text-xs font-bold transition ${resultsLayout === 'tiles' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Tiles</button>
-                </div>
+                </div>}
                 <button
                   onClick={() => setShowFilters(v => !v)}
                   className={`
@@ -1795,39 +1739,9 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
                 </button>
                     <button
                       onClick={() => setShowDownloadOptions(true)}
-                      disabled={isGeneratingPdf}
-                      className={`
-                        relative inline-flex items-center justify-center gap-2
-                        px-6 py-2 rounded-lg text-sm font-bold
-                        transition-all duration-200
-                        ${isGeneratingPdf
-                          ? 'bg-pink-400 cursor-not-allowed opacity-70'
-                          : 'bg-pink-600 hover:bg-pink-700 shadow-lg'}
-                      `}
+                      className="relative inline-flex items-center justify-center gap-2 rounded-lg bg-pink-600 px-6 py-2 text-sm font-bold shadow-lg transition-colors hover:bg-pink-700"
                     >
-                      {isGeneratingPdf && (
-                        <svg
-                          className="w-4 h-4 animate-spin text-white"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                        >
-                          <circle
-                            className="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                          />
-                          <path
-                            className="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                          />
-                        </svg>
-                      )}
-
-                      {isGeneratingPdf ? 'Generating PDF…' : 'Export Data'}
+                      Export Data
                     </button>
             </div>
         </div>
@@ -2084,8 +1998,8 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
   </div>
 )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,20fr)_minmax(0,80fr)]">
-          <aside className="lg:sticky lg:top-40 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2 [scrollbar-width:thin] [scrollbar-color:rgb(148_163_184)_transparent]">
+        <AnalyticsLayout title="Charts & sales analytics" sidebar={<>
+
         <CollapsibleChartCard title="Charts & sales analytics">
         {/* 4 Card Summary Layout like InventoryDetail */}
         <div className="grid grid-cols-1 gap-4">
@@ -2140,20 +2054,15 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
 
         </CollapsibleChartCard>
 
-          </aside>
+        </>}>
+
           <section className="min-w-0" aria-label="Property results">
-        <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-pink-100/60 dark:ring-0">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300">
           {renderPaginationControls()}
           {resultsLayout === 'tiles' ? (
-              <div className="bg-gradient-to-br from-pink-50/80 via-white to-sky-50/80 dark:from-slate-900/40 dark:via-slate-900/40 dark:to-slate-900/40">
-              <div className="flex flex-wrap items-center gap-2 border-b border-pink-100/80 p-4 dark:border-slate-800">
-                <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
-                {renderTileSortButton('Size', 'size')}
-                {renderTileSortButton('Price', 'soldPrice')}
-                {renderTileSortButton('Beds', 'beds')}
-                {renderTileSortButton('Bath', 'baths')}
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 p-5">
+              <div className="bg-white dark:bg-slate-900/40">
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
                 {paginatedSales.map((item) => (
                   <SalesTile key={item.id} item={item} onPropertyLink={onPropertyLink} />
                 ))}
@@ -2163,7 +2072,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="bg-gradient-to-r from-slate-900 via-pink-900 to-sky-900 dark:bg-slate-900/50 dark:bg-none border-b border-pink-200/70 dark:border-slate-700 text-xs uppercase tracking-wider text-white/85 dark:text-slate-400">
+                        <tr className="bg-white dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-600 dark:text-slate-400">
                             <th className="p-4 w-12">{/* Expand Toggle */}</th>
                             {renderSortableHeader('Status', 'status')}
                             {renderSortableHeader('Address', 'address')}
@@ -2200,7 +2109,7 @@ const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
           {renderPaginationControls()}
         </div>
           </section>
-        </div>
+        </AnalyticsLayout>
       </div>
     </div>
   );

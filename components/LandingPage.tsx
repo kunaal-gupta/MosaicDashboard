@@ -1,3 +1,4 @@
+import { ActiveUsers } from './admin/ActiveUsers';
 
 import React from 'react';
 import { useConfig } from '../contexts/ConfigContext';
@@ -8,9 +9,10 @@ interface LandingPageProps {
     onSelectDashboard: (type: 'INVENTORY' | 'ANALYTICS') => void;
     inventoryCommunityCount: number;
     inventoryPropertyCount: number;
+    search?: React.ReactNode;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboard, inventoryCommunityCount, inventoryPropertyCount }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({ user, onSelectDashboard, inventoryCommunityCount, inventoryPropertyCount, search }) => {
     const { config } = useConfig();
 const firstName = user?.name?.trim().split(' ')[0] || 'there';
 const isGuest = !user;
@@ -19,7 +21,7 @@ const LockIcon = ({ className = 'w-6 h-6' }: { className?: string }) => (
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M16 11V7a4 4 0 00-8 0v4M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z" />
     </svg>
 );
-const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { label: string; children: React.ReactNode; accentClass?: string }) => (
+const InfoTooltip = ({ label, children, accentClass = 'text-slate-500', mobileAlign = 'right-0' }: { label: string; children: React.ReactNode; accentClass?: string; mobileAlign?: 'left-0' | 'right-0' }) => (
     <span className="relative inline-flex" onClick={(event) => event.stopPropagation()}>
         <span
             className={`peer inline-flex h-7 w-7 items-center justify-center rounded-full border border-current/25 bg-white/80 dark:bg-slate-950/80 ${accentClass} shadow-sm transition-transform hover:scale-110`}
@@ -29,14 +31,14 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M12 21a9 9 0 100-18 9 9 0 000 18z" />
             </svg>
         </span>
-        <span className="pointer-events-none absolute left-1/2 top-full z-30 mt-3 w-56 -translate-x-1/2 rounded-2xl border border-slate-200 bg-white p-4 text-left text-xs font-semibold normal-case tracking-normal text-slate-600 opacity-0 shadow-2xl transition-all duration-200 peer-hover:opacity-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+        <span className={`pointer-events-none absolute ${mobileAlign} top-full z-30 mt-3 w-56 md:left-1/2 md:right-auto md:-translate-x-1/2 rounded-2xl border border-slate-200 bg-white p-4 text-left text-xs font-semibold normal-case tracking-normal text-slate-600 opacity-0 shadow-2xl transition-all duration-200 peer-hover:opacity-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300`}>
             {children}
         </span>
     </span>
 );
 
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center relative overflow-hidden p-6">
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center relative overflow-visible p-6">
             {/* Background Effects */}
             <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
                 <div className="absolute top-[-20%] left-[-10%] w-[800px] h-[800px] bg-brand-primary opacity-10 rounded-full blur-[120px] animate-pulse-slow"></div>
@@ -44,6 +46,7 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-[0.03]"></div>
             </div>
 
+            {user?.role === 'SuperAdmin' && <aside className="relative z-20 mb-6 w-full self-end sm:w-80 xl:w-56 xl:absolute xl:right-6 xl:top-6 xl:mb-0"><ActiveUsers compact /></aside>}
             <div className="relative z-10 max-w-10xl w-full text-center space-y-12">
                 {/* Header */}
                 <div className="space-y-4 animate-fade-in">
@@ -115,7 +118,7 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
 
                         {/* Top Right */}
                         <div className="absolute top-5 right-5 z-20 flex items-center gap-3">
-                            <InfoTooltip label="Analytics summary" accentClass="text-brand-accent">
+                            <InfoTooltip label="Analytics summary" accentClass="text-brand-accent" mobileAlign={isGuest ? "left-0" : "right-0"}>
                                 <span className="block font-black uppercase tracking-widest text-brand-accent">
                                     Analytics
                                 </span>
@@ -168,7 +171,8 @@ const InfoTooltip = ({ label, children, accentClass = 'text-slate-500' }: { labe
                 </button>
                 </div>
 
-                <div className="text-xs text-slate-400 dark:text-slate-600 font-medium tracking-wide">
+                {search && <section aria-label="Home property search" className="relative z-30 mx-auto w-full max-w-3xl text-left">{search}</section>}
+                <div className="text-xs text-slate-600 dark:text-slate-300 font-medium tracking-wide">
                     {user ? `Authorized Access: ${user.role} Level` : 'Public inventory access is open. Account required for analytics, saved properties, and reports.'}
                 </div>
             </div>

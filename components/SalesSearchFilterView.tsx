@@ -1,3 +1,9 @@
+import { useGuestSearch } from "./api/useAnonymousUsage";
+import { useGoogleMapsApi } from "./useGoogleMapsApi";
+import {MapSearchPropertyTile} from './MapSearchPropertyTile';
+import {GroupedSearchPins} from './GroupedSearchPins';
+import { BatchedList } from './BatchedList';
+import {locateSearchItems, placeSearchItems} from './geocodeSearchItems';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { COMMUNITIES, getCommunityClusterName } from '../constants';
 import {Community, SalesItem} from '../types';
@@ -6,7 +12,6 @@ import { FilterMultiSelect } from './FilterMultiSelect';
 import {Bath, BedDouble, Heart, Ruler, MapPin, Pentagon, Square, X, CarFront, Clock3, ChartNoAxesCombined, CalendarDays, Search, DollarSign} from "lucide-react";
 import {
   GoogleMap,
-  useLoadScript,
   Marker,
   InfoWindow,
   Polygon,
@@ -34,6 +39,7 @@ const isWithinMapBounds = (item: { lat: number; lng: number }, bounds: google.ma
 
 
 interface ExtendedSalesItem extends SalesItem {
+    accuracy?: string;
     lat: number;
     lng: number;
     communityId: string;
@@ -155,18 +161,7 @@ const IconDoor = ({ className, accentClass }: { className?: string, accentClass?
 );
 
 const SECTION_LABEL_CLASS = "text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-3 block";
-const GOOGLE_LIBRARIES: ("marker")[] = ["marker"];
-const COMMUNITY_CITY_MAP: Record<string, string> = {
-  erin_ridge: "St. Albert",
-  nouveau: "St. Albert",
-  jensen_lakes: "St. Albert",
-  cherot: "St. Albert",
-  riverside: "St. Albert",
 
-  cambrian: "Sherwood Park",
-  hearthstone: "Sherwood Park",
-  hillshire: "Sherwood Park",
-};
 
 const formatValue = (value: number | null | undefined) => {
   if (value === null || value === undefined) return '—';
@@ -211,6 +206,7 @@ return (
 };
 
 type SalesSearchFilterViewProps = {
+  isLoading?: boolean;
   analyticsData: Record<string, SalesItem[]>;
   onSelectCommunity: (c: Community, propertyId?: string) => void;
   onOpenFilteredList?: (properties: SalesItem[]) => void;
@@ -218,19 +214,20 @@ type SalesSearchFilterViewProps = {
   onToggleFavorite?: (propertyId: string, dashboardType: 'ANALYTICS') => void;
 };
 
-export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ analyticsData, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
+export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ analyticsData, isLoading, onSelectCommunity, onOpenFilteredList, favoriteKeySet, onToggleFavorite }) => {
     // --- UI State ---
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<'list' | 'map'>('list');
     const [searchTerm, setSearchTerm] = useState('');
+  useGuestSearch(searchTerm);
     const [drawnPolygon, setDrawnPolygon] = useState<{ lat: number; lng: number }[] | null>(null);
     const [drawingMode, setDrawingMode] = useState<'polygon' | 'rectangle' | null>(null);
     const [drawingPath, setDrawingPath] = useState<{ lat: number; lng: number }[]>([]);
     const drawingPreviewRef = useRef<google.maps.Polygon | null>(null);
-    const { isLoaded } = useLoadScript({
-      googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
-      libraries: GOOGLE_LIBRARIES,
-    });
+    const drawingFrameRef=useRef<number|null>(null);
+    const pendingDrawingPath=useRef<{lat:number;lng:number}[]>([]);
+    useEffect(()=>()=>{if(drawingFrameRef.current!==null)cancelAnimationFrame(drawingFrameRef.current);},[]);
+    const { isLoaded, loadError } = useGoogleMapsApi();
 
     // --- Filter States ---
     const [minPrice, setMinPrice] = useState('');
@@ -245,7 +242,6 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
     const [dateRange, setDateRange] = useState<{ from?: Date; to?: Date }>({});
     const [searchArea, setSearchArea] = useState<{ lat: number, lng: number }[] | null>(null);
 
-    const [isLoading, setIsLoading] = useState(true);
     const [geocodedSales, setGeocodedSales] = useState<ExtendedSalesItem[]>([]);
 
     const allSales = useMemo(() => {
@@ -279,75 +275,14 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
       baths: [...new Set(allSales.map(item => item.baths).filter((v): v is number => v !== null))].sort((a,b) => a-b),
     }), [allSales]);
 
+    useEffect(() => { setGeocodedSales(placeSearchItems(allSales)); }, [allSales]);
     useEffect(() => {
-      if (!isLoaded || allSales.length === 0) return;
-
-      const geocoder = new google.maps.Geocoder();
+      if (!isLoaded || !allSales.length) return;
       let cancelled = false;
-
-      const runGeocoding = async () => {
-        setIsLoading(true);
-
-        const results: ExtendedSalesItem[] = [];
-
-        for (const item of allSales) {
-        const city = COMMUNITY_CITY_MAP[item.communityId] || "Edmonton";
-
-        const fullAddress = `${item.address}, ${item.communityName}, ${city}, AB, Canada`;
-        const cacheKey = `sales-geo:${fullAddress}`;
-
-          const cached = localStorage.getItem(cacheKey);
-
-          if (cached) {
-            const coords = JSON.parse(cached);
-
-            results.push({
-              ...item,
-              community: item.communityName,
-              lat: coords.lat,
-              lng: coords.lng,
-            });
-
-            continue;
-          }
-
-          try {
-            const response = await geocoder.geocode({ address: fullAddress });
-            const location = response.results[0]?.geometry.location;
-
-            if (!location) {
-              console.warn("No geocode result:", fullAddress);
-              continue;
-            }
-
-            const coords = {
-              lat: location.lat(),
-              lng: location.lng(),
-            };
-
-            localStorage.setItem(cacheKey, JSON.stringify(coords));
-
-            results.push({
-              ...item,
-              community: item.communityName,
-              ...coords,
-            });
-          } catch (error) {
-            console.warn("Geocode failed:", fullAddress, error);
-          }
-        }
-
-        if (!cancelled) {
-          setGeocodedSales(results);
-          setIsLoading(false);
-        }
-      };
-
-      runGeocoding();
-
-      return () => {
-        cancelled = true;
-      };
+      void locateSearchItems(allSales, () => cancelled)
+        .then(results => { if (!cancelled) setGeocodedSales(results); })
+        .catch(() => undefined); // Approximate positions stay in place.
+      return () => { cancelled = true; };
     }, [isLoaded, allSales]);
 
 
@@ -383,7 +318,8 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
 
 
     const mapRef = useRef<google.maps.Map | null>(null);
-    const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
+    const [mapZoom,setMapZoom]=useState(12);
+const [mapBounds, setMapBounds] = useState<google.maps.LatLngBoundsLiteral | null>(null);
     const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
     const hoverCloseTimerRef = useRef<number | null>(null);
     const boundsSyncFrameRef = useRef<number | null>(null);
@@ -433,7 +369,10 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
     ];
 
     const updateDrawingPreview = (path: { lat: number; lng: number }[]) => {
-      drawingPreviewRef.current?.setPath(path);
+      pendingDrawingPath.current=path;
+      if(!path.length){if(drawingFrameRef.current!==null)cancelAnimationFrame(drawingFrameRef.current);drawingFrameRef.current=null;drawingPreviewRef.current?.setPath([]);return;}
+      if(drawingFrameRef.current!==null)return;
+      drawingFrameRef.current=requestAnimationFrame(()=>{drawingFrameRef.current=null;drawingPreviewRef.current?.setPath(pendingDrawingPath.current);});
     };
 
     const handleMapClick = (event: google.maps.MapMouseEvent) => {
@@ -466,10 +405,10 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
     };
 
     const handleMapMouseMove = (event: google.maps.MapMouseEvent) => {
-      if (drawingMode !== 'rectangle' || drawingPath.length === 0 || !event.latLng) return;
+      if (!drawingMode || drawingPath.length === 0 || !event.latLng) return;
 
       const point = { lat: event.latLng.lat(), lng: event.latLng.lng() };
-      updateDrawingPreview(rectangleFromBounds(drawingPath[0], point));
+      updateDrawingPreview(drawingMode === 'rectangle' ? rectangleFromBounds(drawingPath[0], point) : [...drawingPath,point]);
     };
 
     const finishPolygonDrawing = () => {
@@ -504,7 +443,7 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
 
 
     return (
-        <div className="flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:h-[calc(100vh-64px)] lg:flex-row lg:overflow-hidden animate-fade-in relative">
+        <div className={`flex min-h-[calc(100svh-64px)] flex-col bg-slate-50 dark:bg-slate-950 lg:min-h-0 lg:h-[calc(100dvh-80px)] lg:flex-row lg:overflow-hidden animate-fade-in relative ${isFilterModalOpen ? 'z-[60]' : 'z-0'}`}>
 
             {isLoading && (
               <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/90 dark:bg-slate-950/90 backdrop-blur">
@@ -549,93 +488,9 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
                      </div>
                 </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-slate-100/70 p-3 sm:p-4 dark:bg-slate-950">
-              <div className="space-y-3">
-                {visibleSales.map(item => (
-                  <div
-                    key={item.id}
-                    onClick={() => {
-                      const community = COMMUNITIES.find(c => c.id === item.communityId);
-                      if (community) {
-                        onSelectCommunity(community, item.id);
-                        mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
-                        mapRef.current?.setZoom(16);
-                      }
-                    }}
-                    className="group relative cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-xl hover:shadow-slate-200/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-pink-500/50 dark:hover:shadow-black/30"
-                  >
-                    <div className="mb-1 flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="mb-1 block text-[10px] font-black uppercase tracking-[0.18em] text-pink-600 dark:text-pink-400">
-                          {item.community}
-                        </span>
-
-                          <h4 className="flex items-center gap-2 font-serif font-bold text-m text-slate-900 dark:text-white mb-1 group-hover:text-emerald-600 transition-colors">
-                              <span>{item.address}</span>
-                              <PropertyClassBadge propertyClass={item.propertyClass} />
-                          </h4>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2">
-                        <button
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onToggleFavorite?.(item.id, 'ANALYTICS');
-                          }}
-                          className="rounded-full p-1.5 text-rose-500 transition-colors hover:bg-rose-50 dark:hover:bg-rose-500/10"
-                          title="Add to favorites"
-                        >
-                          <Heart
-                            className={`h-5 w-5 ${favoriteKeySet?.has(`ANALYTICS:${item.id}`) ? 'fill-rose-500' : 'fill-transparent'}`}
-                          />
-                        </button>
-
-                        <span className="inline-flex items-center rounded-full bg-[#ef4444] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white dark:border-slate-700">
-                          Sold
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mb-4 grid gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        {item.buildingType}
-
-                      </div>
-
-
-                      {/*<div className="flex flex-wrap items-center gap-x-4 gap-y-2">*/}
-                      {/*  <span>{item.garageType}</span>*/}
-                      {/*</div>*/}
-                    </div>
-
-                    <div className="flex flex-col gap-2 border-slate-100 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                            <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                            <span className="text-xs font-bold text-slate-700 dark:text-black">  {item.beds ?? '—'}</span>
-                        </div>
-
-                       <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                            <Bath className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                            <span className="text-xs font-bold text-slate-700 dark:text-black">{item.baths ?? '—'}</span>
-                        </div>
-                        <div className="flex items-center bg-slate-100/50 dark:bg-white px-2.5 py-1.5 rounded-lg border dark:border-slate-100">
-                            <Ruler className="w-3.5 h-3.5 text-slate-500 dark:text-black mr-1.5" />
-                            <span className="text-xs font-bold text-slate-700 dark:text-black">{formatValue(item.size)}</span>
-                        </div>
-                      </div>
-
-                      <div className="text-left sm:text-right">
-                        <span className="block text-[11px] font-bold text-slate-400 line-through decoration-slate-400/70">
-                          {typeof item.listPrice === 'number' ? `$${item.listPrice.toLocaleString()}` : '—'}
-                        </span>
-                        <span className="block text-xl font-black tracking-tight text-slate-950 dark:text-white">
-                          {typeof item.soldPrice === 'number' ? `$${item.soldPrice.toLocaleString()}` : '—'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-slate-100/70 p-3 dark:bg-slate-950">
+              <div className="space-y-2.5">
+                <BatchedList items={visibleSales} renderItem={(item: ExtendedSalesItem)=><MapSearchPropertyTile key={item.id} item={item} community={COMMUNITIES.find(community=>community.id===item.communityId)?.name||item.community||''} analytics isFavorite={favoriteKeySet?.has('ANALYTICS'+':'+item.id)??false} onFavorite={()=>onToggleFavorite?.(item.id,'ANALYTICS')} onOpen={()=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community)onSelectCommunity?.(community,item.id);}} />} />
 
                 {visibleSales.length === 0 && (
                   <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/70 py-16 text-slate-400 dark:border-slate-700 dark:bg-slate-900/60">
@@ -651,7 +506,12 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
 
             <div className={`${mobilePane === 'map' ? 'block' : 'hidden'} min-h-[calc(100svh-64px)] flex-1 relative bg-slate-100 dark:bg-slate-900 lg:block lg:min-h-0`}>
                 <button type="button" onClick={() => setMobilePane('list')} className="absolute left-4 top-4 z-[600] rounded-full bg-white/95 px-4 py-2 text-xs font-black text-slate-700 shadow-xl ring-1 ring-slate-200 backdrop-blur lg:hidden dark:bg-slate-900/95 dark:text-white dark:ring-slate-700">← Results</button>
-                {isLoaded && (
+                {loadError && (
+              <div role="alert" className="absolute inset-0 flex items-center justify-center p-8 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
+                The map could not load. You can still search and open homes from the list.
+              </div>
+            )}
+            {isLoaded && (
                   <GoogleMap
                     mapContainerClassName="absolute inset-0 z-0"
                     options={{
@@ -672,7 +532,7 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
                       map.setZoom(10);
                       syncVisibleMapBounds();
                     }}
-                    onIdle={syncVisibleMapBounds}
+                    onIdle={()=>{syncVisibleMapBounds();setMapZoom(mapRef.current?.getZoom()||12);}}
                     onClick={handleMapClick}
                     onMouseMove={handleMapMouseMove}
                     onDblClick={finishPolygonDrawing}
@@ -708,30 +568,14 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
                       />
                     )}
 
-                    {filtered.map((item) => (
-                      <Marker
-                        key={item.id}
-                        position={{ lat: item.lat, lng: item.lng }}
-                        optimized={true}
-                        onMouseOver={() => openPinPreview(item.id)}
-                        onMouseOut={scheduleClosePinPreview}
-                        onClick={() => {
-                          const community = COMMUNITIES.find(c => c.id === item.communityId);
-                          if (community) {
-                            onSelectCommunity(community, item.id);
-                            mapRef.current?.panTo({ lat: item.lat, lng: item.lng });
-                            mapRef.current?.setZoom(16);
-                          }
-                        }}
-                      />
-                    ))}
+                    <GroupedSearchPins items={filtered} zoom={mapZoom} analytics onPreview={id=>{if(id)openPinPreview(id);else setHoveredPinId(null);}} onLeave={scheduleClosePinPreview} onSelect={item=>{const community=COMMUNITIES.find(value=>value.id===item.communityId);if(community){onSelectCommunity?.(community,item.id);mapRef.current?.panTo({lat:item.lat,lng:item.lng});mapRef.current?.setZoom(16);}}} />
                     {hoveredPinId && (() => {
                       const item = filtered.find((pin) => pin.id === hoveredPinId);
                       if (!item) return null;
                       return (
                         <InfoWindow position={{ lat: item.lat, lng: item.lng }} options={{ disableAutoPan: true }} onCloseClick={() => setHoveredPinId(null)}>
                           <div onMouseEnter={() => openPinPreview(item.id)} onMouseLeave={scheduleClosePinPreview} className="min-w-[240px] max-w-[280px] rounded-2xl bg-white p-1 text-slate-900">
-                            <div className="mb-2 flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-pink-600" /><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-pink-600">{item.community}</p><p className="text-sm font-bold leading-snug">{item.address}</p></div></div>
+                            <div className="mb-2 flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 text-pink-600" /><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-pink-600">{item.community}</p><p className="text-sm font-bold leading-snug">{item.address}{item.accuracy==='approximate' && <span className="mt-1 block text-xs text-amber-700">Approximate map location · not a confirmed lot</span>}</p></div></div>
                             <div className="grid grid-cols-4 gap-2 text-xs"><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛏 {item.beds ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">🛁 {item.baths ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">📐 {item.size ?? '—'}</span><span className="rounded-lg bg-slate-50 px-2 py-1.5 font-bold">⏱ {item.dom ?? '—'}</span></div>
                             <div className="mt-2 grid grid-cols-2 gap-2"><div className="rounded-xl bg-slate-100 px-3 py-2"><p className="text-[9px] font-black uppercase tracking-widest text-slate-500">List</p><p className="text-sm font-black">{formatCurrency(item.listPrice)}</p></div><div className="rounded-xl bg-pink-600 px-3 py-2 text-white"><p className="text-[9px] font-black uppercase tracking-widest text-pink-100">Sold</p><p className="text-sm font-black">{formatCurrency(item.soldPrice)}</p></div></div>
                           </div>
@@ -740,7 +584,7 @@ export const SalesSearchFilterView: React.FC<SalesSearchFilterViewProps> = ({ an
                     })()}
                   </GoogleMap>
                 )}
-                <div className="absolute bottom-8 left-6 z-[500] flex flex-col gap-3">
+                <div className={`absolute bottom-8 left-6 z-[500] flex-col gap-3 ${loadError ? 'hidden' : 'flex'}`}>
                   <button
                     onClick={() => { setDrawingMode('polygon'); setDrawingPath([]); updateDrawingPreview([]); }}
                     className="group flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl border border-slate-200 hover:bg-pink-600 hover:text-white transition-all hover:scale-105"

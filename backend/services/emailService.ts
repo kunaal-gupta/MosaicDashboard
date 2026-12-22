@@ -1,3 +1,4 @@
+import { buildAdminEmail } from './adminEmailTemplate.js';
 import { ClientSecretCredential } from "@azure/identity";
 import { Client } from "@microsoft/microsoft-graph-client";
 import "isomorphic-fetch";
@@ -513,4 +514,28 @@ export async function sendHotlistEmail({
     },
     saveToSentItems: true,
   });
+}
+
+/** Uses the configured no-reply mailbox; Graph must have send permission for it. */
+export async function sendAdminNotification(message: import('./adminNotificationService.js').AdminMail) {
+  const from = process.env.NOTIFICATION_EMAIL_FROM || process.env.EMAIL_FROM;
+  if (!from) throw new Error('Configure NOTIFICATION_EMAIL_FROM for admin notifications.');
+  const client = getGraphClient();
+  await client.api(`/users/${encodeURIComponent(from)}/sendMail`).post({ message: {
+    subject: message.subject,
+    body: { contentType: 'HTML', content: buildAdminEmail({subject:message.subject,body:message.body,hasAttachment:!!message.details,details:message.details}) },
+    toRecipients: [{ emailAddress: { address: message.to } }],
+    ...(message.details ? { attachments: [{ '@odata.type': '#microsoft.graph.fileAttachment', name: message.subject.toLowerCase().includes('buildbase') ? 'radar-buildbase-report.json' : 'radar-admin-report.json', contentType: 'application/json', contentBytes: Buffer.from(JSON.stringify(message.details,null,2)).toString('base64') }] } : {})
+  }, saveToSentItems: true });
+}
+
+export async function sendInquiryRoutingTest() {
+  const settings=(await pool.query('SELECT to_recipients,cc_recipients,bcc_recipients FROM public.inquiry_email_settings WHERE settings_id=1')).rows[0];
+  if (!settings?.to_recipients?.length) throw new Error('Save at least one To recipient first.');
+  const from=process.env.NOTIFICATION_EMAIL_FROM || process.env.EMAIL_FROM;
+  const recipients=(addresses:string[]=[])=>addresses.map(address=>({emailAddress:{address}}));
+  await getGraphClient().api(`/users/${encodeURIComponent(from || '')}/sendMail`).post({message:{
+    subject:'[TEST] Radar inquiry email delivery',body:{contentType:'HTML',content:buildAdminEmail({subject:'Inquiry email delivery test',body:'This is a manual test of saved inquiry To, CC and BCC routing.\n\nNo property inquiry was created and no customer confirmation was sent.'})},
+    toRecipients:recipients(settings.to_recipients),ccRecipients:recipients(settings.cc_recipients),bccRecipients:recipients(settings.bcc_recipients)
+  },saveToSentItems:true});
 }

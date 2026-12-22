@@ -1,20 +1,75 @@
+import { matchesPossessionTimeline, possessionTimelineOptions } from './utils/possessionTimeline';
+import { inventoryPropertyPath } from './utils/inventoryPropertyPath';
+import {PropertyResultsToolbar} from './PropertyResultsToolbar';
+import { SimilarProperties } from './SimilarProperties';
+import { SchoolTags } from './SchoolTags';
+import { ListingQuickActions } from './ListingQuickActions';
+import { ListingAddressRow } from './ListingAddressRow';
+import { CarouselLoader } from './CarouselLoader';
+import { Warehouse, CalendarClock } from 'lucide-react';
+import {
+  House,
+  HousePlus,
+  PanelsTopLeft,
+} from 'lucide-react';
+import {
+    BedDouble,
+    Bath,
+    Heart,
+    Ruler,
+    Layers,
+    TrendingDown,
+    Minus,
+    Building2,
+    Layers3,
+    Sofa,
+    DoorOpen,
+    GraduationCap,
+    Hammer,
+    Calendar,
+    Trees,
+    Home,
+    Image as ImageIcon,
+    Navigation,
+    MessageCircle,
+    RotateCw,
+    X,
+    Send,
+    CheckCircle2,
+    AlertCircle,
+    MoreVertical,
+    MapPin,
+    FileText,
+    TrendingUp,
+    ChevronLeft,
+    ChevronRight,
+    Play,
+    ExternalLink,
+    Utensils,
+    Hash,
+    Bookmark
+} from 'lucide-react';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { AnalyticsLayout } from './AnalyticsLayout';
 import { createPortal } from 'react-dom';
 import { Community, InventoryItem, User } from '../types';
-import { jsPDF } from "jspdf";
 import { shareReportPdf, trackReportDownload } from "./api/reportDownloads";
 import { usePropertyNotes, PropertyNote } from './api/usePropertyNotes';
 import { PropertyNotesPopover } from './PropertyNotesPopover';
-import radarLogo from '../assets/Radar.png';
+import { reportLogos, type ReportLogo } from './reportLogos';
 import RohitLogo from '../assets/Rohit-Logo.png';
 import HappyPlanetLogo from '../assets/HappyPlanetLogo.jpg';
-
 import { getCommunityClusterName } from '../constants';
+import { CommunityExplore } from './CommunityExplore';
 import { CommunityPropertyMap } from './CommunityPropertyMap';
-import { ReportDownloadDialog, ReportGenerationLoader, ReportDataScope, ReportLayout } from './ReportDownloadDialog';
+import { ReportDownloadDialog, ReportDataScope, ReportLayout, type ReportProgress } from './ReportDownloadDialog';
 import { preparePdfProfilePhoto } from './pdfProfilePhoto';
 import { AgentCard } from './AgentCard';
+import { ListingGallery, GalleryImage, listingThumbnail } from './ListingGallery';
+import { preloadPhotos } from './utils/photoPreload';
+import { ListingMediaViewer } from './ListingMediaViewer';
+import { loadListingGallery, useListingGallery } from './api/useListingGallery';
 interface InventoryDetailProps {
   community: Community;
   onBack: () => void;
@@ -35,6 +90,7 @@ interface InventoryDetailProps {
   onEmailHotlist?: (url: string, to: string, note: string) => Promise<void>;
   readOnlyShared?: boolean;
   allowMapView?: boolean;
+  tilesOnly?: boolean;
   showSharedHotlistProfessionalCard?: boolean;
 }
 
@@ -226,7 +282,6 @@ const MultiSelectDropdown = ({
 // --- Icons ---
 import { BedDouble, Bath, Heart, Ruler, Layers, StickyNote, Building2, Layers3, Sofa, DoorOpen, GraduationCap, Hammer, Calendar, Trees, Home, Image as ImageIcon, Navigation, MessageCircle, RotateCw, X, Send, CheckCircle2, AlertCircle, MoreVertical, MapPin, FileText, TrendingUp } from 'lucide-react';
 import { formatPropertyStatusLabel, propertyStatusBadgeClass } from './utils/propertyStatusStyles';
-import autoTable from "jspdf-autotable";
 
 const BedIcon = () => (
   <BedDouble className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 mr-1.5" />
@@ -769,7 +824,7 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
         <React.Fragment>
           <tr
             ref={rowRef}
-            onClick={() => { onPropertyLink?.(item.id); setIsOpen(!isOpen); }}
+            onClick={(event) => { if (onPropertyLink) openInventoryListing(event, item.id, onPropertyLink); else setIsOpen(!isOpen); }}
             className={`
               group cursor-pointer transition-all duration-200 animate-slide-up
               ${isOpen ? 'bg-emerald-50/50 dark:bg-emerald-900/10' : 'hover:bg-slate-50 dark:hover:bg-slate-800 hover:translate-x-1'}
@@ -818,7 +873,11 @@ const InventoryRow: React.FC<{ item: InventoryItem; index: number; context: stri
             <td className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a>
+                  <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition-colors">{onPropertyLink && (
+                    <a href={inventoryPropertyPath(item.id)} onClick={(event) => inventoryLinkClick(event, () => onPropertyLink(item.id))} className="hover:underline">
+                      {item.address}
+                    </a>
+                  )}<a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{onPropertyLink ? 'Map' : item.address}</a>
                       <PropertyClassBadge propertyClass={item.propertyClass} />
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">{item.community}</div>
@@ -1360,93 +1419,249 @@ const formatBooleanLike = (value?: string | boolean | null) => {
   return String(value);
 };
 
+
+const propertyTypeBadgeStyle = (buildingType?: string | null) => {
+  const label = buildingType?.trim() || '';
+  switch (label.toLowerCase()) {
+    case 'detached single family':
+    case 'detatched single family':
+    case 'single family':
+      return { Icon: House, color: '#275D91', label: 'Detached Single Family' };
+    case 'half duplex':
+      return { Icon: HousePlus, color: '#0F766E', label: 'Half Duplex' };
+    case 'residential attached':
+      return { Icon: PanelsTopLeft, color: '#7154A1', label: 'Residential Attached' };
+    case 'townhouse':
+      return { Icon: Building2, color: '#A36536', label: 'Townhouse' };
+    default:
+      return { Icon: House, color: '#1E293B', label };
+  }
+};
+
+const PropertyTypePhotoBadge = ({
+  buildingType,
+  propertyStyle,
+  interior,
+}: {
+  buildingType?: string | null;
+  propertyStyle?: string | null;
+  interior?: string | null;
+}) => {
+  if (!buildingType && !propertyStyle) return null;
+
+  const { Icon, color, label } = propertyTypeBadgeStyle(buildingType);
+
+return (
+  <div className="pointer-events-none absolute left-2.5 top-2.5 z-20 flex max-w-[85%] flex-col items-start gap-1.5">
+    <span className={`inline-flex max-w-full items-center gap-2 rounded-lg border border-white/20 px-3 py-1.5 text-[11px] font-semibold leading-tight tracking-tight text-white shadow-md backdrop-blur-md`} style={{ backgroundColor: `${color}f2` }}>
+      <Icon className="h-4 w-4 shrink-0 text-white/90" strokeWidth={1.8} aria-hidden="true" />
+        <span className="min-w-0 whitespace-nowrap">{[label].filter(Boolean).join(' · ')}</span>    </span>
+    {/*{interior && (*/}
+    {/*  <span className="inline-flex max-w-full items-center rounded-lg border border-white/15 bg-slate-800/75 px-3 py-1.5 text-[11px] font-medium leading-tight text-white shadow-sm backdrop-blur-md">*/}
+    {/*    <span className="truncate">{interior}</span>*/}
+    {/*  </span>*/}
+    {/*)}*/}
+  </div>
+);
+};
+
+
+
+type GarageIconProps = {
+  spaces?: 1 | 2 | 3;
+  variant?: 'garage' | 'pad' | 'stall';
+  className?: string;
+};
+
+
+const GarageIcon = ({
+  spaces = 1,
+  variant = 'garage',
+  className = 'h-[24px] w-[32px]',
+}: {
+  spaces?: 1 | 2 | 3;
+  variant?: 'garage' | 'pad' | 'stall';
+  className?: string;
+}) => {
+  const isMulti = variant === 'garage' && spaces > 1;
+  const width = spaces === 3 && variant === 'garage' ? 60 : spaces === 2 && variant === 'garage' ? 54 : 48;
+  const stroke = spaces === 3 && variant === 'garage' ? 2.8 : spaces === 2 && variant === 'garage' ? 3.2 : 4;
+
+  const common = {
+    viewBox: `0 0 ${width} 40`,
+    className,
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: stroke,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true as const,
+  };
+
+  if (variant === 'stall') {
+    return (
+      <svg {...common}>
+        <path d="M8 35 V7 Q8 5 11 5 H37 Q40 5 40 8 V35" />
+        <path d="M5 35 H43" />
+        <path d="M20 27 V12 H27 Q33 12 33 17 Q33 22 27 22 H20" />
+      </svg>
+    );
+  }
+
+  if (variant === 'pad') {
+    return (
+      <svg {...common}>
+        <path d="M4 35 L11 9 M44 35 L37 9" />
+        <path d="M6 35 H42" />
+        <path d="M14 23 L18 14 H30 L34 23" />
+        <rect x="12" y="23" width="24" height="10" rx="2" />
+        <path d="M16 28 H19 M29 28 H32" />
+      </svg>
+    );
+  }
+
+  const gap = spaces === 3 ? 4 : spaces === 2 ? 4 : 0;
+  const left = 8;
+  const right = width - 8;
+  const doorWidth = (right - left - gap * (spaces - 1)) / spaces;
+  const center = width / 2;
+
+  return (
+    <svg {...common}>
+      <path d={`M4 35 V13 L${center} 5 L${width - 4} 13 V35 H4 Z`} />
+      {Array.from({ length: spaces }, (_, i) => {
+        const x = left + i * (doorWidth + gap);
+        return (
+          <g key={i}>
+            <rect x={x} y="18" width={doorWidth} height="17" rx="0.7" />
+            <path d={`M${x} 23 H${x + doorWidth} M${x} 28 H${x + doorWidth}`} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+
+
+function openInventoryListing(event: React.MouseEvent, propertyId: string, onOpen: (id: string) => void) {
+  if (event.ctrlKey || event.metaKey) {
+    window.open(inventoryPropertyPath(propertyId), '_blank', 'noopener,noreferrer');
+  } else {
+    onOpen(propertyId);
+  }
+}
+
+function inventoryLinkClick(event: React.MouseEvent<HTMLAnchorElement>, onOpen: () => void) {
+  event.stopPropagation();
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  onOpen();
+}
+
 const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; inquiryEmail?: string; onPropertyLink?: (propertyId: string) => void; favoriteKeySet?: Set<string>; onToggleFavorite?: (propertyId: string, dashboardType: 'INVENTORY') => void; hotlistKeySet?: Set<string>; onToggleHotlist?: (propertyId: string) => void; hasNotes?: boolean; notes?: PropertyNote[]; onAddNote: (propertyId: string, note: string) => Promise<PropertyNote | null>; onUpdateNote: (noteId: string, note: string) => Promise<PropertyNote | null>; onDeleteNote: (noteId: string) => Promise<void>; }> = ({ item, currentUser, inquiryEmail = '', onPropertyLink, favoriteKeySet, onToggleFavorite, hotlistKeySet, onToggleHotlist, hasNotes = false, notes = [], onAddNote, onUpdateNote, onDeleteNote }) => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
   const [isNoteOpen, setIsNoteOpen] = useState(false);
   const [noteAnchorTop, setNoteAnchorTop] = useState<number>();
   const inquiryDefaults = getInventoryInquiryDefaults(item, currentUser);
-  const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${item.address}, ${item.community || 'AB'}`)}`;
-  const floorPlanUrl = getEmbeddableFloorPlanUrl(item.floorPlanUrl) ?? item.floorPlanUrl ?? '';
-  const tileLabelClass = "inline-flex rounded-md bg-gradient-to-r from-slate-900 via-emerald-900 to-sky-900 px-2 py-0.5 text-xs uppercase tracking-wider text-white/85 dark:bg-none dark:bg-slate-900/50 dark:text-slate-400";
-
-    const builder = (item.propertyBuilder ?? '').toLowerCase();
-
-    const builderLogo =
-      builder.includes('rohit')
-        ? RohitLogo
-        : builder.includes('happy planet')
-        ? HappyPlanetLogo
-        : null;
 
     return (
     <div
       role="button"
       tabIndex={0}
-      onClick={() => { onPropertyLink?.(item.id); setIsFlipped((flipped) => !flipped); }}
+      onClick={(event) => { if (onPropertyLink) openInventoryListing(event, item.id, onPropertyLink); else setIsFlipped((flipped) => !flipped); }}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          onPropertyLink?.(item.id);
-          setIsFlipped((flipped) => !flipped);
+          if (onPropertyLink) onPropertyLink(item.id);
+          else setIsFlipped((flipped) => !flipped);
         }
       }}
-      className="group min-h-[250px] cursor-pointer rounded-2xl border border-emerald-100/80 bg-white p-4 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_22px_45px_rgba(20,184,166,0.16)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
+      className="group min-h-[250px] cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-[0_14px_35px_rgba(15,23,42,0.08)] ring-1 ring-white/70 transition-all hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_18px_35px_rgba(15,23,42,0.10)] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:bg-none dark:ring-0"
       aria-pressed={isFlipped}
       aria-label={`${isFlipped ? 'Hide' : 'Show'} more details for ${item.address}`}
     >
       {!isFlipped ? (
         <>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <label
-                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white/90 opacity-75 ring-1 ring-slate-200 transition-all hover:scale-110 hover:opacity-100 hover:ring-orange-300 dark:bg-slate-900/80 dark:ring-slate-700"
+
+        <div className="relative">
+          <ListingGallery
+            compact
+            builderName={item.propertyBuilder}
+            model={item.model}
+            interior={item.interiors}
+            address={item.address}
+            photoHref={onPropertyLink ? inventoryPropertyPath(item.id) : undefined}
+            onPhotoClick={() => {
+              if (onPropertyLink) onPropertyLink(item.id);
+              else setIsFlipped(true);
+            }}
+          />
+
+          {/* Building Type + Interior - Top Left */}
+          <PropertyTypePhotoBadge
+            buildingType={item.buildingType}
+            propertyStyle={item.propertyStyle}
+            interior={item.interiors}
+          />
+        </div>
+
+            <div className="mt-3 flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onToggleHotlist?.(item.id); }}
+                  aria-pressed={hotlistKeySet?.has(item.id) ?? false}
+                  aria-label={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
                   title={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
-                  onClick={(event) => event.stopPropagation()}
+                  className={`group/hotlist inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border shadow-sm transition-all duration-300 ease-out hover:-translate-y-0.5 hover:scale-105 hover:shadow-md active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 motion-reduce:transform-none motion-reduce:transition-none ${
+                    hotlistKeySet?.has(item.id)
+                      ? 'border-orange-200 bg-orange-50 text-orange-600 hover:bg-orange-100 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300'
+                      : 'border-slate-200 bg-white text-slate-400 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-orange-300'
+                  }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={hotlistKeySet?.has(item.id) ?? false}
-                    onChange={() => onToggleHotlist?.(item.id)}
-                    className="h-4 w-4 rounded border-slate-300 accent-orange-500"
-                    aria-label={hotlistKeySet?.has(item.id) ? 'Remove from Hotlist' : 'Save to Hotlist'}
-                  />
-                </label>
-                <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${item.status === 'Active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'}`}>{item.status}</span>
+                  <Bookmark className={`h-4 w-4 transition-all duration-300 ease-out group-hover/hotlist:scale-110 ${hotlistKeySet?.has(item.id) ? 'fill-current scale-105' : 'fill-transparent'}`} aria-hidden="true" />
+                </button>
+
+
+                <span
+                  className={`inline-flex rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider shadow-sm ${
+                    item.status === 'Active'
+                      ? 'bg-emerald-700 text-white dark:bg-emerald-700 dark:text-white'
+                      : 'bg-amber-600 text-white dark:bg-amber-600 dark:text-white'
+                  }`}
+                >
+                  {item.status}
+                </span>
               </div>
-              <h3 className="mt-3 flex items-center gap-2 font-bold text-slate-950 dark:text-white"><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()} title="Open this property address in Google Maps (new tab)" className="rounded-sm underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.address}</a><PropertyClassBadge propertyClass={item.propertyClass} /></h3>
-                {(item.community || item.model) && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{item.community}{item.model && <> • {floorPlanUrl ? <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Open this model floor plan in a new tab" className="font-bold underline decoration-transparent underline-offset-4 transition hover:text-emerald-700 hover:decoration-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:text-emerald-300">{item.model}</a> : item.model}</>}</p>}
-                {(item.buildingType || item.propertyStyle) && <p className="text-xs text-slate-500 dark:text-slate-400">{[item.buildingType, item.propertyStyle].filter(Boolean).join(" • ")}</p>}
+
+
+
+                <h2 className="mt-3 flex min-w-0 items-center gap-2 text-[17px] font-semibold leading-snug tracking-tight text-slate-950 dark:text-slate-100 sm:text-[18px]">
+
+
+                  <span className="min-w-0 truncate">
+                    {onPropertyLink ? (
+                      <a href={inventoryPropertyPath(item.id)} onClick={(event) => inventoryLinkClick(event, () => onPropertyLink(item.id))} className="hover:underline">
+                        {item.address}
+                      </a>
+                    ) : item.address}
+                  </span>
+                </h2>
+
+              {(item.community) && <p className="text-xs text-slate-700 dark:text-slate-400">{[item.community].filter(Boolean).join(" • ")}</p>}
 
             </div>
-            <div className="flex items-start gap-2 text-right">
                 <div className="flex items-start gap-2 text-right">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">List Price</p>
-                      <p className="text-lg font-black text-slate-950 dark:text-white">
-                        ${Number(item.listPrice || 0).toLocaleString()}
-                      </p>
-
-                      {item.condoFees && (
-                        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                          Condo ${Number(item.condoFees).toLocaleString()}
-                        </p>
-                      )}
-
-                      <div className="mt-1 flex flex-col items-end gap-2">
-                        <PriceDeltaBadge item={item} />
-
-                        {builderLogo && (
-                              <div className="flex h-12 w-12 items-center justify-center p-1 transition-transform duration-300 hover:scale-150 dark:rounded-md dark:bg-white dark:shadow-sm dark:ring-1 dark:ring-slate-600">                            <img
-                              src={builderLogo}
-                              alt={item.propertyBuilder}
-                              className="max-h-12 w-auto object-contain"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                    <div className="flex items-start gap-2 text-right">
+                        <div>
+                            <p className="text-lg font-black text-slate-950 dark:text-white">
+                                ${Number(item.listPrice || 0).toLocaleString()}
+                            </p>
 
                     <PriceTracker item={item} />
 
@@ -1462,40 +1677,72 @@ const InventoryTile: React.FC<{ item: InventoryItem; currentUser?: User | null; 
                     />
                   </div>
 
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
-            <div className="rounded-xl border border-emerald-100 bg-white/80 p-2.5 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-slate-400">Beds</p><p className="font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
-            <div className="rounded-xl border border-sky-100 bg-white/80 p-2.5 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-slate-400">Baths</p><p className="font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
-            <div className="rounded-xl border border-indigo-100 bg-white/80 p-2.5 shadow-sm dark:border-0 dark:bg-slate-900"><p className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-slate-400">Sqft</p><p className="font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
-          </div>
-            <div className="mt-4 flex items-start text-xs">
-                <span className="flex-[4] text-slate-500 dark:text-slate-400">
-                    Garage: {normalizeGarageType(item.garageType)}
-                </span>
+                            <div className="mt-1 flex flex-col items-end gap-2">
+                                <PriceDeltaBadge item={item}/>
 
-                <span className="flex-[6] text-right font-medium text-slate-700 dark:text-slate-300 break-words">
-                    {item.possession || 'Possession TBD'}
-                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            setIsInquiryOpen(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-3 py-2 text-xs font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
-        >
-          <MessageCircle className="h-3.5 w-3.5" /> Inquire Now
-        </button>
-      </div>
-          <div className="mt-3 flex items-center justify-end text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 ring-1 ring-emerald-100 transition group-hover:bg-emerald-100 dark:bg-emerald-500/10 dark:ring-emerald-500/20">
-              <RotateCw className="h-3 w-3" aria-hidden="true" /> Tap card for more details
-            </span>
-          </div>
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
+          <div className="rounded-xl border border-slate-200/80 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Beds</p><p className="mt-0.5 font-bold text-slate-900 dark:text-white">{item.beds ?? '—'}</p></div>
+          <div className="rounded-xl border border-slate-200/80 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Baths</p><p className="mt-0.5 font-bold text-slate-900 dark:text-white">{item.baths ?? '—'}</p></div>
+          <div className="rounded-xl border border-slate-200/80 bg-white/90 p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sqft</p><p className="mt-0.5 font-bold text-slate-900 dark:text-white">{item.size ? Number(item.size).toLocaleString() : '—'}</p></div>
+        </div>
+
+
+
+<div className="mt-1 flex w-full flex-wrap items-center gap-x-4 gap-y-2 border-slate-100 pt-3 text-[12px] dark:border-slate-800">
+
+  {/* Garage - Left */}
+  <div className="flex min-w-0 items-center gap-1.5">
+
+
+
+<GarageIcon
+  variant={/\bstall\b/i.test(item.garageType || '') ? 'stall' : /\bpad\b/i.test(item.garageType || '') ? 'pad' : 'garage'}
+  spaces={/triple|tripple/i.test(item.garageType || '') ? 3 : /double/i.test(item.garageType || '') ? 2 : 1}
+className="h-[26px] w-[36px] text-[#42658c] dark:text-slate-300"/>
+
+
+
+    <span className="font-large">
+      Garage
+    </span>
+
+    <span className="font-semibold">
+      {normalizeGarageType(item.garageType)}
+    </span>
+      <br/>
+
+  </div>
+
+{/* Possession - Right, Full-Width Border */}
+<div className="flex w-full min-w-0 items-center justify-end gap-2 border-t border-slate-200 pt-2.5 text-right dark:border-slate-700">
+
+  <span className="inline-flex min-w-0 bold flex-wrap items-center justify-end gap-1.5 text-[12px] leading-5">
+    <span className="font-semibold">
+      {item.possession?.includes(':') ? `${item.possession.split(':')[0]}:` : item.possession || 'Possession TBD'}
+    </span>
+
+    {item.possession?.includes(':') && (
+
+
+<span className="inline-flex items-center rounded-md  border-slate-300 px-2.5 py-0.5 text-[12px] font-bold shadow-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white">
+  {item.possession.split(':').slice(1).join(':').trim()}
+</span>
+
+
+    )}
+  </span>
+</div>
+
+
+</div>
+
+
 
         </>
       ) : (
@@ -1660,39 +1907,238 @@ const PropertyShowcase: React.FC<{
 
 const possessionOptions = ['<6 months', '6-12 months', '12months +'];
 
-const getMonthsToPossession = (possession?: string | null): number | null => {
-  if (!possession) return null;
+// Drop-in replacement for the existing PropertyShowcase component.
+// Keep the imports and existing helpers from its parent file unchanged.
+const PropertyShowcase: React.FC<{
+  item: InventoryItem;
+  currentUser?: User | null;
+  isFavorite: boolean;
+  isHotlisted: boolean;
+  onBack: () => void;
+  onToggleFavorite?: () => void;
+  onToggleHotlist?: () => void;
+}> = ({ item, currentUser, isFavorite, isHotlisted, onBack, onToggleFavorite, onToggleHotlist }) => {
+  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [allDetailsVisible, setAllDetailsVisible] = useState(false);
+  const [shareMessage, setShareMessage] = useState('');
+  const [galleryOpen, setGalleryOpen] = useState(false);
 
-  const normalized = possession.trim().toLowerCase();
-  if (!normalized) return null;
-  if (normalized.includes('immediate') || normalized.includes('quick') || normalized === 'now') return 0;
+  const { data: interiorMedia, loading: photosLoading, error: photosError, reload: reloadPhotos } = useListingGallery(item.model, item.interiors, item.propertyBuilder);
+  const floorPlanDocumentUrl = item.floorPlanUrl || interiorMedia?.floorPlanUrl || '';
+  const floorPlanUrl = getEmbeddableFloorPlanUrl(floorPlanDocumentUrl) ?? floorPlanDocumentUrl;
+  const tour3dUrl = item.tour3dUrl || interiorMedia?.tourUrl || '';
+  // Happy Planet Homes uses model photos; other builders require an interior match.
+  // Never fall back to the legacy model-wide floorPlanPhotos collection.
+  const galleryImages = useMemo(()=>[...new Set(interiorMedia?.galleries.flatMap(group => group.photos) || [])],[interiorMedia]);
+  const preloadUrls=useMemo(()=>galleryImages.map(src=>listingThumbnail(src,960)),[galleryImages]);
+  useEffect(()=>preloadPhotos(preloadUrls),[preloadUrls]);
+  const mediaSlides: Array<{ type: 'photo' | 'floor-plan'; src: string; label: string }> = [
+    ...galleryImages.map((src, index) => ({ type: 'photo' as const, src, label: `Property photo ${index + 1}` })),
+    ...(floorPlanUrl ? [{ type: 'floor-plan' as const, src: floorPlanUrl, label: 'Floor plan' }] : []),
+  ];
+  const activeMedia = mediaSlides[activeImageIndex];
+  const mediaCount = mediaSlides.length;
 
-  const monthMatches = normalized.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(?:mo|mos|month|months)/);
-  if (monthMatches) {
-    const first = Number(monthMatches[1]);
-    const second = monthMatches[2] ? Number(monthMatches[2]) : first;
-    return (first + second) / 2;
-  }
+  useEffect(() => {
+    setActiveImageIndex(0);
+    setGalleryOpen(false);
+    setAllDetailsVisible(false);
+  }, [item.id, item.model, item.interiors, interiorMedia]);
 
-  const numericMatches = normalized.match(/\d+(?:\.\d+)?/g);
-  if (numericMatches?.length) {
-    const values = numericMatches.map(Number);
-    return values.reduce((sum, value) => sum + value, 0) / values.length;
-  }
+  useEffect(() => {
+    if (galleryOpen || galleryImages.length < 2 || activeMedia?.type !== 'photo') return;
+    const timer = window.setInterval(() => {
+      setActiveImageIndex(index => (index + 1) % mediaCount);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [galleryOpen, galleryImages.length, activeMedia?.type, mediaCount, item.id]);
 
-  const parsedDate = new Date(possession);
-  if (!Number.isNaN(parsedDate.getTime())) {
-    const diffTime = parsedDate.getTime() - Date.now();
-    return diffTime / (1000 * 60 * 60 * 24 * 30);
-  }
+  useEffect(() => {
+    if (!galleryOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setGalleryOpen(false);
+      if (event.key === 'ArrowRight' && mediaCount > 1) setActiveImageIndex(i => (i + 1) % mediaCount);
+      if (event.key === 'ArrowLeft' && mediaCount > 1) setActiveImageIndex(i => (i - 1 + mediaCount) % mediaCount);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [galleryOpen, mediaCount]);
 
-  return null;
+  const moveImage = (direction: number) => {
+    if (mediaCount) setActiveImageIndex(index => (index + direction + mediaCount) % mediaCount);
+  };
+  const priceValue = Number(item.listPrice);
+  const sizeValue = Number(item.size);
+  const erpBonus = getErpBonus(item.listingNotes);
+  const price = Number.isFinite(priceValue) && priceValue > 0
+    ? `$${priceValue.toLocaleString('en-CA')}`
+    : 'Price on request';
+  const pricePerSqft = Number.isFinite(priceValue) && priceValue > 0 && Number.isFinite(sizeValue) && sizeValue > 0
+    ? Math.round(priceValue / sizeValue)
+    : null;
+  const facts: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
+    { label: 'Bedrooms', value: item.beds ?? '—', icon: BedDouble },
+    { label: 'Bathrooms', value: item.baths ?? '—', icon: Bath },
+    { label: 'Size', value: sizeValue > 0 ? `${sizeValue.toLocaleString('en-CA')} sq. ft.` : '—', icon: Ruler },
+    { label: 'Garage', value: normalizeGarageType(item.garageType) || '—', icon: Home },
+  ];
+  const detailItems: Array<{ label: string; value: React.ReactNode; icon: React.ElementType }> = [
+    { label: 'Property Style', value: item.propertyClass, icon: Building2 },
+    { label: 'Property type', value: item.buildingType, icon: Building2 },
+    { label: 'Floors', value: item.propertyStyle?.trim() || item.floors, icon: Layers3 },
+    { label: 'Model', value: item.model, icon: Home },
+    { label: 'Builder', value: item.propertyBuilder, icon: Building2 },
+    { label: 'Possession', value: item.possession, icon: Calendar },
+    { label: 'Year built', value: item.yearBuilt, icon: Hammer },
+    { label: 'Basement', value: [item.basement, item.basementDevelopment].filter(Boolean).join(' · '), icon: Layers3 },
+    { label: 'Interior package', value: item.interiors, icon: Sofa },
+    { label: 'Flooring', value: item.flooring, icon: Layers },
+    { label: 'Landscaping', value: formatBooleanLike(item.landscaped), icon: Trees },
+    { label: 'Side entrance', value: formatBooleanLike(item.separateEntrance), icon: DoorOpen },
+    { label: 'Zero lot line', value: formatBooleanLike(item.zeroLotLine), icon: Building2 },
+    { label: 'Occupancy', value: item.occupancy, icon: Calendar },
+    { label: 'Appliances', value: formatBooleanLike(item.appliancesIncluded), icon: Utensils },
+    { label: 'Block / lot', value: item.blockLot, icon: Hash },
+  ];
+  const visibleDetailsCount = 9;
+  const shownDetails = allDetailsVisible ? detailItems : detailItems.slice(0, visibleDetailsCount);
+  const featureBadges = [
+    ['Side entrance', item.separateEntrance],
+    ['Landscaped', item.landscaped],
+    ['Appliances included', item.appliancesIncluded],
+  ].filter(([, value]) => String(formatBooleanLike(value)).toLowerCase() === 'yes');
+
+  const shareListing = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${item.address} | Radar`, url: window.location.href });
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+        setShareMessage('Link copied');
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setShareMessage('Unable to share automatically. Copy the URL from your browser.');
+      }
+    }
+  };
+  const requestViewing = () => setIsInquiryOpen(true);
+  const actionButton = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2';
+  const panel = 'rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-950/[0.025] dark:border-slate-800 dark:bg-slate-900';
+
+  return (
+    <div className="min-h-screen bg-[#f7f8f9] pb-28 text-slate-950 dark:bg-slate-950 dark:text-white lg:pb-16">
+      <div className="border-b border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-7">
+          <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-lg px-1 py-2 text-sm font-semibold text-slate-600 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-400">
+            <span aria-hidden="true">←</span> Back to listings
+          </button>
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-xs text-slate-400 md:flex">
+            <span>Inventory</span><span>/</span><span>{item.community}</span><span>/</span><span className="max-w-48 truncate text-slate-700 dark:text-slate-200">{item.address}</span>
+          </nav>
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label="Share property" onClick={shareListing} className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><ExternalLink className="h-4 w-4" /></button>
+            {onToggleHotlist && <button type="button" onClick={onToggleHotlist} aria-pressed={isHotlisted} aria-label={isHotlisted ? 'Remove from hotlist' : 'Add to hotlist'} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2.5 text-xs font-semibold transition ${isHotlisted ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950' : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200'}`}><Bookmark aria-hidden="true" className={`h-4 w-4 ${isHotlisted ? 'fill-current' : ''}`} /> <span className="hidden sm:inline">{isHotlisted ? 'In hotlist' : 'Add to hotlist'}</span></button>}
+          </div>
+        </div>
+      </div>
+
+      <main className="mx-auto max-w-7xl px-4 pt-6 sm:px-7 sm:pt-8">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400"><MapPin className="h-4 w-4" /> {item.community}</p>
+            <h1 className="mt-1.5 text-3xl font-bold tracking-tight sm:text-4xl lg:text-[2.65rem]">{item.address}</h1>
+          </div>
+        </header>
+
+        <section aria-label="Property gallery" className="overflow-hidden rounded-2xl bg-slate-900">
+          <div className="relative h-[290px] sm:h-[420px] lg:h-[520px]">
+            {activeMedia?.type === 'photo' && <GalleryImage key={activeMedia.src} src={activeMedia.src} width={960} eager showLoader alt={`${item.address} — ${activeMedia.label}`} className="h-full w-full object-cover" />}
+            {activeMedia?.type === 'floor-plan' && <div className="h-full w-full bg-slate-100 p-3 sm:p-5"><iframe src={activeMedia.src} title={`${item.address} floor plan`} className="h-full w-full rounded-xl border-0 bg-white" /></div>}
+            {!activeMedia && <div className="flex h-full items-center justify-center bg-gradient-to-br from-emerald-950 to-slate-900">{photosLoading && <CarouselLoader />}<div className="text-center text-slate-200"><Home className="mx-auto h-16 w-16 opacity-30" /><p className="mt-3 text-sm">{photosLoading ? 'Loading property photos…' : photosError || 'No matching property photos available.'}</p></div></div>}
+            {activeMedia?.type === 'photo' && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />}
+            <div className="absolute left-4 top-4 flex gap-2"><span className="rounded-full bg-slate-950/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur">{activeMedia?.type === 'floor-plan' ? 'Floor plan' : 'Property gallery'}</span>{mediaCount > 0 && <span className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-900">{activeImageIndex + 1} / {mediaCount}</span>}</div>
+            {mediaCount > 1 && <><button type="button" onClick={() => moveImage(-1)} aria-label="Previous image" className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/65 text-xl text-white backdrop-blur hover:bg-slate-950">‹</button><button type="button" onClick={() => moveImage(1)} aria-label="Next image" className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/65 text-xl text-white backdrop-blur hover:bg-slate-950">›</button></>}
+            {mediaCount > 0 && <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-5"><span className="max-w-[40%] truncate text-xs font-semibold text-white">{activeMedia?.label}</span><button type="button" onClick={() => setGalleryOpen(true)} className="rounded-lg border border-white/30 bg-slate-950/65 px-3 py-2 text-xs font-semibold text-white backdrop-blur hover:bg-slate-950">View gallery</button></div>}
+          </div>
+          {mediaCount > 1 && <div className="flex gap-2 overflow-x-auto bg-slate-950 p-2.5 sm:p-3">{mediaSlides.map((slide, index) => <button type="button" key={`${slide.type}-${index}`} onClick={() => setActiveImageIndex(index)} aria-label={`Show ${slide.label}`} aria-current={index === activeImageIndex ? 'true' : undefined} className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 transition sm:h-20 sm:w-28 ${index === activeImageIndex ? 'border-emerald-400' : 'border-transparent opacity-65 hover:opacity-100'}`}>{slide.type === 'photo' ? <GalleryImage src={slide.src} width={480} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center bg-slate-100 text-slate-700"><FileText className="h-6 w-6" /></span>}</button>)}</div>}
+        </section>
+        <div role={photosError ? 'alert' : 'status'} className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <span>{photosLoading ? 'Loading property photos…' : photosError || (galleryImages.length ? `${[item.model, item.propertyBuilder?.toLowerCase().trim() === 'happy planet homes' ? null : item.interiors].filter(Boolean).join(' · ')} · ${galleryImages.length} photos` : 'No matching property photos available.')}</span>
+          {photosError && <button type="button" onClick={reloadPhotos} className="font-semibold text-emerald-700 underline dark:text-emerald-400">Retry photos</button>}
+        </div>
+        {shareMessage && <p role="status" className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">{shareMessage}</p>}
+
+        <div className="mt-7 grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+          <div className="min-w-0 space-y-6">
+           <div className={`${panel} grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 sm:p-3`}>
+          {facts.map(({ label, value, icon: Icon }) => (
+            <div key={label} className="group flex items-start gap-3 rounded-xl p-3 transition-all duration-300 hover:-translate-y-1 hover:scale-[1.02] hover:bg-emerald-50 hover:shadow-lg dark:hover:bg-emerald-900/20 active:scale-95">
+              <Icon className="h-5 w-5 shrink-0 text-emerald-700 transition-transform duration-300 group-hover:scale-125 dark:text-emerald-400" />
+              <div><p className="text-[11px] text-slate-500">{label}</p><p className="mt-1 text-sm font-bold">{value}</p></div>
+            </div>
+          ))}
+        </div>
+            <nav aria-label="Property sections" className="flex gap-6 overflow-x-auto border-b border-slate-200 pb-3 text-xs font-semibold text-slate-500 dark:border-slate-800">
+                <a href="#property-details" className="shrink-0 hover:text-emerald-700">Home details</a>{item.listingNotes && <a href="#property-notes" className="shrink-0 hover:text-emerald-700">Notes</a>}<a href="#property-schools" className="shrink-0 hover:text-emerald-700">Schools</a>{floorPlanDocumentUrl && <a href="#property-floor-plan" className="shrink-0 hover:text-emerald-700">Floor Plan</a>}{tour3dUrl && <a href="#property-3d-tour" className="shrink-0 hover:text-emerald-700">3D Tour</a>}</nav>
+            {/*<section id="property-overview" className={`${panel} scroll-mt-24 p-6 sm:p-8`}><p className="text-[11px] font-bold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-400">Property overview</p><h2 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Discover {item.model || 'this home'} in {item.community}</h2><p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">{sizeValue > 0 ? `This property offers ${sizeValue.toLocaleString('en-CA')} sq. ft. of living space` : 'Explore this property and its available features'}{item.beds != null ? `, ${item.beds} bedroom${Number(item.beds) === 1 ? '' : 's'}` : ''}{item.baths != null ? `, and ${item.baths} bathroom${Number(item.baths) === 1 ? '' : 's'}` : ''}. {item.possession ? `Listed possession: ${item.possession}. ` : ''}Contact us to confirm current availability, pricing and included finishes.</p>{featureBadges.length > 0 && <div className="mt-5 flex flex-wrap gap-2">{featureBadges.map(([label]) => <span key={String(label)} className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">✓ {String(label)}</span>)}</div>}</section>*/}
+            <section id="property-details" className={`${panel} scroll-mt-24 p-6 sm:p-8`}><div className="flex items-center justify-between gap-4"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-400">Specifications</p><h2 className="mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">Home details</h2></div><Building2 className="h-6 w-6 text-emerald-700 dark:text-emerald-400" /></div><dl className="mt-5 grid gap-x-8 sm:grid-cols-2">{shownDetails.map(({ label, value }) => <div key={label} className="flex justify-between gap-4 border-b border-slate-100 py-3.5 dark:border-slate-800"><dt className="text-sm text-slate-500 dark:text-slate-400">{label}</dt><dd className="max-w-[60%] break-words text-right text-sm font-semibold">{value === '' || value == null ? 'Not specified' : value}</dd></div>)}</dl>{detailItems.length > visibleDetailsCount && <button type="button" onClick={() => setAllDetailsVisible(value => !value)} aria-expanded={allDetailsVisible} className="mt-5 rounded-lg px-4 py-2.5 text-xs font-semibold bg-emerald-700 text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400 dark:focus-visible:ring-offset-slate-900">{allDetailsVisible ? 'Show fewer details' : `View all ${detailItems.length} details`}</button>}</section>
+            {item.listingNotes && (
+              <section id="property-notes" aria-labelledby="property-notes-heading" className={`${panel} scroll-mt-24 p-6 sm:p-8`}>
+                <div className="flex items-center gap-3">
+                  <span className="rounded-xl bg-emerald-50 p-3 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                    <FileText aria-hidden="true" className="h-5 w-5" />
+                  </span>
+                  <h2 id="property-notes-heading" className="text-lg font-bold">Notes</h2>
+                </div>
+                <p className="mt-4 whitespace-pre-line break-words text-sm leading-7 text-slate-600 dark:text-slate-300">{formatListingNotes(item.listingNotes)}</p>
+              </section>
+            )}
+            <section id="property-schools" className={`${panel} scroll-mt-24 p-6 sm:p-8`}>
+              <div className="flex items-center gap-3">
+                <span className="rounded-xl bg-sky-50 p-3 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"><GraduationCap className="h-5 w-5" /></span>
+                <div><h2 className="text-lg font-bold">Schools nearby</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">School assignments and eligibility should be independently verified.</p></div>
+              </div>
+              <dl className="mt-5 divide-y divide-slate-100 dark:divide-slate-800">
+                {[['Junior high', item.jrHighSchool], ['Senior high', item.srHighSchool]].map(([label, value], index) => <div key={label} className="py-4 first:pt-0 last:pb-0"><dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</dt><dd><SchoolTags value={value} category={index} /></dd></div>)}
+              </dl>
+            </section>
+            <ListingMediaViewer key={item.id} floorPlanUrl={floorPlanDocumentUrl} tourUrl={tour3dUrl} address={item.address} />
+            <details className={`${panel} p-5 text-xs`}><summary className="cursor-pointer font-semibold text-slate-700 dark:text-slate-200">Listing reference & disclaimer</summary><dl className="mt-4 space-y-3 text-slate-500 dark:text-slate-400"><div className="flex justify-between gap-3"><dt>Property ID</dt><dd className="break-all text-right font-mono">{item.id}</dd></div></dl><p className="mt-4 leading-5 text-slate-400">Information reflects recorded inventory data. Confirm specifications, school boundaries, pricing and availability before making a decision.</p></details>
+          </div>
+          <aside aria-label="Listing price and status" className="space-y-4 lg:sticky lg:top-6"><div className={`${panel} p-6 shadow-xl shadow-slate-900/[0.035]`}><div className="mb-4"><span className={propertyStatusBadgeClass(item.status, 'px-3 py-1 text-[11px]')}>{formatPropertyStatusLabel(item.status)}</span></div><div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-slate-400">Listing price</p><p className="mt-2 text-3xl font-bold tracking-tight">{price}</p></div><PriceTracker item={item} /></div>{erpBonus && (
+              <p className="mt-3 inline-flex rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{erpBonus}</p>
+            )}<div className="my-6 border-t border-slate-100 dark:border-slate-800" /><div className="flex gap-3"></div>{item.condoFees != null && <p className="mt-4 text-xs text-slate-500">Condo fees: <span className="font-semibold text-slate-800 dark:text-slate-200">${Number(item.condoFees).toLocaleString('en-CA')} / month</span></p>}<button type="button" onClick={requestViewing} className={`${actionButton} mt-6 w-full bg-emerald-700 text-white shadow-lg shadow-emerald-600/15 hover:bg-emerald-800`}><MessageCircle className="h-4 w-4" /> Schedule a private viewing</button><ListingQuickActions item={item} isHotlisted={isHotlisted} onToggleHotlist={onToggleHotlist} />{floorPlanDocumentUrl && <a href={floorPlanDocumentUrl} target="_blank" rel="noopener noreferrer" className={`${actionButton} mt-3 w-full border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800`}><FileText className="h-4 w-4" /> View floor plan <ExternalLink className="h-3.5 w-3.5" /></a>}{tour3dUrl && <a href={tour3dUrl} target="_blank" rel="noopener noreferrer" className={`${actionButton} mt-3 w-full border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800`}><Play className="h-4 w-4" /> 3D virtual tour <ExternalLink className="h-3.5 w-3.5" /></a>}<p className="mt-4 text-center text-xs leading-5 text-slate-400">Ask about incentives, finishes and current availability.</p></div><div className="flex gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/30"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-300" /><p className="text-xs leading-5 text-emerald-900/80 dark:text-emerald-100/80">Photos show the matching home model and, where applicable, interior package. Confirm finishes and inclusions for this property.</p></div></aside>
+        </div>
+        <ListingAddressRow item={item} />
+        <SimilarProperties key={item.id} propertyId={item.id} />
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 lg:hidden" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}><div className="min-w-0"><p className="truncate text-[11px] text-slate-500">{formatPropertyStatusLabel(item.status)} · {item.community}</p><p className="mt-0.5 text-lg font-bold">{price}</p></div><button type="button" onClick={requestViewing} className="shrink-0 rounded-xl bg-emerald-700 px-4 py-3 text-xs font-semibold text-white">Request viewing</button></div>
+
+      {galleryOpen && activeMedia && <div role="dialog" aria-modal="true" aria-label="Property image gallery" className="fixed inset-0 z-50 flex flex-col bg-slate-950/98 text-white"><div className="flex items-center justify-between gap-3 px-4 py-3"><p className="truncate text-sm font-semibold">{item.address} · {activeImageIndex + 1} / {mediaCount}</p><button type="button" onClick={() => setGalleryOpen(false)} aria-label="Close gallery" className="rounded-lg border border-white/20 px-4 py-2 text-sm font-medium hover:bg-white/10">Close ✕</button></div><div className="relative flex min-h-0 flex-1 items-center justify-center px-12 pb-4">{activeMedia.type === 'photo' ? <GalleryImage src={activeMedia.src} width={1600} eager showLoader alt={`${item.address} — ${activeMedia.label}`} className="h-full w-full object-contain" /> : <iframe src={activeMedia.src} title="Floor plan full-screen preview" className="h-full w-full rounded-xl bg-white" />}{mediaCount > 1 && <><button type="button" aria-label="Previous gallery image" onClick={() => moveImage(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-2xl hover:bg-white/20">‹</button><button type="button" aria-label="Next gallery image" onClick={() => moveImage(1)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-2xl hover:bg-white/20">›</button></>}</div></div>}
+      {isInquiryOpen && <InventoryInquiryModal item={item} toEmail={currentUser?.email || ''} initialValues={getInventoryInquiryDefaults(item, currentUser)} onClose={() => setIsInquiryOpen(false)} />}
+    </div>
+  );
 };
 
-const isWithinPossessionRange = (months: number, filter: string) => {
-  if (filter === '<6 months') return months < 6;
-  if (filter === '6-12 months') return months >= 6 && months <= 12;
-  return months > 12;
+
+const formatListingNotes = (notes: string) => notes
+  .toLowerCase()
+  .replace(/(^|[.!?]\s+|\r?\n)([\s"'“‘(]*)(\p{L})/gu,
+    (_, boundary, prefix, letter) => boundary + prefix + letter.toUpperCase())
+  .replace(/\b(?:erp|ac|hvac|gst|mls)\b/gi, acronym => acronym.toUpperCase())
+  .replace(/\bblack friday\b/gi, 'Black Friday');
+
+const getErpBonus = (notes?: string | null) => {
+  if (!notes || !/\bERP\s+bonus\b/i.test(notes)) return null;
+  const match = notes.match(/\$\s*(\d[\d,]*(?:\.\d{1,2})?)\s*ERP\s+bonus\b|\bERP\s+bonus\s*(?:of\s+|[:–—-]\s*)?\$\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
+  const amount = Number((match?.[1] ?? match?.[2] ?? '').replace(/,/g, ''));
+  const formatted = amount > 0 ? new Intl.NumberFormat('en-CA', {
+    style: 'currency', currency: 'CAD', minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+  }).format(amount) : null;
+  return formatted ? `${formatted} ERP bonus` : 'ERP bonus';
 };
 
 const normalizeGarageType = (g?: string) => {
@@ -1746,8 +2192,9 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
     };
   }, [showHotlistActions]);
 
-  const [itemsPerPage, setItemsPerPage] = useState<number | 'all'>(25);
-  const pageSizeOptions: Array<number | 'all'> = [25, 50, 100, 'all'];
+  const [listPageSize,setListPageSize]=useState<number|'all'>(25);
+  const [tilePageSize,setTilePageSize]=useState<number|'all'>(20);
+
   const [currentPage, setCurrentPage] = useState(1);
 
     // State for Filters
@@ -1776,10 +2223,15 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
   const [minPrice, setMinPrice] = useState(() => readInventoryFilterValue('minPrice'));
   const [maxPrice, setMaxPrice] = useState(() => readInventoryFilterValue('maxPrice'));
   const [showFilters, setShowFilters] = useState(false);
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showDownloadOptions, setShowDownloadOptions] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
-  const [resultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'tiles' : 'list'));
+  const [mapToolbarTarget, setMapToolbarTarget] = useState<HTMLDivElement | null>(null);
+  const [mapAmenityFilter, setMapAmenityFilter] = useState({ category: ['school', 'restaurant', 'mall', 'hospital', 'recreation'] as string[], search: '', visible: true });
+  const [preferredResultsLayout, setResultsLayout] = useState<'list' | 'tiles' | 'map'>(() => initialResultsLayout || 'tiles');
+  const resultsLayout = tilesOnly ? 'tiles' : preferredResultsLayout;
+  const itemsPerPage=resultsLayout==='tiles'?tilePageSize:listPageSize;
+  const setItemsPerPage=resultsLayout==='tiles'?setTilePageSize:setListPageSize;
+  const pageSizeOptions:(number|'all')[]=resultsLayout==='tiles'?[6,12,20,24,'all']:[25,50,100,'all'];
   const changeResultsLayout = (layout: 'list' | 'tiles' | 'map') => {
     setResultsLayout(layout);
     onResultsLayoutChange?.(layout);
@@ -1963,10 +2415,7 @@ export const InventoryDetail: React.FC<InventoryDetailProps> = ({ community, onB
 
     // 6. Possession Filter
     if (possessionFilter.length) {
-      result = result.filter(item => {
-        const months = getMonthsToPossession(item.possession);
-        return months !== null && possessionFilter.some(filter => isWithinPossessionRange(months, filter));
-      });
+      result = result.filter(item => possessionFilter.some(option => matchesPossessionTimeline(item.possession, option)));
     }
 
     // 7. Beds / Baths Filter
@@ -2092,55 +2541,177 @@ if (maxPrice !== '') {
     setCurrentPage((page) => Math.min(page, totalPages));
   }, [totalPages]);
 
-  const renderPaginationControls = () => {
-    const startItem = filteredInventory.length === 0 ? 0 : (currentPage - 1) * effectiveItemsPerPage + 1;
-    const endItem = Math.min(currentPage * effectiveItemsPerPage, filteredInventory.length);
 
-    return (
-      <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-y border-slate-200 dark:border-slate-700 flex flex-col gap-3 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-        <span>
-          Showing {startItem}–{endItem} of {filteredInventory.length} properties
+const renderPaginationControls = () => {
+  if (resultsLayout === 'map') return null;
+
+  const total = filteredInventory.length;
+  const start = total === 0
+    ? 0
+    : (currentPage - 1) * effectiveItemsPerPage + 1;
+
+  const end = Math.min(
+    currentPage * effectiveItemsPerPage,
+    total
+  );
+
+  const sortValue = sortConfig
+    ? `${sortConfig.key}:${sortConfig.direction}`
+    : 'default';
+
+  return (
+    <div className="flex w-full flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900 sm:px-5">
+
+      {/* RESULTS COUNT */}
+      <div className="flex items-center gap-2 text-[13px]">
+        <span className="font-semibold tabular-nums text-slate-900 dark:text-white">
+          {start}–{end}
         </span>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300">
-            Properties per page
-            <select
-              value={itemsPerPage}
-              onChange={(event) => setItemsPerPage(event.target.value === 'all' ? 'all' : Number(event.target.value))}
-              className="rounded border border-slate-200 bg-white px-2 py-1 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              {pageSizeOptions.map((option) => (
-                <option key={option} value={option}>{option === 'all' ? 'All' : option}</option>
-              ))}
-            </select>
-          </label>
+        <span className="text-slate-400 dark:text-slate-500">
+          of
+        </span>
 
-          <button
-            type="button"
-            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+        <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-300">
+          {total}
+        </span>
+
+        <span className="text-slate-500 dark:text-slate-400">
+          properties
+        </span>
+      </div>
+
+      {/* TOOLBAR CONTROLS */}
+      <div className="flex flex-wrap items-center gap-2.5">
+
+        {/* SORT */}
+        <div className="relative">
+          <select
+            aria-label="Sort properties"
+            value={sortValue}
+            onChange={(event) => {
+              const value = event.target.value;
+
+              if (value === 'default') {
+                setSortConfig(null);
+              } else {
+                const [key, direction] = value.split(':');
+
+                setSortConfig({
+                  key: key as SortKey,
+                  direction: direction as 'asc' | 'desc'
+                });
+              }
+
+              setCurrentPage(1);
+            }}
+            className="h-9 min-w-[155px] cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 text-[12px] font-medium text-slate-700 shadow-sm outline-none transition-colors hover:border-slate-300 hover:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
-            Previous
-          </button>
+            <option value="default">Default order</option>
+            <option value="price:asc">Price: Low to High</option>
+            <option value="price:desc">Price: High to Low</option>
+            <option value="size:desc">Size: Largest First</option>
+            <option value="size:asc">Size: Smallest First</option>
+            <option value="beds:desc">Most Bedrooms</option>
+            <option value="baths:desc">Most Bathrooms</option>
+            <option value="address:asc">Address: A–Z</option>
+            <option value="address:desc">Address: Z–A</option>
+            <option value="status:asc">Status: Active First</option>
+            <option value="status:desc">Status: Pending First</option>
+            <option value="propertyStyle:asc">Model: A–Z</option>
+            <option value="type:asc">Property Type: A–Z</option>
+            <option value="garageType:asc">Garage: A–Z</option>
+          </select>
+        </div>
 
-          <span className="px-2 py-1 font-medium">
-            Page {currentPage} of {totalPages}
+        {/* DIVIDER */}
+        <div className="hidden h-6 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
+
+        {/* ITEMS PER PAGE */}
+        <div className="flex items-center gap-2">
+          <span className="whitespace-nowrap text-[12px] font-medium text-slate-500 dark:text-slate-400">
+            Per page
           </span>
 
+          <select
+            aria-label="Properties per page"
+            value={itemsPerPage}
+            onChange={(event) => {
+              const value = event.target.value;
+
+              setItemsPerPage(
+                value === 'all' ? 'all' : Number(value)
+              );
+
+              setCurrentPage(1);
+            }}
+            className="h-9 cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[12px] font-semibold text-slate-700 shadow-sm outline-none transition-colors hover:border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            {pageSizeOptions.map((size) => (
+              <option key={size} value={size}>
+                {size === 'all' ? 'All' : size}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* DIVIDER */}
+        <div className="hidden h-6 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
+
+        {/* PAGINATION */}
+        <div className="flex items-center gap-1.5">
+
+          {/* PREVIOUS */}
           <button
             type="button"
-            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-            disabled={currentPage === totalPages}
-            className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
+            onClick={() =>
+              setCurrentPage((page) =>
+                Math.max(1, page - 1)
+              )
+            }
+            disabled={currentPage <= 1}
+            aria-label="Previous page"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
           >
-            Next
+            <ChevronLeft className="h-4 w-4" />
           </button>
+
+          {/* PAGE NUMBER */}
+          <div className="flex min-w-[65px] items-center justify-center gap-1.5 text-[12px] tabular-nums">
+            <span className="font-bold text-slate-900 dark:text-white">
+              {currentPage}
+            </span>
+
+            <span className="text-slate-400">
+              /
+            </span>
+
+            <span className="font-medium text-slate-500 dark:text-slate-400">
+              {totalPages}
+            </span>
+          </div>
+
+          {/* NEXT */}
+          <button
+            type="button"
+            onClick={() =>
+              setCurrentPage((page) =>
+                Math.min(totalPages, page + 1)
+              )
+            }
+            disabled={currentPage >= totalPages}
+            aria-label="Next page"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+
         </div>
       </div>
-    );
-  };
+    </div>
+  );
+};
+
 
 
   // --- Sort Handler ---
@@ -2241,7 +2812,10 @@ const reportBranding = useMemo(() => {
   }
 }, [community.id]);
 
-const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list') => {
+const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventory, reportLayout: ReportLayout = resultsLayout === 'tiles' ? 'tiles' : 'list', reportProgress?: ReportProgress, logo: ReportLogo = 'radar') => {
+  const logoImage = reportLogos[logo].image;
+  // The PDF stack is large, so load it only when a report is requested.
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({
     orientation: reportLayout === 'tiles' ? 'portrait' : 'landscape',
     unit: 'mm',
@@ -2284,19 +2858,9 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
   };
 
   const userName = pdfHeaderText([currentUser?.name], 'Unknown User');
-  const userPhone = pdfHeaderText([currentUser?.phoneNumber], 'XXX-XXX-XXXX');
-  const userEmail = pdfHeaderText([currentUser?.email], 'No Email');
-
-
-  const userTitle = pdfHeaderText(
-    [
-      currentUser?.jobTitle,
-      currentUser?.title,
-      currentUser?.professionalRole,
-      currentUser?.role,
-    ],
-    'Agent',
-  );
+  const userPhone = pdfHeaderText([currentUser?.phoneNumber, currentUser?.phone], '');
+  const userEmail = pdfHeaderText([currentUser?.email], '');
+  const userTitle = pdfHeaderText([currentUser?.jobTitle, currentUser?.title], '');
   const profilePhoto = await preparePdfProfilePhoto(currentUser?.profilePhoto);
 
   const safeText = (value: unknown) => {
@@ -2384,24 +2948,10 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setFillColor(15, 23, 42);
     doc.rect(0, 0, pageWidth, headerHeight, 'F');
 
-    try {
-      const logoWidth = 40;
-      const imageProperties = doc.getImageProperties(radarLogo);
-
-      const logoHeight =
-        (imageProperties.height * logoWidth) / imageProperties.width;
-
-      doc.addImage(
-        radarLogo,
-        'PNG',
-        margin,
-        (headerHeight - logoHeight) / 2,
-        logoWidth,
-        logoHeight,
-      );
-    } catch {
-      // Continue generating the report if the logo cannot be rendered.
-    }
+    const logoWidth = 40;
+    const { width, height } = doc.getImageProperties(logoImage);
+    const logoHeight = (height * logoWidth) / width;
+    doc.addImage(logoImage, 'PNG', margin, (headerHeight - logoHeight) / 2, logoWidth, logoHeight);
 
     doc.setTextColor(255, 255, 255);
 
@@ -2415,8 +2965,12 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setFontSize(8);
     doc.setTextColor(203, 213, 225);
 
+    const formattedPhone = userPhone
+      ? String(userPhone).replace(/\D/g, '').replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3')
+      : '';
+
     doc.text(
-      `${userPhone}  •  ${userEmail}`,
+      [formattedPhone, userEmail].filter(Boolean).join('  •  '),
       pageWidth / 2,
       18,
       { align: 'center' },
@@ -2436,9 +2990,12 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     doc.setTextColor(203, 213, 225);
     doc.setFontSize(7.5);
 
-    doc.text(userTitle, agentTextRight, 14, {
-      align: 'right',
-    });
+    if (userTitle) {
+      doc.text(userTitle, agentTextRight, 14, {
+        align: 'right',
+        maxWidth: 46,
+      });
+    }
 
     doc.text(generatedTimestamp, agentTextRight, 20, {
       align: 'right',
@@ -2472,35 +3029,6 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
       pageHeight - headerHeight,
       'F',
     );
-  };
-
-  const drawMetric = (
-    label: string,
-    value: string,
-    x: number,
-    y: number,
-    width: number,
-    accent: [number, number, number],
-  ) => {
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.3);
-
-    doc.roundedRect(x, y, width, 20, 2.5, 2.5, 'FD');
-
-    doc.setFillColor(...accent);
-    doc.roundedRect(x, y, 2.2, 20, 1, 1, 'F');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.5);
-    doc.setTextColor(100, 116, 139);
-
-    doc.text(label.toUpperCase(), x + 7, y + 7);
-
-    doc.setFontSize(13);
-    doc.setTextColor(15, 23, 42);
-
-    doc.text(value, x + 7, y + 15);
   };
 
   const drawFooter = () => {
@@ -2546,24 +3074,59 @@ const buildInventoryPdf = async (reportItems: InventoryItem[] = filteredInventor
     }
   };
 
+const getPdfBuilderLogo = (builder: InventoryItem['propertyBuilder']) => {
+  const name = builder?.toLowerCase() || '';
+  if (name.includes('rohit')) return RohitLogo;
+  if (name.includes('happy planet')) return HappyPlanetLogo;
+  return null;
+};
+
+const inventoryListingUrl = (item: InventoryItem) => {
+  const url = new URL('/inventory', window.location.origin);
+  url.search = new URLSearchParams({
+    community: item.community || community.name,
+    property: item.id,
+    view: 'tiles',
+  }).toString();
+  return url.href;
+};
+
+const drawPdfPromotionBadge = (delta: string, x: number, y: number, centered = false) => {
+  const amount = delta.replace(/^▼\s*/, '');
+  const baseline = y + 3.05;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.3);
+  const width = doc.getTextWidth(amount) + 5.5;
+  const left = centered ? x - width / 2 : x;
+
+  doc.setFillColor(220, 38, 38);
+  doc.roundedRect(left, y, width, 4.5, 1.6, 1.6, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.text(amount, left + width - 1.8, baseline, { align: 'right' });
+  doc.setFillColor(255, 255, 255);
+  const arrowLeft = left + 1.5;
+  doc.triangle(arrowLeft, baseline - 1.35, arrowLeft + 1.4, baseline - 1.35,
+    arrowLeft + 0.7, baseline, 'F');
+};
+
+const tilePadding = 5;
+const tilePhotoHeight = 25;
+type TilePhoto = { data: string; modelFallback?: boolean };
+
 const drawInventoryTile = (
   item: InventoryItem,
   x: number,
   y: number,
   width: number,
-  height: number
+  height: number,
+  photo: TilePhoto | null,
+  badgeIcon: string | null,
 ) => {
-  const padding = 5;
+  const padding = tilePadding;
   const right = x + width - padding;
 
   const builderName = safeText(item.propertyBuilder);
-  const builderKey = String(item.propertyBuilder ?? '').toLowerCase();
-
-  const builderLogo = builderKey.includes('rohit')
-    ? RohitLogo
-    : builderKey.includes('happy planet')
-      ? HappyPlanetLogo
-      : null;
+  const builderLogo = getPdfBuilderLogo(item.propertyBuilder);
 
   // ==============================
   // HELPERS
@@ -2587,66 +3150,6 @@ const drawInventoryTile = (
     return 'No';
   };
 
-  type TileRibbonStyle = {
-    label: string;
-    fill: [number, number, number];
-    border: [number, number, number];
-    accent: [number, number, number];
-    text: [number, number, number];
-  };
-
-  const tileHouseType = (value: unknown): TileRibbonStyle => {
-      const normalized = String(value ?? '').trim().toLowerCase();
-
-      // Half Duplex — warm neutral
-      if (normalized.includes('duplex')) {
-        return {
-          label: 'Half Duplex',
-          fill: [217, 119, 6],     // #FFFBEB
-          border: [217, 119, 6],     // #D97706
-          accent: [180, 83, 9],      // #B45309
-          text: [255, 255, 255],       // #78350F
-        };
-      }
-
-      // Detached Single Family — refined indigo
-      if (
-        normalized.includes('detached') ||
-        normalized.includes('single family')
-      ) {
-        return {
-          label: 'Single Family',
-          fill: [99, 102, 241],     // #FFFBEB
-          border: [99, 102, 241],    // #6366F1
-          accent: [79, 70, 229],     // #4F46E5
-          text: [255, 255, 255],       // #78350F
-        };
-      }
-
-      // Townhouse / Attached — professional blue
-      if (
-        normalized.includes('town') ||
-        normalized.includes('attached')
-      ) {
-        return {
-          label: 'Townhouse',
-          fill: [14, 165, 233],     // #FFFBEB
-          border: [14, 165, 233],    // #0EA5E9
-          accent: [3, 105, 161],     // #0369A1
-          text: [255, 255, 255],       // #78350F
-        };
-      }
-
-      // Fallback — neutral slate
-      return {
-        label: compactText(value),
-        fill: [248, 250, 252],       // #F8FAFC
-        border: [203, 213, 225],     // #CBD5E1
-        accent: [71, 85, 105],       // #475569
-        text: [30, 41, 59],          // #1E293B
-      };
-    };
-
   // ==============================
   // CARD
   // ==============================
@@ -2664,261 +3167,122 @@ const drawInventoryTile = (
     'FD'
   );
 
-  // A restrained full-width community and house-type ribbon keeps
-  // mixed-community pages easy to scan without overpowering property details.
-  const communityName = String(item.community || 'Community not specified').trim();
-  const ribbonStyle = tileHouseType(item.buildingType);
-  const communityLabel = `${ribbonStyle.label}`.toUpperCase();
-  const communityRibbonY = y - 3.2;
+  const status = normalizeStatus(item.status);
+  const statusInk = statusColor(status);
+  if (['active', 'pending'].includes(status.toLowerCase())) {
+    doc.setFillColor(...statusInk);
+    doc.roundedRect(x + 2, y + 4, 1.2, height - 8, 0.6, 0.6, 'F');
+  }
+
+  const textWidth = width - padding * 2;
+  const drawFullWidthLine = (value: string, baseline: number, fontSize: number) => {
+    doc.setFontSize(fontSize);
+    const measuredWidth = doc.getTextWidth(value);
+    if (measuredWidth > textWidth) doc.setFontSize(fontSize * textWidth / measuredWidth);
+    doc.text(value, x + padding, baseline);
+  };
+
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.8);
-  doc.setFillColor(...ribbonStyle.fill);
-  doc.setDrawColor(...ribbonStyle.border);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(x, communityRibbonY, width, 7, 2.5, 2.5, 'FD');
-  doc.setFillColor(...ribbonStyle.accent);
-  doc.roundedRect(x, communityRibbonY, 2.2, 7, 1.1, 1.1, 'F');
-  doc.setTextColor(...ribbonStyle.text);
-  doc.text(communityLabel, x + padding, communityRibbonY + 5, { maxWidth: width - padding * 2 });
+  doc.setTextColor(15, 23, 42);
+  drawFullWidthLine(safeText(item.address), y + 5.5, 9.5);
 
-  // ==============================
-  // STATUS ACCENT RAIL
-  // ==============================
-  const [statusR, statusG, statusB] =
-    statusColor(item.status);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  drawFullWidthLine(safeText(item.community), y + 9.3, 7.3);
 
-  doc.setFillColor(statusR, statusG, statusB);
-
-  doc.roundedRect(
-    x,
-    y,
-    1.8,
-    height,
-    0.9,
-    0.9,
-    'F'
-  );
-
-  // ==============================
-  // STATUS BADGE
-  // ==============================
-  const status =
-    normalizeStatus(item.status).toUpperCase();
-
+  const builderTop = y + 10;
+  const statusTop = builderTop + 5.5;
+  const statusLabel = status.toUpperCase();
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(6.2);
+  const statusWidth = Math.max(18, doc.getTextWidth(statusLabel) + 6);
+  const [tintRed, tintGreen, tintBlue] = statusInk.map(channel => Math.round(channel + (255 - channel) * 0.88));
+  doc.setFillColor(tintRed, tintGreen, tintBlue);
+  doc.roundedRect(right - statusWidth, statusTop, statusWidth, 5.8, 2.9, 2.9, 'F');
+  doc.setTextColor(...statusInk);
+  doc.text(statusLabel, right - statusWidth / 2, statusTop + 3.9, { align: 'center' });
 
-  const statusWidth =
-    Math.max(
-      18,
-      doc.getTextWidth(status) + 6
-    );
-
-  doc.setFillColor(
-    Math.round(statusR + (255 - statusR) * 0.88),
-    Math.round(statusG + (255 - statusG) * 0.88),
-    Math.round(statusB + (255 - statusB) * 0.88)
-  );
-
-  doc.roundedRect(
-    x + padding,
-    y + 6,
-    statusWidth,
-    5.8,
-    2.9,
-    2.9,
-    'F'
-  );
-
-  doc.setTextColor(statusR, statusG, statusB);
-
-  doc.text(
-    status,
-    x + padding + statusWidth / 2,
-    y + 10,
-    {
-      align: 'center'
-    }
-  );
-
-  // ==============================
-  // LIST PRICE
-  // ==============================
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.8);
-  doc.setTextColor(148, 163, 184);
-
-  doc.text(
-    'LIST PRICE',
-    right,
-    y + 6.9,
-    {
-      align: 'right'
-    }
-  );
-
-  doc.setFontSize(10.5);
-  doc.setTextColor(2, 6, 23);
-
-  doc.text(
-    money(item.listPrice),
-    right,
-    y + 13,
-    {
-      align: 'right'
-    }
-  );
-
-const promotionDelta = promotionDeltaText(item);
-
-if (promotionDelta) {
-  const baselineY = y + 17;
-
-  // Remove unsupported Unicode triangle for PDF
-  const amountText = promotionDelta.replace(/^▼\s*/, '');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(4.8);
-  doc.setTextColor(220, 38, 38);
-  doc.setFillColor(220, 38, 38);
-
-  // Draw amount right-aligned
-  doc.text(amountText, right, baselineY, {
-    align: 'right',
-  });
-
-  // Calculate where the text starts
-  const textWidth = doc.getTextWidth(amountText);
-
-  const triangleWidth = 1.3;
-  const gap = 1.2;
-
-  const triangleRight =
-    right - textWidth - gap;
-
-  // Draw ▼ manually
-  doc.triangle(
-    triangleRight - triangleWidth,
-    baselineY - 1.8,
-
-    triangleRight,
-    baselineY - 1.8,
-
-    triangleRight - triangleWidth / 2,
-    baselineY - 0.5,
-
-    'F'
-  );
-}
-
-  // ==============================
-  // ADDRESS
-  // ==============================
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.setTextColor(15, 23, 42);
-
-  doc.text(
-    safeText(item.address),
-    x + padding,
-    y + 17,
-    {
-      maxWidth: promotionDelta ? width * 0.55 : width - padding * 2
-    }
-  );
-
-  // ==============================
-  // MODEL (community is presented in the full-width ribbon above)
-  // ==============================
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.3);
-  doc.setTextColor(100, 116, 139);
-
-  doc.text(
-    safeText(item.community),
-    x + padding,
-    y + 22.5,
-    {
-      maxWidth: width * 0.7
-    }
-  );
-
-  // ==============================
-  // BUILDING TYPE + STYLE
-  // ==============================
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.1);
-  doc.setTextColor(100, 116, 139);
-
-  doc.text(
-    `${safeText(item.model)}  •  ${safeText(item.propertyStyle)}`,
-    x + padding,
-    y + 25,
-    {
-      maxWidth: width * 0.7
-    }
-  );
-
-  // ==============================
-  // BUILDER LOGO
-  // ==============================
-  if (builderLogo) {
-    try {
-      const imageProperties =
-        doc.getImageProperties(builderLogo);
-
-      const logoWidth = 14;
-
-      const logoHeight =
-        Math.min(
-          5,
-          (imageProperties.height * logoWidth) /
-            imageProperties.width
-        );
-
-      doc.addImage(
-        builderLogo,
-        builderKey.includes('rohit') ? 'PNG' : 'JPEG',
-        right - logoWidth,
-        y + 18,
-        logoWidth,
-        logoHeight
-      );
-    } catch {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(5.5);
-      doc.setTextColor(71, 85, 105);
-
-      doc.text(
-        builderName,
-        right,
-        y + 22.5,
-        {
-          align: 'right'
-        }
-      );
-    }
-  } else {
+  const drawBuilderName = () => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(5.5);
     doc.setTextColor(71, 85, 105);
+    const builderWidth = textWidth / 2;
+    const nameWidth = doc.getTextWidth(builderName);
+    if (nameWidth > builderWidth) doc.setFontSize(5.5 * builderWidth / nameWidth);
+    doc.text(builderName, right, builderTop + 3.7, { align: 'right' });
+  };
 
-    doc.text(
-      builderName,
-      right,
-      y + 22.5,
-      {
-        align: 'right',
-        maxWidth: width * 0.25
-      }
-    );
+  if (builderLogo) {
+    try {
+      const image = doc.getImageProperties(builderLogo);
+      const logoWidth = Math.min(11, 3.8 * image.width / image.height);
+      const logoHeight = logoWidth * image.height / image.width;
+      doc.addImage(builderLogo, image.fileType, right - logoWidth, builderTop, logoWidth, logoHeight);
+    } catch {
+      drawBuilderName();
+    }
+  } else {
+    drawBuilderName();
   }
 
-  // ==============================
-  // PRIMARY METRICS
-  // Beds | Baths | SqFt
-  // ==============================
-  const metricY = y + 28;
+  const priceLeft = x + padding;
+  const priceBaseline = y + 16.5;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(2, 6, 23);
+  doc.text(money(item.listPrice), priceLeft, priceBaseline);
+
+  const promotionDelta = promotionDeltaText(item);
+  if (promotionDelta) drawPdfPromotionBadge(promotionDelta, priceLeft, priceBaseline + 1.2);
+  const erpBonus = getErpBonus(item.listingNotes);
+  if (erpBonus) {
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(6, 95, 70);
+    drawFullWidthLine(erpBonus, y + (promotionDelta ? 26.4 : 21.5), 6.5);
+  }
+
+
+  const photoY = y + 28;
+  const photoWidth = width - padding * 2;
+  if (photo) {
+    doc.addImage(photo.data, 'JPEG', x + padding, photoY, photoWidth, tilePhotoHeight);
+    if (photo.modelFallback) {
+      doc.setFillColor(15, 23, 42);
+      doc.rect(x + padding, photoY + tilePhotoHeight - 4, 19, 4, 'F');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(5.8);
+      doc.setTextColor(255, 255, 255);
+      doc.text('Model photo', x + padding + 1.5, photoY + tilePhotoHeight - 1.2);
+    }
+  } else {
+    doc.setFillColor(241, 245, 249);
+    doc.rect(x + padding, photoY, photoWidth, tilePhotoHeight, 'F');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Photo unavailable', x + width / 2, photoY + tilePhotoHeight / 2, { align: 'center' });
+  }
+
+  const { color, label } = propertyTypeBadgeStyle(item.buildingType);
+  if (label) {
+    const iconSpace = badgeIcon ? 5 : 0;
+    const badgeX = x + padding + 2;
+    const badgeY = photoY + 2;
+    const maxBadgeWidth = photoWidth - 4;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.2);
+    const labelWidth = doc.getTextWidth(label);
+    const maxLabelWidth = maxBadgeWidth - iconSpace - 4;
+    if (labelWidth > maxLabelWidth) doc.setFontSize(6.2 * maxLabelWidth / labelWidth);
+    const badgeWidth = doc.getTextWidth(label) + iconSpace + 4;
+    doc.setFillColor(color);
+    doc.roundedRect(badgeX, badgeY, badgeWidth, 5.8, 2.9, 2.9, 'F');
+    if (badgeIcon) doc.addImage(badgeIcon, 'PNG', badgeX + 2, badgeY + 1.3, 3.2, 3.2);
+    doc.setTextColor(255, 255, 255);
+    doc.text(label, badgeX + 2 + iconSpace, badgeY + 3.7);
+  }
+
+  const metricY = photoY + tilePhotoHeight + 2;
   const metricGap = 2;
 
   const metricWidth =
@@ -2959,8 +3323,8 @@ if (promotionDelta) {
       metricY,
       metricWidth,
       12.5,
-      1.7,
-      1.7,
+      1.2,
+      1.2,
       'FD'
     );
 
@@ -3041,6 +3405,10 @@ const detailHeight =
   ) / detailRows;
 
 const details = [
+      {
+    label: 'MODEL',
+    value: compactText(item.model)
+  },
   {
     label: 'INTERIOR',
     value: compactText(item.interiors)
@@ -3184,139 +3552,99 @@ details.forEach((detail, index) => {
 };
 
   if (reportLayout === 'tiles') {
+    const tileItems = reportItems.map(item => {
+      const propertyType = propertyTypeBadgeStyle(item.buildingType).label;
+      const price = Number(item.listPrice);
+      return { item, propertyType, price: Number.isFinite(price) && price > 0 ? price : Infinity };
+    }).sort((a, b) =>
+      Number(!a.propertyType) - Number(!b.propertyType) ||
+      a.propertyType.localeCompare(b.propertyType, 'en-CA', { sensitivity: 'base' }) ||
+      (a.price === b.price ? 0 : a.price - b.price)
+    );
     const columns = 3;
-    const supportedRows = 4;
-    const rowsPerPage = Math.min(3, supportedRows);
-    // Keep the renderer provisioned for a 3 x 4 grid while presenting the
-    // requested, more readable 3 x 3 arrangement (nine homes per page).
+    const rowsPerPage = 3;
     const tilesPerPage = columns * rowsPerPage;
     const horizontalGap = 4;
     const verticalGap = 6;
     const contentTop = headerHeight + 7;
     const contentBottom = pageHeight - footerHeight - 4;
     const cardWidth = (pageWidth - margin * 2 - horizontalGap * (columns - 1)) / columns;
-    // Size cards against the complete 3 x 4 structure, but intentionally fill
-    // only the first three rows so every generated page remains a 3 x 3 report.
-    const cardHeight = (contentBottom - contentTop - verticalGap * (supportedRows - 1)) / supportedRows;
+    const cardHeight = (contentBottom - contentTop - verticalGap * (rowsPerPage - 1)) / rowsPerPage;
+    const photoAspectRatio = (cardWidth - tilePadding * 2) / tilePhotoHeight;
+    const photos = new Map<string, Promise<string | null>>();
+    const icons = new Map<ReturnType<typeof propertyTypeBadgeStyle>['Icon'], Promise<string | null>>();
+    const loadBadgeIcon = (buildingType: InventoryItem['buildingType']) => {
+      const { Icon, label } = propertyTypeBadgeStyle(buildingType);
+      if (!label) return Promise.resolve(null);
+      let icon = icons.get(Icon);
+      if (!icon) {
+        icon = (async () => {
+          const { renderToStaticMarkup } = await import('react-dom/server');
+          const svg = renderToStaticMarkup(<Icon color="white" size={48} strokeWidth={1.8} />);
+          const image = new Image();
+          image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 48;
+          const context = canvas.getContext('2d');
+          if (!context) return null;
+          context.drawImage(image, 0, 0);
+          return canvas.toDataURL('image/png');
+        })().catch(() => null);
+        icons.set(Icon, icon);
+      }
+      return icon;
+    };
 
-    const groupedItems = Array.from(reportItems.reduce((groups, item) => {
-      const communityName = String(item.community || community.name || 'Community not specified').trim();
-      if (!groups.has(communityName)) groups.set(communityName, []);
-      groups.get(communityName)!.push(item);
-      return groups;
-    }, new Map<string, InventoryItem[]>()));
-    const indexRowsPerPage = 23;
-    const indexPageCount = Math.max(1, Math.ceil(groupedItems.length / indexRowsPerPage));
-    const reportPrices = reportItems
-      .map(item => Number(item.listPrice))
-      .filter(price => Number.isFinite(price) && price > 0);
-    const averagePrice = reportPrices.length
-      ? Math.round(reportPrices.reduce((sum, price) => sum + price, 0) / reportPrices.length)
-      : 0;
+    const loadTilePhoto = async (item: InventoryItem): Promise<TilePhoto | null> => {
+      const gallery = item.model
+        ? await loadListingGallery(item.model, item.interiors, item.propertyBuilder).catch(() => null)
+        : null;
+      const listingPhotos = gallery?.galleries.flatMap(group => group.photos) ?? [];
+      const candidates = new Set([...listingPhotos, ...(item.floorPlanPhotos ?? [])]);
 
-    // Page one: a client-ready executive summary and linked report directory.
-    addPageHeader(reportBranding.title);
-    addPageBackground();
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(23);
-    doc.setTextColor(15, 23, 42);
-    doc.text(`${reportBranding.title} at a glance`, margin, 48);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
-    doc.setTextColor(71, 85, 105);
-    doc.text(
-      'A curated overview of currently selected homes, presented in report order with clear community identification and straightforward navigation.',
-      margin,
-      57,
-      { maxWidth: pageWidth - margin * 2 },
-    );
+      for (const source of candidates) {
+        if (typeof source !== 'string' || !source.trim()) continue;
+        let photo = photos.get(source);
+        if (!photo) {
+          photo = preparePdfTilePhoto(source, photoAspectRatio);
+          photos.set(source, photo);
+        }
+        const data = await photo;
+        if (data) return { data, modelFallback: !listingPhotos.includes(source) };
+      }
+      return null;
+    };
 
-    const metricGap = 4;
-    const metricWidth = (pageWidth - margin * 2 - metricGap * 2) / 3;
-    drawMetric('Properties', numberText(reportItems.length), margin, 70, metricWidth, [5, 150, 105]);
-    drawMetric('Communities', numberText(groupedItems.length), margin + metricWidth + metricGap, 70, metricWidth, [2, 132, 199]);
-    drawMetric('Average list price', money(averagePrice), margin + (metricWidth + metricGap) * 2, 70, metricWidth, [79, 70, 229]);
+    await reportProgress?.(20);
+    for (let offset = 0; offset < Math.max(1, tileItems.length); offset += tilesPerPage) {
+      if (offset > 0) doc.addPage();
+      addPageHeader(`${reportBranding.title} · Tile View`);
+      addPageBackground();
 
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.setTextColor(15, 23, 42);
-    doc.text('Community index', margin, 105);
-    doc.setFontSize(6.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text('SELECT A COMMUNITY TO JUMP TO ITS FIRST PAGE', margin, 111);
+      const pageItems = tileItems.slice(offset, offset + tilesPerPage).map(({ item }) => item);
+      const [pagePhotos, pageIcons] = await Promise.all([
+        Promise.all(pageItems.map(loadTilePhoto)),
+        Promise.all(pageItems.map(item => loadBadgeIcon(item.buildingType))),
+      ]);
+      pageItems.forEach((item, pageIndex) => {
+        const column = pageIndex % columns;
+        const row = Math.floor(pageIndex / columns);
+        const x = margin + column * (cardWidth + horizontalGap);
+        const y = contentTop + row * (cardHeight + verticalGap);
+        drawInventoryTile(item, x, y, cardWidth, cardHeight, pagePhotos[pageIndex], pageIcons[pageIndex]);
 
-    const communityPageRanges = new Map<string, { firstPage: number; lastPage: number }>();
-    reportItems.forEach((item, itemIndex) => {
-      const communityName = String(item.community || community.name || 'Community not specified').trim();
-      const pageNumber = indexPageCount + 1 + Math.floor(itemIndex / tilesPerPage);
-      const existingRange = communityPageRanges.get(communityName);
-      communityPageRanges.set(communityName, {
-        firstPage: existingRange?.firstPage ?? pageNumber,
-        lastPage: pageNumber,
+        doc.link(x, y, cardWidth, cardHeight, { url: inventoryListingUrl(item) });
       });
-    });
 
-    groupedItems.forEach(([communityName, items], index) => {
-      const indexRow = index % indexRowsPerPage;
-      if (index > 0 && indexRow === 0) {
-        doc.addPage();
-        addPageHeader(`${reportBranding.title} · Community Index`);
-        addPageBackground();
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(17);
-        doc.setTextColor(15, 23, 42);
-        doc.text('Community index, continued', margin, 48);
+      if (!pageItems.length) {
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8);
+        doc.setFontSize(10);
         doc.setTextColor(100, 116, 139);
-        doc.text('Select a community to jump directly to its first appearance.', margin, 56);
+        doc.text('No properties match the selected filters.', margin, contentTop + 5);
       }
-      const range = communityPageRanges.get(communityName);
-      const firstPage = range?.firstPage ?? indexPageCount + 1;
-      const lastPage = range?.lastPage ?? firstPage;
-      const rowY = (index < indexRowsPerPage ? 119 : 65) + indexRow * 9;
-      const rowWidth = pageWidth - margin * 2;
-      doc.setFillColor(index % 2 === 0 ? 255 : 241, index % 2 === 0 ? 255 : 245, index % 2 === 0 ? 255 : 249);
-      doc.setDrawColor(226, 232, 240);
-      doc.roundedRect(margin, rowY, rowWidth, 7, 1.2, 1.2, 'FD');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(15, 23, 42);
-      doc.text(communityName, margin + 3, rowY + 4.7, { maxWidth: rowWidth * 0.55 });
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(71, 85, 105);
-      doc.text(`${items.length} ${items.length === 1 ? 'property' : 'properties'}`, pageWidth - margin - 40, rowY + 4.7, { align: 'right' });
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(2, 132, 199);
-      doc.text(firstPage === lastPage ? `Page ${firstPage}` : `Pages ${firstPage}–${lastPage}`, pageWidth - margin - 3, rowY + 4.7, { align: 'right' });
-      doc.link(margin, rowY, rowWidth, 7, { pageNumber: firstPage });
-    });
-
-    if (reportItems.length === 0) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      doc.setTextColor(100, 116, 139);
-      doc.text('No properties match the selected filters.', margin, 123);
-    } else {
-      // Preserve the report's current sort/filter order. Communities may share
-      // a page; the ribbon on each tile provides the community context.
-      for (let offset = 0; offset < reportItems.length; offset += tilesPerPage) {
-        doc.addPage();
-        addPageHeader(`${reportBranding.title} · Tile View`);
-        addPageBackground();
-
-        reportItems.slice(offset, offset + tilesPerPage).forEach((item, pageIndex) => {
-          const column = pageIndex % columns;
-          const row = Math.floor(pageIndex / columns);
-          drawInventoryTile(
-            item,
-            margin + column * (cardWidth + horizontalGap),
-            contentTop + row * (cardHeight + verticalGap),
-            cardWidth,
-            cardHeight,
-          );
-        });
-      }
+      const completed = tileItems.length ? (offset + pageItems.length) / tileItems.length : 1;
+      await reportProgress?.(20 + Math.round(completed * 70));
     }
 
     drawFooter();
@@ -3349,100 +3677,225 @@ details.forEach((detail, index) => {
       - (Number.isFinite(bPrice) ? bPrice : Number.POSITIVE_INFINITY);
   });
 
-  const tableRows = listItems.map((item, index) => [
-      String(index + 1), normalizeStatus(item.status), safeText(item.address), safeText(item.community),
-      safeText(item.propertyBuilder), safeText(item.model), safeText(item.buildingType), money(item.listPrice),
-      safeText(item.beds), safeText(item.baths), numberText(item.size), normalizeGarageType(item.garageType) || '—',
-      safeText(item.possession), safeText(item.interiors),
-    ]);
+  const builderLogoSizes = new Map(
+    [RohitLogo, HappyPlanetLogo].map(logo => {
+      try {
+        return [logo, doc.getImageProperties(logo)] as const;
+      } catch {
+        return [logo, null] as const;
+      }
+    }),
+  );
+  const listBuilderLogo = (item: InventoryItem) => {
+    const logo = getPdfBuilderLogo(item.propertyBuilder);
+    const size = logo ? builderLogoSizes.get(logo) : null;
+    return logo && size ? { logo, size } : null;
+  };
+  const listWidth = pageWidth - margin * 2;
+  const addressWidth = 61;
+  const addressFontSize = 9;
+  const communityFontSize = 8;
+  const listAddressLines = listItems.map(item => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(addressFontSize);
+    const address: string[] = doc.splitTextToSize(safeText(item.address), addressWidth - 6);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(communityFontSize);
+    const community: string[] = item.community?.trim()
+      ? doc.splitTextToSize(item.community.trim(), addressWidth - 6)
+      : [];
+    return { address, community };
+  });
+  const bonuses = listItems.map(item => getErpBonus(item.listingNotes));
+  const tableRows = listItems.map((item, index) => ({
+    number: String(index + 1),
+    builder: listBuilderLogo(item) ? '' : safeText(item.propertyBuilder),
+    address: [...listAddressLines[index].address, ...listAddressLines[index].community].join('\n'),
+    model: safeText(item.model),
+    interior: safeText(item.interiors),
+    type: safeText(item.buildingType),
+    price: money(item.listPrice),
+    features: '',
+    garage: normalizeGarageType(item.garageType) || '—',
+    possession: safeText(item.possession),
+  }));
 
+  await reportProgress?.(45);
   autoTable(doc, {
       startY: headerHeight + 4,
       margin: { left: margin, right: margin, top: headerHeight + 4, bottom: footerHeight + 4 },
-      head: [[
-        '#', 'Status', 'Address', 'Community', 'Builder', 'Model', 'Property Type', 'List Price',
-        'Bed', 'Bath', 'Sq. Ft.', 'Garage', 'Possession', 'Interior',
-      ]],
+      columns: [
+        { header: '#', dataKey: 'number' },
+        { header: 'Builder', dataKey: 'builder' },
+        { header: 'Address', dataKey: 'address' },
+        { header: 'Model', dataKey: 'model' },
+        { header: 'Interior', dataKey: 'interior' },
+        { header: 'Property Type', dataKey: 'type' },
+        { header: 'List Price', dataKey: 'price' },
+        { header: 'Features', dataKey: 'features' },
+        { header: 'Garage', dataKey: 'garage' },
+        { header: 'Possession', dataKey: 'possession' },
+      ],
       body: tableRows,
       theme: 'grid',
-      tableWidth: pageWidth - margin * 2,
-      styles: { font: 'helvetica', fontSize: 8, textColor: [50, 50, 50], cellPadding: 3, lineColor: [226, 232, 240], lineWidth: 0.25, valign: 'middle', overflow: 'linebreak' },
-      headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8, cellPadding: 4, lineWidth: 0.4, halign: 'left' },
+      tableWidth: listWidth,
+      rowPageBreak: 'avoid',
+      styles: { font: 'helvetica', fontSize: 8, textColor: [0, 0, 0], cellPadding: 3, lineColor: [226, 232, 240], lineWidth: 0.25, valign: 'middle', overflow: 'linebreak' },
+      headStyles: {
+        fillColor: [30, 41, 59],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 9,
+        cellPadding: 4,
+        lineColor: [226, 232, 240],
+        lineWidth: 0.4,
+        halign: 'left',
+      },
       alternateRowStyles: { fillColor: [248, 250, 252] },
       columnStyles: {
-        0: { cellWidth: 12, halign: 'center', textColor: [100, 116, 139] },
-        1: { cellWidth: 18, fontStyle: 'bold' }, 2: { cellWidth: 39, fontStyle: 'bold' },
-        3: { cellWidth: 28 }, 4: { cellWidth: 25 }, 5: { cellWidth: 20, textColor: [37, 99, 235] },
-        6: { cellWidth: 26 }, 7: { cellWidth: 23, fontStyle: 'bold', halign: 'center' },
-        8: { cellWidth: 13.5, halign: 'center' }, 9: { cellWidth: 14, halign: 'center' },
-        10: { cellWidth: 17, halign: 'center' }, 11: { cellWidth: 21 }, 12: { cellWidth: 33 }, 13: { cellWidth: 46.6 },
+        number: { cellWidth: 10, halign: 'center' },
+        builder: { cellWidth: 24 },
+        address: { cellWidth: addressWidth, fontSize: addressFontSize, overflow: 'visible' },
+        model: { cellWidth: 25 },
+        interior: { cellWidth: 40 },
+        type: { cellWidth: 28 },
+        price: { cellWidth: 25, fontStyle: 'bold', halign: 'center' },
+        features: { cellWidth: 51 },
+        garage: { cellWidth: 27 },
+        possession: { cellWidth: listWidth - 291 },
       },
       didParseCell: data => {
-        if (data.section === 'body' && data.column.index === 6) {
-          const rowStyle = houseTypeRowStyle(listItems[data.row.index]?.buildingType);
-          data.cell.styles.fillColor = rowStyle.fill;
-          data.cell.styles.textColor = rowStyle.text;
+        if (data.column.dataKey === 'price') {
+          data.cell.styles.fillColor = data.section === 'head' ? [43, 63, 92] : [232, 239, 248];
           data.cell.styles.fontStyle = 'bold';
+          if (data.section === 'body') {
+            const extras = Number(Boolean(bonuses[data.row.index])) + Number(Boolean(promotionDeltaText(listItems[data.row.index])));
+            if (extras) data.cell.styles.minCellHeight = 14 + (extras - 1) * 5;
+          }
         }
-        if (data.section === 'body' && data.column.index === 1) {
-          data.cell.styles.textColor = statusColor(String(data.cell.raw || ''));
-          data.cell.styles.fontStyle = 'bold';
+        if (data.section === 'body' && data.column.dataKey === 'number') {
+          const status = normalizeStatus(listItems[data.row.index]?.status).toLowerCase();
+          if (status === 'active') data.cell.styles.fillColor = [209, 250, 229];
+          if (status === 'pending') data.cell.styles.fillColor = [254, 243, 199];
         }
-        if (data.section === 'body' && data.column.index === 7 && promotionDeltaText(listItems[data.row.index])) {
-          data.cell.styles.valign = 'top';
+        if (data.section === 'body' && data.column.dataKey === 'features') {
+          data.cell.styles.minCellHeight = 15;
+        }
+      },
+      willDrawCell: data => {
+        if (data.section !== 'body') return;
+        if (data.column.dataKey === 'address' ||
+            (data.column.dataKey === 'price' && (bonuses[data.row.index] || promotionDeltaText(listItems[data.row.index])))) {
+          data.cell.text = [];
         }
       },
       didDrawCell: data => {
         if (data.section !== 'body') return;
         const item = listItems[data.row.index];
+        const { x, y, width, height } = data.cell;
 
-        if (data.column.index === 5) {
-          const floorPlanUrl = item?.floorPlanUrl?.trim();
-          if (floorPlanUrl) doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url: floorPlanUrl });
+        if (data.column.dataKey === 'number') {
+          doc.link(x, y, listWidth, height, { url: inventoryListingUrl(item) });
         }
 
-        if (data.column.index === 7) {
+        if (data.column.dataKey === 'builder') {
+          const builderImage = listBuilderLogo(item);
+          if (builderImage) {
+            const { logo, size } = builderImage;
+            const scale = Math.min((width - 9) / size.width, (height - 6) / size.height, 6 / size.height);
+            const logoWidth = size.width * scale;
+            const logoHeight = size.height * scale;
+            doc.addImage(logo, size.fileType, x + (width - logoWidth) / 2, y + (height - logoHeight) / 2, logoWidth, logoHeight);
+          }
+        }
+
+        if (data.column.dataKey === 'address') {
+          const { address, community } = listAddressLines[data.row.index];
+          const addressLineHeight = addressFontSize * doc.getLineHeightFactor() / doc.internal.scaleFactor;
+          const communityLineHeight = communityFontSize * doc.getLineHeightFactor() / doc.internal.scaleFactor;
+          const contentHeight = address.length * addressLineHeight + community.length * communityLineHeight;
+          const top = y + (height - contentHeight) / 2;
+          doc.setTextColor(0, 0, 0);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(addressFontSize);
+          doc.text(address, x + 3, top + addressLineHeight * 0.75);
+          if (community.length) {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(communityFontSize);
+            doc.text(community, x + 3, top + address.length * addressLineHeight + communityLineHeight * 0.75);
+          }
+        }
+
+        if (data.column.dataKey === 'features') {
+          const features = [
+            { label: 'Beds', value: safeText(item.beds) },
+            { label: 'Baths', value: safeText(item.baths) },
+            { label: 'Sq. ft.', value: numberText(item.size ?? undefined) },
+          ];
+
+          const gap = 1.6;
+          const boxWidth = (width - 6 - gap * (features.length - 1)) / features.length;
+          const boxHeight = 9;
+          const boxTop = y + (height - boxHeight) / 2;
+
+          features.forEach(({ label, value }, index) => {
+            const left = x + 3 + index * (boxWidth + gap);
+            const center = left + boxWidth / 2;
+
+            // White card with soft rounded edges
+            doc.setFillColor(255, 255, 255);
+            doc.setDrawColor(230, 234, 240);
+            doc.setLineWidth(0.15);
+
+            doc.roundedRect(left, boxTop, boxWidth, boxHeight, 1.8, 1.8, 'FD');
+
+            // Label - subtle slate grey
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(6.2);
+            doc.setTextColor(100, 116, 139);
+            doc.text(label, center, boxTop + 3.1, { align: 'center' });
+
+            // Value - dark and prominent
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.8);
+            doc.setTextColor(30, 41, 59);
+
+            const valueWidth = doc.getTextWidth(value);
+            if (valueWidth > boxWidth - 2) {
+              doc.setFontSize(7.8 * (boxWidth - 2) / valueWidth);
+            }
+
+            doc.text(value, center, boxTop + 6.8, { align: 'center' });
+          });
+        }
+
+        if (data.column.dataKey === 'price') {
           const delta = promotionDeltaText(item);
-          if (!delta) return;
-
-          // jsPDF Helvetica doesn't reliably support "▼"
-          const amountText = delta.replace(/^▼\s*/, '');
-
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(5.2);
-          doc.setTextColor(220, 38, 38);
-          doc.setFillColor(220, 38, 38);
-
-          const centerX = data.cell.x + data.cell.width / 2;
-          const baselineY = data.cell.y + data.cell.height - 2;
-
-          const textWidth = doc.getTextWidth(amountText);
-
-          const triangleWidth = 1.2;
-          const triangleHeight = 1.1;
-          const gap = 0.8;
-
-          // Center triangle + text together
-          const totalWidth = triangleWidth + gap + textWidth;
-          const startX = centerX - totalWidth / 2;
-
-          // Draw downward triangle
-          doc.triangle(
-            startX,
-            baselineY - 1.5,
-            startX + triangleWidth,
-            baselineY - 1.5,
-            startX + triangleWidth / 2,
-            baselineY - 1.5 + triangleHeight,
-            'F'
-          );
-
-          // Draw savings amount
-          doc.text(
-            amountText,
-            startX + triangleWidth + gap,
-            baselineY
-          );
+          const bonus = bonuses[data.row.index];
+          if (delta || bonus) {
+            const center = x + width / 2;
+            const top = y + (height - (delta && bonus ? 15 : 10.5)) / 2;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.setTextColor(0, 0, 0);
+            doc.text(money(item.listPrice), center, top + 3.2, { align: 'center' });
+            if (delta) drawPdfPromotionBadge(delta, center, top + 6, true);
+            if (bonus) {
+              doc.setFontSize(6.5);
+              doc.setTextColor(6, 95, 70);
+              const textWidth = doc.getTextWidth(bonus);
+              if (textWidth > width - 3) doc.setFontSize(6.5 * (width - 3) / textWidth);
+              doc.text(bonus, center, top + (delta ? 14 : 8), { align: 'center' });
+            }
+          }
+        }
+        if (data.column.dataKey === 'possession') {
+          const status = normalizeStatus(item.status).toLowerCase();
+          if (status === 'active' || status === 'pending') {
+            doc.setDrawColor(...statusColor(status));
+            doc.setLineWidth(0.3);
+            doc.roundedRect(margin + 0.6, y + 0.6, listWidth - 1.2, height - 1.2, 1, 1, 'S');
+          }
         }
       },
       didDrawPage: data => {
@@ -3455,7 +3908,7 @@ details.forEach((detail, index) => {
     doc.setPage(1);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
-    doc.setTextColor(100, 116, 139);
+    doc.setTextColor(0, 0, 0);
     doc.text('No properties match the selected filters.', margin, headerHeight + 12);
   }
 
@@ -3483,27 +3936,16 @@ details.forEach((detail, index) => {
   };
 
   // --- PDF Download Handler ---
-  const handleDownloadPDF = (scope: ReportDataScope, layout: ReportLayout) => {
+  const handleDownloadPDF = async (scope: ReportDataScope, layout: ReportLayout, logo: ReportLogo, reportProgress: ReportProgress) => {
     if (!currentUser) {
-      alert('Create an account to download inventory reports and keep a private record of your shortlist.');
-      return;
+      throw new Error('Create an account to download inventory reports and keep a private record of your shortlist.');
     }
-    setShowDownloadOptions(false);
-    setIsGeneratingPdf(true);
-    window.setTimeout(async () => {
-      try {
-        const reportItems = scope === 'all' ? inventoryData : filteredInventory;
-        const doc = await buildInventoryPdf(reportItems, layout);
-        const { fileName, payload } = getInventoryReportMeta(reportItems, scope, layout);
-        doc.save(fileName);
-        trackReportDownload(payload).catch(() => {});
-      } catch (error) {
-        console.error('PDF Generation failed:', error);
-        alert('Failed to generate PDF. Please try again.');
-      } finally {
-        setIsGeneratingPdf(false);
-      }
-    }, 80);
+    const reportItems = scope === 'all' ? inventoryData : filteredInventory;
+    const doc = await buildInventoryPdf(reportItems, layout, reportProgress, logo);
+    const { fileName, payload } = getInventoryReportMeta(reportItems, scope, layout);
+    await reportProgress(95);
+    doc.save(fileName);
+    trackReportDownload(payload).catch(() => {});
   };
 
   const handleSharePDFByEmail = async (email?: string) => {
@@ -3547,19 +3989,24 @@ details.forEach((detail, index) => {
     </th>
   );
 
-  const renderTileSortButton = (label: string, sortKey: SortKey) => (
-    <button
-      type="button"
-      onClick={() => handleSort(sortKey)}
-      className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-black uppercase tracking-wider transition ${sortConfig?.key === sortKey ? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm dark:border-emerald-400 dark:bg-emerald-500/10 dark:text-emerald-200' : 'border-slate-200 bg-white/80 text-slate-500 hover:border-emerald-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-emerald-500 dark:hover:text-white'}`}
-    >
-      {label}
-      <SortIcon
-        active={sortConfig?.key === sortKey}
-        direction={sortConfig?.key === sortKey ? sortConfig.direction : 'asc'}
+
+  const selectedProperty = initialExpandedPropertyId
+    ? inventoryData.find((item) => item.id === initialExpandedPropertyId)
+    : undefined;
+
+  if (selectedProperty) {
+    return (
+      <PropertyShowcase
+        item={selectedProperty}
+        currentUser={currentUser}
+        isFavorite={favoriteKeySet?.has(`INVENTORY:${selectedProperty.id}`) ?? false}
+        isHotlisted={hotlistKeySet?.has(selectedProperty.id) ?? false}
+        onBack={onCloseProperty || onBack}
+        onToggleFavorite={() => onToggleFavorite?.(selectedProperty.id, 'INVENTORY')}
+        onToggleHotlist={() => onToggleHotlist?.(selectedProperty.id)}
       />
-    </button>
-  );
+    );
+  }
 
   const selectedProperty = initialExpandedPropertyId
     ? inventoryData.find((item) => item.id === initialExpandedPropertyId)
@@ -3580,9 +4027,8 @@ details.forEach((detail, index) => {
   }
 
   return (
-    <div className="bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_28%),linear-gradient(135deg,#f8fafc_0%,#eefcf6_45%,#eef6ff_100%)] dark:bg-slate-950 dark:bg-none min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
-      <ReportDownloadDialog open={showDownloadOptions} filteredCount={filteredInventory.length} allCount={inventoryData.length} onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
-      {isGeneratingPdf && <ReportGenerationLoader />}
+    <div className="bg-white dark:bg-slate-950 min-h-screen pb-12 transition-colors duration-300 animate-fade-in">
+      <ReportDownloadDialog open={showDownloadOptions} defaultLayout={resultsLayout === 'tiles' ? 'tiles' : 'list'} filteredCount={filteredInventory.length} allCount={inventoryData.length} onClose={() => setShowDownloadOptions(false)} onDownload={handleDownloadPDF} />
  {showHotlistShare &&
   createPortal(
     <div
@@ -3865,7 +4311,7 @@ details.forEach((detail, index) => {
     document.body
   )}
         {/* Top Navigation Bar */}
-      <div className="bg-white/90 backdrop-blur-xl dark:bg-slate-900/95 border-b border-emerald-100/80 dark:border-slate-800 sticky top-16 md:top-20 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-16 md:top-20 z-30 transition-all shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row items-center justify-between gap-4">
             <div className="flex items-center w-full md:w-auto">
                 <button
@@ -3888,9 +4334,9 @@ details.forEach((detail, index) => {
                 </div>
 
             </div>
-             <div className="flex-1 flex justify-center px-6">
+             <div className="flex w-full flex-1 justify-center sm:px-6">
               <div className="relative w-full max-w-xl">
-                <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <svg className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 z-10 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35m1.1-5.4a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/>
                 </svg>
 
@@ -3900,7 +4346,7 @@ details.forEach((detail, index) => {
                   placeholder="Search address, community, builder, model, status, or possession..."
                   value={searchTerm}
                   onChange={(event) => setSearchTerm(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
+                  className="w-full text-ellipsis rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition-shadow placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-emerald-500"
                 />
               </div>
             </div>
@@ -3954,7 +4400,7 @@ details.forEach((detail, index) => {
                     ) : null}
                   </div>
                 ) : null}
-                <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
+                {!tilesOnly && <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 p-1" aria-label="Inventory results layout">
                   <button
                     type="button"
                     onClick={() => changeResultsLayout('list')}
@@ -3979,7 +4425,7 @@ details.forEach((detail, index) => {
                     </button>
                   ) : null}
 
-                </div>
+                </div>}
                 <button
                   onClick={() => setShowFilters(!showFilters)}
                   className={`flex-1 md:flex-none flex items-center justify-center px-4 py-2 border rounded-lg text-sm font-medium transition-all hover:shadow-md active:scale-95 ${showFilters ? 'bg-slate-100 border-slate-300 dark:bg-slate-800 dark:border-slate-500' : 'border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800'} text-slate-700 dark:text-slate-200`}
@@ -3989,7 +4435,7 @@ details.forEach((detail, index) => {
                 </button>
                 {/*<button*/}
                 {/*    onClick={handleSharePDFByEmail}*/}
-                {/*    disabled={isSharingPdf || isGeneratingPdf}*/}
+                {/*    disabled={isSharingPdf}*/}
                 {/*    className="flex-1 md:flex-none flex items-center justify-center bg-white text-slate-800 border border-slate-300 dark:bg-slate-800 dark:text-white dark:border-slate-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-lg shadow-slate-900/5 active:scale-95 disabled:opacity-50 disabled:cursor-wait"*/}
                 {/*>*/}
                 {/*    {isSharingPdf ? (*/}
@@ -4006,26 +4452,16 @@ details.forEach((detail, index) => {
                 {/*</button>*/}
                 {community.id !== 'hotlist' && resultsLayout !== 'map' && <button
                     onClick={() => setShowDownloadOptions(true)}
-                    disabled={isGeneratingPdf}
                     className="flex-1 md:flex-none flex items-center justify-center bg-slate-900 dark:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-800 dark:hover:bg-emerald-700 transition-all shadow-lg shadow-slate-900/10 hover:shadow-slate-900/20 active:scale-95 disabled:opacity-50 disabled:cursor-wait"
                 >
-                    {isGeneratingPdf ? (
-                        <>
-                           <svg className="animate-spin -ml-1 mr-2 h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                           Generating...
-                        </>
-                    ) : (
-                        <>
-                            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                            Export
-                        </>
-                    )}
+                    <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                    Export
                 </button>}
             </div>
         </div>
 
         {/* Collapsible Filter Panel */}
-        <div className={`transition-all duration-300 ease-in-out bg-gradient-to-br from-white via-emerald-50/70 to-sky-50/80 dark:from-slate-900/50 dark:via-slate-900/50 dark:to-slate-900/50 border-t border-emerald-100/80 dark:border-slate-800 ${showFilters ? 'max-h-[760px] overflow-visible opacity-100' : 'max-h-0 overflow-hidden opacity-0'}`}>
+        <div className={`transition-all duration-300 ease-in-out bg-white dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-800 ${showFilters ? 'max-h-[760px] overflow-visible opacity-100' : 'max-h-0 overflow-hidden opacity-0'}`}>
             <div className="w-full px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                 <MultiSelectDropdown
                   label="Community"
@@ -4094,7 +4530,7 @@ details.forEach((detail, index) => {
                 <MultiSelectDropdown
                   label="Possession"
                   placeholder="All Possession Timelines"
-                  options={possessionOptions}
+                  options={possessionTimelineOptions}
                   values={possessionFilter}
                   onChange={setPossessionFilter}
                 />
@@ -4293,8 +4729,17 @@ details.forEach((detail, index) => {
           </div>
         )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(260px,20fr)_minmax(0,80fr)]">
-          <aside className="lg:sticky lg:top-40 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2 [scrollbar-width:thin] [scrollbar-color:rgb(148_163_184)_transparent]">
+        <AnalyticsLayout
+          key={resultsLayout === 'map' ? 'nearby-places' : 'analytics'}
+          title={resultsLayout === 'map' ? 'Everyday places nearby' : 'Charts & market analytics'}
+          sidebarLabel={resultsLayout === 'map' ? 'nearby places' : undefined}
+          storageKey={resultsLayout === 'map' ? 'radar-nearby-places-collapsed' : undefined}
+          sidebar={resultsLayout === 'map' ? (
+            <div className="community-profile-content">
+              <CommunityExplore toolbarTarget={mapToolbarTarget} onMapFilterChange={setMapAmenityFilter} compact key={community.id} community={community} inventory={inventoryData} sales={[]} section="places" placesId={`map-community-places-${community.id}`} />
+            </div>
+          ) : <>
+
         {readOnlyShared && showSharedHotlistProfessionalCard && (
           <CollapsibleChartCard title="Your real estate professional" defaultOpen={true} className="mb-5">
             <AgentCard />
@@ -4361,22 +4806,22 @@ details.forEach((detail, index) => {
         </CollapsibleChartCard>
 
         {/* Results */}
-          </aside>
-          <section className="min-w-0" aria-label="Property results">
-        <div className="bg-white/90 dark:bg-slate-800 rounded-2xl shadow-[0_18px_50px_rgba(15,23,42,0.10)] border border-white/80 dark:border-slate-700 overflow-hidden animate-slide-up delay-300 ring-1 ring-emerald-100/60 dark:ring-0">
+        </>}>
+
+          <section className={resultsLayout === 'map' ? "min-w-0 lg:h-full" : "min-w-0"} aria-label="Property results">
+        <div className={resultsLayout === 'map' ? "h-full overflow-hidden bg-white dark:bg-slate-900" : "bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden animate-slide-up delay-300"}>
           {renderPaginationControls()}
           {resultsLayout === 'map' ? (
-            <CommunityPropertyMap community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
+            <div className="relative h-full">
+              <div ref={setMapToolbarTarget} className="absolute left-2 right-16 top-2 z-20 max-h-[35%] overflow-y-auto sm:right-20" />
+              <CommunityPropertyMap plain amenityFilter={mapAmenityFilter} community={community} items={filteredInventory} mode="inventory" onPropertyLink={onPropertyLink} />
+            </div>
           ) : resultsLayout === 'tiles' ? (
               <div className="bg-slate-200 dark:bg-slate-900">
-              <div className="flex flex-wrap items-center gap-2 border-b border-white/70 p-4 dark:border-slate-800">
-                <span className="mr-1 text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Sort by</span>
-                {renderTileSortButton('Size', 'size')}
-                {renderTileSortButton('Price', 'price')}
-                {renderTileSortButton('Beds', 'beds')}
-                {renderTileSortButton('Bath', 'baths')}
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 p-3">
+
+
+<div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3 p-3">
+
                 {filteredInventory.length > 0 ? paginatedInventory.map((item) => (
                   <InventoryTile key={item.id} item={item} currentUser={currentUser} inquiryEmail={currentUser?.email || ''} onPropertyLink={onPropertyLink} favoriteKeySet={favoriteKeySet} onToggleFavorite={onToggleFavorite} hotlistKeySet={hotlistKeySet} onToggleHotlist={onToggleHotlist} hasNotes={notePropertyIdSet.has(item.id)} notes={notesByPropertyId[item.id] ?? []} onAddNote={addNote} onUpdateNote={updateNote} onDeleteNote={deleteNote} />
               )) : <div className="col-span-full p-8 text-center text-slate-500 dark:text-slate-400">No inventory matches your filters.</div>}
@@ -4386,7 +4831,7 @@ details.forEach((detail, index) => {
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="bg-gradient-to-r from-slate-900 via-emerald-900 to-sky-900 dark:bg-slate-900/50 dark:bg-none border-b border-emerald-200/70 dark:border-slate-700 text-xs uppercase tracking-wider text-white/85 dark:text-slate-400">
+                        <tr className="bg-white dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-600 dark:text-slate-400">
                             <th className="p-4 w-8">{/* Expand Toggle */}</th>
                             {/*{renderSortableHeader('Builder', 'Builder')}*/}
 
@@ -4432,43 +4877,76 @@ details.forEach((detail, index) => {
                 </table>
             </div>
           )}
+
             {/* Footer / Pagination */}
             {resultsLayout !== 'map' && (
-            <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-t border-slate-200 dark:border-slate-700 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
-              <span>
-                Showing {(currentPage - 1) * itemsPerPage + 1}
-                –
-                {Math.min(currentPage * itemsPerPage, filteredInventory.length)}
-                {' '}of {filteredInventory.length} properties
-              </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white/90 px-5 py-3.5 text-[13px] shadow-sm dark:border-slate-700 dark:bg-slate-900/80">
 
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-                >
-                  Previous
-                </button>
+                {/* Results Count */}
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold tabular-nums text-slate-900 dark:text-white">
+                    {filteredInventory.length === 0
+                      ? 0
+                      : (currentPage - 1) * effectiveItemsPerPage + 1}
+                    –
+                    {Math.min(
+                      currentPage * effectiveItemsPerPage,
+                      filteredInventory.length
+                    )}
+                  </span>
 
-                <span className="px-2 py-1 font-medium">
-                  Page {currentPage} of {totalPages}
-                </span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    of {filteredInventory.length} properties
+                  </span>
+                </div>
 
-                <button
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                  className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-50"
-                >
-                  Next
-                </button>
+                {/* Pagination Controls */}
+                <div className="flex items-center gap-2">
+
+                  {/* Previous */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((page) => Math.max(1, page - 1))
+                    }
+                    disabled={currentPage <= 1}
+                    aria-label="Previous page"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+
+                  {/* Current Page */}
+                  <span className="min-w-[65px] text-center text-[13px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                    {currentPage}
+                    <span className="mx-1.5 font-normal text-slate-400">
+                      /
+                    </span>
+                    {totalPages}
+                  </span>
+
+                  {/* Next */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((page) =>
+                        Math.min(totalPages, page + 1)
+                      )
+                    }
+                    disabled={currentPage >= totalPages}
+                    aria-label="Next page"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-            </div>
             )}
+
 
         </div>
           </section>
-        </div>
+        </AnalyticsLayout>
 
       </div>
     </div>

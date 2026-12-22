@@ -1,7 +1,5 @@
 import express from 'express';
-import multer from 'multer';
-import fs from 'fs';
-import path from 'path';
+import constructionStageImportRoutes from './constructionStageImportRoutes.js';
 import type { Pool, PoolClient } from 'pg';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
@@ -18,10 +16,20 @@ import {
 } from '../services/buildbaseSyncService.js';
 import { filterNheInventory, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
 import { PropertyRepo } from '../repos/propertyRepo.js';
+import {
+  deleteFloorPlanPhotoFiles,
+  floorPlanPhotoUpload
+} from '../services/floorPlanPhotoService.js';
+import base44SyncRoutes from "./base44SyncRoutes.js";
+import {createBase44PreviewHandler} from "../services/base44Preview.js";
+
+import { saveFloorPlan, deleteFloorPlan } from '../services/floorPlanMutation.js';
 
 const router = express.Router();
+router.use('/construction-stages', constructionStageImportRoutes);
+router.use('/base44/sync', base44SyncRoutes);
 
-
+router.get('/base44/floor-plans', requireAuth, requireSuperAdmin, createBase44PreviewHandler());
 
 type AdminTable =
   | 'users'
@@ -29,7 +37,7 @@ type AdminTable =
   | 'properties'
   | 'transactions'
   | 'community_schools'
-  | 'model_defaults';
+  | 'floor_plans';
 
 const ALLOWED_TABLES: AdminTable[] = [
   'users',
@@ -37,7 +45,7 @@ const ALLOWED_TABLES: AdminTable[] = [
   'properties',
   'transactions',
   'community_schools',
-  'model_defaults'
+  'floor_plans'
 ];
 
 const pkMap: Record<AdminTable, string> = {
@@ -46,7 +54,7 @@ const pkMap: Record<AdminTable, string> = {
   properties: 'property_id',
   transactions: 'transaction_id',
   community_schools: 'school_id',
-  model_defaults: 'model_default_id'
+  floor_plans: 'floor_plan_id'
 };
 
 const getErrorMessage = (err: unknown) =>
@@ -497,7 +505,7 @@ const getModelDefaultsSyncRows = async (client: Pool | PoolClient = pool) => {
       p.basement AS current_basement,
       md.basement AS default_basement
     FROM public.properties p
-    JOIN public.model_defaults md
+    JOIN public.floor_plans md
       ON LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
     WHERE NULLIF(TRIM(COALESCE(p.model, '')), '') IS NOT NULL
       AND (
@@ -522,7 +530,7 @@ const getModelDefaultsSyncRows = async (client: Pool | PoolClient = pool) => {
   return rows.map(mapModelSyncRow);
 };
 
-router.post('/model-defaults/sync-preview', requireAuth, requireSuperAdmin, async (_req, res) => {
+router.post('/floor-plans/sync-preview', requireAuth, requireSuperAdmin, async (_req, res) => {
   try {
     const rows = await getModelDefaultsSyncRows();
     res.json({ success: true, rows, total: rows.length });
@@ -531,7 +539,7 @@ router.post('/model-defaults/sync-preview', requireAuth, requireSuperAdmin, asyn
   }
 });
 
-router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async (_req, res) => {
+router.post('/floor-plans/sync-apply', requireAuth, requireSuperAdmin, async (_req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -553,7 +561,7 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
         landscaped = COALESCE(md.landscaped::text, p.landscaped),
         zero_lot_line = COALESCE(md.zero_lot_line, p.zero_lot_line),
         basement = COALESCE(md.basement, p.basement)
-      FROM public.model_defaults md
+      FROM public.floor_plans md
       WHERE LOWER(TRIM(p.model)) = LOWER(TRIM(md.model_type))
         AND NULLIF(TRIM(COALESCE(p.model, '')), '') IS NOT NULL
         AND (
@@ -582,6 +590,22 @@ router.post('/model-defaults/sync-apply', requireAuth, requireSuperAdmin, async 
     client.release();
   }
 });
+
+router.post(
+  '/floor-plans/photos',
+  requireAuth,
+  requireSuperAdmin,
+  floorPlanPhotoUpload.array('photos', 20),
+  (req, res) => {
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    if (!files.length) {
+      return res.status(400).json({ error: 'Select at least one image to upload' });
+    }
+    res.status(201).json({
+      photos: files.map(file => `/uploads/floor-plans/${file.filename}`)
+    });
+  }
+);
 
 
 
@@ -691,6 +715,42 @@ router.put('/community-schools/:community', requireAuth, requireSuperAdmin, asyn
 });
 
 /* ---------- READ ALL ---------- */
+router.get('/properties/edit-options', requireAuth, requireSuperAdmin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query<{ field: string; options: string[] }>(`
+      WITH option_values AS (
+        SELECT option.field, trim(option.value) AS value
+        FROM public.properties p
+        CROSS JOIN LATERAL (VALUES
+          ('community', p.community),
+          ('propertyClass', p.property_class),
+          ('buildingType', p.building_type),
+          ('propertyStyle', p.property_style)
+        ) AS option(field, value)
+
+        UNION
+
+        SELECT option.field, trim(option.value) AS value
+        FROM public.floor_plans f
+        CROSS JOIN LATERAL (VALUES
+          ('propertyClass', f.property_class),
+          ('buildingType', f.building_type),
+          ('propertyStyle', f.property_style),
+          ('model', f.model_type)
+        ) AS option(field, value)
+      )
+      SELECT field, array_agg(value ORDER BY value) AS options
+      FROM option_values
+      WHERE value <> ''
+      GROUP BY field
+    `);
+    res.set('Cache-Control', 'no-store');
+    res.json(Object.fromEntries(rows.map(({ field, options }) => [field, options])));
+  } catch (err) {
+    res.status(500).json({ error: getErrorMessage(err) });
+  }
+});
+
 router.get('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
   const table = req.params.table as AdminTable;
 
@@ -760,6 +820,10 @@ router.post('/:table', requireAuth, requireSuperAdmin, async (req, res) => {
         });
       }
     }
+    if (table === 'floor_plans') {
+      const { row } = await saveFloorPlan(pool, req.body);
+      return res.json(row);
+    }
     const { query, values } = buildInsertQuery(table, req.body);
     const result = await pool.query(query, values);
     res.json(result.rows[0]);
@@ -822,6 +886,11 @@ const id = Array.isArray(req.params.id)
         });
       }
     }
+    if (table === 'floor_plans') {
+      const { row, removed } = await saveFloorPlan(pool, req.body, id);
+      deleteFloorPlanPhotoFiles(removed);
+      return res.json(row);
+    }
     const { query, values } = buildUpdateQuery(table, id, req.body);
     const result = await pool.query(query, values);
     res.json(result.rows[0]);
@@ -840,6 +909,11 @@ router.delete('/:table/:id', requireAuth, requireSuperAdmin, async (req, res) =>
   }
 
   const pk = pkMap[table];
+  if (table === 'floor_plans') {
+    const removed = await deleteFloorPlan(pool, String(id));
+    deleteFloorPlanPhotoFiles(removed);
+    return res.json({ success: true });
+  }
   await pool.query(`DELETE FROM public.${table} WHERE ${pk} = $1`, [id]);
 
   res.json({ success: true });
@@ -1145,6 +1219,12 @@ router.post(
           );
             propertyId = insertedPropertyResult.rows[0].property_id as string;
             insertedProperties += 1;
+        }
+
+        const possessionBuildbase = getNormalizedValue(row, ['possession_buildbase', 'possessionbuildbase']);
+        if (possessionBuildbase !== undefined) {
+          await client.query('UPDATE properties SET possession_buildbase = $2 WHERE property_id = $1',
+            [propertyId, toNullableText(possessionBuildbase)]);
         }
 
         const transactionValues = [

@@ -1,6 +1,10 @@
+const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('mozaic_token') || ''}` });
 export type InvitePermissions = {
   inventoryAccess: boolean;
   analyticsAccess: boolean;
+  quickPossessionAccess?: boolean;
+  promotionalsAccess?: boolean;
+  modelsAccess?: boolean;
   inventoryCommunities: string[];
   analyticsCommunities: string[];
 };
@@ -24,7 +28,7 @@ export type ClientInvite = {
 };
 
 export const fetchClientInvites = async (agentId: string): Promise<ClientInvite[]> => {
-  const response = await fetch(`/api/client-invites?agentId=${encodeURIComponent(agentId)}`);
+  const response = await fetch(`/api/client-invites?agentId=${encodeURIComponent(agentId)}`, {headers:authHeaders()});
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     throw new Error(payload.message || 'Failed to fetch invites');
@@ -44,7 +48,7 @@ export const createClientInvite = async (payload: {
 }): Promise<{ invite: ClientInvite; inviteLink: string }> => {
   const response = await fetch('/api/client-invites', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(payload),
   });
 
@@ -68,7 +72,7 @@ export const validateInvite = async (token: string) => {
 export const resendInvite = async (inviteId: string, agentId: string) => {
   const response = await fetch(`/api/client-invites/${encodeURIComponent(inviteId)}/resend`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ agentId }),
   });
 
@@ -82,7 +86,7 @@ export const resendInvite = async (inviteId: string, agentId: string) => {
 export const revokeInvite = async (inviteId: string, agentId: string) => {
   const response = await fetch(`/api/client-invites/${encodeURIComponent(inviteId)}/revoke`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ agentId }),
   });
 

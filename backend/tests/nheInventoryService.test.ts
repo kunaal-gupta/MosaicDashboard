@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+import { filterNheInventory, isQuickPossession, NHE_INVENTORY_QUERY } from '../services/nheInventoryService.js';
 
 import {
   filterNheInventory,
@@ -21,14 +23,27 @@ test('only treats ready through six-month possession as quick possession', () =>
   assert.equal(isQuickPossession('Expected possession within 12 months', referenceDate), false);
 });
 
-test('recognizes possession timelines of 90 days or less', () => {
-  assert.equal(isPossessionWithinDays('available now', 90, referenceDate), true);
-  assert.equal(isPossessionWithinDays('within 90 days', 90, referenceDate), true);
-  assert.equal(isPossessionWithinDays('12 weeks', 90, referenceDate), true);
-  assert.equal(isPossessionWithinDays('2026-12-15', 90, referenceDate), true);
-  assert.equal(isPossessionWithinDays('within 6 months', 90, referenceDate), false);
-  assert.equal(isPossessionWithinDays('Ready now or within 6 months', 90, referenceDate), false);
-  assert.equal(isPossessionWithinDays('2026-12-16T13:00:00Z', 90, referenceDate), false);
+test('tags every builder using possession while retaining current listing status and promotional values', () => {
+  const rows = filterNheInventory([
+    { property_id: 'rohit-stage15', property_builder: 'Rohit Homes', current_status: 'Active', current_list_price: '490000', list_price: '510000', status: 'Sold', previous_list_price: '510000', possession: 'Quick Possession: Stage 15' },
+    { property_id: 'other-stage20', property_builder: 'Other Builder', current_status: 'Pending', current_list_price: '600000', previous_list_price: null, possession: 'Quick Possession: Stage 20' },
+    { property_id: 'rohit-stage14', property_builder: 'Rohit Homes', current_status: 'Active', current_list_price: '500000', previous_list_price: '500000', possession: 'Under Construction: Stage 14' },
+    { property_id: 'legacy', current_status: 'Active', current_list_price: '470000', previous_list_price: '500000', possession: 'Ready now or within 6 months' },
+    { property_id: 'blank', current_status: 'Active', current_list_price: '450000', possession: null, possession_buildbase: 'Quick Possession: Stage 20' },
+    { property_id: 'sold', current_status: 'Sold', current_list_price: '600000', possession: 'Quick Possession: Stage 20' }
+  ]);
+  assert.deepEqual(rows.map(row => [row.property_id, row.isQuickPossesion]), [
+    ['rohit-stage15', true], ['other-stage20', true], ['rohit-stage14', false], ['legacy', false], ['blank', false]
+  ]);
+  assert.equal(rows[0].list_price, 490000);
+  assert.equal(rows[0].status, 'Active');
+  assert.equal(rows[0].promotion_price_delta, -20000);
+  assert.equal(rows[0].isPromotional, true);
+  assert.equal(rows[2].isPromotional, false);
+  assert.equal(rows[3].isPromotional, true);
+  assert.ok(!('current_list_price' in rows[0]));
+  assert.ok(!('current_status' in rows[0]));
+  assert.ok(!('previous_list_price' in rows[0]));
 });
 
 test('returns all active and pending inventory while retaining promotional and quick-possession flags', () => {

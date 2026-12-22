@@ -1,4 +1,14 @@
+import { FLOOR_PLAN_PDF_SCHEMA } from './services/floorPlanPdf.js';
+import { BUILDING_TYPE_SCHEMA } from './services/buildingTypeSchema.js';
+import { BUILDBASE_ANNOUNCEMENT_SCHEMA } from './services/buildbaseFailureAnnouncements.js';
+import { ANONYMOUS_USAGE_SCHEMA } from './services/anonymousUsage.js';
+import { AMENITY_SCHEMA } from './services/communityAmenities.js';
+import { CLIENT_ACTIVITY_SCHEMA } from './services/clientActivitySchema.js';
+import { CONSTRUCTION_STAGE_SCHEMA } from './services/constructionStageSchema.js';
 import { pool } from './db.js';
+import { FLOOR_PLAN_INTERIORS_SCHEMA } from './services/floorPlanInteriorsSchema.js';
+import { ADMIN_NOTIFICATION_SCHEMA } from './services/adminNotificationSchema.js';
+import { BASE44_SYNC_SCHEMA } from './services/base44SyncSchema.js';
 
 const initDb = async () => {
   const client = await pool.connect();
@@ -185,9 +195,48 @@ const initDb = async () => {
     //   UNIQUE (community, block_lot, legal_plan);
     // `);
 
+    // Migrate the former model_defaults table in place so existing floor-plan
+    // configuration and document links are preserved during the rename.
     await client.query(`
-      CREATE TABLE IF NOT EXISTS public.model_defaults (
-        model_default_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      DO $$
+      BEGIN
+        IF to_regclass('public.floor_plans') IS NULL
+          AND to_regclass('public.model_defaults') IS NOT NULL THEN
+          ALTER TABLE public.model_defaults RENAME TO floor_plans;
+        END IF;
+
+        IF to_regclass('public.floor_plans') IS NOT NULL
+          AND EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'floor_plans'
+              AND column_name = 'model_default_id'
+          ) THEN
+          ALTER TABLE public.floor_plans RENAME COLUMN model_default_id TO floor_plan_id;
+        END IF;
+
+        IF to_regclass('public.floor_plans') IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'floor_plans'
+              AND column_name = 'photo_urls'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'floor_plans'
+              AND column_name = 'photo_paths'
+          ) THEN
+          ALTER TABLE public.floor_plans RENAME COLUMN photo_urls TO photo_paths;
+        END IF;
+      END $$;
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS public.floor_plans (
+        floor_plan_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         model_type TEXT NOT NULL UNIQUE,
         beds INT,
         baths NUMERIC(3, 1),
@@ -204,6 +253,9 @@ const initDb = async () => {
         basement TEXT,
         zero_lot_line BOOLEAN,
         floor_plan_url TEXT,
+        starting_price NUMERIC(12, 2),
+        tour_3d_url TEXT,
+        photo_paths JSONB NOT NULL DEFAULT '[]'::jsonb,
         floor_plan_pdf_path TEXT,
         floor_plan_pdf_name TEXT,
         created_at TIMESTAMP DEFAULT now(),
@@ -212,7 +264,9 @@ const initDb = async () => {
     `);
 
     await client.query(`
-      ALTER TABLE public.model_defaults
+      ALTER TABLE public.floor_plans
+      ADD COLUMN IF NOT EXISTS builder TEXT,
+      ADD COLUMN IF NOT EXISTS hidden_from_models BOOLEAN NOT NULL DEFAULT FALSE,
       ADD COLUMN IF NOT EXISTS property_class TEXT,
       ADD COLUMN IF NOT EXISTS building_type TEXT,
       ADD COLUMN IF NOT EXISTS property_style TEXT,
@@ -220,13 +274,14 @@ const initDb = async () => {
       ADD COLUMN IF NOT EXISTS condo_fees NUMERIC(10, 2),
       ADD COLUMN IF NOT EXISTS zero_lot_line BOOLEAN,
       ADD COLUMN IF NOT EXISTS floor_plan_url TEXT,
-      ADD COLUMN IF NOT EXISTS floor_plan_pdf_path TEXT,
-      ADD COLUMN IF NOT EXISTS floor_plan_pdf_name TEXT;
+      ADD COLUMN IF NOT EXISTS starting_price NUMERIC(12, 2),
+      ADD COLUMN IF NOT EXISTS tour_3d_url TEXT,
+      ADD COLUMN IF NOT EXISTS photo_paths JSONB NOT NULL DEFAULT '[]'::jsonb;
 
-      ALTER TABLE public.model_defaults
+      ALTER TABLE public.floor_plans
       DROP COLUMN IF EXISTS property_type;
 
-      ALTER TABLE public.model_defaults
+      ALTER TABLE public.floor_plans
       ALTER COLUMN landscaped TYPE BOOLEAN
       USING CASE
         WHEN landscaped IS NULL THEN NULL
@@ -236,9 +291,15 @@ const initDb = async () => {
       END;
     `);
 
+    await client.query(FLOOR_PLAN_INTERIORS_SCHEMA);
+    await client.query(FLOOR_PLAN_PDF_SCHEMA);
+
+    await client.query(BASE44_SYNC_SCHEMA);
+    await client.query(ADMIN_NOTIFICATION_SCHEMA);
+
     await client.query(`
-      CREATE INDEX IF NOT EXISTS idx_model_defaults_model_type
-      ON public.model_defaults(LOWER(TRIM(model_type)));
+      CREATE INDEX IF NOT EXISTS idx_floor_plans_model_type
+      ON public.floor_plans(LOWER(TRIM(model_type)));
     `);
 
     await client.query(`
@@ -519,22 +580,37 @@ const initDb = async () => {
       FOR EACH ROW EXECUTE FUNCTION public.refresh_default_property_visibility();
     `);
 
+    await client.query(CONSTRUCTION_STAGE_SCHEMA);
+    await client.query(`
+      ALTER TABLE public.properties ADD COLUMN IF NOT EXISTS listing_notes TEXT;
+      CREATE TABLE IF NOT EXISTS public.variance_sheet_import_log (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        file_name TEXT NOT NULL,
+        actor_id TEXT NOT NULL,
+        imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        added INTEGER NOT NULL,
+        updated INTEGER NOT NULL,
+        details JSONB NOT NULL
+      );
+    `);
+    await client.query(BUILDING_TYPE_SCHEMA);
+
     // Rewrite properties saved by earlier BuildBase syncs during startup. This
     // runs before the server starts or any scheduled BuildBase sync is checked,
     // so legacy records do not depend on appearing in a future API response.
     await client.query(`
       UPDATE public.properties
-      SET possession = CASE LOWER(TRIM(possession))
+      SET possession_buildbase = CASE LOWER(TRIM(possession_buildbase))
         WHEN 'quick possessions - homes ready immediately or within 6 months'
           THEN 'Ready now or within 6 months'
         WHEN 'under construction - homes ready within 6-12 months'
           THEN 'Expected possession in 6–12 months'
         WHEN 'under construction - homes ready within 12 months'
           THEN 'Expected possession within 12 months'
-        ELSE possession
+        ELSE possession_buildbase
       END
       WHERE LOWER(TRIM(property_builder)) = 'rohit homes'
-        AND LOWER(TRIM(possession)) IN (
+        AND LOWER(TRIM(possession_buildbase)) IN (
           'quick possessions - homes ready immediately or within 6 months',
           'under construction - homes ready within 6-12 months',
           'under construction - homes ready within 12 months'
@@ -820,7 +896,7 @@ SELECT
     p.basement,
     p.basement_dev,
     p.separate_entrance,
-    p.possession,
+    COALESCE(NULLIF(TRIM(p.possession), ''), NULLIF(TRIM(p.possession_buildbase), '')),
     p.landscaped,
     p.den_level,
     p.zero_lot_line,
@@ -971,6 +1047,7 @@ WHERE p.is_our_inventory IS TRUE;
       CREATE INDEX IF NOT EXISTS idx_announcements_schedule
       ON public.announcements(is_active, starts_at, expires_at);
     `);
+    await client.query(BUILDBASE_ANNOUNCEMENT_SCHEMA);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.nhe_api_call_logs (
@@ -996,6 +1073,10 @@ WHERE p.is_our_inventory IS TRUE;
       );
     `);
 
+
+    await client.query(CLIENT_ACTIVITY_SCHEMA);
+    await client.query(ANONYMOUS_USAGE_SCHEMA);
+    await client.query(AMENITY_SCHEMA);
 
   } finally {
     client.release();

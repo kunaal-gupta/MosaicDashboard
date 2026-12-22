@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Download,
@@ -7,21 +7,25 @@ import {
   List,
   X,
 } from 'lucide-react';
+import { reportLogos, type ReportLogo } from './reportLogos';
 
 export type ReportDataScope = 'all' | 'filtered';
 export type ReportLayout = 'list' | 'tiles';
+export type ReportProgress = (percentage: number) => Promise<void>;
 
 interface ReportDownloadDialogProps {
   open: boolean;
   filteredCount: number;
   allCount: number;
+  defaultLayout: ReportLayout;
   accent?: 'emerald' | 'pink';
   onClose: () => void;
 
-  // Can now be synchronous OR asynchronous.
   onDownload: (
     scope: ReportDataScope,
-    layout: ReportLayout
+    layout: ReportLayout,
+    logo: ReportLogo,
+    reportProgress: ReportProgress
   ) => Promise<void> | void;
 }
 
@@ -32,6 +36,7 @@ export const ReportDownloadDialog: React.FC<
   filteredCount,
   allCount,
   accent = 'emerald',
+  defaultLayout,
   onClose,
   onDownload,
 }) => {
@@ -39,61 +44,52 @@ export const ReportDownloadDialog: React.FC<
     useState<ReportDataScope>('filtered');
 
   const [layout, setLayout] =
-    useState<ReportLayout>('list');
+    useState<ReportLayout>(defaultLayout);
 
-  const [isGenerating, setIsGenerating] =
-    useState(false);
+  const [logo, setLogo] = useState<ReportLogo>('radar');
+
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const isGenerating = progress !== null;
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!open || isGenerating) return;
+    const dialog = dialogRef.current;
+    if (open && dialog && !dialog.open) {
+      setLayout(defaultLayout);
+      dialog.showModal();
+    }
+    if (!open && dialog?.open) dialog.close();
+  }, [open, defaultLayout]);
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-
-    return () =>
-      window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, isGenerating]);
+  useEffect(() => {
+    if (!open) setError('');
+  }, [open]);
 
   const handleDownload = async () => {
     if (isGenerating) return;
+    setError('');
+    const reportProgress: ReportProgress = async percentage => {
+      setProgress(percentage);
+      // Let the browser paint the update before synchronous PDF work.
+      await new Promise(resolve => window.setTimeout(resolve, 40));
+    };
 
     try {
-      setIsGenerating(true);
-
-      await onDownload(scope, layout);
+      await reportProgress(10);
+      await onDownload(scope, layout, logo, reportProgress);
+      setProgress(100);
+      await new Promise(resolve => window.setTimeout(resolve, 350));
+      onClose();
     } catch (error) {
       console.error('Failed to generate PDF:', error);
+      setError(error instanceof Error && error.message
+        ? error.message
+        : 'Could not generate the PDF. Please try again.');
     } finally {
-      setIsGenerating(false);
+      setProgress(null);
     }
   };
-
-  if (!open && !isGenerating) return null;
-
-  /*
-   * Once Download PDF is clicked:
-   *
-   * Export popup disappears
-   * ↓
-   * Loader appears
-   * ↓
-   * onDownload finishes
-   * ↓
-   * Loader disappears
-   */
-  if (isGenerating) {
-    return (
-      <ReportGenerationLoader
-        label="Preparing your property report. Your download will begin automatically."
-        accent={accent}
-      />
-    );
-  }
 
   const accentStyles =
     accent === 'pink'
@@ -125,44 +121,19 @@ export const ReportDownloadDialog: React.FC<
         };
 
   return (
-  <div
-    className="
-      fixed inset-0 z-[100]
-      flex items-end justify-center
-      bg-slate-950/40
-      p-0
-      backdrop-blur-[2px]
-
-      sm:items-center
-      sm:px-4
-      sm:py-6
-    "
-    onMouseDown={onClose}
-  >
-    <section
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
       aria-labelledby="report-download-title"
-      onMouseDown={(event) => event.stopPropagation()}
-      className="
-        flex
-        max-h-[92dvh]
-        w-full
-        flex-col
-        overflow-hidden
-
-        rounded-t-2xl
-        border border-slate-200/80
-        bg-white
-        shadow-[0_24px_80px_rgba(15,23,42,0.28)]
-
-        sm:max-w-xl
-        sm:rounded-2xl
-
-        dark:border-slate-700/80
-        dark:bg-slate-900
-      "
+      onCancel={event => {
+        event.preventDefault();
+        if (!isGenerating) onClose();
+      }}
+      onClick={event => {
+        if (event.target === event.currentTarget && !isGenerating) onClose();
+      }}
+      className="fixed inset-x-0 top-3 bottom-auto mx-auto my-0 w-[calc(100%-1.5rem)] max-w-xl overflow-visible rounded-2xl bg-transparent p-0 backdrop:bg-slate-950/40 backdrop:backdrop-blur-[2px] sm:top-6"
     >
+      <section className="flex max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.28)] sm:max-h-[calc(100dvh-3rem)] dark:border-slate-700/80 dark:bg-slate-900">
       {/* Header */}
       <div
         className="
@@ -198,7 +169,7 @@ export const ReportDownloadDialog: React.FC<
             </h2>
 
             <p className="mt-1 text-xs leading-5 text-slate-500 sm:text-sm dark:text-slate-400">
-              Choose the data and PDF layout you want to export.
+              Choose the data, layout, and logo for your PDF.
             </p>
           </div>
         </div>
@@ -206,6 +177,7 @@ export const ReportDownloadDialog: React.FC<
         <button
           type="button"
           onClick={onClose}
+          disabled={isGenerating}
           aria-label="Close export dialog"
           className="
             ml-2 flex h-9 w-9 shrink-0
@@ -224,7 +196,8 @@ export const ReportDownloadDialog: React.FC<
       </div>
 
       {/* Scrollable content */}
-      <div
+      <fieldset
+        disabled={isGenerating}
         className="
           flex-1
           space-y-5
@@ -372,6 +345,31 @@ export const ReportDownloadDialog: React.FC<
           </div>
         </div>
 
+        <fieldset>
+          <legend className="mb-3 text-sm font-bold text-slate-800 dark:text-slate-200">
+            PDF logo
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(Object.keys(reportLogos) as ReportLogo[]).map(option => (
+              <label
+                key={option}
+                className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm font-semibold text-slate-900 dark:text-white ${
+                  logo === option ? accentStyles.selected : 'border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="pdf-logo"
+                  value={option}
+                  checked={logo === option}
+                  onChange={() => setLogo(option)}
+                />
+                {reportLogos[option].label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         {/* PDF Layout */}
         <div>
           <div className="mb-3">
@@ -387,6 +385,7 @@ export const ReportDownloadDialog: React.FC<
           <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
             <button
               type="button"
+              aria-pressed={layout === 'list'}
               onClick={() => setLayout('list')}
               className={`
                 flex min-h-[44px]
@@ -426,6 +425,7 @@ export const ReportDownloadDialog: React.FC<
 
             <button
               type="button"
+              aria-pressed={layout === 'tiles'}
               onClick={() => setLayout('tiles')}
               className={`
                 flex min-h-[44px]
@@ -464,9 +464,30 @@ export const ReportDownloadDialog: React.FC<
             </button>
           </div>
         </div>
-      </div>
+      </fieldset>
 
-      {/* Footer */}
+      {error && <p role="alert" className="px-4 pb-3 text-sm text-red-700 sm:px-6 dark:text-red-300">{error}</p>}
+      {isGenerating ? (
+        <div className="shrink-0 border-t border-slate-100 px-4 py-4 sm:px-6 dark:border-slate-800">
+          <div className="flex items-center justify-between gap-3">
+            <p role="status" className="text-sm font-semibold text-slate-950 dark:text-white">
+              {progress === 100 ? 'PDF download started' : 'Creating your PDF'}
+            </p>
+            <span className="text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">{progress}%</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="PDF generation progress"
+            aria-valuenow={progress ?? undefined}
+            className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+          >
+            <div
+              className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-200 motion-reduce:transition-none ${accent === 'pink' ? 'from-pink-500 to-fuchsia-500' : 'from-emerald-500 to-teal-500'}`}
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+      ) : (
       <div
         className="
           flex shrink-0
@@ -514,7 +535,6 @@ export const ReportDownloadDialog: React.FC<
         <button
           type="button"
           onClick={handleDownload}
-          disabled={isGenerating}
           className={`
             flex min-h-[44px]
             w-full
@@ -543,8 +563,9 @@ export const ReportDownloadDialog: React.FC<
           Download PDF
         </button>
       </div>
+      )}
     </section>
-  </div>
+  </dialog>
 );
 };
 
@@ -587,113 +608,3 @@ const SelectionIndicator = ({
     )}
   </span>
 );
-
-/* -------------------------------------------------------
-   PDF Generation Loader
-------------------------------------------------------- */
-
-interface ReportGenerationLoaderProps {
-  label?: string;
-  accent?: 'emerald' | 'pink';
-}
-
-export const ReportGenerationLoader = ({
-  label = 'Preparing your professional report…',
-  accent = 'emerald',
-}: ReportGenerationLoaderProps) => {
-  const loaderAccent =
-    accent === 'pink'
-      ? {
-          pulse: 'bg-pink-500/15',
-          spinner:
-            'border-t-pink-500 dark:border-t-pink-400',
-          progress: 'bg-pink-500',
-        }
-      : {
-          pulse: 'bg-emerald-500/15',
-          spinner:
-            'border-t-emerald-500 dark:border-t-emerald-400',
-          progress: 'bg-emerald-500',
-        };
-
-  return (
-    <div
-      className="
-        fixed inset-0 z-[110]
-        flex items-center justify-center
-        bg-slate-950/40
-        px-4
-        backdrop-blur-[3px]
-      "
-      role="status"
-      aria-live="polite"
-      aria-busy="true"
-    >
-      <div
-        className="
-          w-full max-w-sm
-          rounded-2xl
-          border border-white/60
-          bg-white
-          p-5
-          shadow-[0_24px_80px_rgba(15,23,42,0.28)]
-          dark:border-slate-700
-          dark:bg-slate-900
-        "
-      >
-        <div className="flex items-center gap-4">
-          <span className="relative flex h-11 w-11 shrink-0 items-center justify-center">
-            <span
-              className={`
-                absolute
-                h-10 w-10
-                animate-ping
-                rounded-full
-                ${loaderAccent.pulse}
-              `}
-            />
-
-            <span
-              className={`
-                h-9 w-9
-                animate-spin
-                rounded-full
-                border-[3px]
-                border-slate-200
-                dark:border-slate-700
-                ${loaderAccent.spinner}
-              `}
-            />
-          </span>
-
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-slate-950 dark:text-white">
-              Creating your PDF
-            </p>
-
-            <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-              {label}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-          <div
-            className={`
-              h-full
-              w-2/3
-              animate-pulse
-              rounded-full
-              ${loaderAccent.progress}
-            `}
-          />
-        </div>
-
-        <p className="mt-3 text-center text-[11px] font-medium text-slate-400 dark:text-slate-500">
-          Please keep this window open while your
-          report is generated.
-        </p>
-      </div>
-    </div>
-  );
-};

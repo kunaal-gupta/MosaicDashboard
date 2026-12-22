@@ -1,12 +1,23 @@
+import { isQuickPossession } from '../backend/shared/possession';
+import { ConstructionStageImport } from './admin/ConstructionStageImport';
+import { UserRoleTables } from "./admin/UserRoleTables";
+import { ClientInquiries } from "./admin/ClientInquiries";
+import { AgentClients } from './admin/AgentClients';
+import { RadarOverview } from './admin/RadarOverview';
+import { AgenciesTable as PartnersView } from './admin/AgenciesTable';
+import { AdminNotifications } from './admin/AdminNotifications';
+import { useAdminOverview } from './admin/ActiveUsers';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { FloorPlanInteriorsEditor } from './admin/FloorPlanInteriorsEditor';
+import { FloorPlanPreview } from './FloorPlanPreview';
 import { useConfig } from '../contexts/ConfigContext';
 import { User, Partner, BrandConfig, AgentProfile } from '../types';
 import { AGENT_DATA, COMMUNITIES, TERMS_TEXT, getCommunityClusterName, resolveCommunityIdByName } from '../constants';
 import {useUsers} from "./api/useUser";
 import { useProperties } from './api/useProperties';
 import { useTransactions } from './api/useTransactions';
-import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchNheApiActivity, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, previewNheApiInventory, rejectAccessRequest, rollbackLatestBuildbaseSync, setListingVisibility, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow } from './api/adminData';
+import { AccessRequestRecord, ModelDefaultsSyncRow, NheApiActivity, applyBuildbaseInventorySync, approveAccessRequest, bulkUploadPropertyTransactions, fetchAccessRequests, fetchBuildbaseSyncActivity, fetchBuildbaseSyncSchedule, fetchCommunitySchools, fetchNheApiActivity, fetchPropertyEditOptions, fetchTable, applyModelDefaultsSync, insertRow, previewBuildbaseInventorySync, previewModelDefaultsSync, previewNheApiInventory, rejectAccessRequest, rollbackLatestBuildbaseSync, setListingVisibility, updateBuildbaseSyncSchedule as updateBuildbaseSyncScheduleRequest, updateCommunitySchools, updateRow as updateAdminRow, deleteRow as deleteAdminRow, uploadFloorPlanPhotos } from './api/adminData';
 import { fetchReportDownloads } from './api/reportDownloads';
 import { AgentInviteManager } from './admin/AgentInviteManager';
 import { deleteInventoryInquiry, fetchInquiryEmailSettings, fetchInventoryInquiries, InquiryEmailSettings, InventoryInquiry, updateInquiryEmailSettings } from './api/inquirySettings';
@@ -16,6 +27,7 @@ import { AnnouncementManager } from './admin/AnnouncementManager';
 interface AdminPanelProps {
   user: User;
   onExit: () => void;
+  onInventoryChanged: () => void;
   onUpdateUser?: (user: User) => void;
   initialSection?: string;
   onSectionChange?: (section: string) => void;
@@ -97,12 +109,12 @@ const INITIAL_PARTNERS: Partner[] = [
 
 // --- Types ---
 
-type Tab = 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
+type Tab = 'CLIENT_INQUIRIES' | 'CLIENTS' | 'FLOOR_PLANS' | 'DASHBOARD' | 'BRANDING' | 'PROFILE' | 'CONTENT' | 'ANNOUNCEMENTS' | 'INQUIRIES' | 'INQUIRY_EMAILS' | 'ACCESS' | 'INVITES' | 'PARTNERS' | 'DATA' | 'MODEL_DEFAULTS' | 'CONSTRUCTION_STAGES' | 'BUILDBASE' | 'NHE_API' | 'SCHOOLS' | 'MY_SETTINGS';
 
 type DataField = {
     key: string;
     label: string;
-    type?: 'text' | 'email' | 'select' | 'number' | 'date' | 'textarea' | 'file';
+    type?: 'text' | 'email' | 'select' | 'number' | 'date' | 'textarea' | 'file' | 'interiors';
     options?: string[];
     required?: boolean;
     readOnly?: boolean;
@@ -110,6 +122,7 @@ type DataField = {
     placeholder?: string;
     defaultValue?: string | number;
     accept?: string;
+    multiple?: boolean;
 };
 
 type DataTable = {
@@ -253,6 +266,7 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
     { key: 'basement', label: 'Basement' },
     { key: 'basementDevelopment', label: 'Basement Development' },
     { key: 'separateEntrance', label: 'Separate Entrance', type: 'select', options: ['true', 'false'] },
+    { key: 'possessionBuildbase', label: 'PossessionBuildbase' },
     { key: 'possession', label: 'Possession' },
     { key: 'landscaped', label: 'Landscaped', type: 'select', options: ['true', 'false'] },
     { key: 'denLevel', label: 'Den Level' },
@@ -263,9 +277,11 @@ const PROPERTY_TABLE_FIELDS: DataField[] = [
 ];
 
 
-const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
+const FLOOR_PLAN_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'ID', readOnly: true },
     { key: 'modelType', label: 'Model Type', type: 'select', options: MODEL_TYPE_OPTIONS, required: true, placeholder: 'Fen' },
+    { key: 'builder', label: 'Builder', type: 'select' },
+    { key: 'modelsVisibility', label: 'Models catalogue visibility', type: 'select', options: ['Visible', 'Hidden'], defaultValue: 'Visible' },
     { key: 'beds', label: 'Beds', type: 'number' },
     { key: 'baths', label: 'Bath', type: 'number' },
     { key: 'size', label: 'Size', type: 'number' },
@@ -280,13 +296,18 @@ const MODEL_DEFAULT_TABLE_FIELDS: DataField[] = [
     { key: 'landscaped', label: 'Landscaped', type: 'select', options: BOOLEAN_OPTIONS },
     { key: 'zeroLotLine', label: 'Zero Lot Line', type: 'select', options: BOOLEAN_OPTIONS },
     { key: 'basement', label: 'Basement', type: 'select', options: BASEMENT_OPTIONS },
-    { key: 'floorPlanUrl', label: 'Floor Plan & Photos Google Drive Link', placeholder: 'https://drive.google.com/file/d/...' }
+    { key: 'startingPrice', label: 'Starting Price', type: 'number', placeholder: '450000' },
+    { key: 'floorPlanPdf', label: 'Floor Plan PDF', type: 'file', accept: 'application/pdf,.pdf' },
+    { key: 'tour3dUrl', label: '3D Tour URL', placeholder: 'https://my.matterport.com/show/...' },
+    { key: 'interiors', label: 'Model Interiors', type: 'interiors', defaultValue: [] },
+    { key: 'photos', label: 'Floor Plan Photos', type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif', multiple: true }
 ];
 
 const TRANSACTION_TABLE_FIELDS: DataField[] = [
     { key: 'id', label: 'Transaction ID', readOnly: true },
     { key: 'propertyId', label: 'Property ID', required: true },
     { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Pending', 'Sold', 'Expired'], required: true, defaultValue: 'Active' },
+    { key: 'constructionStage', label: 'Construction Stage', type: 'select', options: Array.from({ length: 20 }, (_, i) => String(i + 1)) },
     { key: 'dom', label: 'DOM', type: 'number' },
     { key: 'mlsNumber', label: 'MLS Number' },
     { key: 'mlsSource', label: 'MLS Source', type: 'select', options: ['Paragon RAE', 'Rohit Buildbase API', 'Happy Planet Data'] },
@@ -363,14 +384,16 @@ const ColorInput = ({ label, value, onChange }: { label: string, value: string, 
     </div>
 );
 
-const SidebarItem = ({ icon, label, tab, activeTab, onClick }: { icon: React.ReactNode, label: string, tab: Tab, activeTab: Tab, onClick: (t: Tab) => void }) => (
+const SidebarItem = ({ icon, label, tab, activeTab, onClick, count }: { icon: React.ReactNode, label: string, tab: Tab, activeTab: Tab, onClick: (t: Tab) => void, count?: number }) => (
     <button
         onClick={() => onClick(tab)}
+        aria-label={count !== undefined ? `${label} (${count})` : label}
         className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-200 group relative overflow-hidden ${activeTab === tab ? 'bg-white/10 text-white shadow-lg' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
     >
         <div className={`absolute left-0 top-0 bottom-0 w-1 bg-emerald-500 transition-all duration-300 ${activeTab === tab ? 'opacity-100' : 'opacity-0'}`}></div>
         <span className={`relative z-10 ${activeTab === tab ? 'text-emerald-400' : 'text-slate-500 group-hover:text-white'}`}>{icon}</span>
         <span className="relative z-10 font-bold text-sm tracking-wide">{label}</span>
+        {count !== undefined && <span className="relative z-10 ml-auto rounded-full bg-white/10 px-2 py-0.5 text-xs font-bold">{count}</span>}
     </button>
 );
 
@@ -647,7 +670,7 @@ const formatActivityDateTime = (value?: string | null) => {
     if (!value) return '—';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '—';
-    return date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    return date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
 };
 
 const formatChartDate = (value?: string | null) => {
@@ -790,16 +813,11 @@ const AccessView = ({ users, requests, onEdit, onAdd, onDeleteUser, onOpenInsigh
     <div className="space-y-6">
         <AccessRequestsPanel requests={requests} onApprove={onApproveRequest} onReject={onRejectRequest} />
         <div className="flex justify-between items-center"><div><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">User Management</h3><p className="text-sm text-slate-500">Manage agents, clients, builders, and administrators.</p></div><button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>Add User</button></div>
-        <div className="responsive-table-shell bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-x-auto shadow-sm">
-            <table className="mobile-card-table w-full text-left border-collapse">
-                <thead><tr className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400"><th className="p-4 font-bold">User</th><th className="p-4 font-bold">Access Role</th><th className="p-4 font-bold">Professional Role</th><th className="p-4 font-bold">Status</th><th className="p-4 font-bold">Last Active</th><th className="p-4 font-bold text-right">Title</th><th className="p-4 font-bold text-right w-32">Actions</th></tr></thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">{users.map((u) => (<tr key={u.id} onClick={() => onOpenInsights(u)} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group cursor-pointer"><td className="p-4"><div className="flex items-center gap-3">{u.profilePhoto ? <img src={u.profilePhoto} alt={u.name} className="w-9 h-9 rounded-full object-cover" /> : <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300">{u.name.charAt(0)}</div>}<div><div className="font-bold text-sm text-slate-900 dark:text-white">{u.name}</div><div className="text-xs text-slate-500">{u.company || u.email}</div></div></div></td><td className="p-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${u.role === 'SuperAdmin' ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800' : u.role === 'Builder/Client' ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800' : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>{u.role === 'Builder/Client' ? 'Buyer Client' : u.role}</span></td><td className="p-4 text-sm text-slate-600 dark:text-slate-300">{u.professionalRole || 'N/A'}</td><td className="p-4"><span className={`flex items-center gap-2 text-xs font-bold ${u.status === 'Active' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}`}><span className={`w-1.5 h-1.5 rounded-full ${u.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>{u.status}</span></td><td className="p-4 text-sm text-slate-500"><div className={`inline-flex items-center gap-2 font-semibold ${u.isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}`}><span className={`h-2 w-2 rounded-full ${u.isActive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300 dark:bg-slate-600'}`} />{u.isActive ? 'Active now' : formatActivityDateTime(u.lastActive)}</div></td><td className="p-4 text-right text-sm text-slate-600 dark:text-slate-400">{u.title || '—'}</td><td className="p-4"><div className="flex justify-end gap-2"><button onClick={(e) => {e.stopPropagation(); onEdit(u);}} className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Edit user"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg></button><button onClick={(e) => {e.stopPropagation(); onDeleteUser(u);}} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete user"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0H7m3-3h4a1 1 0 011 1v2H9V5a1 1 0 011-1z" /></svg></button></div></td></tr>))}</tbody>
-            </table>
-        </div>
+        <UserRoleTables users={users} renderInsights={(user, close) => <UserInsightsView key={user.id} user={user} onBack={close} onEdit={() => {close(); onEdit(user);}} onDelete={() => {close(); onDeleteUser(user);}} />} />
     </div>
 );
 
-const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) => {
+const UserInsightsView = ({ user, onBack, onEdit, onDelete }: { user: User; onBack: () => void; onEdit?: () => void; onDelete?: () => void }) => {
     const [summary, setSummary] = useState<UserActivitySummary | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -840,7 +858,7 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
                     Back to users
                 </button>
-                <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">CRM Insights</span>
+                <div className="ml-auto flex items-center gap-2"><span className="mr-2 text-xs font-semibold text-slate-600 dark:text-slate-300">User insights</span>{onEdit && <button type="button" onClick={onEdit} aria-label="Edit user" title="Edit user" className="rounded-lg border border-slate-200 p-2.5 text-emerald-700 hover:bg-emerald-50 dark:border-slate-700 dark:text-emerald-300 dark:hover:bg-emerald-950"><svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg></button>}{onDelete && <button type="button" onClick={onDelete} aria-label="Delete user" title="Delete user" className="rounded-lg border border-rose-200 p-2.5 text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950"><svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m2 0H7m3-3h4a1 1 0 011 1v2H9V5a1 1 0 011-1z" /></svg></button>}</div>
             </div>
 
             <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-white shadow-xl">
@@ -856,6 +874,10 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
                   {summary && <div className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ${summary.presence.isActive ? 'bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30' : 'bg-white/10 text-slate-300 ring-1 ring-white/10'}`}><span className={`h-2.5 w-2.5 rounded-full ${summary.presence.isActive ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />{summary.presence.isActive ? `Active now${summary.presence.activeSessionCount > 1 ? ` · ${summary.presence.activeSessionCount} sessions` : ''}` : 'Offline'}</div>}
                 </div>
             </div>
+
+            <dl className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-700 dark:bg-slate-800/40 md:grid-cols-4">
+                {([['Access role',resolved.role],['Professional role',resolved.professionalRole],['Company',resolved.company],['Title',resolved.title],['Status',resolved.status],['Email',resolved.email],['Phone',resolved.phone],['Location',resolved.location]]).map(([label,value]) => <div key={label}><dt className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-white">{value || '—'}</dd></div>)}
+            </dl>
 
             {loading && <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 text-sm text-slate-500">Loading user activity timeline…</div>}
             {error && <div className="rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-5 text-sm text-red-600 dark:text-red-300">{error}</div>}
@@ -904,33 +926,6 @@ const UserInsightsView = ({ user, onBack }: { user: User; onBack: () => void }) 
     );
 };
 
-const PartnersView = ({ partners, onEdit, onAdd, onDelete }: { partners: Partner[], onEdit: (p: Partner) => void, onAdd: () => void, onDelete: (p: Partner) => void }) => (
-    <div className="space-y-6">
-        <div className="flex justify-between items-center"><div><h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Partner Agencies</h3><p className="text-sm text-slate-500">Manage white-label partners and configurations.</p></div><button onClick={onAdd} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg>Add Partner</button></div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {partners.map((p) => (
-                <div key={p.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
-                    <div className="flex justify-between items-start mb-4"><div className="w-12 h-12 bg-slate-100 dark:bg-slate-800 rounded-xl flex items-center justify-center text-lg font-bold text-slate-400 border border-slate-200 dark:border-slate-700">{p.companyName.charAt(0)}</div><span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${p.status === 'Live' ? 'bg-emerald-50 text-emerald-700 border-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-900/50' : 'bg-amber-50 text-amber-700 border-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-900/50'}`}>{p.status}</span></div>
-                    <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">{p.companyName}</h4><p className="text-xs text-slate-500 mb-4">{p.domain}</p>
-                    <div className="mt-auto space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-2 text-xs text-slate-500"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>{p.email}</div>
-                        {p.phone && (
-                            <div className="flex items-center gap-2 text-xs text-slate-500"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5h2l3 7-1.5 1.5a16 16 0 006.5 6.5L15 18l7 3v2a2 2 0 01-2 2C9.82 25 1 16.18 1 6a2 2 0 012-2z" /></svg>{p.phone}</div>
-                        )}
-                    </div>
-                    <div className="flex gap-2 mt-6">
-                        <button onClick={() => onEdit(p)} className="flex-1 py-2 text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700">Edit</button>
-                        <button onClick={() => onDelete(p)} className="px-3 py-2 text-xs font-bold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20">Delete</button>
-                    </div>
-                </div>
-            ))}
-             <button onClick={onAdd} className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 p-6 flex flex-col items-center justify-center text-slate-400 hover:text-emerald-500 hover:border-emerald-500/50 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-all group h-[280px]">
-                <div className="w-12 h-12 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm mb-3 group-hover:scale-110 transition-transform"><svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" /></svg></div><span className="font-bold text-sm">Add New Partner</span>
-            </button>
-        </div>
-    </div>
-);
-
 const DataRowModal = ({
     title,
     fields,
@@ -938,7 +933,10 @@ const DataRowModal = ({
     onClose,
     onSave,
     isSaving,
-    customValidation
+    customValidation,
+    onDelete,
+    isDeleting = false,
+    loadPropertyOptions = false
 }: {
     title: string;
     fields: DataField[];
@@ -947,15 +945,41 @@ const DataRowModal = ({
     onSave: (values: Record<string, any>) => Promise<void> | void;
     isSaving: boolean;
     customValidation?: (values: Record<string, any>) => Record<string, string>;
+    onDelete?: () => Promise<void>;
+    isDeleting?: boolean;
+    loadPropertyOptions?: boolean;
 }) => {
     const [formData, setFormData] = useState<Record<string, any>>(initialValues);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [propertyOptions, setPropertyOptions] = useState<Record<string, string[]> | null>(null);
+    const [optionsError, setOptionsError] = useState(false);
+    const [optionsAttempt, setOptionsAttempt] = useState(0);
+
+    useEffect(() => {
+        if (!loadPropertyOptions) return;
+        const controller = new AbortController();
+        fetchPropertyEditOptions(controller.signal).then(options => {
+            if (!controller.signal.aborted) setPropertyOptions(options);
+        }).catch(() => {
+            if (!controller.signal.aborted) setOptionsError(true);
+        });
+        return () => controller.abort();
+    }, [loadPropertyOptions, optionsAttempt]);
+
+    const waitingForOptions = loadPropertyOptions && !propertyOptions;
+
 
     const validate = () => {
         const nextErrors: Record<string, string> = {};
         fields.forEach(field => {
             if (field.required && !String(formData[field.key] ?? '').trim()) {
                 nextErrors[field.key] = `${field.label} is required`;
+            }
+            if (field.type === 'interiors') {
+                const interiors = formData[field.key] || [];
+                if (interiors.length > 50 || interiors.some((item: any) => item.photos.length > 500)) nextErrors[field.key] = 'Use up to 50 interiors with up to 500 photos each.';
+                const names = interiors.map((item: any) => String(item.name || '').trim().toLowerCase());
+                if (names.some((name: string) => !name) || new Set(names).size !== names.length) nextErrors[field.key] = 'Give every interior a unique name.';
             }
             if (field.type === 'number' && formData[field.key]) {
                 const numericValue = Number(formData[field.key]);
@@ -984,24 +1008,40 @@ const DataRowModal = ({
 
     return (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <div role="dialog" aria-modal="true" aria-label={title} className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-700 animate-scale-in max-h-[90vh] overflow-y-auto custom-scrollbar">
                 <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center sticky top-0 bg-white dark:bg-slate-900 z-10">
                     <h3 className="font-bold text-lg text-slate-900 dark:text-white">{title}</h3>
-                    <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+                    <button onClick={onClose} disabled={isSaving || isDeleting} aria-label="Close record" className="text-slate-400 hover:text-slate-600">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </button>
                 </div>
+                {waitingForOptions && (
+                    <div className="px-6 pt-4 text-sm text-slate-600 dark:text-slate-300">
+                        {optionsError ? (
+                            <p role="alert">
+                                The latest property options could not be loaded.{' '}
+                                <button type="button" className="underline" onClick={() => {
+                                    setOptionsError(false);
+                                    setOptionsAttempt(attempt => attempt + 1);
+                                }}>Retry</button>
+                            </p>
+                        ) : <p role="status">Loading the latest property options…</p>}
+                    </div>
+                )}
                 <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
                     {fields.map(field => {
                         const isReadOnly = field.readOnly || (field.readOnlyOnEdit && initialValues?.id);
-                        const currentSelectValue = String(formData[field.key] ?? '').trim();
+                        const currentSelectValue = String(formData[field.key] ?? '');
+                        const isLiveSelect = loadPropertyOptions && ['community', 'propertyClass', 'buildingType', 'propertyStyle', 'model'].includes(field.key);
+                        const defaults = loadPropertyOptions && field.key === 'model' ? [] : field.options ?? [];
                         const selectOptions = field.type === 'select'
-                            ? [...new Set([...(field.options ?? []), ...(currentSelectValue ? [currentSelectValue] : [])])]
+                            ? [...new Set([...defaults, ...(propertyOptions?.[field.key] ?? []), ...(currentSelectValue ? [currentSelectValue] : [])])]
                             : [];
+                        if (isLiveSelect) selectOptions.sort((a, b) => a.localeCompare(b));
                         return (
-                        <div key={field.key} className={field.type === 'textarea' ? 'md:col-span-2' : ''}>
+                        <div key={field.key} className={field.type === 'textarea' || field.type === 'interiors' ? 'md:col-span-2' : ''}>
                             <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 ${errors[field.key] ? 'text-red-500' : 'text-slate-500'}`}>
                                 {field.label}
                                 {field.required && <span className="ml-1 text-red-500" aria-label="required">*</span>}
@@ -1010,9 +1050,33 @@ const DataRowModal = ({
                                 <div className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-500">
                                     {formData[field.key] || 'System generated'}
                                 </div>
+                            ) : field.type === 'interiors' ? (
+                                <div className="space-y-2">{errors[field.key] && <p role="alert" className="text-sm text-red-600">{errors[field.key]}</p>}<FloorPlanInteriorsEditor value={formData[field.key] || []} disabled={isSaving || isDeleting} onChange={value => setFormData(prev => ({ ...prev, [field.key]: value }))} /></div>
                             ) : field.type === 'file' ? (
                                 <div className="space-y-2">
-                                    {typeof formData[field.key] === 'string' && formData[field.key] && (
+                                    {field.multiple && Array.isArray(formData[field.key]) ? (
+                                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                            {formData[field.key].map((photo: string | File, index: number) => {
+                                                const source = photo instanceof File ? URL.createObjectURL(photo) : photo;
+                                                return (
+                                                    <div key={`${photo instanceof File ? photo.name : photo}-${index}`} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+                                                        <img src={source} alt={`Floor plan photo ${index + 1}`} className="h-24 w-full object-cover" />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setFormData(prev => ({
+                                                                ...prev,
+                                                                [field.key]: (prev[field.key] ?? []).filter((_: unknown, itemIndex: number) => itemIndex !== index)
+                                                            }))}
+                                                            className="absolute right-1.5 top-1.5 rounded-full bg-slate-950/75 px-2 py-1 text-[10px] font-bold text-white opacity-90 transition hover:bg-red-600"
+                                                            aria-label={`Remove floor plan photo ${index + 1}`}
+                                                        >
+                                                            Remove
+                                                        </button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : typeof formData[field.key] === 'string' && formData[field.key] && (
                                         <div className="flex items-center gap-3 text-[11px] text-slate-500">
                                             {field.accept?.includes('pdf') ? (
                                                 <a
@@ -1035,21 +1099,31 @@ const DataRowModal = ({
                                             )}
                                         </div>
                                     )}
+                                    {!field.multiple && formData[field.key] instanceof File && (
+                                        <p className="text-xs text-slate-600 dark:text-slate-300">{formData[field.key].name}</p>
+                                    )}
                                     <input
                                         type="file"
                                         accept={field.accept}
-                                        onChange={(e) =>
+                                        multiple={field.multiple}
+                                        onChange={(e) => {
+                                            const selectedFiles = Array.from(e.target.files ?? []);
                                             setFormData(prev => ({
                                                 ...prev,
-                                                [field.key]: e.target.files?.[0] ?? prev[field.key]
-                                            }))
-                                        }
+                                                [field.key]: field.multiple
+                                                    ? [...(Array.isArray(prev[field.key]) ? prev[field.key] : []), ...selectedFiles]
+                                                    : selectedFiles[0] ?? prev[field.key]
+                                            }));
+                                            e.target.value = '';
+                                        }}
                                         className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                                     />
+                                    {field.multiple && <p className="text-[10px] text-slate-500">Upload up to 20 JPG, PNG, WebP, or GIF images. Maximum 10 MB each.</p>}
                                 </div>
                             ) : field.type === 'select' ? (
                                 <select
                                     value={formData[field.key] ?? ''}
+                                    disabled={isLiveSelect && waitingForOptions}
                                     onChange={(e) => setFormData(prev => ({ ...prev, [field.key]: e.target.value }))}
                                     className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500"
                                 >
@@ -1080,10 +1154,11 @@ const DataRowModal = ({
                     )})}
                 </div>
                 <div className="p-6 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 sticky bottom-0 bg-white dark:bg-slate-900 z-10">
-                    <button onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
+                    {onDelete && <button type="button" onClick={onDelete} disabled={isSaving || isDeleting} className="mr-auto rounded-lg bg-red-50 px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-100 disabled:opacity-60 dark:bg-red-900/20">{isDeleting ? 'Deleting…' : 'Delete floor plan'}</button>}
+                    <button onClick={onClose} disabled={isSaving || isDeleting} className="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
                     <button
                         onClick={handleSubmit}
-                        disabled={isSaving}
+                        disabled={isSaving || isDeleting}
                         className="px-6 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-lg shadow-emerald-600/20 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         {isSaving ? 'Saving...' : 'Save Changes'}
@@ -1121,6 +1196,7 @@ const DataManagerView = ({
     const [filtersByTable, setFiltersByTable] = useState<Record<string, Record<string, { value?: string; min?: string; max?: string }>>>({});
     const [modalState, setModalState] = useState<{ mode: 'create' | 'edit'; row: Record<string, any> } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [bulkPreview, setBulkPreview] = useState<{
         table: DataTable;
@@ -1177,7 +1253,7 @@ const DataManagerView = ({
             const matchesSearch = !query
                 ? true
                 : activeTable.fields.some(field =>
-                      String(row[field.key] ?? '').toLowerCase().includes(query)
+                      (field.type === 'interiors' ? JSON.stringify(row[field.key] || []) : String(row[field.key] ?? '')).toLowerCase().includes(query)
                   );
             const matchesFilters = Object.entries(filters).every(([key, filter]) => {
                 const field = activeTable.fields.find(item => item.key === key);
@@ -1211,7 +1287,7 @@ const DataManagerView = ({
                     return String(rawValue ?? '').toLowerCase() === filter.value.toLowerCase();
                 }
                 if (!filter.value) return true;
-                return String(rawValue ?? '').toLowerCase().includes(filter.value.toLowerCase());
+                return (field.type === 'interiors' ? JSON.stringify(rawValue || []) : String(rawValue ?? '')).toLowerCase().includes(filter.value.toLowerCase());
             });
             return matchesSearch && matchesFilters;
         });
@@ -1271,11 +1347,14 @@ const DataManagerView = ({
             return acc;
         }, {} as Record<string, any>) ?? {};
 
-    const validateRow = (table: DataTable, row: Record<string, any>): ValidationResult => {
+    const validateRow = (table: DataTable, row: Record<string, any>, isBulkUpload = false): ValidationResult => {
         const errors: Record<string, string> = {};
         const rowErrors: string[] = [];
 
         table.fields.forEach(field => {
+            if (field.type === 'interiors' && row[field.key] !== undefined && !Array.isArray(row[field.key])) {
+                errors[field.key] = 'Manage interior packages and photos in the model editor.';
+            }
             if (field.required && !String(row[field.key] ?? '').trim()) {
                 errors[field.key] = `${field.label} is required`;
             }
@@ -1292,7 +1371,7 @@ const DataManagerView = ({
             }
         });
 
-        if (table.id === 'properties-analytics' || table.id === 'properties-inventory') {
+        if (isBulkUpload && table.id.startsWith('properties-')) {
             if (!String(row.community ?? '').trim()) {
                 errors.community = 'Community is required for matching';
             }
@@ -1313,7 +1392,7 @@ const DataManagerView = ({
             }
         }
 
-        if (table.id === 'model-defaults' && !String(row.modelType ?? '').trim()) {
+        if (table.id === 'floor-plans' && !String(row.modelType ?? '').trim()) {
             errors.modelType = 'Model Type is required';
         }
 
@@ -1380,6 +1459,7 @@ const DataManagerView = ({
         try {
             await onDeleteRow(activeTable.id, row);
             showToast(`${activeTable.name} record deleted`, 'success');
+            return true;
         } catch (err: any) {
             showToast(err?.message || err?.error || 'Unable to delete record', 'error');
         }
@@ -1476,6 +1556,25 @@ const DataManagerView = ({
             addAlias('transactionid', 'id');
             addAlias('property_id', 'propertyId');
         }
+        if (tableId === 'floor-plans') {
+            addAlias('model', 'modelType');
+            addAlias('model_type', 'modelType');
+            addAlias('size_sqft', 'size');
+            addAlias('condo_fees', 'condoFees');
+            addAlias('garage_type', 'garageType');
+            addAlias('property_class', 'propertyClass');
+            addAlias('building_type', 'buildingType');
+            addAlias('property_style', 'propertyStyle');
+            addAlias('den_level', 'denLevel');
+            addAlias('side_entry', 'sideEntry');
+            addAlias('zero_lot_line', 'zeroLotLine');
+            addAlias('starting_price', 'startingPrice');
+            addAlias('price', 'startingPrice');
+            addAlias('floor_plan_url', 'legacyPdfUrl');
+            addAlias('pdf_url', 'legacyPdfUrl');
+            addAlias('tour_3d_url', 'tour3dUrl');
+            addAlias('tour_url', 'tour3dUrl');
+        }
         return map;
     };
 
@@ -1537,7 +1636,7 @@ const DataManagerView = ({
             const invalidRows: { row: Record<string, any>; errors: string[]; rowNumber: number }[] = [];
             const validRows: BulkPreviewRow[] = [];
             parsed.rows.forEach((row, index) => {
-                const validation = validateRow(activeTable, row);
+                const validation = validateRow(activeTable, row, true);
                 if (validation.isValid) {
                     validRows.push({ row, rowNumber: index + 2 });
                 } else {
@@ -1567,7 +1666,10 @@ const DataManagerView = ({
 
     const handleDownloadTemplate = () => {
         if (!activeTable) return;
-        const headers = activeTable.fields.map(field => `"${field.label}"`);
+        const templateFields = activeTable.id === 'floor-plans'
+            ? activeTable.fields.filter(field => !field.readOnly && field.type !== 'file' && field.type !== 'interiors')
+            : activeTable.fields;
+        const headers = templateFields.map(field => `"${field.label}"`);
         const csvContent = `${headers.join(',')}\n`;
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -1583,7 +1685,7 @@ const DataManagerView = ({
     const handleExportCsv = () => {
         if (!activeTable) return;
         const escapeCsvValue = (value: unknown) => {
-            const normalized = value === null || value === undefined ? '' : String(value);
+            const normalized = value === null || value === undefined ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
             return `"${normalized.replace(/"/g, '""')}"`;
         };
         const headers = activeTable.fields.map(field => escapeCsvValue(field.label));
@@ -1612,9 +1714,9 @@ const DataManagerView = ({
         try {
             const payload = await previewModelDefaultsSync();
             setModelSyncPreview(payload.rows ?? []);
-            showToast(`Found ${payload.total ?? 0} properties to sync from model defaults`, 'success');
+            showToast(`Found ${payload.total ?? 0} properties to sync from floor plan defaults`, 'success');
         } catch (err: any) {
-            showToast(err?.message || 'Failed to preview model defaults sync', 'error');
+            showToast(err?.message || 'Failed to preview floor plan defaults sync', 'error');
         } finally {
             setIsModelSyncing(false);
         }
@@ -1622,16 +1724,16 @@ const DataManagerView = ({
 
     const handleApplyModelDefaultsSync = async () => {
         if (!modelSyncPreview?.length) return;
-        const confirmed = window.confirm(`Apply model defaults to ${modelSyncPreview.length} properties? This updates the shared property records used by both analytics and inventory.`);
+        const confirmed = window.confirm(`Apply floor plan defaults to ${modelSyncPreview.length} properties? This updates the shared property records used by both analytics and inventory.`);
         if (!confirmed) return;
         setIsModelSyncing(true);
         try {
             const payload = await applyModelDefaultsSync();
-            showToast(`Updated ${payload.updated ?? 0} properties from model defaults`, 'success');
+            showToast(`Updated ${payload.updated ?? 0} properties from floor plan defaults`, 'success');
             setModelSyncPreview(null);
             await onModelDefaultsApplied?.();
         } catch (err: any) {
-            showToast(err?.message || 'Failed to apply model defaults sync', 'error');
+            showToast(err?.message || 'Failed to apply floor plan defaults sync', 'error');
         } finally {
             setIsModelSyncing(false);
         }
@@ -1671,7 +1773,7 @@ const DataManagerView = ({
                             )}
                         </div>
                         <div className="flex flex-wrap gap-2">
-                            {activeTable.id === 'model-defaults' && (
+                            {activeTable.id === 'floor-plans' && (
                                 <button
                                     onClick={handlePreviewModelDefaultsSync}
                                     disabled={isModelSyncing}
@@ -1685,7 +1787,7 @@ const DataManagerView = ({
                             </button>
                             {activeTable.allowBulkUpload && (
                                 <label className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-all ${isUploading ? 'bg-slate-100 text-slate-400 border-slate-200' : 'bg-white dark:bg-slate-900 text-slate-600 border-slate-200 dark:border-slate-700 hover:border-emerald-400'}`}>
-                                    {isUploading ? 'Uploading...' : 'Bulk Upload Combined CSV/XLSX'}
+                                    {isUploading ? 'Reading file...' : activeTable.id === 'floor-plans' ? 'Bulk Upload Floor Plans' : 'Bulk Upload Combined CSV/XLSX'}
                                     <input type="file" className="hidden" accept=".csv,.xlsx,.xls" onChange={handleBulkFile} />
                                 </label>
                             )}
@@ -1712,7 +1814,7 @@ const DataManagerView = ({
                             {isPropertyTable ? (
                                 <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">{hiddenListingCount}</p>
                             ) : (
-                                <p className="text-sm text-slate-500">Upload one CSV/Excel file containing both property and transaction fields. IDs are auto-generated.</p>
+                                <p className="text-sm text-slate-500">{activeTable.id === 'floor-plans' ? 'Upload CSV/Excel floor-plan data. IDs are generated automatically; add image files after import.' : 'Upload one CSV/Excel file containing both property and transaction fields. IDs are auto-generated.'}</p>
                             )}
                         </div>
                     </div>
@@ -1873,15 +1975,23 @@ const DataManagerView = ({
                                 {paginatedRows.map((row, idx) => (
                                     <tr
                                         key={row.id ?? (visiblePage - 1) * pageSize + idx}
-                                        className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${activeTable.id.startsWith('properties-') ? 'cursor-pointer' : ''}`}
+                                        className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${activeTable.id.startsWith('properties-') || activeTable.id === 'floor-plans' ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-500' : ''}`}
+                                        tabIndex={activeTable.id === 'floor-plans' ? 0 : undefined}
+                                        aria-label={activeTable.id === 'floor-plans' ? `Open floor plan ${row.modelType || row.id}` : undefined}
+                                        onKeyDown={(event) => {
+                                            if (activeTable.id !== 'floor-plans' || event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
+                                            event.preventDefault();
+                                            setModalState({ mode: 'edit', row });
+                                        }}
                                         onClick={() => {
+                                            if (activeTable.id === 'floor-plans') { setModalState({ mode: 'edit', row }); return; }
                                             if (!activeTable.id.startsWith('properties-')) return;
                                             setSelectedProperty(row);
                                         }}
                                     >
                                         {activeTable.fields.map(field => (
                                             <td key={field.key} data-label={field.label} className="px-4 py-3 text-sm text-slate-700 dark:text-slate-200">
-                                                {String(row[field.key] ?? '-')}
+                                                {field.type === 'interiors' ? <div className="min-w-40 max-w-xs"><span className="font-semibold">{(row[field.key] || []).length} interiors</span><p className="mt-1 text-xs text-slate-500">{(row[field.key] || []).map((item: any) => `${item.name} (${item.photos?.length || 0} photos)`).join(' · ') || 'No design packages added'}</p></div> : String(row[field.key] ?? '-')}
                                             </td>
                                         ))}
                                         <td data-label="Actions" className="px-4 py-3 text-right">
@@ -1968,9 +2078,19 @@ const DataManagerView = ({
                 <DataRowModal
                     title={modalState.mode === 'create' ? `Add ${activeTable.name}` : `Edit ${activeTable.name}`}
                     fields={activeTable.fields}
+                    loadPropertyOptions={activeTable.id === 'properties-inventory'}
                     initialValues={modalState.row}
                     onClose={() => setModalState(null)}
                     onSave={handleSaveRow}
+                    isDeleting={isDeleting}
+                    onDelete={activeTable.id === 'floor-plans' && modalState.mode === 'edit' ? async () => {
+                        setIsDeleting(true);
+                        try {
+                            if (await handleDelete(modalState.row)) setModalState(null);
+                        } finally {
+                            setIsDeleting(false);
+                        }
+                    } : undefined}
                     isSaving={isSaving}
                     customValidation={(values) => validateRow(activeTable, values).errors}
                 />
@@ -1981,14 +2101,14 @@ const DataManagerView = ({
                     <div className="w-full max-w-6xl max-h-[85vh] bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
                         <div className="flex flex-col gap-4 border-b border-slate-200 p-4 dark:border-slate-800 sm:flex-row sm:items-start sm:justify-between sm:p-6">
                             <div>
-                                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Model Defaults Sync Preview</h3>
+                                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Floor Plans Sync Preview</h3>
                                 <p className="text-sm text-slate-500">Properties below have missing or different model-controlled fields. Approving updates the shared property records used by both analytics and inventory views.</p>
                             </div>
                             <button onClick={() => setModelSyncPreview(null)} className="text-slate-400 hover:text-slate-600">✕</button>
                         </div>
                         <div className="responsive-table-shell overflow-auto p-4 custom-scrollbar sm:p-6">
                             {modelSyncPreview.length === 0 ? (
-                                <div className="text-center py-12 text-slate-500">All properties already match their configured model defaults.</div>
+                                <div className="text-center py-12 text-slate-500">All properties already match their configured floor plan defaults.</div>
                             ) : (
                                 <table className="min-w-[720px] w-full text-left text-xs">
                                     <thead className="text-[10px] uppercase tracking-widest text-slate-400 bg-slate-50 dark:bg-slate-900 sticky top-0">
@@ -2359,13 +2479,14 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     const [rows, setRows] = useState<any[]>([]);
     const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
     const [activity, setActivity] = useState<any>({ events: [], batches: [] });
+    const [visibleActivity, setVisibleActivity] = useState(50);
     const [schedule, setSchedule] = useState<any>(null);
     const [scheduleSaving, setScheduleSaving] = useState(false);
 
     const SectionCard: React.FC<{ title: string; description?: string; children: React.ReactNode }> = ({ title, description, children }) => (
       <div className="rounded-[2rem] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-sm hover:shadow-md transition-shadow duration-300 overflow-hidden">
         <div className="px-8 py-6 border-b border-slate-100 dark:border-slate-800/60 bg-gradient-to-r from-slate-50/50 to-white dark:from-slate-800/30 dark:to-transparent">
-            <h5 className="text-xs font-bold uppercase tracking-widest text-slate-400" style={{color: 'black'}}>{title}</h5>
+            <h5 className="text-xs font-bold uppercase tracking-widest text-slate-800 dark:text-slate-100">{title}</h5>
           {description && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">{description}</p>}
         </div>
         <div className="p-8">{children}</div>
@@ -2732,7 +2853,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                             <table className="min-w-[2350px] w-full text-xs text-slate-900 dark:text-slate-100">
                                 <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
                                     <tr>
-                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Changed Fields</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Interiors</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">Possession</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
+                                        <th className="p-2 text-left">Select</th><th className="p-2 text-left">Match</th><th className="p-2 text-left">Changed Fields</th><th className="p-2 text-left">Community</th><th className="p-2 text-left">Address</th><th className="p-2 text-left">BlockLot</th><th className="p-2 text-left">Model</th><th className="p-2 text-left">Property Class</th><th className="p-2 text-left">Building Type</th><th className="p-2 text-left">Garage Type</th><th className="p-2 text-left">Interiors</th><th className="p-2 text-left">Beds</th><th className="p-2 text-left">Baths</th><th className="p-2 text-left">Size</th><th className="p-2 text-left">PossessionBuildbase</th><th className="p-2 text-left">Zero Lot Line</th><th className="p-2 text-left">Status</th><th className="p-2 text-left">List Price</th><th className="p-2 text-left">Existing Tx Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -2770,7 +2891,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
 
             <SectionCard
   title="API Activity Timeline"
-  description="All Sync DB, Saved DB, Rolled Back and Cancelled actions retained from the last 30 days."
+  description="All available sync, save, rollback and cancellation activity. Scroll to browse the full retained timeline."
   /* Optional: If SectionCard has an action prop, put the button there to save even more space */
 >
   {/* Positioned absolute or flex-end with negative margin to sit closer to the header */}
@@ -2784,6 +2905,12 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
     </button>
   </div>
 
+  <div className="mb-4 grid gap-3 sm:grid-cols-2">
+    <div className="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-800"><strong>Last sync attempt</strong><p className="mt-1">{activity.lastSync ? `${new Date(activity.lastSync.created_at).toLocaleString()} · ${activity.lastSync.event_status}` : 'No sync recorded'}</p></div>
+    <div className="rounded-xl bg-emerald-50 p-4 text-sm dark:bg-emerald-950"><strong>Last successful sync</strong><p className="mt-1">{activity.lastSuccessfulSync ? new Date(activity.lastSuccessfulSync.created_at).toLocaleString() : 'No successful sync recorded'}</p></div>
+  </div>
+  <p className="mb-3 text-xs text-slate-500">All available history · {activityFeed.length} entries. History is preserved going forward.</p>
+  {visibleActivity < activityFeed.length && <button type="button" onClick={() => setVisibleActivity(count => count + 50)} className="mb-3 rounded-lg border border-emerald-600 px-4 py-2 text-sm font-bold text-emerald-700">Show more history ({Math.min(visibleActivity, activityFeed.length)} of {activityFeed.length})</button>}
   {activityFeed.length === 0 ? (
     <div className="py-12 text-center border-2 border-dashed border-slate-100 dark:border-slate-800 rounded-3xl text-sm font-medium text-slate-400">
       No activity history found.
@@ -2803,7 +2930,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
-            {activityFeed.slice(0, 15).map((item) => {
+            {activityFeed.slice(0, visibleActivity).map((item) => {
               const statusClasses = {
                 saved: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:ring-emerald-800/50',
                 sync: 'bg-blue-50 text-blue-700 ring-1 ring-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:ring-blue-800/50',
@@ -2817,6 +2944,7 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
                     <span className={`inline-flex px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${statusClasses}`}>
                       {item.actionLabel}
                     </span>
+                    {item.meta && <details className="mt-2 text-xs"><summary className="cursor-pointer text-slate-500">View details</summary><pre className="mt-2 max-h-48 max-w-sm overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 dark:bg-slate-800">{JSON.stringify(item.meta, null, 2)}</pre></details>}
                   </td>
                   <td className="px-4 py-3.5 text-sm font-bold text-slate-900 dark:text-white">
                     {item.userName}
@@ -2848,24 +2976,6 @@ const BuildbaseSyncView = ({ showToast, onApplied }: { showToast: (msg: string, 
         );
     };
 
-
-const isNheQuickPossession = (possession: unknown, referenceDate: Date) => {
-    if (typeof possession !== 'string' || !possession.trim()) return false;
-    const value = possession.trim();
-    const normalized = value.toLowerCase();
-    if (/\b(ready(?:\s+(?:for|to))?\s+possession|possession\s+ready|immediate(?:ly)?|available\s+now|move[- ]?in ready|ready\s+now)\b/.test(normalized)) return true;
-
-    const relative = normalized.match(/(?:<|less than|under|within)?\s*(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(day|days|wk|wks|week|weeks|mo|mos|month|months)\b/);
-    if (relative) {
-        const amount = Number(relative[2] || relative[1]);
-        const unit = relative[3];
-        const days = unit.startsWith('d') ? amount : unit.startsWith('w') ? amount * 7 : amount * 30;
-        return days <= 90;
-    }
-
-    const date = new Date(value);
-    return !Number.isNaN(date.getTime()) && date.getTime() <= referenceDate.getTime() + 90 * 24 * 60 * 60 * 1000;
-};
 
 const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success' | 'error') => void }) => {
     const [activity, setActivity] = useState<NheApiActivity | null>(null);
@@ -2905,8 +3015,6 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
     };
 
     const snapshot = activity?.lastResponse;
-    const previewDateValue = testPreview?.generatedAt || snapshot?.requestedAt;
-    const snapshotDate = previewDateValue ? new Date(previewDateValue) : new Date();
     const preview = testPreview?.data ?? (Array.isArray(snapshot?.data) ? snapshot.data : []);
     const isPromotionalItem = (item: Record<string, any>) => typeof item.isPromotional === 'boolean' ? item.isPromotional : Number(item.promotion_price_delta) < 0;
     const isQuickPossessionItem = (item: Record<string, any>) => {
@@ -2957,8 +3065,8 @@ const NheApiView = ({ showToast }: { showToast: (message: string, type: 'success
             <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 md:flex-row md:items-center md:justify-between">
                 <div>
                     <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-600">External inventory feed</p>
-                    <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">NHE API Monitor</h2>
-                    <p className="mt-1 text-sm text-slate-500">Request history and the exact inventory returned by the latest successful API call.</p>
+                    <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">NHE Listing Export</h2>
+                    <p className="mt-1 text-sm text-slate-500">Preview the Active and Pending property listings shared with NHE, and review each API request.</p>
                     <code className="mt-3 inline-block rounded-lg bg-slate-100 px-3 py-1.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">GET /api/nhe/inventory</code>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -3157,7 +3265,7 @@ const ProfileView = ({ localConfig, handleUpdateLocal, profileUser, setProfileUs
                     </div>
                     <div className="flex-1 space-y-4">
                         <InputField label="Full Name" value={profileUser.name} onChange={(v) => updateField('name', v)} />
-                        <InputField label="Email Address (Login Username)" value={profileUser.email} onChange={(v) => updateField('email', v)} />
+                        <div className="pointer-events-none opacity-70"><InputField label="Email (Login username · contact administrator to change)" value={profileUser.email} onChange={() => {}} /></div>
                     </div>
                 </div>
                 <div>
@@ -3440,6 +3548,13 @@ const InquiryEmailSettingsView = ({ showToast }: { showToast: (message: string, 
         }
     };
 
+    const sendTest=async()=>{
+      setSaving(true);
+      try {const saved=await updateInquiryEmailSettings(settings);setSettings(saved);
+        const response=await fetch('/api/inquiries/settings/test',{method:'POST',headers:{Authorization:`Bearer ${localStorage.getItem('mozaic_token') || ''}`}});
+        const result=await response.json();if(!response.ok)throw new Error(result.error);showToast(result.message,'success');
+      }catch(error:any){showToast(error?.message || 'Unable to send test email','error');}finally{setSaving(false);}
+    };
     const fields: Array<{ key: 'to' | 'cc' | 'bcc'; label: string; help: string; required?: boolean }> = [
         { key: 'to', label: 'To', help: 'Primary team inboxes that receive every new inquiry.', required: true },
         { key: 'cc', label: 'CC', help: 'Recipients visible to everyone on the internal inquiry email.' },
@@ -3447,7 +3562,7 @@ const InquiryEmailSettingsView = ({ showToast }: { showToast: (message: string, 
     ];
 
     return (
-        <form onSubmit={handleSubmit} className="mx-auto max-w-4xl space-y-6 animate-fade-in">
+        <form onSubmit={handleSubmit} className="w-full space-y-6 animate-fade-in">
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:p-8">
                 <div className="mb-7 flex items-start gap-4">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
@@ -3455,14 +3570,14 @@ const InquiryEmailSettingsView = ({ showToast }: { showToast: (message: string, 
                     </div>
                     <div>
                         <h2 className="text-xl font-bold text-slate-900 dark:text-white">Inquiry email delivery</h2>
-                        <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">Choose the internal recipients for every inventory inquiry. The client will still receive their separate confirmation email.</p>
+                        <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">Choose the internal recipients for every inventory inquiry. The client will still receive their separate confirmation email.</p>
                     </div>
                 </div>
 
                 {loading ? (
                     <div className="py-12 text-center text-sm text-slate-500">Loading email settings…</div>
                 ) : (
-                    <div className="space-y-6">
+                    <div className="grid gap-5 md:grid-cols-3">
                         {fields.map(field => (
                             <div key={field.key}>
                                 <label htmlFor={`inquiry-${field.key}`} className="mb-2 block text-sm font-bold text-slate-800 dark:text-slate-200">
@@ -3477,10 +3592,11 @@ const InquiryEmailSettingsView = ({ showToast }: { showToast: (message: string, 
                                     placeholder="email@example.com"
                                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                                 />
-                                <p className="mt-1.5 text-xs text-slate-500">{field.help} Enter one address per line, or separate addresses with commas.</p>
+                                <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">{field.help} Enter one address per line, or separate addresses with commas.</p>
                             </div>
                         ))}
-                        <div className="flex justify-end border-t border-slate-200 pt-6 dark:border-slate-700">
+                        <div className="flex flex-wrap justify-end gap-3 md:col-span-3 border-t border-slate-200 pt-6 dark:border-slate-700">
+                            <button type="button" onClick={sendTest} disabled={saving} className="rounded-xl border border-emerald-700 px-5 py-3 text-sm font-bold text-emerald-800 disabled:opacity-60 dark:border-emerald-400 dark:text-emerald-200">Save & send routing test</button>
                             <button type="submit" disabled={saving} className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
                                 {saving ? 'Saving…' : 'Save email recipients'}
                             </button>
@@ -3570,9 +3686,10 @@ const PersonalSettingsView = ({ user, updateUser }: { user: User; updateUser: (u
 
 // --- Main Component ---
 
-const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, initialSection, onSectionChange }) => {
+const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, initialSection, onSectionChange, onUpdateUser, onInventoryChanged }) => {
     const { config, updateConfig } = useConfig();
-    const { users, loading, error, refetch, createUser, updateUser, deleteUser } = useUsers();
+    const isSuperAdmin = currentUser.role === 'SuperAdmin';
+    const { users, loading, error, refetch, createUser, updateUser, deleteUser } = useUsers(isSuperAdmin);
     const {
         properties,
         loading: propertiesLoading,
@@ -3581,7 +3698,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         createProperty,
         updateProperty,
         deleteProperty
-    } = useProperties(true);
+    } = useProperties(true, isSuperAdmin);
     const {
         transactions,
         loading: transactionsLoading,
@@ -3590,7 +3707,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         createTransaction,
         updateTransaction,
         deleteTransaction
-    } = useTransactions();
+    } = useTransactions(isSuperAdmin);
 
     const normalizeIdentifier = (value: unknown) => String(value ?? '').trim().toLowerCase();
     const propertyExists = (propertyId: unknown) => {
@@ -3599,9 +3716,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     };
 
     // Access Control
-    const isSuperAdmin = currentUser.role === 'SuperAdmin';
+    const overview = useAdminOverview(isSuperAdmin);
     const isClient = currentUser.role === 'Builder/Client';
-    const isAgent = currentUser.role === 'Agent';
+    const isAgent = currentUser.role === 'Agent' || currentUser.role === 'Admin';
     const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
     const showToast = (msg: string, type: 'success' | 'error') => {
@@ -3612,13 +3729,13 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
     // Default tab logic
     const defaultTab = isClient ? 'PROFILE' : isAgent ? 'INVITES' : 'DASHBOARD';
     const tabSlugs: Record<Tab, string> = {
-        DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
+        CLIENT_INQUIRIES: 'client-inquiries', CLIENTS: 'my-clients', FLOOR_PLANS: 'nhe-floor-plans', DASHBOARD: 'overview', BRANDING: 'visual-style', PROFILE: 'profile', CONTENT: 'site-content', ANNOUNCEMENTS: 'announcements',
         INQUIRIES: 'inquiries', INQUIRY_EMAILS: 'inquiry-emails', ACCESS: 'users-roles', INVITES: 'invite-center', PARTNERS: 'agencies',
-        DATA: 'data-manager', MODEL_DEFAULTS: 'model-defaults', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
+        DATA: 'data-manager', MODEL_DEFAULTS: 'floor-plans', CONSTRUCTION_STAGES: 'construction-stages', BUILDBASE: 'buildbase', NHE_API: 'nhe-api', SCHOOLS: 'community-schools', MY_SETTINGS: 'my-settings'
     };
     const allowedTabs: Tab[] = isSuperAdmin
-        ? ['DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
-        : isAgent ? ['INVITES', 'PROFILE'] : ['PROFILE'];
+        ? ['CLIENT_INQUIRIES', 'CLIENTS', 'FLOOR_PLANS', 'DASHBOARD', 'BRANDING', 'PROFILE', 'CONTENT', 'ANNOUNCEMENTS', 'INQUIRIES', 'INQUIRY_EMAILS', 'ACCESS', 'INVITES', 'PARTNERS', 'DATA', 'MODEL_DEFAULTS', 'CONSTRUCTION_STAGES', 'BUILDBASE', 'NHE_API', 'SCHOOLS', 'MY_SETTINGS']
+        : isAgent ? ['INVITES', 'CLIENTS', 'CLIENT_INQUIRIES', 'PROFILE'] : ['PROFILE'];
     const sectionTab = allowedTabs.find(tab => tabSlugs[tab] === initialSection);
     const [activeTab, setActiveTab] = useState<Tab>(sectionTab || defaultTab);
     useEffect(() => {
@@ -3710,7 +3827,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
 
     const handleSave = async () => {
       // 1. Update Global Config (Home / Branding)
-      updateConfig(localConfig);
+      if (isSuperAdmin) updateConfig(localConfig);
 
       // 2. Save Profile changes to DB
       if (activeTab === 'PROFILE' && profileTabUser) {
@@ -3720,9 +3837,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         };
 
         try {
-          await updateUser(payload);   // ✅ DB + state update
+          const saved = await updateUser(payload);
+          setProfileTabUser(saved);
+          onUpdateUser?.(saved);
         } catch (err) {
           console.error('Failed to update profile', err);
+          showToast('Unable to save your profile. Please retry.', 'error');
           return;
         }
       }
@@ -3826,6 +3946,15 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             inventoryStatuses.has(property.lastTransactionStatus ?? '')
     );
 
+    const floorPlanFields = useMemo(() => {
+        const builders = new Set<string>();
+        [...properties.map(row => row.propertyBuilder), ...modelDefaults.map(row => row.builder)].forEach(builder => {
+            if (typeof builder === 'string' && builder.trim()) builders.add(builder.trim());
+        });
+        const options = [...builders].sort((a, b) => a.localeCompare(b));
+        return FLOOR_PLAN_TABLE_FIELDS.map(field => field.key === 'builder' ? { ...field, options } : field);
+    }, [properties, modelDefaults]);
+
     const dataTables = useMemo<DataTable[]>(() => ([
         {
             id: 'properties-analytics',
@@ -3844,10 +3973,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             allowBulkUpload: true
         },
         {
-            id: 'model-defaults',
-            name: 'Model Defaults',
-            description: 'Default property attributes by model used to sync analytics and inventory property records.',
-            fields: MODEL_DEFAULT_TABLE_FIELDS,
+            id: 'floor-plans',
+            name: 'Floor Plans',
+            description: 'Floor plan specifications, starting prices, 3D tours, photos, and property defaults by model.',
+            fields: floorPlanFields,
             rows: modelDefaults,
             allowBulkUpload: false,
             hiddenFromTabs: true
@@ -3870,19 +3999,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             allowBulkUpload: false,
             hiddenFromTabs: true
         }
-    ]), [modelDefaults, partners, propertyAnalyticsRows, propertyInventoryRows, reportDownloadLogs, transactions, users]);
+    ]), [floorPlanFields, modelDefaults, partners, propertyAnalyticsRows, propertyInventoryRows, reportDownloadLogs, transactions, users]);
 
 
     const modelDefaultsTables = useMemo<DataTable[]>(() => ([
         {
-            id: 'model-defaults',
-            name: 'Model Defaults',
-            description: 'Enter default fields for each home model, then preview and sync mismatched properties.',
-            fields: MODEL_DEFAULT_TABLE_FIELDS,
+            id: 'floor-plans',
+            name: 'Floor Plans',
+            description: 'Manage models, interior design packages, photos, pricing and tours, then sync matching property defaults.',
+            fields: floorPlanFields,
             rows: modelDefaults,
-            allowBulkUpload: false
+            allowBulkUpload: true
         }
-    ]), [modelDefaults]);
+    ]), [floorPlanFields, modelDefaults]);
 
     const normalizeUserRole = (value: string | undefined): User['role'] => {
         if (value === 'SuperAdmin' || value === 'Builder/Client' || value === 'Agent') {
@@ -3939,7 +4068,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             status: normalizePartnerStatus(agency.status),
             website: agency.website ?? '',
             phone: agency.company_phone ?? agency.phone ?? '',
-            notes: agency.internal_notes ?? agency.notes ?? ''
+            notes: agency.internal_notes ?? agency.notes ?? '',
+            createdAt: agency.created_at ?? agency.createdAt,
+            updatedAt: agency.updated_at ?? agency.updatedAt
         };
     };
 
@@ -3975,9 +4106,59 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
 
 
 
+    const normalizeStoredPhotos = (value: unknown): string[] => {
+        if (Array.isArray(value)) {
+            return value.map(item => String(item).trim()).filter(Boolean);
+        }
+        if (typeof value !== 'string' || !value.trim()) return [];
+        try {
+            const parsed = JSON.parse(value);
+            if (Array.isArray(parsed)) {
+                return parsed.map(item => String(item).trim()).filter(Boolean);
+            }
+        } catch {
+            // The editor accepts a friendly newline/comma-separated list as well as JSON.
+        }
+        return [];
+    };
+
+    const uploadPendingFloorPlanPhotos = async (row: Record<string, any>) => {
+        const upload = async (photos: (string | File)[] = []) => {
+            const stored = photos.filter((photo): photo is string => typeof photo === 'string');
+            const pending = photos.filter((photo): photo is File => photo instanceof File);
+            if (!pending.length) return stored;
+            const uploaded = await uploadFloorPlanPhotos(pending);
+            return [...stored, ...uploaded.photos];
+        };
+        const photos = await upload(Array.isArray(row.photos) ? row.photos : []);
+        const interiors = [];
+        for (const interior of row.interiors || []) {
+            interiors.push({ ...interior, photos: await upload(interior.photos) });
+        }
+        return { ...row, photos, interiors };
+    };
+
+    const buildFloorPlanSavePayload = async (row: Record<string, any>) => {
+        const pdf = row.floorPlanPdf;
+        if (pdf instanceof File && pdf.size > 20 * 1024 * 1024) {
+            throw new Error('Floor plan PDFs must be 20 MB or smaller.');
+        }
+        const payload = buildModelDefaultPayload(await uploadPendingFloorPlanPhotos(row));
+        if (!(pdf instanceof File)) return payload;
+        const data = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = () => reject(new Error('Could not read the floor plan PDF.'));
+            reader.readAsDataURL(pdf);
+        });
+        return { ...payload, pdf_upload: { name: pdf.name, data } };
+    };
+
     const mapModelDefaultRow = (row: Record<string, any>) => ({
-        id: row.model_default_id ?? row.id,
+        id: row.floor_plan_id ?? row.id,
         modelType: row.model_type ?? row.modelType ?? '',
+        builder: row.builder ?? '',
+        modelsVisibility: row.hidden_from_models === true ? 'Hidden' : 'Visible',
         beds: row.beds ?? '',
         baths: row.baths ?? '',
         size: row.size ?? '',
@@ -3992,11 +4173,17 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         landscaped: row.landscaped === null || row.landscaped === undefined ? '' : (row.landscaped ? 'True' : 'False'),
         zeroLotLine: row.zero_lot_line === null || row.zero_lot_line === undefined ? '' : (row.zero_lot_line ? 'True' : 'False'),
         basement: row.basement ?? '',
-        floorPlanUrl: row.floor_plan_url ?? row.floorPlanUrl ?? ''
+        floorPlanPdf: row.floor_plan_pdf_path || row.floor_plan_url || '',
+        startingPrice: row.starting_price ?? row.startingPrice ?? '',
+        tour3dUrl: row.tour_3d_url ?? row.tour3dUrl ?? '',
+        photos: normalizeStoredPhotos(row.photo_paths),
+        interiors: (Array.isArray(row.interiors) ? row.interiors : []).map((interior: any) => ({ id: interior.id, name: interior.name, photos: normalizeStoredPhotos(interior.photo_paths) }))
     });
 
     const buildModelDefaultPayload = (row: Record<string, any>) => ({
         model_type: row.modelType ?? '',
+        builder: String(row.builder ?? '').trim() || null,
+        hidden_from_models: row.modelsVisibility === 'Hidden',
         beds: normalizeNumber(row.beds),
         baths: normalizeNumber(row.baths),
         size: normalizeNumber(row.size),
@@ -4011,16 +4198,19 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
         landscaped: normalizeBoolean(row.landscaped),
         zero_lot_line: normalizeBoolean(row.zeroLotLine),
         basement: row.basement || null,
-        floor_plan_url: row.floorPlanUrl || null
+        starting_price: normalizeNumber(row.startingPrice),
+        tour_3d_url: row.tour3dUrl || null,
+        photo_paths: JSON.stringify(normalizeStoredPhotos(row.photos)),
+        interiors: (row.interiors || []).map((interior: any) => ({ id: interior.id, name: interior.name, photo_paths: normalizeStoredPhotos(interior.photos) }))
     });
 
 
     const loadModelDefaults = async () => {
         try {
-            const data = assertAdminResponse(await fetchTable('model_defaults'));
+            const data = assertAdminResponse(await fetchTable('floor_plans'));
             setModelDefaults(Array.isArray(data) ? data.map(mapModelDefaultRow) : []);
         } catch (err: any) {
-            showToast(err?.message || 'Failed to load model defaults', 'error');
+            showToast(err?.message || 'Failed to load floor plans', 'error');
         }
     };
 
@@ -4188,6 +4378,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             basementDevelopment: row.basementDevelopment ?? '',
             separateEntrance: normalizeBoolean(row.separateEntrance),
             possession: row.possession ?? '',
+            possessionBuildbase: row.possessionBuildbase ?? '',
             landscaped: row.landscaped ?? '',
             denLevel: row.denLevel ?? '',
             zeroLotLine: normalizeBoolean(row.zeroLotLine),
@@ -4255,8 +4446,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             return;
         }
 
-        if (tableId === 'model-defaults') {
-            const created = assertAdminResponse(await insertRow('model_defaults', buildModelDefaultPayload(row)));
+        if (tableId === 'floor-plans') {
+            const created = assertAdminResponse(await insertRow('floor_plans', await buildFloorPlanSavePayload(row)));
             const normalized = mapModelDefaultRow(created);
             setModelDefaults(prev => [normalized, ...prev]);
             return;
@@ -4274,6 +4465,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
                 dom: normalizeNumber(row.dom),
+                constructionStage: normalizeNumber(row.constructionStage),
                 mlsNumber: row.mlsNumber ?? '',
                 mlsSource: row.mlsSource ?? '',
                 listPrice: normalizeNumber(row.listPrice),
@@ -4327,8 +4519,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             return;
         }
 
-        if (tableId === 'model-defaults') {
-            const updated = assertAdminResponse(await updateAdminRow('model_defaults', row.id, buildModelDefaultPayload(row)));
+        if (tableId === 'floor-plans') {
+            const updated = assertAdminResponse(await updateAdminRow('floor_plans', row.id, await buildFloorPlanSavePayload(row)));
             const normalized = mapModelDefaultRow(updated);
             setModelDefaults(prev => prev.map(item => item.id === normalized.id ? normalized : item));
             return;
@@ -4345,6 +4537,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                 propertyId: row.propertyId,
                 status: normalizeTransactionStatus(row.status),
                 dom: normalizeNumber(row.dom),
+                constructionStage: normalizeNumber(row.constructionStage),
                 mlsNumber: row.mlsNumber ?? '',
                 mlsSource: row.mlsSource ?? '',
                 listPrice: normalizeNumber(row.listPrice),
@@ -4377,12 +4570,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             return;
         }
 
-        if (tableId === 'model-defaults') {
-            if (!row.id) throw new Error('Missing model default id');
-            const response = await deleteAdminRow('model_defaults', row.id);
+        if (tableId === 'floor-plans') {
+            if (!row.id) throw new Error('Missing floor plan id');
+            const response = await deleteAdminRow('floor_plans', row.id);
             if (!response.ok) {
                 const payload = await response.json().catch(() => ({}));
-                throw new Error(payload?.error || 'Failed to delete model default');
+                throw new Error(payload?.error || 'Failed to delete floor plan');
             }
             setModelDefaults(prev => prev.filter(item => item.id !== row.id));
             return;
@@ -4528,6 +4721,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                         propertyId: row.propertyId,
                         status: normalizeTransactionStatus(row.status),
                         dom: normalizeNumber(row.dom),
+                constructionStage: normalizeNumber(row.constructionStage),
                         mlsNumber: row.mlsNumber ?? '',
                         mlsSource: row.mlsSource ?? '',
                         listPrice: normalizeNumber(row.listPrice),
@@ -4541,6 +4735,21 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
             if (results.addedCount) {
                 await refetchProperties();
             }
+        }
+
+        if (tableId === 'floor-plans') {
+            const validRows = rows.filter(row => String(row.modelType ?? '').trim());
+            const results = await processInBatches(
+                validRows,
+                10,
+                async row => {
+                    const created = assertAdminResponse(await insertRow('floor_plans', { ...buildModelDefaultPayload(row), pdf_source_url: row.legacyPdfUrl || undefined }));
+                    const normalized = mapModelDefaultRow(created);
+                    setModelDefaults(previous => [normalized, ...previous]);
+                }
+            );
+            added += results.addedCount;
+            skipped += results.skippedCount + (rows.length - validRows.length);
         }
 
         return { added, skipped };
@@ -4598,18 +4807,23 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                                 <SidebarItem tab="ANNOUNCEMENTS" label="Announcements" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5L6 9H3v6h3l5 4V5zm4 4a4 4 0 010 6m2-9a8 8 0 010 12" /></svg>} />
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Settings</div>
-                                <SidebarItem tab="INQUIRIES" label="Inquiries" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
-                                <SidebarItem tab="INQUIRY_EMAILS" label="Inquiry Emails" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />
-                                <SidebarItem tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
+                                <SidebarItem count={overview.data?.counts.inquiries} tab="INQUIRIES" label="Inquiries" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
+                                <SidebarItem tab="INQUIRY_EMAILS" label="Notifications & Email" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-18 8V8a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>} />
+                                <SidebarItem count={overview.data?.counts.agencies} tab="PARTNERS" label="Agencies" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>} />
                                 <SidebarItem tab="DATA" label="Data Manager" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm0 9a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3z" /></svg>} />
-                                <SidebarItem tab="MODEL_DEFAULTS" label="Model Defaults" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
-                                <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
-                                <SidebarItem tab="NHE_API" label="NHE API Monitor" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h8M8 15h8M5 5h14v14H5z" /></svg>} />
+                                <SidebarItem count={overview.data?.counts.floorPlans} tab="MODEL_DEFAULTS" label="Floor Plans" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 3h6l1 4h4l-3 5 2 7H5l2-7-3-5h4l1-4zm1 8h4m-5 4h6" /></svg>} />
+                                <SidebarItem tab="CONSTRUCTION_STAGES" label="Variance Sheet" activeTab={activeTab} onClick={handleTabChange} icon={<span aria-hidden="true">↥</span>} />
                                 <SidebarItem tab="SCHOOLS" label="Community Schools" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6l-8 4 8 4 8-4-8-4zm0 8v6m-5-3h10" /></svg>} />
+                                <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-500">API Integrations</div>
+                                <SidebarItem tab="BUILDBASE" label="Buildbase API" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" /></svg>} />
+                                <SidebarItem tab="NHE_API" label="NHE Listing Export" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 9h8M8 15h8M5 5h14v14H5z" /></svg>} />
+                                <SidebarItem tab="FLOOR_PLANS" label="NHE Floor Plan Import" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v12m-4-4l4 4 4-4M5 17v4h14v-4" /></svg>} />
                                   </>
                                 )}
 
                                 <div className="pt-6 pb-2 px-4 text-[10px] font-bold uppercase tracking-widest text-slate-600">Client Access</div>
+                                <SidebarItem tab="CLIENTS" label="My clients" activeTab={activeTab} onClick={handleTabChange} icon={<svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2m20 0v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />
+                                <SidebarItem tab="CLIENT_INQUIRIES" label="Client inquiries" activeTab={activeTab} onClick={handleTabChange} icon={<span aria-hidden="true">✉</span>} />
                                 <SidebarItem tab="INVITES" label="Invite Center" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 12H8m0 0l3-3m-3 3l3 3M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>} />
                                 {isSuperAdmin && <SidebarItem tab="ACCESS" label="Users & Roles" activeTab={activeTab} onClick={handleTabChange} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />}
                             </>
@@ -4673,55 +4887,44 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
                         </button>
                         <div className="min-w-0">
-                        <h1 className="truncate text-base sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">{activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
+                        <h1 className="truncate text-base sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">{({ CLIENT_INQUIRIES: 'Client inquiries', CLIENTS: 'My clients', INVITES: 'Invite Center', FLOOR_PLANS: 'NHE Floor Plan Import', NHE_API: 'NHE Listing Export', CONSTRUCTION_STAGES: 'Variance Sheet', BUILDBASE: 'Buildbase API', MODEL_DEFAULTS: 'Floor Plans' } as Partial<Record<Tab, string>>)[activeTab] || activeTab.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</h1>
                         <p className="hidden text-xs text-slate-500 sm:block">Welcome back, {currentUser.name}</p>
                         </div>
                      </div>
                      <div className="flex items-center gap-4">
+                         {(isAgent || isSuperAdmin) && <button type="button" onClick={() => handleTabChange('INVITES')} className="whitespace-nowrap rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 sm:text-sm">Invite client</button>}
                          {(activeTab === 'BRANDING' || activeTab === 'CONTENT' || activeTab === 'PROFILE') && (
                              <button onClick={handleSave} className="flex items-center gap-2 px-3 sm:px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all hover:scale-105 active:scale-95">
                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
-                                 <span className="hidden sm:inline">Save Site Config</span><span className="sm:hidden">Save</span>
+                                 <span className="hidden sm:inline">{activeTab === 'PROFILE' ? 'Save profile' : 'Save Site Config'}</span><span className="sm:hidden">Save</span>
                              </button>
                          )}
                      </div>
                 </header>
 
-                <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-8 min-h-0 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-8 min-h-0 custom-scrollbar text-slate-900 dark:text-slate-100">
                     {activeTab === 'DASHBOARD' && (
-                        <div className="space-y-6 animate-fade-in">
-                             <div className="flex flex-col items-center justify-center text-center space-y-4">
-                                 <div className="w-24 h-24 bg-white dark:bg-slate-900 rounded-3xl shadow-xl flex items-center justify-center text-emerald-500 mb-2 animate-scale-in border border-slate-100 dark:border-slate-800">
-                                    <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                                 </div>
-                                 <h2 className="text-3xl font-bold font-serif text-slate-900 dark:text-white">Dashboard Overview</h2>
-                                 <p className="text-slate-500 max-w-lg mx-auto">
-                                    {isSuperAdmin
-                                        ? "Welcome to the enhanced configuration suite. Select a module from the left to customize your white-labeled environment."
-                                        : "Manage your profile and account settings."}
-                                 </p>
-                                 {isSuperAdmin ? (
-                                     <button onClick={() => handleTabChange('BRANDING')} className="mt-2 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">Customize Visuals</button>
-                                 ) : (
-                                     <button onClick={() => handleTabChange('MY_SETTINGS')} className="mt-2 px-8 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold shadow-lg transition-all hover:scale-105">My Settings</button>
-                                 )}
-                             </div>
-
-                        </div>
+                      <div className="space-y-6 animate-fade-in">
+                        <header className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-300">Radar administration</p><h2 className="mt-2 text-3xl font-bold text-slate-950 dark:text-white">Overview</h2><p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Monitor inventory, integrations, access and team activity across Radar.</p></div><button onClick={()=>handleTabChange('BRANDING')} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-white">Workspace settings</button></header>
+                        {isSuperAdmin && <RadarOverview overview={overview} onNavigate={handleTabChange} />}
+                      </div>
                     )}
 
                     {/* Public Views (Only for SuperAdmin in this setup) */}
+                    {isSuperAdmin && activeTab === 'FLOOR_PLANS' && <FloorPlanPreview />}
                     {isSuperAdmin && activeTab === 'BRANDING' && <BrandingView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} handleApplyPreset={handleApplyPreset} />}
                     {isSuperAdmin && activeTab === 'CONTENT' && <ContentView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} />}
                     {isSuperAdmin && activeTab === 'ANNOUNCEMENTS' && <AnnouncementManager showToast={showToast} />}
                     {isSuperAdmin && activeTab === 'INQUIRIES' && <InquiriesView showToast={showToast} />}
-                    {isSuperAdmin && activeTab === 'INQUIRY_EMAILS' && <InquiryEmailSettingsView showToast={showToast} />}
+                    {isSuperAdmin && activeTab === 'INQUIRY_EMAILS' && <div className="space-y-6"><AdminNotifications /><InquiryEmailSettingsView showToast={showToast} /></div>}
 
                     {/* Profile View - Visible to SuperAdmin AND Client */}
-                    {(isSuperAdmin || isClient) && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}
+                    {(isSuperAdmin || isClient || isAgent) && activeTab === 'PROFILE' && <ProfileView localConfig={localConfig} handleUpdateLocal={handleUpdateLocal} profileUser={profileTabUser} setProfileUser={setProfileTabUser} partners={partners} />}
 
 
                     {/* Restricted Tabs */}
+                    {activeTab === 'CLIENT_INQUIRIES' && (isSuperAdmin || isAgent) && <ClientInquiries />}
+                    {activeTab === 'CLIENTS' && (isSuperAdmin || isAgent) && <AgentClients onInvite={() => handleTabChange('INVITES')} />}
                     {activeTab === 'INVITES' && (isSuperAdmin || isAgent) && <AgentInviteManager user={currentUser} companies={partners.map((p) => p.companyName)} />}
 
                     {activeTab === 'ACCESS' && isSuperAdmin && (
@@ -4776,6 +4979,10 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ user: currentUser, onExit, init
                             onModelDefaultsApplied={async () => { await Promise.all([refetchProperties(), loadModelDefaults()]); }}
                         />
                     )}
+                    {activeTab === 'CONSTRUCTION_STAGES' && isSuperAdmin && (
+                        <ConstructionStageImport onApplied={async () => { onInventoryChanged(); await Promise.all([refetchProperties(), refetchTransactions()]); }} />
+                    )}
+
                     {activeTab === 'BUILDBASE' && isSuperAdmin && (
                         <BuildbaseSyncView showToast={showToast} onApplied={async () => { await Promise.all([refetchProperties(), refetchTransactions()]); }} />
                     )}

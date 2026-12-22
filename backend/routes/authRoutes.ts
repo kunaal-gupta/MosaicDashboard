@@ -1,3 +1,4 @@
+import { adminNotifications } from '../services/adminNotifications.js';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db.js';
@@ -97,6 +98,9 @@ router.post('/register', upload.single('profilePhoto'), async (req, res) => {
       return res.status(409).json({ error: 'This access request is already being processed' });
     }
 
+    await adminNotifications.enqueue('access_request', `access:${rows[0].request_id || rows[0].requestId}:${Date.now()}`, 'Radar: new access request', `New access request from ${fullName}
+Email: ${email}
+Review it in Admin → Users & Roles.`).catch(() => console.error('Unable to queue access request admin notification'));
     await sendAccessRequestReceivedEmail({ to: email, fullName }).catch((error) => {
       console.error('Failed to send access request confirmation email', error);
     });
@@ -282,6 +286,8 @@ router.post('/verify-otp', async (req, res) => {
       name: user.full_name,
       email: user.email,
       role: user.access_role,
+      phoneNumber: user.phone_number,
+      jobTitle: user.job_title,
       location: user.location,
       company: user.company,
       licenseNumber: user.license_number,
@@ -329,10 +335,10 @@ router.get('/me', requireAuth, async (req, res) => {
       name: user.full_name,
       email: user.email,
       role: user.access_role,
-            status: user.status,
-
-    jobTitle: user.job_title,
-    professionalRole: user.professional_role,
+      status: user.status,
+      phoneNumber: user.phone_number,
+      jobTitle: user.job_title,
+      professionalRole: user.professional_role,
 
       location: user.location,
       company: user.company,

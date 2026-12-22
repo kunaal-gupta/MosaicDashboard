@@ -1,3 +1,5 @@
+import { recordBuildbaseApiHealth } from './buildbaseFailureAnnouncements.js';
+import { fetchBuildbaseWithRetry } from './buildbaseApiFetch.js';
 import { pool } from '../db.js';
 import { resolveCommunityName } from './communityMatcher.js';
 import { fetch, Agent } from 'undici';
@@ -245,7 +247,7 @@ const previewPropertyFields = [
   ['beds', 'Beds'],
   ['baths', 'Baths'],
   ['size', 'Size'],
-  ['possession', 'Possession'],
+  ['possession', 'PossessionBuildbase'],
   ['model', 'Model'],
   ['zero_lot_line', 'Zero Lot Line']
 ] as const;
@@ -270,7 +272,7 @@ const normalizeBuildingType = (value: any): string | null => {
 
   if (normalized === 'townhome') return 'Townhouse';
   if (normalized === 'bungalow') return 'Bunglow';
-  if (normalized === 'single family') return 'Detached Single Family';
+  if (normalized === 'single family' || normalized === 'detatched single family') return 'Detached Single Family';
   if (normalized === 'duplex') return 'Half Duplex';
 
   return toTitleCase(normalized);
@@ -369,8 +371,7 @@ const buildbaseUrl = () => {
 const BUILDBASE_FETCH_ATTEMPTS = 3;
 
 
-const wait = (milliseconds: number) =>
-  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
 
 const refreshBuildbaseInventoryExport = async (client: any) => {
   await client.query(`
@@ -425,7 +426,7 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
       p.flooring,
       p.interiors,
       p.condo_fees,
-      p.possession,
+      COALESCE(NULLIF(TRIM(p.possession), ''), NULLIF(TRIM(p.possession_buildbase), '')),
       p.property_style,
       p.model,
       p.den_level,
@@ -459,65 +460,12 @@ const refreshBuildbaseInventoryExport = async (client: any) => {
   `);
 };
 
-const fetchBuildbasePayload = async (): Promise<BuildbasePayload> => {
-  let lastError: Error | null = null;
-
-  for (let attempt = 1; attempt <= BUILDBASE_FETCH_ATTEMPTS; attempt += 1) {
-    try {
-      const response = await fetch(buildbaseUrl(), {
-        headers: { Accept: 'application/json' },
-       dispatcher: buildbaseDispatcher
-      });
-      const responseBody = await response.text();
-
-      if (!response.ok) {
-        const message = responseBody.trim() || response.statusText || 'empty response body';
-        const error = new Error(`BuildBase sync failed (${response.status}): ${message.slice(0, 500)}`);
-
-        // Authentication and other client errors will not improve on retry.
-        if (response.status < 500 && response.status !== 429) throw error;
-        lastError = error;
-      } else if (!responseBody.trim()) {
-        // BuildBase occasionally closes a successful response without sending
-        // its JSON body. Treat that as transient rather than passing it to
-        // response.json(), which only produces "Unexpected end of JSON input".
-        lastError = new Error(`BuildBase returned an empty response (HTTP ${response.status})`);
-      } else {
-        let payload: BuildbasePayload | null = null;
-        try {
-          payload = JSON.parse(responseBody) as BuildbasePayload;
-        } catch {
-          lastError = new Error(
-            `BuildBase returned invalid JSON (HTTP ${response.status}): ${responseBody.slice(0, 500)}`
-          );
-        }
-
-        if (payload) return payload;
-      }
-    } catch (error) {
-      const caughtError =
-        error instanceof Error ? error : new Error(String(error));
-
-      lastError = caughtError;
-
-      // Do not retry explicit non-retryable HTTP errors.
-      if (
-        /BuildBase sync failed \(4\d\d\)/.test(lastError.message) &&
-        !/BuildBase sync failed \(429\)/.test(lastError.message)
-      ) {
-        throw lastError;
-      }
-}
-
-    if (attempt < BUILDBASE_FETCH_ATTEMPTS) {
-      await wait(attempt * 500);
-    }
-  }
-
-  throw new Error(
-    `BuildBase fetch failed after ${BUILDBASE_FETCH_ATTEMPTS} attempts: ${lastError?.message ?? 'Unknown error'}`
-  );
-};
+const fetchBuildbasePayload = (): Promise<BuildbasePayload> => fetchBuildbaseWithRetry<BuildbasePayload>({
+  request: () => fetch(buildbaseUrl(), { headers: { Accept: 'application/json' }, dispatcher: buildbaseDispatcher }),
+  attempts: BUILDBASE_FETCH_ATTEMPTS,
+  valid: (payload): payload is BuildbasePayload => Boolean(payload && typeof payload === 'object' && Array.isArray((payload as BuildbasePayload).communityListings)),
+  onHealth: healthy => recordBuildbaseApiHealth(pool, healthy),
+});
 
 const logBuildbaseEvent = async (
   eventType: string,
@@ -534,23 +482,8 @@ const logBuildbaseEvent = async (
   );
 };
 
-export const cleanupBuildbaseSyncHistory = async () => {
-  const [eventsResult, batchesResult] = await Promise.all([
-    pool.query(`
-      DELETE FROM buildbase_sync_events
-      WHERE created_at < now() - INTERVAL '30 days'
-    `),
-    pool.query(`
-      DELETE FROM buildbase_sync_batches
-      WHERE applied_at < now() - INTERVAL '30 days'
-    `)
-  ]);
-
-  return {
-    eventsDeleted: eventsResult.rowCount ?? 0,
-    batchesDeleted: batchesResult.rowCount ?? 0
-  };
-};
+// Preserve all recorded Buildbase activity. Older deleted history cannot be reconstructed.
+export const cleanupBuildbaseSyncHistory = async () => ({eventsDeleted:0,batchesDeleted:0});
 
 const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<NormalizedPreviewRow[]> => {
   const communityListings = Array.isArray(body?.communityListings) ? body.communityListings : [];
@@ -730,10 +663,11 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
     };
     const propertyDifferences = previewPropertyFields.flatMap(([field, label]) => {
       const newValue = row.property[field];
+      const existingValue = field === 'possession' ? existing.possession_buildbase : existing[field];
       if (newValue === null || newValue === undefined || newValue === '') return [];
-      return comparableValue(existing[field]) === comparableValue(newValue)
+      return comparableValue(existingValue) === comparableValue(newValue)
         ? []
-        : [{ section: 'property' as const, field, label, existingValue: existing[field] ?? null, newValue }];
+        : [{ section: 'property' as const, field, label, existingValue: existingValue ?? null, newValue }];
     });
     const transactionDifferences = previewTransactionFields.flatMap(([field, label]) => {
       const existingValue = row.existingTransaction?.[field] ?? null;
@@ -829,7 +763,7 @@ const applyModelDefaultsForNewProperty = async (
       SELECT beds, baths, size, flooring, condo_fees, garage_type,
         property_class, building_type, property_style, den_level, side_entry,
         landscaped, basement, zero_lot_line, floor_plan_url
-      FROM model_defaults
+      FROM floor_plans
       WHERE LOWER(TRIM(model_type)) = LOWER(TRIM($1))
       LIMIT 1
     `,
@@ -896,12 +830,12 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             beds = COALESCE($8, beds),
             baths = COALESCE($9, baths),
             size = COALESCE($10, size),
-            possession = COALESCE($11, possession),
+            possession_buildbase = COALESCE($11, possession_buildbase),
             model = COALESCE($12, model),
             zero_lot_line = $13,
             is_our_inventory = TRUE
           WHERE property_id = $1
-          RETURNING property_id;
+          RETURNING *;
         `,
         [
           previous.property_id,
@@ -936,7 +870,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             flooring,
             interiors,
             condo_fees,
-            possession,
+            possession_buildbase,
             property_style,
             model,
             den_level,
@@ -948,7 +882,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
             is_our_inventory
           )
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
-          RETURNING property_id;
+          RETURNING *;
         `,
         [
           newPropertyPayload.property_builder,
@@ -982,6 +916,15 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   const inserted = !previous;
   if (!propertyId) return { inserted: false, updated: false, transactionInserted: false, transactionUpdated: false, action: null };
 
+  const changedFields = (before: Record<string, unknown> | null, after: Record<string, unknown>, fields: string[]) =>
+    Object.fromEntries(fields.filter(field => JSON.stringify(before?.[field] ?? null) !== JSON.stringify(after[field] ?? null))
+      .map(field => [field, {before:before?.[field] ?? null,after:after[field] ?? null}]));
+  const audit = {
+    propertyId,
+    propertyChanges: changedFields(previous, upsertResult.rows[0], ['address','property_builder','property_class','building_type','garage_type','interiors','beds','baths','size','possession_buildbase','model','zero_lot_line','flooring','basement','floor_plan_url']),
+    transactionChanges: changedFields(previousTransaction, effectiveTransactionPayload, ['status','dom','list_price','sold_price','sold_date'])
+  };
+
   const shouldInsertTransaction = inserted || hasTransactionSnapshotChange(previousTransaction, effectiveTransactionPayload);
 
   if (shouldInsertTransaction) {
@@ -1012,6 +955,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     );
 
     return {
+      audit,
       inserted,
       updated: !inserted,
       transactionInserted: true,
@@ -1031,6 +975,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
     );
 
     return {
+      audit,
       inserted,
       updated: !inserted,
       transactionInserted: false,
@@ -1039,6 +984,7 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   }
 
   return {
+    audit,
     inserted,
     updated: !inserted,
     transactionInserted: false,
@@ -1059,6 +1005,7 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
   };
 
 
+  const changes: Record<string, unknown>[] = [];
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -1070,11 +1017,16 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
         !row?.property?.address ||
         !['Active', 'Pending'].includes(row?.transaction?.status)
       ) {
+        changes.push({address:row?.property?.address || null,community:row?.property?.community || null,property:'skipped',reason:'Requires community, block/lot, address and an Active or Pending transaction.'});
         summary.skippedRows += 1;
         continue;
       }
 
       const result = await upsertFromPreviewRow(client, row as NormalizedPreviewRow);
+      changes.push({audit:result.audit,address:row.property.address,community:row.property.community,model:row.property.model,
+        property:result.inserted?'added':result.updated?'updated':'unchanged',
+        transaction:result.transactionInserted?'added':result.transactionUpdated?'updated':'unchanged',
+        status:row.transaction?.status,listPrice:row.transaction?.list_price});
       summary.processedRows += 1;
       if (result.inserted) summary.propertiesInserted += 1;
       if (result.updated) summary.propertiesUpdated += 1;
@@ -1090,7 +1042,7 @@ export const applyBuildbasePreviewRows = async (incomingRows: any[], actor?: Act
         VALUES ($1, $2, $3::jsonb)
         RETURNING batch_id
       `,
-      [actor?.id ?? null, actor?.email ?? null, JSON.stringify(summary)]
+      [actor?.id ?? null, actor?.email ?? null, JSON.stringify({...summary,changes})]
     );
 
     await client.query('COMMIT');
@@ -1137,7 +1089,6 @@ export const getBuildbaseSyncActivity = async () => {
         e.created_at
       FROM buildbase_sync_events e
       LEFT JOIN users u ON u.userid = e.user_id
-      WHERE e.created_at >= now() - INTERVAL '30 days'
       ORDER BY e.created_at DESC
     `
   );
@@ -1156,14 +1107,15 @@ export const getBuildbaseSyncActivity = async () => {
         b.rolled_back_by_user_id
       FROM buildbase_sync_batches b
       LEFT JOIN users u ON u.userid = b.applied_by_user_id
-      WHERE b.applied_at >= now() - INTERVAL '30 days'
       ORDER BY b.applied_at DESC
     `
   );
 
   return {
     events: eventsResult.rows,
-    batches: batchesResult.rows
+    batches: batchesResult.rows,
+    lastSync: eventsResult.rows.find(event => event.event_type === 'Apply') || null,
+    lastSuccessfulSync: eventsResult.rows.find(event => event.event_type === 'Apply' && event.event_status === 'Completed') || null
   };
 };
 
