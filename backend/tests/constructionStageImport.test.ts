@@ -181,7 +181,7 @@ test('applies only current matched stages, preserves source possession and rejec
   const db = new PGlite();
   try {
     await db.exec(`CREATE TABLE properties (property_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), community TEXT, block_lot TEXT,
-      address TEXT, possession TEXT, is_our_inventory BOOLEAN, legal_plan TEXT DEFAULT '',
+      address TEXT, possession TEXT, size NUMERIC, is_our_inventory BOOLEAN, legal_plan TEXT DEFAULT '',
       listing_notes TEXT, model TEXT, interiors TEXT, property_builder TEXT);
       CREATE TABLE transactions (transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), property_id UUID REFERENCES properties,
         list_price NUMERIC, updated_on TIMESTAMP DEFAULT now(), status TEXT NOT NULL DEFAULT 'Active',
@@ -280,7 +280,7 @@ test('counts homes on sheets without prices as listed and saves details Radar is
   try {
     // The rule older databases start with.
     await db.exec(`CREATE TABLE properties (property_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), community TEXT, block_lot TEXT,
-      address TEXT, possession TEXT, is_our_inventory BOOLEAN, legal_plan TEXT DEFAULT '', listing_notes TEXT, model TEXT, interiors TEXT,
+      address TEXT, possession TEXT, possession_buildbase TEXT, size NUMERIC, is_our_inventory BOOLEAN, legal_plan TEXT DEFAULT '', listing_notes TEXT, model TEXT, interiors TEXT,
       property_builder TEXT, UNIQUE (community, block_lot, legal_plan));
       CREATE TABLE transactions (transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), property_id UUID REFERENCES properties,
         list_price NUMERIC, updated_on TIMESTAMP DEFAULT now(), status TEXT, dom INTEGER, mls_number TEXT, mls_source TEXT, sold_price NUMERIC, sold_date TIMESTAMP);
@@ -299,5 +299,66 @@ test('counts homes on sheets without prices as listed and saves details Radar is
     // Filling in details leaves the listing itself alone.
     assert.deepEqual((await db.query<any>(`SELECT status FROM transactions JOIN properties USING (property_id) WHERE address = '46 Cheval Close'`)).rows, [{ status: 'Pending' }]);
     await assert.rejects(db.query(`INSERT INTO properties (community, block_lot, address) VALUES ('Cambrian','10-12','46 Cuddie Drive')`), /properties_home_identity_key/);
+  } finally { await db.close(); }
+});
+
+test('imports the Happy Planet Homes workbook without touching Rohit homes', async () => {
+  const workbook = new ExcelJS.Workbook();
+  // Block and Lot trade places between HPH files.
+  workbook.addWorksheet('inventory list').addRows([
+    ['Inventory List'],
+    ['Edgemont 4A'],
+    ['Name', 'Block', 'Lot', 'Possession', 'Status', 'Layout', 'Pocket Size', 'House size sq ft.', 'List Price', 'Construction status'],
+    ['211 Sample  Green NW', 36, 2, 'Immediate', 'Pending', 'Augusta- Elevation 2', 28, 2318, '$ 749,800.00', 'Finishings'],
+    ['710 SAMPLE CLOSE NW', 36, 11, 'Janurary 2027', 'Active', 'The Ivy II', 28, 2400, '$769,800.00', 'Finishings'],
+    [],
+    ['Starling south Stage 2'],
+    ['Name', 'Lot', 'Block', 'Possession', 'Status', 'Layout', 'Pocket Size', 'House size sq ft.', 'List Price', 'Construction status'],
+    ['1135 Sample Drive NW', 7, 8, '', 'Active', 'Monoco', 26, '', 'TBD', 'Internal Review'],
+  ]);
+  const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+  const { rows } = await readStageWorkbook(buffer, 'hph');
+  assert.deepEqual(rows.map(row => [row.project, row.description, row.possession, row.listPrice]), [
+    ['Edgemont', '36-2, 211 Sample Green NW', 'Immediate', '$ 749,800.00'],
+    ['Edgemont', '36-11, 710 Sample Close NW', 'January 2027', '$769,800.00'],
+    ['Starling South', '8-7, 1135 Sample Drive NW', '', ''],
+  ]);
+  await assert.rejects(readStageWorkbook(buffer), /right builder/);
+
+  const db = new PGlite();
+  try {
+    await db.exec(`CREATE TABLE properties (property_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), community TEXT, block_lot TEXT, address TEXT,
+      possession TEXT, possession_buildbase TEXT, size NUMERIC, is_our_inventory BOOLEAN, listing_notes TEXT, model TEXT, interiors TEXT, property_builder TEXT);
+      CREATE TABLE floor_plans (model_type TEXT);
+      CREATE TABLE transactions (transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), property_id UUID REFERENCES properties,
+        list_price NUMERIC, updated_on TIMESTAMP DEFAULT now(), status TEXT, dom INTEGER, mls_number TEXT, mls_source TEXT, sold_price NUMERIC, sold_date TIMESTAMP);
+      INSERT INTO floor_plans VALUES ('Augusta'), ('Ivy II'), ('Monaco');
+      INSERT INTO properties (community, block_lot, address, is_our_inventory, property_builder, model, size, possession) VALUES
+        ('Edgemont','36-02','211 Sample Green',true,'Happy Planet Homes','Ohio',2000,'Fall 2026'),
+        ('Starling','8-7','1135 Sample Dr',true,'Happy Planet Homes','Monaco',2100,'Spring 2027'),
+        ('Edgemont','36-3','213 Sample Green',true,'Happy Planet Homes','Ohio',1400,NULL),
+        ('Edgemont','1-1','1 Rohit Way',true,'Rohit Homes','Ethan',1500,NULL);
+      INSERT INTO transactions (property_id, status, list_price) SELECT property_id, 'Active', 600000 FROM properties;`);
+    await db.exec(CONSTRUCTION_STAGE_SCHEMA);
+    const homes = async () => (await db.query<StageProperty>(STAGE_IMPORT_PROPERTIES_QUERY)).rows;
+    const preview = previewVarianceSheet(rows, await homes(), 'hph', ['Augusta', 'Ivy II', 'Monaco']);
+    // Same block/lot and address under another community is the same home, and a linked model survives an unknown layout.
+    assert.deepEqual(preview.rows.map(row => row.status), ['Ready', 'New property', 'Unchanged']);
+    assert.deepEqual(preview.soldRows.map(row => row.address), ['213 Sample Green']);
+    // The Rohit import never offers these homes as sold.
+    assert.deepEqual(previewVarianceSheet([], await homes()).soldRows.map(row => row.address), ['1 Rohit Way']);
+    const result = await applyStageImport({ query: (sql, params) => db.query(sql, params) }, preview.rows.slice(0, 2), undefined,
+      preview.soldRows.map(row => ({ propertyId: row.propertyId!, expectedVersion: row.expectedVersion! })), 'hph');
+    assert.deepEqual(result, { updated: 1, added: 1, sold: 1 });
+    const saved = (await db.query<any>(`SELECT DISTINCT ON (address) address, model, size::float, possession, property_builder, status, list_price::float
+      FROM properties JOIN transactions USING (property_id) ORDER BY address, updated_on DESC`)).rows.map(row => Object.values(row));
+    assert.deepEqual(saved, [
+      ['1 Rohit Way', 'Ethan', 1500, null, 'Rohit Homes', 'Active', 600000],
+      ['1135 Sample Dr', 'Monaco', 2100, 'Spring 2027', 'Happy Planet Homes', 'Active', 600000],
+      ['211 Sample Green', 'Augusta', 2318, 'Immediate', 'Happy Planet Homes', 'Pending', 749800],
+      ['213 Sample Green', 'Ohio', 1400, null, 'Happy Planet Homes', 'Sold', 600000],
+      ['710 Sample Close NW', 'Ivy II', 2400, 'January 2027', 'Happy Planet Homes', 'Active', 769800],
+    ]);
+    assert.ok(previewVarianceSheet(rows, await homes(), 'hph', ['Augusta', 'Ivy II', 'Monaco']).rows.every(row => row.status === 'Unchanged'));
   } finally { await db.close(); }
 });

@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, BadgeCheck, Check, ChevronDown, CirclePlus, FileSpreadsheet, ListChecks, Pencil, RefreshCw, Search, TriangleAlert, Upload, X } from 'lucide-react';
 
-const fields = [
-  ['stageLabel', 'Stage'],
-  ['saleStatus', 'Status'],
-  ['newListPrice', 'List price'],
-  ['notes', 'Notes'],
-] as const;
-type Cell = typeof fields[number][0];
+type Cell = 'stageLabel' | 'saleStatus' | 'newListPrice' | 'notes' | 'possession' | 'model' | 'size';
+type Column = readonly [Cell, string];
+type Builder = 'rohit' | 'hph';
+const builders: Record<Builder, { name: string; hint: string; fields: Column[] }> = {
+  rohit: { name: 'Rohit Homes', hint: 'Available and Available - Internal Only import as Active, and Conditional as Pending. New List Price is used when filled in. Blank cells keep the saved value.',
+    fields: [['stageLabel', 'Stage'], ['saleStatus', 'Status'], ['newListPrice', 'List price'], ['notes', 'Notes']] },
+  hph: { name: 'Happy Planet Homes', hint: 'Reads Name, Block, Lot, Possession, Status, Layout, House size and List Price. Section headings set the community. TBD and blank cells keep the saved value.',
+    fields: [['saleStatus', 'Status'], ['newListPrice', 'List price'], ['possession', 'Possession'], ['model', 'Model'], ['size', 'Size']] },
+};
 type Comparison = { field: string; before: string | number | null; after: string | number | null; changed: boolean };
 type ImportRow = Partial<Record<Cell, string>> & {
   description: string;
@@ -99,7 +101,7 @@ const defaultChoices = (entries: Entry[]) => byChoice(entries.filter(({ row }) =
 const statusOf = (row: ImportRow) => String(row.changes.find(change => change.field === 'Status')?.after ?? '');
 const blankInWorkbook = (row: ImportRow, cell: Cell) =>
   !(cell === 'newListPrice' ? row.newListPrice?.trim() || row.listPrice?.trim() : row[cell]?.trim());
-const differences = (rows: ImportRow[]) => {
+const differences = (rows: ImportRow[], fields: Column[]) => {
   const differs = (read: (row: ImportRow) => unknown) => new Set(rows.map(row => String(read(row) ?? '').trim().toLowerCase())).size > 1;
   return [
     ...(differs(row => row.address) ? ['Address'] : []),
@@ -122,8 +124,8 @@ const post = (path: string, data: unknown) => request(path, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
 });
 // A backend that was not restarted after an update omits the sold listings.
-const checkPreview = <T extends PreviewRows>(data: T): T => {
-  if (!Array.isArray(data.soldRows) || data.rows.some(row => row.details === undefined)) throw new Error('The Radar backend is running an older version. Restart it, then upload the workbook again.');
+const checkPreview = <T extends PreviewRows>(data: T, builder?: Builder): T => {
+  if (!Array.isArray(data.soldRows) || data.rows.some(row => row.details === undefined) || (builder && (data as { builder?: Builder }).builder !== builder)) throw new Error('The Radar backend is running an older version. Restart it, then upload the workbook again.');
   return data;
 };
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Variance Sheet request failed';
@@ -131,7 +133,7 @@ const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD
 const formatValue = (field: string, value: string | number | null) => {
   if (value == null || value === '') return '—';
   if (typeof value !== 'number') return value;
-  return field === 'List price' ? money.format(value) : field === 'Stage' ? `Stage ${value}` : String(value);
+  return field === 'List price' ? money.format(value) : field === 'Stage' ? `Stage ${value}` : field === 'Size' ? `${value.toLocaleString('en-CA')} sq ft` : String(value);
 };
 
 const panel = 'rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900';
@@ -198,14 +200,17 @@ const FilterMenu = ({ label, options, values, onChange }: { label: string; optio
 };
 
 export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promise<void> }) => {
+  const [builder, setBuilder] = useState<Builder>('rohit');
+  const { name: builderName, hint, fields } = builders[builder];
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [edits, setEdits] = useState<Record<number, Partial<Record<Cell, string>>>>({});
   const [editing, setEditing] = useState<{ index: number; cell: Cell } | null>(null);
-  const [filter, setFilter] = useState<Group | 'all'>('all');
+  const [changeTypes, setChangeTypes] = useState<Group[]>([]);
   const [allFields, setAllFields] = useState(false);
-  const [showUnchanged, setShowUnchanged] = useState(false);
+  // Nothing to do in "No change", so it starts closed.
+  const [closed, setClosed] = useState<Group[]>(['unchanged']);
   const [search, setSearch] = useState('');
   const [communities, setCommunities] = useState<string[]>([]);
   const [statuses, setStatuses] = useState<string[]>([]);
@@ -235,7 +240,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
   const matches = ({ row }: Entry) => (!query || [rowName(row), row.address, row.community, row.blockLot].join(' ').toLowerCase().includes(query)) &&
     (!communities.length || communities.includes(row.community)) && (!statuses.length || statuses.includes(statusOf(row)));
   const narrowed = Boolean(query || communities.length || statuses.length);
-  const clearFilters = () => { setFilter('all'); setSearch(''); setCommunities([]); setStatuses([]); };
+  const clearFilters = () => { setChangeTypes([]); setSearch(''); setCommunities([]); setStatuses([]); };
   const optionsOf = (read: (row: ImportRow) => string) => [...new Set(entries.map(({ row }) => read(row)).filter(Boolean))].sort();
   // A partial workbook is the easiest way to mark the wrong homes sold.
   const workbookCommunities = new Set(preview?.rows.map(row => row.community));
@@ -268,8 +273,8 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
 
   const resetPreview = () => {
     setPreview(null);
-    setFilter('all');
-    setShowUnchanged(false);
+    setChangeTypes([]);
+    setClosed(['unchanged']);
     setSearch('');
     setCommunities([]);
     setStatuses([]);
@@ -289,8 +294,9 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     setBusy(true);
     try {
       const form = new FormData();
+      form.append('builder', builder);
       form.append('file', next);
-      const data = checkPreview<Preview>(await request('/preview', { method: 'POST', body: form }));
+      const data = checkPreview<Preview>(await request('/preview', { method: 'POST', body: form }), builder);
       setPreview(data);
       const loaded = entriesOf(data);
       setSelected(new Set([...loaded.flatMap(({ key, row }) => preselected(row) ? [key] : []), ...defaultChoices(loaded)]));
@@ -304,6 +310,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     setError('');
     try {
       const next = checkPreview<PreviewRows>(await post('/preview-edits', {
+        builder,
         rows: preview.rows.map((row, index) => {
           const edit = edits[index];
           // An edited effective price replaces either workbook price column.
@@ -344,6 +351,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     setError('');
     try {
       const { updated, added, sold } = await post('/apply', {
+        builder,
         fileName: preview.fileName,
         rows: preview.rows.filter((row, index) => isAction(row) && selected.has(rowKey(index))),
         soldRows: chosen('sold').map(({ row }) => ({ propertyId: row.propertyId, expectedVersion: row.expectedVersion })),
@@ -373,7 +381,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     return next;
   });
 
-  const renderCell = ({ row, index }: Entry, [cell, field]: typeof fields[number], choosing: boolean) => {
+  const renderCell = ({ row, index }: Entry, [cell, field]: Column, choosing: boolean) => {
     const comparison = row.changes.find(change => change.field === field);
     const draft = index === null ? undefined : edits[index]?.[cell];
     const label = `${field.toLowerCase()} for ${rowName(row)}`;
@@ -421,7 +429,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     const lotPicked = Boolean(lot?.some(other => (saved ?? selected).has(other.key)));
     const unused = !picked && (lotPicked || (applied && (action || Boolean(lot))));
     const first = !lot || lot[0] === entry;
-    const different = lot ? differences(lot.map(({ row: other }) => other)) : [];
+    const different = lot ? differences(lot.map(({ row: other }) => other), fields) : [];
     // Rows can differ only in details the preview does not list, such as the model. Show everything then.
     const onlyDifferences = Boolean(lot && !allFields && different.length);
     const outcome = groups[outcomeOf(row)];
@@ -466,7 +474,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
   const visibleLots = lots.filter(lot => lot.some(matches));
   const visibleIn = (group: Group) => group === 'choose' ? visibleLots.flat() : inGroup(group).filter(matches);
   const homesIn = (group: Group) => group === 'choose' ? lots.length : inGroup(group).length;
-  const shownGroups = groupOrder.filter(group => (filter === 'all' || filter === group) && visibleIn(group).length > 0);
+  const shownGroups = groupOrder.filter(group => (!changeTypes.length || changeTypes.includes(group)) && visibleIn(group).length > 0);
   const shownHomes = shownGroups.reduce((total, group) => total + (group === 'choose' ? visibleLots.length : visibleIn(group).length), 0);
 
   const renderGroup = (group: Group) => {
@@ -474,38 +482,52 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     const keys = visible.map(({ key }) => key);
     const picked = keys.filter(key => selected.has(key)).length;
     const action = actionGroups.includes(group as ActionGroup) && !applied;
-    // Nothing to do in this group, so it stays closed until asked for.
-    const closable = group === 'unchanged' && filter === 'all' && !narrowed;
+    // A filter or search shows its matches, whether or not the section was closed.
+    const closable = !narrowed && !changeTypes.length;
+    const open = !closable || !closed.includes(group);
+    const title = <span className={`inline-flex items-center gap-1.5 ${pill} ${groups[group].tone}`}>{groups[group].title}
+      <span className="tabular-nums">{group === 'choose' ? visibleLots.length : visible.length}</span>
+      {closable && <ChevronDown className={`h-3 w-3 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />}
+    </span>;
     return <tbody key={group}>
       <tr className="border-t border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
         <td className="pb-2.5 pl-5 pr-1 pt-5 align-middle">{action && <input type="checkbox" className={`${checkbox} block`} disabled={locked} checked={picked === keys.length}
           aria-label={`Select all shown: ${groups[group].title}`}
           ref={element => { if (element) element.indeterminate = picked > 0 && picked < keys.length; }}
           onChange={event => select(keys, event.target.checked)} />}</td>
-        <th scope="rowgroup" colSpan={7} className="px-4 pb-2.5 pt-5 text-left font-normal">
+        <th scope="rowgroup" colSpan={fields.length + 3} className="px-4 pb-2.5 pt-5 text-left font-normal">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className={`${pill} ${groups[group].tone}`}>{groups[group].title}</span>
+            {closable ? <button type="button" aria-expanded={open} className={`rounded-full ${focusRing}`}
+              onClick={() => { setClosed(open ? [...closed, group] : closed.filter(value => value !== group)); setEditing(null); }}>{title}</button> : title}
             <span className={`text-xs ${muted}`}>{groups[group].rule}</span>
             {action && <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{picked} of {keys.length} selected</span>}
             {group === 'choose' && !applied && <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{lots.length - undecided} of {lots.length} chosen</span>}
-            {group === 'choose' && <button type="button" aria-pressed={allFields} onClick={() => { setAllFields(!allFields); setEditing(null); }}
+            {group === 'choose' && open && <button type="button" aria-pressed={allFields} onClick={() => { setAllFields(!allFields); setEditing(null); }}
               className={`text-violet-700 dark:text-violet-300 ${linkButton}`}>{allFields ? 'Show only differences' : 'Show all fields'}</button>}
-            {closable && <button type="button" aria-expanded={showUnchanged} onClick={() => setShowUnchanged(!showUnchanged)}
-              className={`text-slate-700 dark:text-slate-200 ${linkButton}`}>{showUnchanged ? 'Hide' : 'Show'} {plural(visible.length, 'home')}</button>}
           </div>
         </th>
       </tr>
-      {closable && !showUnchanged ? null : group === 'choose' ? visibleLots.flatMap(lot => lot.map(entry => renderRow(entry, group, lot)))
+      {!open ? null : group === 'choose' ? visibleLots.flatMap(lot => lot.map(entry => renderRow(entry, group, lot)))
         : visible.map(entry => renderRow(entry, group))}
     </tbody>;
   };
 
   return <div className="space-y-6">
     <section className={`${panel} p-5 sm:p-6`}>
-      <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-600">Rohit Homes inventory</p>
-      <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">Variance Sheet</h2>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-600">{builderName} inventory</p>
+          <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">Variance Sheet</h2>
+        </div>
+        <div role="group" aria-label="Builder" className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">
+          {(Object.keys(builders) as Builder[]).map(value => <button key={value} type="button" aria-pressed={builder === value} disabled={busy}
+            onClick={() => { if (value !== builder) { setBuilder(value); setFile(null); resetPreview(); } }}
+            className={`rounded-lg px-4 py-2 text-sm font-bold transition disabled:opacity-50 ${focusRing} ${builder === value
+              ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'}`}>{builders[value].name}</button>)}
+        </div>
+      </div>
       {!preview && <>
-      <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">Upload the full Variance Sheet to bring Radar in line with it. Only Rohit Homes listings are affected, and nothing is saved until you confirm.</p>
+      <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">Upload the full {builderName} workbook to bring Radar in line with it. Only {builderName} listings are affected, and nothing is saved until you confirm.</p>
       <ul className="mt-5 grid gap-4 sm:grid-cols-3">
         {actionGroups.map(group => <li key={group} className="flex items-center gap-3">
           <GroupIcon group={group} />
@@ -529,7 +551,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
           <Upload className="h-4 w-4" aria-hidden="true" />{file ? 'Choose another file' : 'Choose file'}
         </button>
       </div>
-      <p className={`mt-3 text-xs ${muted}`}>Available and Available - Internal Only import as Active, and Conditional as Pending. New List Price is used when filled in. Blank cells keep the saved value.</p>
+      <p className={`mt-3 text-xs ${muted}`}>{hint}</p>
     </section>
 
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</p>}
@@ -537,9 +559,9 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
 
     {preview && <>
       <div role="group" aria-label="Filter by change" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
-        {groupOrder.filter(group => actionGroups.includes(group as ActionGroup) || homesIn(group) > 0).map(group => <button key={group} type="button" aria-pressed={filter === group}
-          onClick={() => { setFilter(filter === group ? 'all' : group); setEditing(null); }}
-          className={`rounded-2xl border bg-white p-4 text-left shadow-sm sm:p-5 dark:bg-slate-900 ${focusRing} ${filter === group
+        {groupOrder.filter(group => actionGroups.includes(group as ActionGroup) || homesIn(group) > 0).map(group => <button key={group} type="button" aria-pressed={changeTypes.includes(group)}
+          onClick={() => { setChangeTypes(changeTypes.length === 1 && changeTypes[0] === group ? [] : [group]); setEditing(null); }}
+          className={`rounded-2xl border bg-white p-4 text-left shadow-sm sm:p-5 dark:bg-slate-900 ${focusRing} ${changeTypes.includes(group)
             ? 'border-emerald-600 ring-1 ring-emerald-600 dark:border-emerald-500' : 'border-slate-200 hover:border-emerald-300 dark:border-slate-700 dark:hover:border-emerald-700'}`}>
           <span className={`block text-xs font-bold uppercase tracking-wider ${muted}`}>{groups[group].title}</span>
           <span className={`mt-2 block text-3xl font-black tabular-nums ${groups[group].count}`}>{homesIn(group)}</span>
@@ -563,10 +585,12 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
                 className={`w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white ${focusRing}`} />
             </label>
             <div className="flex flex-wrap gap-2">
+              <FilterMenu label="Change" options={groupOrder.filter(group => homesIn(group) > 0).map(group => groups[group].title)}
+                values={changeTypes.map(group => groups[group].title)} onChange={titles => setChangeTypes(groupOrder.filter(group => titles.includes(groups[group].title)))} />
               <FilterMenu label="Community" options={optionsOf(row => row.community)} values={communities} onChange={setCommunities} />
               <FilterMenu label="Status" options={optionsOf(statusOf)} values={statuses} onChange={setStatuses} />
             </div>
-            {(narrowed || filter !== 'all') && <button type="button" onClick={clearFilters} className={`self-start px-3 py-2 text-rose-600 xl:self-auto dark:text-rose-400 ${linkButton}`}>Clear filters</button>}
+            {(narrowed || changeTypes.length > 0) && <button type="button" onClick={clearFilters} className={`self-start px-3 py-2 text-rose-600 xl:self-auto dark:text-rose-400 ${linkButton}`}>Clear filters</button>}
           </div>
           <p className={`mt-2 text-xs font-semibold ${muted}`}>Showing {shownHomes} of {plural(groupOrder.reduce((total, group) => total + homesIn(group), 0), 'home')}{!!preview.ignoredSheets.length && `. Sheets not imported: ${preview.ignoredSheets.join(', ')}`}</p>
         </div>
@@ -577,7 +601,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
                 {['Home', 'Community', ...fields.map(([, field]) => field), 'Change'].map(name => <th key={name} scope="col" className="px-4 py-3">{name}</th>)}</tr>
             </thead>
             {shownGroups.length > 0 ? shownGroups.map(renderGroup)
-              : <tbody><tr><td colSpan={8} className={`px-4 py-12 text-center ${muted}`}>{narrowed ? 'No homes match the selected filters.' : 'Nothing to do here.'}</td></tr></tbody>}
+              : <tbody><tr><td colSpan={fields.length + 4} className={`px-4 py-12 text-center ${muted}`}>{narrowed ? 'No homes match the selected filters.' : 'Nothing to do here.'}</td></tr></tbody>}
           </table>
         </div>
       </section>
@@ -618,7 +642,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
               <ul className={`mt-2 max-h-40 space-y-1 overflow-y-auto ${muted}`}>{picked.map(({ key, row }) => <li key={key}>{rowName(row)}, {row.community}</li>)}</ul>
             </details>}
             {group === 'sold' && manySold && <p className="ml-7 mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-              This marks {chosen('sold').length} of the {onMarket} Rohit Homes listings on the market as sold. Check that the workbook is the latest and complete.
+              This marks {chosen('sold').length} of the {onMarket} {builderName} listings on the market as sold. Check that the workbook is the latest and complete.
             </p>}
             {group === 'sold' && missingCommunities.length > 0 && <p className="ml-7 mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
               The workbook has no rows for {missingCommunities.join(', ')}. If it is only a partial sheet, cancel and clear those listings first.

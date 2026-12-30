@@ -80,3 +80,14 @@ export const resolveCommunityName = (rawName: string | null | undefined): string
 
   return partial?.name ?? (rawName?.trim() || 'Unknown Community');
 };
+
+// Section headings add a phase or developer, as in "Edgemont 4A" or "Krupa Chappelle".
+// The longest known name wins, so "Starling South Stage 1" is not read as Starling.
+export const resolveCommunityHeading = (heading: string): string => {
+  const normalized = ` ${normalizeCommunityToken(heading)} `;
+  const known = [
+    ...COMMUNITY_INDEX.map(({ id, name }) => ({ id, token: normalizeCommunityToken(name) })),
+    ...Object.entries(ALIAS_TO_ID).map(([alias, id]) => ({ id, token: normalizeCommunityToken(alias) }))
+  ].filter(({ token }) => normalized.includes(` ${token} `)).sort((a, b) => b.token.length - a.token.length);
+  return COMMUNITY_INDEX.find(({ id }) => id === known[0]?.id)?.name ?? heading.trim();
+};

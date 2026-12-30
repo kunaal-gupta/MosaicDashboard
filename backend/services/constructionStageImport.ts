@@ -1,16 +1,16 @@
 import ExcelJS from 'exceljs';
 import { Readable } from 'node:stream';
-import { resolveCommunityName } from './communityMatcher.js';
+import { resolveCommunityHeading, resolveCommunityName } from './communityMatcher.js';
 import { addressKey, findHomeOnLot } from './homeAddress.js';
 
 export const MAX_STAGE_IMPORT_ROWS = 5000;
-export type StageSourceRow = { sheet: string; rowNumber: number; project: string; description: string; stageLabel: string; saleStatus?: string; listPrice?: string; newListPrice?: string; notes?: string; model?: string; style?: string; possession?: string };
+export type StageSourceRow = { sheet: string; rowNumber: number; project: string; description: string; stageLabel: string; saleStatus?: string; listPrice?: string; newListPrice?: string; notes?: string; model?: string; style?: string; possession?: string; size?: string };
 export type StageProperty = {
   property_id: string; community: string; block_lot: string; address: string;
   transaction_id: string | null; construction_stage: number | null;
   construction_stage_updated_at: Date | string | null;
   sale_status?: string | null; list_price?: string | number | null; listing_notes?: string | null;
-  model?: string | null; interiors?: string | null; possession?: string | null;
+  model?: string | null; interiors?: string | null; possession?: string | null; possession_buildbase?: string | null; size?: string | number | null;
   is_our_inventory?: boolean | null; property_builder?: string | null; mls_source?: string | null;
 };
 export type StageImportRow = StageSourceRow & {
@@ -39,6 +39,17 @@ type FieldComparison = {
 
 const text = (value: unknown) => String(value ?? '').trim().replace(/\s+/g, ' ');
 const token = (value: string) => text(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// Each builder sends its own workbook. An import only ever touches that builder's homes.
+const BUILDERS = {
+  rohit: { name: 'Rohit Homes', source: 'Variance Sheet', owns: (builder: string) => token(builder).includes('rohit') },
+  hph: { name: 'Happy Planet Homes', source: 'Happy Planet Data', owns: (builder: string) => token(builder).includes('happyplanet') || token(builder) === 'hph' },
+};
+export type ImportBuilder = keyof typeof BUILDERS;
+export const parseImportBuilder = (value: unknown): ImportBuilder => {
+  if (value === undefined) return 'rohit';
+  if (value === 'rohit' || value === 'hph') return value;
+  throw new Error('Choose Rohit Homes or Happy Planet Homes');
+};
 export const normalizeBlockLot = (value: string) => text(value).replace(/^[uU]\s+/, '').split(/\s*[-–—/]\s*/).map(part => /^\d+$/.test(part) ? String(Number(part)) : part.toLowerCase()).join('-');
 export const parseStageLabel = (value: string): number => {
   const normalized = text(value).toLowerCase();
@@ -94,7 +105,53 @@ const mergeListedHomes = (rows: StageSourceRow[], listed: StageSourceRow[]) => {
   });
   return [...rows, ...separate];
 };
-export const readStageWorkbook = async (buffer: Buffer) => {
+// Happy Planet Homes lists homes in sections, each under a community heading with its
+// own column titles. Block and Lot trade places between files, so read by title.
+const readHphWorkbook = async (buffer: Buffer) => {
+  const workbook = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from([buffer]), {
+    worksheets: 'emit', sharedStrings: 'cache', hyperlinks: 'ignore', styles: 'ignore'
+  });
+  const rows: StageSourceRow[] = [];
+  const ignoredSheets: string[] = [];
+  let processedRows = 0;
+  for await (const sheet of workbook) {
+    const sheetName = (sheet as unknown as { name: string }).name;
+    const start = rows.length;
+    let community = '';
+    let columns: Map<string, number> | null = null;
+    for await (const row of sheet) {
+      if (++processedRows > 25000) throw new Error('Workbook contains too many worksheet rows');
+      const cells = new Map<string, number>();
+      row.eachCell((cell, col) => { if (cellText(cell)) cells.set(token(cellText(cell)), col); });
+      if (!cells.size) continue;
+      if (cells.has('name') && cells.has('block') && cells.has('lot')) { columns = cells; continue; }
+      if (cells.size === 1) {
+        community = resolveCommunityHeading(cellText(row.getCell([...cells.values()][0])));
+        columns = null;
+        continue;
+      }
+      if (!columns) continue;
+      const titles = columns;
+      const get = (title: string) => {
+        const column = titles.get(title);
+        const value = column === undefined ? '' : text(title === 'possession' ? possessionText(row.getCell(column)) : cellText(row.getCell(column)));
+        return /^(tbd|tba|n\/?a|-)$/i.test(value) ? '' : value;
+      };
+      // "1135 STARLING DRIVE NW" reads as "1135 Starling Drive NW", like Radar's other addresses.
+      const address = get('name').replace(/\b[A-Z]{3,}\b/g, word => word[0] + word.slice(1).toLowerCase());
+      rows.push({ sheet: sheetName, rowNumber: row.number, project: community,
+        description: `${get('block')}-${get('lot')}${address && `, ${address}`}`, stageLabel: '', saleStatus: get('status'),
+        listPrice: get('listprice'), newListPrice: '', notes: '', model: get('layout'),
+        size: get('housesizesqft') || get('housesize'), possession: get('possession').replace(/^janurary\b/i, 'January') });
+      if (rows.length > MAX_STAGE_IMPORT_ROWS) throw new Error(`Upload supports at most ${MAX_STAGE_IMPORT_ROWS} property rows`);
+    }
+    if (rows.length === start) ignoredSheets.push(sheetName);
+  }
+  if (!rows.length) throw new Error('No Happy Planet Homes rows found. Expected Name, Block, Lot, Possession, Status, Layout, House size and List Price. Check that the right builder is selected.');
+  return { rows, ignoredSheets };
+};
+export const readStageWorkbook = async (buffer: Buffer, builder: ImportBuilder = 'rohit') => {
+  if (builder === 'hph') return readHphWorkbook(buffer);
   // Stream cell data only. The supplied workbook contains Excel table date
   // filters that ExcelJS's full-document table parser cannot read.
   const workbook = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from([buffer]), {
@@ -159,14 +216,17 @@ export const readStageWorkbook = async (buffer: Buffer) => {
     }
     if (!columns && !lotColumns) ignoredSheets.push(sheetName);
   }
-  if (!rows.length) throw new Error('No property rows found. Expected Project and Description plus Current Stage, Sale Status, List Price, New List Price, or Notes.');
+  if (!rows.length) throw new Error('No property rows found. Expected Project and Description plus Current Stage, Sale Status, List Price, New List Price, or Notes. Check that the right builder is selected.');
   const merged = mergeListedHomes(rows, listed);
   if (merged.length > MAX_STAGE_IMPORT_ROWS) throw new Error(`Upload supports at most ${MAX_STAGE_IMPORT_ROWS} property rows`);
   return { rows: merged, ignoredSheets };
 };
+const savedPossession = (property: StageProperty | undefined) => text(property?.possession) || text(property?.possession_buildbase) || null;
 export const stageVersion = (p: StageProperty) => JSON.stringify([
   p.property_id, p.transaction_id, p.construction_stage, p.sale_status, p.list_price, p.listing_notes,
-  p.construction_stage_updated_at ? new Date(p.construction_stage_updated_at).toISOString() : null
+  p.construction_stage_updated_at ? new Date(p.construction_stage_updated_at).toISOString() : null,
+  // Only the Happy Planet Homes import replaces these.
+  ...(BUILDERS.hph.owns(p.property_builder ?? '') ? [p.model, p.size, savedPossession(p)] : [])
 ]);
 
 const identity = (community: string, blockLot: string) =>
@@ -195,6 +255,25 @@ const parseListPrice = (value: string) => {
   return price;
 };
 
+const parseSize = (value: string) => {
+  const size = Number(value.replace(/,/g, '').replace(/\s*(sq\.?\s*ft\.?|sqft)$/i, ''));
+  if (!Number.isFinite(size) || size <= 0 || size > 99999) throw new Error('House size must be a number of square feet');
+  return size;
+};
+
+// Models link homes to floor plans and photos. Use the floor plan's own spelling, and
+// never swap a linked model for a layout that has no floor plan, such as "Monoco".
+const matchModel = (saved: string | null | undefined, workbook: string, floorPlans: string[]) => {
+  const key = (value: string) => token(value).replace(/^the/, '');
+  const plan = (value: string) => floorPlans.find(name => key(name) === key(value));
+  const layout = text(workbook);
+  if (!layout || (text(saved) && key(text(saved)) === key(layout))) return null;
+  // An elevation is a different front on the same floor plan.
+  const match = plan(layout) ?? plan(layout.replace(/\s*-?\s*elevation\b.*$/i, ''));
+  if (match) return match === text(saved) ? null : match;
+  return text(saved) && plan(text(saved)) ? null : layout;
+};
+
 const compare = (field: string, before: string | number | null, proposed: string | number | null): FieldComparison => {
   const after = proposed ?? before;
   return { field, before, after, changed: before !== after };
@@ -206,7 +285,7 @@ export const validateStageInput = (input: unknown): StageSourceRow[] => {
   }
   return input.map(row => {
     const required = ['sheet', 'project', 'description', 'stageLabel'];
-    const optional = ['saleStatus', 'listPrice', 'newListPrice', 'notes', 'model', 'style', 'possession'];
+    const optional = ['saleStatus', 'listPrice', 'newListPrice', 'notes', 'model', 'style', 'possession', 'size'];
     if (!row || !Number.isInteger(row.rowNumber) ||
       required.some(key => typeof row[key] !== 'string') ||
       optional.some(key => row[key] !== undefined && typeof row[key] !== 'string') ||
@@ -219,13 +298,13 @@ export const validateStageInput = (input: unknown): StageSourceRow[] => {
 
 // A lot number and address together identify a home. When either side has no usable
 // address, the lot number alone has to do. If Radar still holds several records, such
-// as an MLS copy, prefer Rohit inventory and then an on-market listing.
-const matchHome = (sameLot: StageProperty[], address: string) => {
+// as an MLS copy, prefer the builder's inventory and then an on-market listing.
+const matchHome = (sameLot: StageProperty[], address: string, builder: ImportBuilder) => {
   const key = addressKey(address);
   const exact = key ? sameLot.filter(property => addressKey(property.address) === key) : [];
   const home = exact.length ? exact : sameLot.filter(property => !key || !addressKey(property.address));
   const steps: Array<(property: StageProperty) => boolean> = [
-    property => property.is_our_inventory === true && (!property.property_builder?.trim() || token(property.property_builder).includes('rohit')),
+    property => property.is_our_inventory === true && (!property.property_builder?.trim() || BUILDERS[builder].owns(property.property_builder)),
     isOnMarket,
   ];
   return steps.reduce((left, step) => {
@@ -234,7 +313,8 @@ const matchHome = (sameLot: StageProperty[], address: string) => {
   }, home);
 };
 
-export const previewStageRows = (sources: StageSourceRow[], properties: StageProperty[]): StageImportRow[] => {
+export const previewStageRows = (sources: StageSourceRow[], properties: StageProperty[],
+  builder: ImportBuilder = 'rohit', floorPlans: string[] = []): StageImportRow[] => {
   const byIdentity = new Map<string, StageProperty[]>();
   for (const property of properties) {
     const key = identity(property.community, property.block_lot);
@@ -248,7 +328,13 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
     try {
       if (!text(source.project)) throw new Error('Project is required');
       Object.assign(row, splitStageDescription(source.description));
-      const matches = matchHome(byIdentity.get(identity(row.community, row.blockLot)) ?? [], row.address);
+      let matches = matchHome(byIdentity.get(identity(row.community, row.blockLot)) ?? [], row.address, builder);
+      if (builder === 'hph' && !matches.length && addressKey(row.address)) {
+        // Section headings are looser than Radar's communities ("Starling" and "Starling South").
+        matches = properties.filter(home => home.is_our_inventory === true && BUILDERS.hph.owns(home.property_builder ?? '') &&
+          normalizeBlockLot(home.block_lot) === normalizeBlockLot(row.blockLot) && addressKey(home.address) === addressKey(row.address));
+        if (matches.length) row.community = matches[0].community;
+      }
       if (matches.length > 1) {
         row.status = 'Ambiguous';
         row.message = `Radar has ${matches.length} records for this lot: ${matches.map(match =>
@@ -259,7 +345,7 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
       if (property && property.is_our_inventory !== undefined && property.is_our_inventory !== true) {
         row.status = 'Ambiguous'; row.message = 'This property already exists outside your inventory'; return row;
       }
-      if (property?.property_builder?.trim() && !token(property.property_builder).includes('rohit')) {
+      if (property?.property_builder?.trim() && !BUILDERS[builder].owns(property.property_builder)) {
         row.status = 'Ambiguous'; row.message = `This block/lot belongs to ${property.property_builder.trim()} on Radar`; return row;
       }
       row.propertyId = property?.property_id ?? null;
@@ -289,9 +375,21 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
         compare('List price', property?.list_price == null ? null : Number(property.list_price), row.importPrice ?? (price || null)),
         compare('Notes', property?.listing_notes ?? null, row.importNotes),
       ];
+      if (builder === 'hph') {
+        const size = text(source.size);
+        const saved = property?.size == null ? null : Number(property.size);
+        const possession = savedPossession(property);
+        const next = text(source.possession);
+        row.changes.push(
+          // The construction stage writes possession itself, so it wins over the workbook.
+          compare('Possession', possession, row.currentStage !== null || next.toLowerCase() === possession?.toLowerCase() ? null : next || null),
+          compare('Model', text(property?.model) || null, matchModel(property?.model, source.model ?? '', floorPlans)),
+          compare('Size', saved, read(size, parseSize) ?? (size || null)),
+        );
+      }
       // The construction stage writes possession itself, so it wins over the workbook.
       const staged = row.stage !== null || row.currentStage !== null;
-      row.details = ([
+      row.details = builder === 'hph' ? [] : ([
         ['Model', property?.model, source.model],
         ['Interiors', property?.interiors, source.style],
         ['Possession', property?.possession, staged ? '' : source.possession],
@@ -353,14 +451,15 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
 };
 
 // Properties first created by this importer had no builder recorded.
-const isRohitInventory = (property: StageProperty) => property.is_our_inventory === true && (
-  ['rohithome', 'rohithomes'].includes(token(property.property_builder ?? '')) ||
+const isBuilderInventory = (property: StageProperty, builder: ImportBuilder) => property.is_our_inventory === true && (
+  builder === 'hph' ? BUILDERS.hph.owns(property.property_builder ?? '') : ['rohithome', 'rohithomes'].includes(token(property.property_builder ?? '')) ||
   (!property.property_builder?.trim() && property.mls_source === 'Variance Sheet'));
 const isOnMarket = (property: StageProperty) => Boolean(property.transaction_id) &&
   ['active', 'pending'].includes(text(property.sale_status).toLowerCase());
 
-export const previewVarianceSheet = (sources: StageSourceRow[], properties: StageProperty[]) => {
-  const rows = previewStageRows(sources, properties);
+export const previewVarianceSheet = (sources: StageSourceRow[], properties: StageProperty[],
+  builder: ImportBuilder = 'rohit', floorPlans: string[] = []) => {
+  const rows = previewStageRows(sources, properties, builder, floorPlans);
   const rowsByLot = new Map<string, StageImportRow[]>();
   for (const row of rows) {
     if (!row.blockLot) continue;
@@ -369,7 +468,7 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
   }
   const matchedIds = new Set(rows.map(row => row.propertyId));
   const absent = properties.filter(property => {
-    if (!isRohitInventory(property) || matchedIds.has(property.property_id)) return false;
+    if (!isBuilderInventory(property, builder) || matchedIds.has(property.property_id)) return false;
     // The lot may be listed for another address. Without both addresses, assume it is this home.
     const address = addressKey(property.address);
     return (rowsByLot.get(identity(property.community, property.block_lot)) ?? []).every(row =>
@@ -414,6 +513,8 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
       compare('Status', property.sale_status ?? null, sold ? 'Sold' : null),
       compare('List price', property.list_price == null ? null : Number(property.list_price), null),
       compare('Notes', property.listing_notes ?? null, null),
+      ...(builder === 'hph' ? [compare('Possession', savedPossession(property), null), compare('Model', property.model ?? null, null),
+        compare('Size', property.size == null ? null : Number(property.size), null)] : []),
     ],
   });
   return {
@@ -425,7 +526,7 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
 
 export const STAGE_IMPORT_PROPERTIES_QUERY = `
   SELECT p.property_id, p.community, p.block_lot, p.address, p.property_builder, p.is_our_inventory, p.listing_notes,
-    p.model, p.interiors, p.possession,
+    p.model, p.interiors, p.possession, p.possession_buildbase, p.size,
     t.transaction_id, t.construction_stage, t.construction_stage_updated_at, t.sale_status, t.list_price, t.mls_source
   FROM public.properties p
   LEFT JOIN LATERAL (
@@ -436,14 +537,20 @@ export const STAGE_IMPORT_PROPERTIES_QUERY = `
 `;
 
 // Run inside a transaction with properties/transactions locked in that order.
+// Only the Happy Planet Homes import matches layouts to floor plans.
+export const loadFloorPlans = async (client: { query: (...args: any[]) => Promise<any> }, builder: ImportBuilder): Promise<string[]> =>
+  builder === 'hph' ? (await client.query('SELECT model_type FROM public.floor_plans')).rows.map((row: { model_type: string }) => row.model_type) : [];
+
 export const applyStageImport = async (client: { query: (...args: any[]) => Promise<any> }, submitted: StageImportRow[],
-  log?: { fileName: string; actorId: string }, sold: SoldSelection[] = []) => {
+  log?: { fileName: string; actorId: string }, sold: SoldSelection[] = [],
+  builder: ImportBuilder = 'rohit') => {
   if (!Array.isArray(sold) || sold.length > MAX_STAGE_IMPORT_ROWS || sold.some(row => typeof row?.propertyId !== 'string')) {
     throw new Error('Invalid sold selection; preview the workbook again');
   }
   const source = Array.isArray(submitted) && !submitted.length && sold.length ? [] : validateStageInput(submitted);
   const { rows: properties } = await client.query(STAGE_IMPORT_PROPERTIES_QUERY);
-  const fresh = previewStageRows(source, properties);
+  const floorPlans = await loadFloorPlans(client, builder);
+  const fresh = previewStageRows(source, properties, builder, floorPlans);
   if (fresh.some(row => row.choice || row.status === 'Repeated')) {
     throw new Error('Choose only one workbook row for each home.');
   }
@@ -451,7 +558,7 @@ export const applyStageImport = async (client: { query: (...args: any[]) => Prom
     row.status !== submitted[index].status || row.expectedVersion !== submitted[index].expectedVersion)) {
     throw new Error('Property matches or inventory values changed since preview. Preview again before importing.');
   }
-  const { soldRows } = previewVarianceSheet(source, properties);
+  const { soldRows } = previewVarianceSheet(source, properties, builder, floorPlans);
   const soldById = new Map(soldRows.map(row => [row.propertyId, row]));
   const selling = [...new Map(sold.map(row => [row.propertyId, row])).values()].map(({ propertyId, expectedVersion }) => {
     const row = soldById.get(propertyId);
@@ -462,13 +569,16 @@ export const applyStageImport = async (client: { query: (...args: any[]) => Prom
   });
 
   for (const row of fresh) {
-    const detail = (field: string) => row.details.find(entry => entry.field === field)?.after ?? null;
+    const detail = (field: string) => [...row.details, ...row.changes].find(entry => entry.field === field && entry.changed)?.after ?? null;
     if (row.status === 'New property') {
       const { rows } = await client.query(`INSERT INTO public.properties
-        (community, block_lot, address, model, interiors, listing_notes, possession, is_our_inventory, property_builder)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, 'Rohit Homes') RETURNING property_id`,
-      [row.community, row.blockLot, row.address, detail('Model'), detail('Interiors'), row.importNotes, detail('Possession')]);
+        (community, block_lot, address, model, interiors, listing_notes, possession, size, is_our_inventory, property_builder)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE, $9) RETURNING property_id`,
+      [row.community, row.blockLot, row.address, detail('Model'), detail('Interiors'), row.importNotes, detail('Possession'), detail('Size'), BUILDERS[builder].name]);
       row.propertyId = rows[0].property_id;
+    } else if (builder === 'hph') {
+      await client.query(`UPDATE public.properties SET possession = COALESCE($2, possession), model = COALESCE($3, model),
+        size = COALESCE($4, size) WHERE property_id = $1`, [row.propertyId, detail('Possession'), detail('Model'), detail('Size')]);
     } else if (row.changes[3].changed || row.details.length) {
       await client.query(`UPDATE public.properties SET listing_notes = COALESCE($2, listing_notes),
         model = COALESCE(NULLIF(TRIM(model), ''), $3), interiors = COALESCE(NULLIF(TRIM(interiors), ''), $4),
@@ -483,12 +593,12 @@ export const applyStageImport = async (client: { query: (...args: any[]) => Prom
       await client.query(`INSERT INTO public.transactions
         (property_id, status, list_price, construction_stage, dom, mls_number, mls_source, sold_price, sold_date, updated_on)
         SELECT $1, COALESCE($2, previous.status), COALESCE($3, previous.list_price), $4,
-          previous.dom, previous.mls_number, COALESCE(previous.mls_source, 'Variance Sheet'),
+          previous.dom, previous.mls_number, COALESCE(previous.mls_source, $6),
           CASE WHEN $2 IS NULL THEN previous.sold_price END,
           CASE WHEN $2 IS NULL THEN previous.sold_date WHEN $2 = 'Sold' THEN now()::timestamp END,
           GREATEST(clock_timestamp(), previous.updated_on + INTERVAL '1 microsecond')
         FROM (SELECT 1) seed LEFT JOIN public.transactions previous ON previous.transaction_id = $5`,
-      [row.propertyId, row.changes[1].changed ? row.importStatus : null, row.importPrice, row.stage, row.transactionId]);
+      [row.propertyId, row.changes[1].changed ? row.importStatus : null, row.importPrice, row.stage, row.transactionId, BUILDERS[builder].source]);
     } else if (row.changes[0].changed) {
       await client.query(`UPDATE public.transactions SET construction_stage = $2,
         construction_stage_updated_at = now() WHERE transaction_id = $1`, [row.transactionId, row.stage]);
@@ -499,10 +609,10 @@ export const applyStageImport = async (client: { query: (...args: any[]) => Prom
     // The workbook gives no sale price, so leave it for an admin to fill in.
     await client.query(`INSERT INTO public.transactions
       (property_id, status, list_price, construction_stage, dom, mls_number, mls_source, sold_date, updated_on)
-      SELECT property_id, 'Sold', list_price, construction_stage, dom, mls_number, COALESCE(mls_source, 'Variance Sheet'),
+      SELECT property_id, 'Sold', list_price, construction_stage, dom, mls_number, COALESCE(mls_source, $2),
         now()::timestamp, GREATEST(clock_timestamp(), updated_on + INTERVAL '1 microsecond')
       FROM public.transactions WHERE property_id = $1
-      ORDER BY updated_on DESC, transaction_id DESC LIMIT 1`, [row.propertyId]);
+      ORDER BY updated_on DESC, transaction_id DESC LIMIT 1`, [row.propertyId, BUILDERS[builder].source]);
   }
 
   const added = fresh.filter(row => row.status === 'New property').length;
