@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
-import { applyStageImport, previewVarianceSheet, readStageWorkbook, validateStageInput, STAGE_IMPORT_PROPERTIES_QUERY } from '../services/constructionStageImport.js';
+import { applyStageImport, loadFloorPlans, parseImportBuilder, previewVarianceSheet, readStageWorkbook, validateStageInput, STAGE_IMPORT_PROPERTIES_QUERY } from '../services/constructionStageImport.js';
 
 const router = Router();
 router.use(requireAuth, requireSuperAdmin);
@@ -12,9 +12,10 @@ router.post('/preview', (req, res) => {
     if (uploadError) return res.status(400).json({ error: uploadError.code === 'LIMIT_FILE_SIZE' ? 'Workbook must be 10 MB or smaller' : 'Could not read uploaded file' });
     if (!req.file || !/\.xlsx$/i.test(req.file.originalname)) return res.status(400).json({ error: 'Choose an .xlsx workbook' });
     try {
-      const source = await readStageWorkbook(req.file.buffer);
+      const builder = parseImportBuilder(req.body?.builder);
+      const source = await readStageWorkbook(req.file.buffer, builder);
       const { rows: properties } = await pool.query(STAGE_IMPORT_PROPERTIES_QUERY);
-      res.json({ fileName: req.file.originalname, ...previewVarianceSheet(source.rows, properties), ignoredSheets: source.ignoredSheets });
+      res.json({ fileName: req.file.originalname, builder, ...previewVarianceSheet(source.rows, properties, builder, await loadFloorPlans(pool, builder)), ignoredSheets: source.ignoredSheets });
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : 'Could not preview workbook' });
     }
@@ -22,9 +23,10 @@ router.post('/preview', (req, res) => {
 });
 router.post('/preview-edits', async (req, res) => {
   try {
+    const builder = parseImportBuilder(req.body?.builder);
     const source = validateStageInput(req.body?.rows);
     const { rows: properties } = await pool.query(STAGE_IMPORT_PROPERTIES_QUERY);
-    res.json(previewVarianceSheet(source, properties));
+    res.json(previewVarianceSheet(source, properties, builder, await loadFloorPlans(pool, builder)));
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Could not preview edits' });
   }
@@ -53,7 +55,7 @@ router.post('/apply', async (req, res) => {
     const result = await applyStageImport(client, req.body?.rows, {
       fileName: typeof req.body?.fileName === 'string' ? req.body.fileName.slice(0, 255) : 'Variance Sheet',
       actorId: String(req.user!.id),
-    }, req.body?.soldRows ?? []);
+    }, req.body?.soldRows ?? [], parseImportBuilder(req.body?.builder));
     await client.query('COMMIT');
     res.json(result);
   } catch (error) {
