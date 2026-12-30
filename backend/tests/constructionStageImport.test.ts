@@ -3,7 +3,7 @@ import test from 'node:test';
 import ExcelJS from 'exceljs';
 import { PGlite } from '@electric-sql/pglite';
 import { CONSTRUCTION_STAGE_SCHEMA } from '../services/constructionStageSchema.js';
-import { applyStageImport, normalizeBlockLot, parseStageLabel, previewStageRows, previewVarianceSheet, readStageWorkbook, splitStageDescription, STAGE_IMPORT_PROPERTIES_QUERY, type StageProperty, type StageSourceRow } from '../services/constructionStageImport.js';
+import { applyStageImport, normalizeBlockLot, parseStageLabel, previewStageRows, previewVarianceSheet, readStageWorkbook, splitStageDescription, validateStageInput, STAGE_IMPORT_PROPERTIES_QUERY, type StageProperty, type StageSourceRow } from '../services/constructionStageImport.js';
 
 const source = (overrides: Partial<StageSourceRow> = {}): StageSourceRow => ({ sheet: 'Price Sheet', rowNumber: 3, project: 'Cambrian Duplexes', description: 'U 10-09, 34 Cheval Close', stageLabel: 'Stage16', ...overrides });
 const property = (overrides: Partial<StageProperty> = {}): StageProperty => ({ property_id: 'property1', community: 'Cambrian', block_lot: '10-9', address: '34 CHEVAL CLOSE', transaction_id: 'transaction1', construction_stage: 14, construction_stage_updated_at: '2026-11-01T00:00:00Z', ...overrides });
@@ -33,12 +33,10 @@ test('matches by community and block/lot regardless of address', () => {
   assert.equal(previewStageRows([source({ description: 'U 10-09', saleStatus: 'Available', listPrice: '500000' })], [])[0].status, 'Unmatched');
   assert.equal(previewStageRows([source()], [property({ construction_stage: 16 })])[0].status, 'Unchanged');
   assert.equal(previewStageRows([source()], [property({ transaction_id: null })])[0].status, 'No transaction');
-  assert.equal(previewStageRows([source()], [property(), property({ property_id: 'other', address: '46 Cheval Close' })])[0].status, 'Ambiguous');
+  assert.equal(previewStageRows([source()], [property(), property({ property_id: 'other' })])[0].status, 'Ambiguous');
   const duplicateLot = source({ rowNumber: 4, description: 'U 10-09, 46 Cheval Close' });
-  for (const inventory of [[property()], []]) {
-    const rows = previewStageRows([source(), duplicateLot], inventory);
-    assert.ok(rows[0].choice && rows.every(row => row.choice === rows[0].choice));
-  }
+  const choices = previewStageRows([source(), duplicateLot], []);
+  assert.ok(choices[0].choice && choices.every(row => row.choice === choices[0].choice));
   const invalid = previewStageRows([source({ stageLabel: 'Unknown' })], [property()])[0];
   assert.equal(invalid.status, 'Invalid');
   assert.deepEqual(invalid.changes[0], { field: 'Stage', before: 14, after: 'Unknown', changed: true });
@@ -101,6 +99,32 @@ test('uses one of several identical rows and offers a choice between different o
   assert.match(previewVarianceSheet([listed, wrongLot], [property(rohit), absent]).soldRows[0].caution!, /Same address/);
 });
 
+test('matches the right Radar record when several share a lot', () => {
+  const listed = source({ saleStatus: 'Available', listPrice: '500000' });
+  const neighbour = source({ ...listed, rowNumber: 4, description: 'U 10-09, 46 Cuddie Drive' });
+  const cuddie = property({ ...rohit, property_id: 'cuddie', address: '46 Cuddie Drive' });
+  const mls = property({ ...rohit, property_id: 'mls', is_our_inventory: false });
+  const sold = property({ ...rohit, property_id: 'sold', sale_status: 'Sold' });
+  const matched = previewStageRows([listed, neighbour], [mls, sold, property(rohit), cuddie]);
+  assert.deepEqual(matched.map(row => [row.propertyId, row.status, row.choice]), [['property1', 'Ready', null], ['cuddie', 'Ready', null]]);
+  assert.deepEqual(previewVarianceSheet([listed], [property(rohit), cuddie]).soldRows.map(row => row.propertyId), ['cuddie']);
+  // A second record for the same home is a Radar duplicate, not a sale.
+  const twice = previewVarianceSheet([listed], [property(rohit), property({ ...rohit, property_id: 'copy' })]);
+  assert.equal(twice.soldRows.length, 0);
+  assert.match(twice.rows[0].message, /2 records for this lot.*Data Manager/);
+});
+
+test('treats another address under a listed lot as a separate home', async () => {
+  const listed = source({ saleStatus: 'Available', listPrice: '500000' });
+  const other = source({ ...listed, rowNumber: 4, description: 'U 10-09, 46 Cuddie Drive' });
+  const rows = previewStageRows([listed, other], [property(rohit)]);
+  assert.deepEqual(rows.map(row => [row.status, row.choice]), [['Ready', null], ['New property', null]]);
+  assert.match(rows[1].caution!, /34 CHEVAL CLOSE/);
+  // Applying it alone keeps the same meaning.
+  const [alone] = previewStageRows(validateStageInput([rows[1]]), [property(rohit)]);
+  assert.deepEqual([alone.status, alone.expectedVersion], [rows[1].status, rows[1].expectedVersion]);
+});
+
 test('keeps other builders out and accepts Sold from the workbook', () => {
   const [other] = previewStageRows([source()], [property({ ...rohit, property_builder: 'Other' })]);
   assert.equal(other.status, 'Ambiguous');
@@ -114,10 +138,13 @@ test('reads stage column by header and ignores completed-unit sheet without eval
   sheet.addRow(['Project', 'Description', 'Model', 'Style', 'Sales Status', 'Current Stage', 'Notes', 'New List Price', 'List Price']);
   sheet.addRow(['Glenridding Ravine Townhomes', 'U 10-09, 34 Cheval Close', 'Model', 'Style', 'Available', 'Initial', 'Includes appliances', 459900, 449900]);
   sheet.addRow(['Cambrian Duplexes', 'U 10-12, 46 Cheval Close', '', '', '', 'Completed']);
+  sheet.addRow(['Description', 'Project', 'Current Stage']);
+  sheet.addRow(['U 10-13, 50 Cheval Close', 'Cambrian Duplexes', 'Stage 4']);
   workbook.addWorksheet('Completed Units').addRows([
     ['COMMUNITY', 'LOT', 'ADDRESS', 'PLAN', 'PACKAGE', 'POSSESSION'], ['Cambrian', '10-20', '70 Cheval Close']]);
   const data = await readStageWorkbook(Buffer.from(await workbook.xlsx.writeBuffer()));
-  assert.equal(data.rows.length, 2);
+  assert.equal(data.rows.length, 3);
+  assert.deepEqual([data.rows[2].project, data.rows[2].stageLabel], ['Cambrian Duplexes', 'Stage 4']);
   assert.equal(data.rows[0].stageLabel, 'Initial');
   assert.equal(data.rows[1].stageLabel, 'Completed');
   assert.equal(data.rows[0].saleStatus, 'Available');

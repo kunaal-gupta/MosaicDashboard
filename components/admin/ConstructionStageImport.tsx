@@ -104,7 +104,7 @@ const post = (path: string, data: unknown) => request(path, {
 });
 // A backend that was not restarted after an update omits the sold listings.
 const checkPreview = <T extends PreviewRows>(data: T): T => {
-  if (!Array.isArray(data.soldRows)) throw new Error('The Radar backend is running an older version. Restart it, then upload the workbook again.');
+  if (!Array.isArray(data.soldRows) || data.rows.some(row => row.choice === undefined)) throw new Error('The Radar backend is running an older version. Restart it, then upload the workbook again.');
   return data;
 };
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Variance Sheet request failed';
@@ -122,37 +122,43 @@ const secondaryButton = `inline-flex items-center justify-center gap-2 rounded-l
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
 const checkbox = 'h-4 w-4 shrink-0 accent-emerald-700';
 const muted = 'text-slate-500 dark:text-slate-400';
-const rowGrid = 'lg:grid lg:grid-cols-[1.25rem_minmax(9rem,1.3fr)_minmax(8rem,.9fr)_minmax(8rem,.9fr)_minmax(9.5rem,1fr)_minmax(10rem,1.6fr)] lg:gap-x-5';
+const rowGrid = 'lg:grid lg:grid-cols-[1.25rem_minmax(9rem,1.3fr)_minmax(8rem,.9fr)_minmax(8rem,.9fr)_minmax(9.5rem,1fr)_minmax(10rem,1.6fr)] lg:gap-x-4';
 
 const GroupIcon = ({ group }: { group: Group }) => {
   const Icon = groups[group].icon;
   return <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${groups[group].tone}`}><Icon className="h-4 w-4" aria-hidden="true" /></span>;
 };
 
-const statusDot: Record<string, string> = { active: 'bg-emerald-500', pending: 'bg-amber-500', sold: 'bg-rose-500' };
+const statusTone: Record<string, string> = {
+  active: 'bg-emerald-500', pending: 'bg-amber-500', sold: 'bg-rose-500',
+};
+const oldValue = 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300';
+const newValue = 'bg-green-50 text-green-900 dark:bg-green-950/60 dark:text-green-200';
 
-const oldValue = 'bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-300';
-const newValue = 'bg-green-100 text-green-900 dark:bg-green-900/50 dark:text-green-200';
-const ValueLine = ({ kind, children }: { kind: 'Now' | 'New'; children: React.ReactNode }) => (
-  <span className={`flex items-baseline gap-2 rounded-md px-2 py-1 ${kind === 'Now' ? oldValue : newValue}`}>
-    <span className="w-7 shrink-0 text-xs">{kind}</span>
-    <span className={`min-w-0 whitespace-pre-line break-words ${kind === 'New' ? 'font-semibold' : ''}`}>{children}</span>
-  </span>
-);
-
-// A changed value shows what Radar has now above what it will have. An unchanged value appears once, in grey.
-const Change = ({ comparison }: { comparison: Comparison }) => {
-  const { field, before, after, changed } = comparison;
-  const dot = field === 'Status' ? statusDot[String(after).toLowerCase()] : undefined;
-  if (!changed) return <span className={`block whitespace-pre-line break-words py-1 ${muted}`}>{formatValue(field, after)}</span>;
-  const difference = field === 'List price' && typeof before === 'number' && typeof after === 'number' ? after - before : 0;
-  return <span className="block space-y-1">
-    {before != null && before !== '' && <ValueLine kind="Now"><del>{formatValue(field, before)}</del></ValueLine>}
-    <ValueLine kind="New">
-      {dot && <span aria-hidden="true" className={`mr-1.5 inline-block h-2 w-2 rounded-full ${dot}`} />}{formatValue(field, after)}
-      {difference !== 0 && <span className="block text-xs font-normal">{money.format(Math.abs(difference))} {difference > 0 ? 'higher' : 'lower'}</span>}
-    </ValueLine>
+const Value = ({ field, value }: { field: string; value: string | number | null }) => {
+  const dot = field === 'Status' ? statusTone[String(value).toLowerCase()] : undefined;
+  return <span className={`whitespace-pre-line break-words ${field === 'Notes' ? '' : 'tabular-nums'}`}>
+    {dot && <span aria-hidden="true" className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle ${dot}`} />}{formatValue(field, value)}
   </span>;
+};
+
+// One joined block: what Radar has now above what it will have.
+const Diff = ({ field, before, after }: { field: string; before: string | number | null; after: string | number | null }) => {
+  const difference = field === 'List price' && typeof before === 'number' && typeof after === 'number' ? after - before : 0;
+  return <span className="block w-full overflow-hidden rounded-lg text-[13px] leading-5">
+    {before != null && before !== '' && <span className={`block px-2.5 py-1 ${oldValue}`}>
+      <span className="sr-only">On Radar: </span><del><Value field={field} value={before} /></del>
+    </span>}
+    <span className={`block px-2.5 py-1 font-semibold ${newValue}`}>
+      <span className="sr-only">After import: </span><Value field={field} value={after} />
+      {difference !== 0 && <span className="block text-xs font-normal">{money.format(Math.abs(difference))} {difference > 0 ? 'higher' : 'lower'}</span>}
+    </span>
+  </span>;
+};
+// `isNew` listings have nothing to compare with, so their values stand alone.
+const Change = ({ comparison: { field, before, after, changed }, isNew }: { comparison: Comparison; isNew?: boolean }) => {
+  if (changed && !isNew) return <Diff field={field} before={before} after={after} />;
+  return <span className={`block py-1 text-[13px] leading-5 ${changed ? 'font-medium text-slate-950 dark:text-white' : muted}`}><Value field={field} value={after} /></span>;
 };
 
 export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promise<void> }) => {
@@ -190,6 +196,10 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
   const matchesSearch = ({ row }: Entry) => !query || [rowName(row), row.address, row.community, row.blockLot].join(' ').toLowerCase().includes(query);
   // A partial workbook is the easiest way to mark the wrong homes sold.
   const workbookCommunities = new Set(preview?.rows.map(row => row.community));
+  // Homes on the market today: those to mark sold plus those the workbook still lists.
+  const listedHomes = new Set(preview?.rows.flatMap(row => row.propertyId && ['Active', 'Pending'].includes(String(row.changes[1]?.before)) ? [row.propertyId] : [])).size;
+  const onMarket = listedHomes + (preview?.soldRows.length ?? 0);
+  const manySold = chosen('sold').length >= 10 && chosen('sold').length > onMarket / 4;
   const missingCommunities = [...new Set(chosen('sold').map(({ row }) => row.community))].filter(name => !workbookCommunities.has(name));
   const activeGroups = actionGroups.filter(group => chosen(group).length > 0);
 
@@ -318,13 +328,12 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     const comparison = row.changes.find(change => change.field === field);
     const draft = index === null ? undefined : edits[index]?.[cell];
     const label = `${field.toLowerCase()} for ${rowName(row)}`;
-    let content: React.ReactNode = comparison ? <Change comparison={comparison} /> : <span className={muted}>—</span>;
+    let content: React.ReactNode = comparison ? <Change comparison={comparison} isNew={row.status === 'New property'} /> : null;
     if (draft !== undefined) {
       const kept = !draft.trim();
       const before = comparison?.before;
       content = <span className="block space-y-1">
-        {!kept && before != null && before !== '' && <ValueLine kind="Now"><del>{formatValue(field, before)}</del></ValueLine>}
-        {kept ? <span className={`block py-1 ${muted}`}>{formatValue(field, before ?? null)}</span> : <ValueLine kind="New">{draft}</ValueLine>}
+        {kept ? <Change comparison={{ field, before: null, after: before ?? null, changed: false }} /> : <Diff field={field} before={before ?? null} after={draft} />}
         <span className="block text-xs text-amber-800 dark:text-amber-300">{kept ? 'Keeping saved value' : 'Edited'}</span>
       </span>;
     }
@@ -363,29 +372,29 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     const picked = (saved ?? selected).has(key);
     const skipped = (action || Boolean(lot)) && !picked;
     const needsFix = lot ? !choosable(row) : group === 'attention';
-    return <li key={key} className={`relative grid gap-3 px-4 py-4 pl-12 sm:px-5 sm:pl-14 lg:gap-y-1 lg:pl-5 ${rowGrid} ${lot ? (picked ? 'bg-emerald-50/60 dark:bg-emerald-900/20' : '') : skipped ? 'bg-slate-50 dark:bg-slate-950/40' : ''}`}>
-      <div className="absolute left-4 top-[1.125rem] sm:left-5 lg:static lg:pt-0.5">
+    return <li key={key} className={`relative grid gap-2 px-4 py-3.5 pl-12 transition-colors sm:px-5 sm:pl-14 lg:gap-y-1 lg:py-2.5 lg:pl-5 hover:bg-slate-50 dark:hover:bg-slate-800/40 ${rowGrid} ${lot ? (picked ? 'bg-emerald-50/60 dark:bg-emerald-900/20' : '') : skipped ? 'bg-slate-50 dark:bg-slate-950/40' : ''}`}>
+      <div className="absolute left-4 top-4 sm:left-5 lg:static lg:pt-1.5">
         {lot && !applied && <input type="radio" name={`variance-${row.choice}`} className={checkbox} disabled={locked || !choosable(row)} checked={picked}
           aria-label={`Use ${row.sheet} row ${row.rowNumber} for ${rowName(row)}`} onChange={() => choose(lot, key)} />}
         {!lot && action && !applied && <input type="checkbox" className={checkbox} disabled={locked} checked={selected.has(key)}
           aria-label={`${groups[group].title}: ${rowName(row)}`} onChange={event => select([key], event.target.checked)} />}
         {saved?.has(key) && <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
       </div>
-      <div className="min-w-0 text-sm">
+      <div className="min-w-0 text-sm lg:py-1">
         <p className="font-semibold text-slate-950 dark:text-white">{(lot && row.address) || rowName(row)}</p>
-        <p className="text-slate-600 dark:text-slate-300">{row.community}{row.blockLot && `, lot ${row.blockLot}`}</p>
-        <p className={`text-xs ${muted}`}>{entry.index === null ? 'Radar inventory' : `${row.sheet}, row ${row.rowNumber}`}</p>
+        <p className={`mt-0.5 text-xs ${muted}`}>{row.community}{row.blockLot && `, lot ${row.blockLot}`}{entry.index !== null && `, row ${row.rowNumber}`}</p>
         {applied && (action || lot) && <p className="mt-1 text-xs font-semibold">{skipped ? 'Skipped' : groups[outcomeOf(row)].done || 'Already matched Radar'}</p>}
       </div>
-      {fields.map(([cell, field]) => renderCell(entry, cell, field))}
-      {(row.caution || !action) && <p className={`flex items-start gap-2 text-xs lg:col-span-5 lg:col-start-2 lg:mt-2 ${row.caution || needsFix ? 'text-amber-800 dark:text-amber-300' : muted}`}>
+      {row.changes.length > 0 ? fields.map(([cell, field]) => renderCell(entry, cell, field))
+        : <p className="text-[13px] leading-5 text-amber-800 lg:col-span-4 lg:py-1 dark:text-amber-300">{row.message}</p>}
+      {(row.caution || (!action && row.changes.length > 0 && row.status !== 'Unchanged' && row.status !== 'Not in sheet')) && <p className={`flex items-start gap-2 text-xs lg:col-span-5 lg:col-start-2 lg:pb-1 ${row.caution || needsFix ? 'text-amber-800 dark:text-amber-300' : muted}`}>
         {(row.caution || needsFix) && <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
         <span>{row.caution ? `${row.caution}${applied ? '' : ' Check it before selecting.'}` : row.message}</span>
       </p>}
     </li>;
   };
 
-  const columnHeadings = <div aria-hidden="true" className={`hidden border-t border-slate-100 px-5 py-2.5 text-xs font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400 ${rowGrid}`}>
+  const columnHeadings = <div aria-hidden="true" className={`hidden border-y border-slate-200 bg-slate-50 px-5 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 ${rowGrid}`}>
     <span />{['Property', ...fields.map(([, field]) => field)].map(name => <span key={name}>{name}</span>)}
   </div>;
 
@@ -409,9 +418,9 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
           const [{ row }] = lot;
           const name = `${row.community}, lot ${row.blockLot}`;
           const different = differences(lot.map(entry => entry.row));
-          return <fieldset key={row.choice} className="min-w-0 border-t border-slate-200 dark:border-slate-700">
+          return <fieldset key={row.choice} className="min-w-0 border-t border-slate-200 lg:[&:nth-of-type(1)]:border-t-0 dark:border-slate-700">
             <legend className="sr-only">Choose the workbook row for {name}</legend>
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2.5 text-sm sm:px-5 dark:bg-slate-800/50">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-3 text-sm sm:px-5">
               <p><span className="font-semibold text-slate-950 dark:text-white">{name}</span>{different.length > 0 && <span className={muted}>: different {different.join(', ').toLowerCase()}</span>}</p>
               {!applied && lot.some(({ key }) => selected.has(key)) && <button type="button" disabled={locked} onClick={() => choose(lot, null)}
                 className={`rounded font-semibold text-slate-600 hover:underline disabled:opacity-50 dark:text-slate-300 ${focusRing}`}>Clear choice</button>}
@@ -455,7 +464,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
       </div>
       {collapsed ? null : visible.length > 0 ? <>
         {columnHeadings}
-        <ul className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
+        <ul className="divide-y divide-slate-100 border-t border-slate-100 lg:border-t-0 dark:divide-slate-800 dark:border-slate-800">
           {visible.map(entry => renderRow(entry, group))}
         </ul>
       </> : <p className={`border-t border-slate-200 px-5 py-4 text-sm dark:border-slate-700 ${muted}`}>{all.length ? 'No listings here match your search.' : 'Nothing to do here.'}</p>}
@@ -516,8 +525,8 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
         </label>
       </div>
       <div className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-sm ${muted}`}>
-        <span className="flex items-center gap-2"><span className={`rounded-md px-2 py-0.5 text-xs ${oldValue}`}>Now</span>On Radar today</span>
-        <span className="flex items-center gap-2"><span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${newValue}`}>New</span>After import</span>
+        <span className="flex items-center gap-2"><del className={`rounded-md px-2 py-0.5 text-xs ${oldValue}`}>Red</del>On Radar today</span>
+        <span className="flex items-center gap-2"><span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${newValue}`}>Green</span>After import</span>
         <span>Grey values stay the same</span>
         {!!preview.ignoredSheets.length && <span>Sheets not imported: {preview.ignoredSheets.join(', ')}</span>}
       </div>
@@ -558,6 +567,9 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
               <summary className={`w-fit cursor-pointer rounded font-medium text-slate-600 dark:text-slate-300 ${focusRing}`}>Show {plural(picked.length, 'listing')}</summary>
               <ul className={`mt-2 max-h-40 space-y-1 overflow-y-auto ${muted}`}>{picked.map(({ key, row }) => <li key={key}>{rowName(row)}, {row.community}</li>)}</ul>
             </details>}
+            {group === 'sold' && manySold && <p className="ml-7 mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+              This marks {chosen('sold').length} of the {onMarket} Rohit Homes listings on the market as sold. Check that the workbook is the latest and complete.
+            </p>}
             {group === 'sold' && missingCommunities.length > 0 && <p className="ml-7 mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
               The workbook has no rows for {missingCommunities.join(', ')}. If it is only a partial sheet, cancel and clear those listings first.
             </p>}
