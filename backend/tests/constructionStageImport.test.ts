@@ -130,6 +130,10 @@ test('keeps other builders out and accepts Sold from the workbook', () => {
   assert.equal(other.status, 'Ambiguous');
   const [sold] = previewStageRows([source({ saleStatus: 'Sold' })], [property(rohit)]);
   assert.deepEqual([sold.status, sold.importStatus], ['Ready', 'Sold']);
+  for (const saleStatus of ['Available - Internal Only', 'available – internal only', 'Available-Internal Only']) {
+    assert.equal(previewStageRows([source({ saleStatus })], [property(rohit)])[0].importStatus, 'Active');
+  }
+  assert.equal(previewStageRows([source({ saleStatus: 'On hold' })], [property(rohit)])[0].status, 'Invalid');
 });
 
 test('reads stage column by header and ignores completed-unit sheet without evaluating formulas', async () => {
