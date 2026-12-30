@@ -42,17 +42,44 @@ test('matches by community and block/lot regardless of address', () => {
   assert.deepEqual(invalid.changes[0], { field: 'Stage', before: 14, after: 'Unknown', changed: true });
 });
 
-test('shows only Rohit inventory lots absent from the workbook as unaffected', () => {
-  const rohit = { property_builder: 'Rohit Homes', is_our_inventory: true };
-  const { unaffectedRows } = previewVarianceSheet([source()], [
+const rohit = { property_builder: 'Rohit Homes', is_our_inventory: true, sale_status: 'Active' };
+
+test('marks only on-market Rohit lots absent from the workbook as sold', () => {
+  const { soldRows, unaffectedRows } = previewVarianceSheet([source()], [
     property(rohit),
-    property({ ...rohit, property_id: 'unaffected', block_lot: '10-12', address: '46 Cheval Close', list_price: '480000' }),
+    property({ ...rohit, property_id: 'active', block_lot: '10-12', address: '46 Cheval Close', list_price: '480000' }),
+    property({ ...rohit, property_id: 'pending', block_lot: '10-15', address: '58 Cheval Close', sale_status: 'Pending' }),
+    property({ ...rohit, property_id: 'imported', block_lot: '10-16', address: '60 Cheval Close', property_builder: null, mls_source: 'Variance Sheet' }),
+    property({ ...rohit, property_id: 'sold', block_lot: '10-17', sale_status: 'Sold' }),
+    property({ ...rohit, property_id: 'unlisted', block_lot: '10-18', transaction_id: null, sale_status: null }),
     property({ ...rohit, property_id: 'external', block_lot: '10-13', is_our_inventory: false }),
     property({ ...rohit, property_id: 'other builder', block_lot: '10-14', property_builder: 'Other' }),
+    property({ ...rohit, property_id: 'no builder', block_lot: '10-19', property_builder: null }),
   ]);
-  assert.deepEqual(unaffectedRows.map(row => row.propertyId), ['unaffected']);
-  assert.equal(unaffectedRows[0].status, 'Not in sheet');
-  assert.deepEqual(unaffectedRows[0].changes[2], { field: 'List price', before: 480000, after: 480000, changed: false });
+  assert.deepEqual(soldRows.map(row => row.propertyId), ['active', 'pending', 'imported']);
+  assert.ok(soldRows.every(row => row.caution === null));
+  assert.deepEqual(soldRows[0].changes[1], { field: 'Status', before: 'Active', after: 'Sold', changed: true });
+  assert.deepEqual(soldRows[0].changes[2], { field: 'List price', before: 480000, after: 480000, changed: false });
+  assert.deepEqual(unaffectedRows.map(row => row.propertyId), ['sold', 'unlisted']);
+});
+
+test('cautions when an absent lot may still be in the workbook', () => {
+  const absent = property({ ...rohit, property_id: 'absent', block_lot: '10-12', address: '46 Cheval Close' });
+  const elsewhere = source({ description: 'U 11-12, 46 CHEVAL CLOSE', saleStatus: 'Available', listPrice: '500000' });
+  const renamed = previewVarianceSheet([elsewhere], [absent]);
+  assert.match(renamed.soldRows[0].caution!, /Same address/);
+  assert.match(renamed.rows[0].caution!, /duplicate/);
+  assert.match(previewVarianceSheet([source()], [absent],
+    [{ sheet: 'Completed Units', community: 'Cambrian', lot: '10-12', address: '' }]).soldRows[0].caution!, /Completed Units/);
+  assert.match(previewVarianceSheet([source({ description: 'Lot unknown' })], [absent]).soldRows[0].caution!, /no readable lot/);
+  assert.equal(previewVarianceSheet([source({ project: 'Cherot', description: 'Total' })], [absent]).soldRows[0].caution, null);
+});
+
+test('keeps other builders out and accepts Sold from the workbook', () => {
+  const [other] = previewStageRows([source()], [property({ ...rohit, property_builder: 'Other' })]);
+  assert.equal(other.status, 'Ambiguous');
+  const [sold] = previewStageRows([source({ saleStatus: 'Sold' })], [property(rohit)]);
+  assert.deepEqual([sold.status, sold.importStatus], ['Ready', 'Sold']);
 });
 
 test('reads stage column by header and ignores completed-unit sheet without evaluating formulas', async () => {
@@ -61,7 +88,8 @@ test('reads stage column by header and ignores completed-unit sheet without eval
   sheet.addRow(['Project', 'Description', 'Model', 'Style', 'Sales Status', 'Current Stage', 'Notes', 'New List Price', 'List Price']);
   sheet.addRow(['Glenridding Ravine Townhomes', 'U 10-09, 34 Cheval Close', 'Model', 'Style', 'Available', 'Initial', 'Includes appliances', 459900, 449900]);
   sheet.addRow(['Cambrian Duplexes', 'U 10-12, 46 Cheval Close', '', '', '', 'Completed']);
-  workbook.addWorksheet('Completed Units').addRow(['COMMUNITY', 'LOT', 'ADDRESS', 'PLAN', 'PACKAGE', 'POSSESSION']);
+  workbook.addWorksheet('Completed Units').addRows([
+    ['COMMUNITY', 'LOT', 'ADDRESS', 'PLAN', 'PACKAGE', 'POSSESSION'], ['Cambrian', '10-20', '70 Cheval Close']]);
   const data = await readStageWorkbook(Buffer.from(await workbook.xlsx.writeBuffer()));
   assert.equal(data.rows.length, 2);
   assert.equal(data.rows[0].stageLabel, 'Initial');
@@ -71,6 +99,7 @@ test('reads stage column by header and ignores completed-unit sheet without eval
   assert.equal(data.rows[0].newListPrice, '459900');
   assert.equal(data.rows[0].notes, 'Includes appliances');
   assert.deepEqual(data.ignoredSheets, ['Completed Units']);
+  assert.deepEqual(data.otherLots, [{ sheet: 'Completed Units', community: 'Cambrian', lot: '10-20', address: '70 Cheval Close' }]);
   sheet.getCell('F2').value = { formula: '1+1', result: 2 };
   const formulas = await readStageWorkbook(Buffer.from(await workbook.xlsx.writeBuffer()));
   assert.equal(formulas.rows[0].stageLabel, '2');
@@ -87,7 +116,7 @@ test('applies only current matched stages, preserves source possession and rejec
       CREATE TABLE transactions (transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), property_id UUID REFERENCES properties,
         list_price NUMERIC, updated_on TIMESTAMP DEFAULT now(), status TEXT NOT NULL DEFAULT 'Active',
         dom INTEGER, mls_number TEXT, mls_source TEXT, sold_price NUMERIC, sold_date TIMESTAMP);
-      CREATE TABLE variance_sheet_import_log (file_name TEXT, actor_id TEXT, added INTEGER, updated INTEGER, details JSONB);
+      CREATE TABLE variance_sheet_import_log (file_name TEXT, actor_id TEXT, added INTEGER, updated INTEGER, sold INTEGER, details JSONB);
       INSERT INTO properties (property_id, community, block_lot, address, possession, is_our_inventory) VALUES ('00000000-0000-0000-0000-000000000001','Cambrian','10-09','34 Cheval Close','Buildbase source',true);`);
     await db.exec(CONSTRUCTION_STAGE_SCHEMA);
     await db.exec(`INSERT INTO transactions (transaction_id,property_id,list_price,construction_stage) VALUES
@@ -97,7 +126,7 @@ test('applies only current matched stages, preserves source possession and rejec
     const preview = async () => previewStageRows([source()], (await db.query<StageProperty>(STAGE_IMPORT_PROPERTIES_QUERY)).rows);
     const rows = await preview();
     assert.equal(rows[0].status, 'Ready');
-    assert.deepEqual(await applyStageImport(client, rows), { updated: 1, added: 0 });
+    assert.deepEqual(await applyStageImport(client, rows), { updated: 1, added: 0, sold: 0 });
     const result = (await db.query<any>('SELECT * FROM properties')).rows[0];
     assert.equal(result.possession_buildbase, 'Buildbase source');
     assert.equal(result.possession, 'Quick Possession: Stage 16');
@@ -121,7 +150,7 @@ test('applies only current matched stages, preserves source possession and rejec
     assert.deepEqual([update.status, add.status, skip.status], ['Ready', 'New property', 'New property']);
     assert.deepEqual(update.changes.map(({ changed }) => changed), [false, true, true, true]);
     const oldVersion = (await current())[0].construction_stage_updated_at;
-    assert.deepEqual(await applyStageImport(client, [update, add], { fileName: 'SV.xlsx', actorId: 'admin' }), { updated: 1, added: 1 });
+    assert.deepEqual(await applyStageImport(client, [update, add], { fileName: 'SV.xlsx', actorId: 'admin' }), { updated: 1, added: 1, sold: 0 });
     const saved = (await current()).find(row => row.address === '34 Cheval Close')!;
     assert.equal(saved.sale_status, 'Pending');
     assert.equal(saved.listing_notes, 'Includes appliances');
@@ -140,5 +169,23 @@ test('applies only current matched stages, preserves source possession and rejec
     const blank = previewStageRows([source({ stageLabel: '', notes: '' })], await current())[0];
     assert.equal(blank.status, 'Unchanged');
     assert.equal(blank.changes.find(row => row.field === 'Notes')?.after, 'Includes appliances');
+
+    // The added home has a builder now, so leaving it out of a later workbook marks it sold.
+    const { soldRows } = previewVarianceSheet([submitted], await current());
+    assert.deepEqual(soldRows.map(row => row.address), ['46 Cheval Close']);
+    const selection = soldRows.map(row => ({ propertyId: row.propertyId, expectedVersion: row.expectedVersion }));
+    await assert.rejects(applyStageImport(client, [], undefined, [{ ...selection[0], expectedVersion: 'stale' }]), /changed since preview/);
+    await assert.rejects(applyStageImport(client, [], undefined, [{ propertyId: saved.property_id, expectedVersion: '' }]), /changed since preview/);
+    assert.deepEqual(await applyStageImport(client, [], { fileName: 'SV.xlsx', actorId: 'admin' }, selection), { updated: 0, added: 0, sold: 1 });
+    const { rows: sales } = await db.query<any>('SELECT * FROM transactions WHERE property_id = $1 ORDER BY updated_on', [added.property_id]);
+    assert.deepEqual(sales.map(row => row.status), ['Active', 'Sold']);
+    assert.equal(sales[1].list_price, '484900');
+    assert.equal(sales[1].construction_stage, sales[0].construction_stage);
+    assert.ok(sales[1].sold_date);
+    assert.equal(sales[1].sold_price, null);
+    const soldLog = (await db.query<any>('SELECT sold, details FROM variance_sheet_import_log WHERE sold > 0')).rows;
+    assert.deepEqual(soldLog.map(row => [row.sold, row.details[0].action]), [[1, 'Sold']]);
+    await assert.rejects(applyStageImport(client, [], undefined, selection), /changed since preview/);
+    assert.equal(previewVarianceSheet([submitted], await current()).soldRows.length, 0);
   } finally { await db.close(); }
 });
