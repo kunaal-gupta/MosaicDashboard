@@ -17,3 +17,20 @@ export const findHomeOnLot = <T extends { address?: string | null }>(sameLot: T[
   return (key ? sameLot.find(home => addressKey(home.address) === key) : undefined) ??
     sameLot.find(home => !key || !addressKey(home.address));
 };
+
+// Different homes can share a block/lot, so older databases must stop treating the
+// lot as unique. Data that met the old rule always meets this looser one.
+export const PROPERTY_IDENTITY_SCHEMA = `
+DO $$
+DECLARE old_rule TEXT;
+BEGIN
+  SELECT conname INTO old_rule FROM pg_constraint
+  WHERE conrelid = 'public.properties'::regclass AND contype = 'u'
+    AND pg_get_constraintdef(oid) = 'UNIQUE (community, block_lot, legal_plan)';
+  IF old_rule IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE public.properties DROP CONSTRAINT %I', old_rule);
+    ALTER TABLE public.properties ADD CONSTRAINT properties_home_identity_key
+      UNIQUE (community, block_lot, legal_plan, address);
+  END IF;
+END $$;
+`;

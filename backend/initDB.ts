@@ -1,4 +1,5 @@
 import { FLOOR_PLAN_PDF_SCHEMA } from './services/floorPlanPdf.js';
+import { PROPERTY_IDENTITY_SCHEMA } from './services/homeAddress.js';
 import { BUILDING_TYPE_SCHEMA } from './services/buildingTypeSchema.js';
 import { BUILDBASE_ANNOUNCEMENT_SCHEMA } from './services/buildbaseFailureAnnouncements.js';
 import { ANONYMOUS_USAGE_SCHEMA } from './services/anonymousUsage.js';
@@ -153,7 +154,7 @@ const initDb = async () => {
           visibility_override   BOOLEAN,
 
 
-          unique (community, block_lot, legal_plan)
+          unique (community, block_lot, legal_plan, address)
       )
 
     `);
@@ -184,16 +185,7 @@ const initDb = async () => {
       ADD COLUMN IF NOT EXISTS interiors TEXT;
     `);
 
-    // await client.query(`
-    //   ALTER TABLE public.properties
-    //   DROP CONSTRAINT IF EXISTS properties_community_block_lot_key;
-    // `);
-    //
-    // await client.query(`
-    //   ALTER TABLE public.properties
-    //   ADD CONSTRAINT properties_community_block_lot_legal_plan_key
-    //   UNIQUE (community, block_lot, legal_plan);
-    // `);
+    await client.query(PROPERTY_IDENTITY_SCHEMA);
 
     // Migrate the former model_defaults table in place so existing floor-plan
     // configuration and document links are preserved during the rename.

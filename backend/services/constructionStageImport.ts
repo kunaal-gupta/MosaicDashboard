@@ -4,12 +4,13 @@ import { resolveCommunityName } from './communityMatcher.js';
 import { addressKey, findHomeOnLot } from './homeAddress.js';
 
 export const MAX_STAGE_IMPORT_ROWS = 5000;
-export type StageSourceRow = { sheet: string; rowNumber: number; project: string; description: string; stageLabel: string; saleStatus?: string; listPrice?: string; newListPrice?: string; notes?: string; model?: string; style?: string };
+export type StageSourceRow = { sheet: string; rowNumber: number; project: string; description: string; stageLabel: string; saleStatus?: string; listPrice?: string; newListPrice?: string; notes?: string; model?: string; style?: string; possession?: string };
 export type StageProperty = {
   property_id: string; community: string; block_lot: string; address: string;
   transaction_id: string | null; construction_stage: number | null;
   construction_stage_updated_at: Date | string | null;
   sale_status?: string | null; list_price?: string | number | null; listing_notes?: string | null;
+  model?: string | null; interiors?: string | null; possession?: string | null;
   is_our_inventory?: boolean | null; property_builder?: string | null; mls_source?: string | null;
 };
 export type StageImportRow = StageSourceRow & {
@@ -18,6 +19,8 @@ export type StageImportRow = StageSourceRow & {
   message: string; propertyId: string | null; transactionId: string | null;
   currentStage: number | null; expectedVersion: string | null;
   changes: FieldComparison[];
+  // Workbook values saved where Radar has none, so BuildBase and admin entries stay.
+  details: FieldComparison[];
   matchedAddress: string | null;
   importStatus: string | null; importPrice: number | null; importNotes: string | null;
   // A reason to look twice. Cautioned rows can be applied but are not preselected.
@@ -25,8 +28,6 @@ export type StageImportRow = StageSourceRow & {
   // Set when several workbook rows describe this lot differently. Only one can be applied.
   choice: string | null;
 };
-// Lots named on sheets without price columns, such as "Completed Units".
-export type OtherLot = { sheet: string; community: string; lot: string; address: string };
 export type SoldSelection = { propertyId: string; expectedVersion: string };
 
 type FieldComparison = {
@@ -60,6 +61,39 @@ const cellText = (cell: ExcelJS.Cell) => {
   }
   return cell.text.trim();
 };
+// Styles are not read, so dates arrive as Excel day numbers.
+const possessionText = (cell: ExcelJS.Cell) => {
+  const value = cellText(cell);
+  const date = cell.value instanceof Date ? cell.value
+    : /^[34]\d{4}$|^5\d{4}$/.test(value) ? new Date(Date.UTC(1899, 11, 30) + Number(value) * 86_400_000) : null;
+  return date ? date.toISOString().slice(0, 10) : value;
+};
+// Sheets such as "Completed Units" list homes without a status or price. They are part
+// of the workbook: add to the home's main row if it has one, else stand as its row.
+const mergeListedHomes = (rows: StageSourceRow[], listed: StageSourceRow[]) => {
+  const byLot = new Map<string, Array<{ row: StageSourceRow; address: string }>>();
+  const locate = (row: StageSourceRow) => {
+    try {
+      const { blockLot, address } = splitStageDescription(row.description);
+      return { lot: identity(row.project, blockLot), address };
+    } catch { return null; }
+  };
+  for (const row of rows) {
+    const home = locate(row);
+    if (home) byLot.set(home.lot, [...(byLot.get(home.lot) ?? []), { row, address: home.address }]);
+  }
+  const separate = listed.filter(extra => {
+    const home = locate(extra);
+    const same = home ? (byLot.get(home.lot) ?? []).filter(({ address }) => findHomeOnLot([{ address }], home.address)) : [];
+    for (const { row } of same) {
+      row.model ||= extra.model;
+      row.style ||= extra.style;
+      row.possession ||= extra.possession;
+    }
+    return !same.length;
+  });
+  return [...rows, ...separate];
+};
 export const readStageWorkbook = async (buffer: Buffer) => {
   // Stream cell data only. The supplied workbook contains Excel table date
   // filters that ExcelJS's full-document table parser cannot read.
@@ -68,7 +102,7 @@ export const readStageWorkbook = async (buffer: Buffer) => {
   });
   const rows: StageSourceRow[] = [];
   const ignoredSheets: string[] = [];
-  const otherLots: OtherLot[] = [];
+  const listed: StageSourceRow[] = [];
   let processedRows = 0;
   for await (const sheet of workbook) {
     // ExcelJS supplies worksheet names at runtime but omits them from reader typings.
@@ -85,11 +119,14 @@ export const readStageWorkbook = async (buffer: Buffer) => {
           ['currentstage', 'salestatus', 'salesstatus', 'listprice', 'newlistprice', 'notes'].some(header => headers.has(header))) {
           columns = headers;
         } else if (lotColumns) {
-          const at = (name: string) => {
-            const column = lotColumns!.get(name);
-            return column === undefined ? '' : cellText(row.getCell(column));
-          };
-          if (at('lot') || at('address')) otherLots.push({ sheet: sheetName, community: at('community'), lot: at('lot'), address: at('address') });
+          const at = (...names: string[]) => names.map(name => lotColumns!.get(name)).find(column => column !== undefined);
+          const value = (...names: string[]) => { const column = at(...names); return column === undefined ? '' : cellText(row.getCell(column)); };
+          if (token(value('community')) === 'community') { lotColumns = headers; continue; }
+          const possession = at('possession');
+          if (value('lot') || value('address')) listed.push({ sheet: sheetName, rowNumber: row.number, project: value('community'),
+            description: [value('lot'), value('address')].filter(Boolean).join(', '), stageLabel: '',
+            model: value('plan', 'model'), style: value('package', 'style'),
+            possession: possession === undefined ? '' : possessionText(row.getCell(possession)) });
         } else if (headers.has('community') && (headers.has('lot') || headers.has('address'))) {
           lotColumns = headers;
         }
@@ -116,13 +153,16 @@ export const readStageWorkbook = async (buffer: Buffer) => {
       const notes = get('notes');
       if (![project, description, stageLabel, saleStatus, listPrice, newListPrice, notes].some(Boolean)) continue;
       rows.push({ sheet: sheetName, rowNumber: row.number, project, description, stageLabel,
-        saleStatus, listPrice, newListPrice, notes, model: get('model'), style: get('style') });
+        saleStatus, listPrice, newListPrice, notes, model: get('model', 'plan'), style: get('style', 'package'),
+        possession: columns.has('possession') ? possessionText(row.getCell(columns.get('possession')!)) : undefined });
       if (rows.length > MAX_STAGE_IMPORT_ROWS) throw new Error(`Upload supports at most ${MAX_STAGE_IMPORT_ROWS} property rows`);
     }
-    if (!columns) ignoredSheets.push(sheetName);
+    if (!columns && !lotColumns) ignoredSheets.push(sheetName);
   }
   if (!rows.length) throw new Error('No property rows found. Expected Project and Description plus Current Stage, Sale Status, List Price, New List Price, or Notes.');
-  return { rows, ignoredSheets, otherLots };
+  const merged = mergeListedHomes(rows, listed);
+  if (merged.length > MAX_STAGE_IMPORT_ROWS) throw new Error(`Upload supports at most ${MAX_STAGE_IMPORT_ROWS} property rows`);
+  return { rows: merged, ignoredSheets };
 };
 export const stageVersion = (p: StageProperty) => JSON.stringify([
   p.property_id, p.transaction_id, p.construction_stage, p.sale_status, p.list_price, p.listing_notes,
@@ -166,7 +206,7 @@ export const validateStageInput = (input: unknown): StageSourceRow[] => {
   }
   return input.map(row => {
     const required = ['sheet', 'project', 'description', 'stageLabel'];
-    const optional = ['saleStatus', 'listPrice', 'newListPrice', 'notes', 'model', 'style'];
+    const optional = ['saleStatus', 'listPrice', 'newListPrice', 'notes', 'model', 'style', 'possession'];
     if (!row || !Number.isInteger(row.rowNumber) ||
       required.some(key => typeof row[key] !== 'string') ||
       optional.some(key => row[key] !== undefined && typeof row[key] !== 'string') ||
@@ -204,7 +244,7 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
   const rows = sources.map(source => {
     const row: StageImportRow = { ...source, community: resolveCommunityName(source.project), blockLot: '', address: '', stage: null,
       status: 'Invalid', message: '', propertyId: null, transactionId: null, currentStage: null, expectedVersion: null,
-      changes: [], matchedAddress: null, importStatus: null, importPrice: null, importNotes: null, caution: null, choice: null };
+      changes: [], details: [], matchedAddress: null, importStatus: null, importPrice: null, importNotes: null, caution: null, choice: null };
     try {
       if (!text(source.project)) throw new Error('Project is required');
       Object.assign(row, splitStageDescription(source.description));
@@ -249,6 +289,13 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
         compare('List price', property?.list_price == null ? null : Number(property.list_price), row.importPrice ?? (price || null)),
         compare('Notes', property?.listing_notes ?? null, row.importNotes),
       ];
+      // The construction stage writes possession itself, so it wins over the workbook.
+      const staged = row.stage !== null || row.currentStage !== null;
+      row.details = ([
+        ['Model', property?.model, source.model],
+        ['Interiors', property?.interiors, source.style],
+        ['Possession', property?.possession, staged ? '' : source.possession],
+      ] as const).flatMap(([field, saved, value]) => !text(saved) && text(value) ? [compare(field, null, text(value))] : []);
       if (errors.length) {
         row.message = errors.join('. ');
         return row;
@@ -257,7 +304,10 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
       if (!property) {
         row.status = 'Unmatched';
         row.message = 'A valid sale status and list price are required to add this property';
-        if (!row.address) {
+        if (!stageLabel && source.saleStatus === undefined && source.listPrice === undefined && source.newListPrice === undefined) {
+          row.status = 'Unchanged';
+          row.message = 'Not on Radar, and the workbook has no status or price to add it with';
+        } else if (!row.address) {
           row.message = 'An address is required to add a new property';
         } else if (row.importStatus && row.importPrice !== null) {
           row.status = 'New property';
@@ -265,10 +315,10 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
           if (row.importStatus === 'Sold') row.caution = 'The workbook already lists this home as Sold.';
           row.expectedVersion = `${identity(row.community, row.blockLot)}|${addressKey(row.address)}`;
         }
-      } else if (!row.changes.some(field => field.changed)) {
+      } else if (!row.changes.some(field => field.changed) && !row.details.length) {
         row.status = 'Unchanged';
         row.message = 'The imported values match the inventory';
-      } else if (!row.transactionId && !(row.importStatus && row.importPrice !== null)) {
+      } else if (!row.transactionId && row.changes.some(field => field.changed) && !(row.importStatus && row.importPrice !== null)) {
         row.status = 'No transaction';
         row.message = 'Supply a sale status and list price to create the first listing';
       } else {
@@ -286,11 +336,10 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
     byLot.set(key, [...(byLot.get(key) ?? []), row]);
   }
   for (const [key, repeated] of byLot) {
-    // Rows match when importing any of them would have the same result. Model and
-    // style are saved only for new properties.
+    // Rows match when importing any of them would have the same result.
     const [first, ...others] = repeated;
     const outcome = (row: StageImportRow) => JSON.stringify([row.changes.map(({ after }) => after),
-      ...(row.propertyId ? [] : [text(row.model).toLowerCase(), text(row.style).toLowerCase()])]);
+      row.details.map(({ field, after }) => [field, String(after).toLowerCase()])]);
     if (others.every(row => outcome(row) === outcome(first))) {
       for (const row of others) {
         row.status = 'Repeated';
@@ -310,16 +359,7 @@ const isRohitInventory = (property: StageProperty) => property.is_our_inventory 
 const isOnMarket = (property: StageProperty) => Boolean(property.transaction_id) &&
   ['active', 'pending'].includes(text(property.sale_status).toLowerCase());
 
-export const validateOtherLots = (input: unknown): OtherLot[] => {
-  if (input === undefined) return [];
-  const keys = ['sheet', 'community', 'lot', 'address'] as const;
-  if (!Array.isArray(input) || input.length > 25000 || input.some(row => !row || keys.some(key => typeof row[key] !== 'string'))) {
-    throw new Error('Invalid workbook cells; preview the workbook again');
-  }
-  return input.map(({ sheet, community, lot, address }) => ({ sheet, community, lot, address }));
-};
-
-export const previewVarianceSheet = (sources: StageSourceRow[], properties: StageProperty[], otherLots: OtherLot[] = []) => {
+export const previewVarianceSheet = (sources: StageSourceRow[], properties: StageProperty[]) => {
   const rows = previewStageRows(sources, properties);
   const rowsByLot = new Map<string, StageImportRow[]>();
   for (const row of rows) {
@@ -342,26 +382,18 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
   const unmatchedByAddress = new Map<string, StageImportRow>();
   for (const row of rows) {
     const key = addressKey(row.address);
-    if (!key || !(row.choice || ['New property', 'Unmatched'].includes(row.status))) continue;
+    if (!key || !(row.choice || ['New property', 'Unmatched'].includes(row.status) || (row.status === 'Unchanged' && !row.propertyId))) continue;
     unmatchedByAddress.set(key, row);
     if (row.status !== 'New property') continue;
     const existing = absentByAddress.get(key);
     if (existing) row.caution = `Radar already has this address as ${existing.community}, block/lot ${existing.block_lot}. Adding it may create a duplicate.`;
   }
-  const otherByLot = new Map<string, OtherLot[]>();
-  for (const row of otherLots) {
-    if (!row.lot) continue;
-    const lot = identity(row.community, row.lot);
-    otherByLot.set(lot, [...(otherByLot.get(lot) ?? []), row]);
-  }
-  const otherByAddress = new Map(otherLots.map(row => [addressKey(row.address), row]));
   const unreadable = new Set(rows.filter(row => !row.blockLot && row.community).map(row => token(row.community)));
   const soldCaution = (property: StageProperty) => {
     const key = addressKey(property.address);
     const sameAddress = key ? unmatchedByAddress.get(key) : undefined;
     if (sameAddress) return `The workbook has this address as ${sameAddress.community}, block/lot ${sameAddress.blockLot}.`;
-    const other = findHomeOnLot(otherByLot.get(identity(property.community, property.block_lot)) ?? [], property.address) ?? (key ? otherByAddress.get(key) : undefined);
-    if (other) return `Still listed on the "${other.sheet}" sheet.`;
+
     if (unreadable.has(token(resolveCommunityName(property.community)))) return 'A workbook row in this community has no readable block/lot. It could be this home.';
     return null;
   };
@@ -376,6 +408,7 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
     message: sold ? 'On Radar, not in the workbook' : property.transaction_id ? 'Not in the workbook and already off the market' : 'Not in the workbook and has no listing on Radar',
     caution: sold ? soldCaution(property) : null,
     expectedVersion: stageVersion(property),
+    details: [],
     changes: [
       compare('Stage', property.construction_stage, null),
       compare('Status', property.sale_status ?? null, sold ? 'Sold' : null),
@@ -392,6 +425,7 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
 
 export const STAGE_IMPORT_PROPERTIES_QUERY = `
   SELECT p.property_id, p.community, p.block_lot, p.address, p.property_builder, p.is_our_inventory, p.listing_notes,
+    p.model, p.interiors, p.possession,
     t.transaction_id, t.construction_stage, t.construction_stage_updated_at, t.sale_status, t.list_price, t.mls_source
   FROM public.properties p
   LEFT JOIN LATERAL (
@@ -428,16 +462,22 @@ export const applyStageImport = async (client: { query: (...args: any[]) => Prom
   });
 
   for (const row of fresh) {
+    const detail = (field: string) => row.details.find(entry => entry.field === field)?.after ?? null;
     if (row.status === 'New property') {
       const { rows } = await client.query(`INSERT INTO public.properties
-        (community, block_lot, address, model, interiors, listing_notes, is_our_inventory, property_builder)
-        VALUES ($1, $2, $3, $4, $5, $6, TRUE, 'Rohit Homes') RETURNING property_id`,
-      [row.community, row.blockLot, row.address, row.model?.trim() || null, row.style?.trim() || null, row.importNotes]);
+        (community, block_lot, address, model, interiors, listing_notes, possession, is_our_inventory, property_builder)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, 'Rohit Homes') RETURNING property_id`,
+      [row.community, row.blockLot, row.address, detail('Model'), detail('Interiors'), row.importNotes, detail('Possession')]);
       row.propertyId = rows[0].property_id;
-    } else if (row.changes[3].changed) {
-      await client.query('UPDATE public.properties SET listing_notes = $2 WHERE property_id = $1', [row.propertyId, row.importNotes]);
+    } else if (row.changes[3].changed || row.details.length) {
+      await client.query(`UPDATE public.properties SET listing_notes = COALESCE($2, listing_notes),
+        model = COALESCE(NULLIF(TRIM(model), ''), $3), interiors = COALESCE(NULLIF(TRIM(interiors), ''), $4),
+        possession = COALESCE(NULLIF(TRIM(possession), ''), $5) WHERE property_id = $1`,
+      [row.propertyId, row.importNotes, detail('Model'), detail('Interiors'), detail('Possession')]);
     }
 
+    // Without a listing, a row that only fills in details has no price or status to record.
+    if (!row.transactionId && !row.importStatus) continue;
     if (!row.transactionId || row.changes[1].changed || row.changes[2].changed) {
       // Keep the previous listing snapshot so the existing price history retains both values.
       await client.query(`INSERT INTO public.transactions
@@ -468,10 +508,10 @@ export const applyStageImport = async (client: { query: (...args: any[]) => Prom
   const added = fresh.filter(row => row.status === 'New property').length;
   const updated = fresh.length - added;
   if (log) {
-    const details = [...fresh, ...selling].map(({ propertyId, address, matchedAddress, community, status, changes }) => ({
+    const details = [...fresh, ...selling].map(({ propertyId, address, matchedAddress, community, status, changes, details: extras }) => ({
       propertyId, address: matchedAddress ?? address, community,
       action: status === 'New property' ? 'Added' : status === 'Mark sold' ? 'Sold' : 'Updated',
-      changes: changes.filter(field => field.changed),
+      changes: [...changes, ...extras].filter(field => field.changed),
     }));
     await client.query(`INSERT INTO public.variance_sheet_import_log (file_name, actor_id, added, updated, sold, details)
       VALUES ($1, $2, $3, $4, $5, $6::jsonb)`, [log.fileName, log.actorId, added, updated, selling.length, JSON.stringify(details)]);

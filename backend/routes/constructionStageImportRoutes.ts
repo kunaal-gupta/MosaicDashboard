@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
-import { applyStageImport, previewVarianceSheet, readStageWorkbook, validateOtherLots, validateStageInput, STAGE_IMPORT_PROPERTIES_QUERY } from '../services/constructionStageImport.js';
+import { applyStageImport, previewVarianceSheet, readStageWorkbook, validateStageInput, STAGE_IMPORT_PROPERTIES_QUERY } from '../services/constructionStageImport.js';
 
 const router = Router();
 router.use(requireAuth, requireSuperAdmin);
@@ -14,7 +14,7 @@ router.post('/preview', (req, res) => {
     try {
       const source = await readStageWorkbook(req.file.buffer);
       const { rows: properties } = await pool.query(STAGE_IMPORT_PROPERTIES_QUERY);
-      res.json({ fileName: req.file.originalname, ...previewVarianceSheet(source.rows, properties, source.otherLots), ignoredSheets: source.ignoredSheets, otherLots: source.otherLots });
+      res.json({ fileName: req.file.originalname, ...previewVarianceSheet(source.rows, properties), ignoredSheets: source.ignoredSheets });
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : 'Could not preview workbook' });
     }
@@ -23,9 +23,8 @@ router.post('/preview', (req, res) => {
 router.post('/preview-edits', async (req, res) => {
   try {
     const source = validateStageInput(req.body?.rows);
-    const otherLots = validateOtherLots(req.body?.otherLots);
     const { rows: properties } = await pool.query(STAGE_IMPORT_PROPERTIES_QUERY);
-    res.json(previewVarianceSheet(source, properties, otherLots));
+    res.json(previewVarianceSheet(source, properties));
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Could not preview edits' });
   }

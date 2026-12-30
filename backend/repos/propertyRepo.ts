@@ -1,4 +1,5 @@
 import { pool } from '../db.js';
+import { findHomeOnLot } from '../services/homeAddress.js';
 
 export type DBProperty = {
   property_id: string;
@@ -37,6 +38,7 @@ export type DBProperty = {
   floor_plan_url: string | null;
   added_date?: string | null;
   is_our_inventory: boolean | null;
+  listing_notes?: string | null;
 };
 
 export const PropertyRepo = {
@@ -79,6 +81,7 @@ export const PropertyRepo = {
         p.floor_plan_url AS "floorPlanUrl",
         p.added_date AS "addedDate",
         p.is_our_inventory AS "isOurInventory",
+        p.listing_notes AS "listingNotes",
         p.is_hidden AS "isHidden",
         t.transaction_id AS "lastTransactionId",
         t.status AS "lastTransactionStatus",
@@ -163,7 +166,8 @@ export const PropertyRepo = {
           zero_lot_line,
           floor_plan_url,
           added_date,
-          is_our_inventory
+          is_our_inventory,
+          listing_notes
         FROM properties
         WHERE property_id = $1;
       `,
@@ -176,13 +180,16 @@ export const PropertyRepo = {
     community: string,
     blockLot: string,
     legalPlan: string | null | undefined,
-    isOurInventory: boolean
+    isOurInventory: boolean,
+    address: string,
+    excludeId: string | null = null
   ) {
     const { rows } = await pool.query(
       `
-        SELECT property_id
+        SELECT property_id, address
         FROM properties
-        WHERE LOWER(TRIM(community)) = LOWER(TRIM($1))
+        WHERE property_id IS DISTINCT FROM $5::uuid
+          AND LOWER(TRIM(community)) = LOWER(TRIM($1))
           AND LOWER(TRIM(block_lot)) = LOWER(TRIM($2))
           AND (
             ($4::boolean IS TRUE AND is_our_inventory IS TRUE)
@@ -191,12 +198,12 @@ export const PropertyRepo = {
           AND (
             $4::boolean IS TRUE
             OR LOWER(TRIM(COALESCE(legal_plan, ''))) = LOWER(TRIM(COALESCE($3, '')))
-          )
-        LIMIT 1;
+          );
       `,
-      [community, blockLot, legalPlan ?? '', isOurInventory]
+      [community, blockLot, legalPlan ?? '', isOurInventory, excludeId]
     );
-    return rows[0] ?? null;
+    // Different inventory homes can share a lot, so the address has to match too.
+    return (isOurInventory ? rows.find(home => findHomeOnLot([home], address)) : rows[0]) ?? null;
   },
 
   async getWithLastTransaction(id: string) {
@@ -239,6 +246,7 @@ export const PropertyRepo = {
         p.floor_plan_url AS "floorPlanUrl",
         p.added_date AS "addedDate",
         p.is_our_inventory AS "isOurInventory",
+        p.listing_notes AS "listingNotes",
         p.is_hidden AS "isHidden",
         t.transaction_id AS "lastTransactionId",
         t.status AS "lastTransactionStatus",
@@ -324,8 +332,9 @@ export const PropertyRepo = {
         floor_plan_url,
         added_date,
         is_our_inventory,
-        possession_buildbase
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36)
+        possession_buildbase,
+        listing_notes
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37)
       RETURNING *;
       `,
       [
@@ -364,7 +373,8 @@ export const PropertyRepo = {
         payload.floor_plan_url,
         payload.added_date,
         payload.is_our_inventory,
-        payload.possession_buildbase ?? null
+        payload.possession_buildbase ?? null,
+        payload.listing_notes ?? null
       ]
     );
     return rows[0];
@@ -409,7 +419,8 @@ export const PropertyRepo = {
         floor_plan_url = $33,
         added_date = $34,
         is_our_inventory = $35,
-        possession_buildbase = $36
+        possession_buildbase = $36,
+        listing_notes = $37
       WHERE property_id = $1
       RETURNING *;
       `,
@@ -449,7 +460,8 @@ export const PropertyRepo = {
         payload.floor_plan_url,
         payload.added_date,
         payload.is_our_inventory,
-        payload.possession_buildbase ?? null
+        payload.possession_buildbase ?? null,
+        payload.listing_notes ?? null
       ]
     );
     return rows[0];
