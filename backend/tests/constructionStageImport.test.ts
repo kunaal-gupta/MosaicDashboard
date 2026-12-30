@@ -35,8 +35,10 @@ test('matches by community and block/lot regardless of address', () => {
   assert.equal(previewStageRows([source()], [property({ transaction_id: null })])[0].status, 'No transaction');
   assert.equal(previewStageRows([source()], [property(), property({ property_id: 'other', address: '46 Cheval Close' })])[0].status, 'Ambiguous');
   const duplicateLot = source({ rowNumber: 4, description: 'U 10-09, 46 Cheval Close' });
-  assert.ok(previewStageRows([source(), duplicateLot], [property()]).every(row => row.status === 'Duplicate'));
-  assert.ok(previewStageRows([source(), duplicateLot], []).every(row => row.status === 'Duplicate'));
+  for (const inventory of [[property()], []]) {
+    const rows = previewStageRows([source(), duplicateLot], inventory);
+    assert.ok(rows[0].choice && rows.every(row => row.choice === rows[0].choice));
+  }
   const invalid = previewStageRows([source({ stageLabel: 'Unknown' })], [property()])[0];
   assert.equal(invalid.status, 'Invalid');
   assert.deepEqual(invalid.changes[0], { field: 'Stage', before: 14, after: 'Unknown', changed: true });
@@ -73,6 +75,30 @@ test('cautions when an absent lot may still be in the workbook', () => {
     [{ sheet: 'Completed Units', community: 'Cambrian', lot: '10-12', address: '' }]).soldRows[0].caution!, /Completed Units/);
   assert.match(previewVarianceSheet([source({ description: 'Lot unknown' })], [absent]).soldRows[0].caution!, /no readable lot/);
   assert.equal(previewVarianceSheet([source({ project: 'Cherot', description: 'Total' })], [absent]).soldRows[0].caution, null);
+});
+
+test('uses one of several identical rows and offers a choice between different ones', async () => {
+  const listed = source({ saleStatus: 'Available', listPrice: '500000' });
+  // Formatting differences and an unused list price are not different data.
+  const same = source({ rowNumber: 9, description: 'U 10-9, 34 CHEVAL CLOSE', stageLabel: '16', saleStatus: 'Active', listPrice: '1', newListPrice: '$500,000' });
+  const identical = previewStageRows([listed, same], [property(rohit)]);
+  assert.deepEqual(identical.map(row => [row.status, row.choice]), [['Ready', null], ['Repeated', null]]);
+  assert.match(identical[1].message, /Price Sheet row 3/);
+
+  const cheaper = source({ ...same, newListPrice: '490000' });
+  const different = previewStageRows([listed, same, cheaper], [property(rohit)]);
+  assert.ok(different.every(row => row.status === 'Ready' && row.choice));
+  const client = { query: async () => ({ rows: [property(rohit)] }) };
+  await assert.rejects(applyStageImport(client, [different[0], different[2]]), /only one workbook row/);
+  assert.equal(previewStageRows([different[2]], [property(rohit)])[0].expectedVersion, different[2].expectedVersion);
+
+  const models = [source({ ...listed, model: 'Ethan' }), source({ ...listed, rowNumber: 4, model: 'Ava' })];
+  assert.ok(previewStageRows(models, []).every(row => row.choice));
+  assert.deepEqual(previewStageRows(models, [property(rohit)]).map(row => row.status), ['Ready', 'Repeated']);
+
+  const absent = property({ ...rohit, property_id: 'absent', block_lot: '10-12', address: '46 Cheval Close' });
+  const wrongLot = source({ rowNumber: 4, description: 'U 10-09, 46 Cheval Close' });
+  assert.match(previewVarianceSheet([listed, wrongLot], [property(rohit), absent]).soldRows[0].caution!, /Same address/);
 });
 
 test('keeps other builders out and accepts Sold from the workbook', () => {
