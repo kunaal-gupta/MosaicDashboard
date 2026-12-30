@@ -76,6 +76,8 @@ test('cautions when an absent lot may still be in the workbook', () => {
   assert.match(renamed.rows[0].caution!, /duplicate/);
   assert.match(previewVarianceSheet([source()], [absent],
     [{ sheet: 'Completed Units', community: 'Cambrian', lot: '10-12', address: '' }]).soldRows[0].caution!, /Completed Units/);
+  assert.equal(previewVarianceSheet([source()], [absent],
+    [{ sheet: 'Completed Units', community: 'Cambrian', lot: '10-12', address: '46 Cuddie Drive' }]).soldRows[0].caution, null);
   assert.match(previewVarianceSheet([source({ description: 'Lot unknown' })], [absent]).soldRows[0].caution!, /no readable lot/);
   assert.equal(previewVarianceSheet([source({ project: 'Cherot', description: 'Total' })], [absent]).soldRows[0].caution, null);
 });
