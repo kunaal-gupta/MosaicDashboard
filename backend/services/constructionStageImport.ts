@@ -220,7 +220,7 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
         row.status = 'Ambiguous'; row.message = 'This property already exists outside your inventory'; return row;
       }
       if (property?.property_builder?.trim() && !token(property.property_builder).includes('rohit')) {
-        row.status = 'Ambiguous'; row.message = `This lot belongs to ${property.property_builder.trim()} on Radar`; return row;
+        row.status = 'Ambiguous'; row.message = `This block/lot belongs to ${property.property_builder.trim()} on Radar`; return row;
       }
       row.propertyId = property?.property_id ?? null;
       row.matchedAddress = property?.address ?? null;
@@ -294,7 +294,7 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
     if (others.every(row => outcome(row) === outcome(first))) {
       for (const row of others) {
         row.status = 'Repeated';
-        row.message = `Same data as ${first.sheet} row ${first.rowNumber}, so only that row is used`;
+        row.message = 'Same data as another row for this home, so only one is used';
       }
     } else {
       for (const row of repeated) row.choice = key;
@@ -346,7 +346,7 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
     unmatchedByAddress.set(key, row);
     if (row.status !== 'New property') continue;
     const existing = absentByAddress.get(key);
-    if (existing) row.caution = `Radar already has this address as ${existing.community} ${existing.block_lot}. Adding it may create a duplicate.`;
+    if (existing) row.caution = `Radar already has this address as ${existing.community}, block/lot ${existing.block_lot}. Adding it may create a duplicate.`;
   }
   const otherByLot = new Map<string, OtherLot[]>();
   for (const row of otherLots) {
@@ -359,10 +359,10 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
   const soldCaution = (property: StageProperty) => {
     const key = addressKey(property.address);
     const sameAddress = key ? unmatchedByAddress.get(key) : undefined;
-    if (sameAddress) return `Same address as ${sameAddress.sheet} row ${sameAddress.rowNumber}, under a different community or lot.`;
+    if (sameAddress) return `The workbook has this address as ${sameAddress.community}, block/lot ${sameAddress.blockLot}.`;
     const other = findHomeOnLot(otherByLot.get(identity(property.community, property.block_lot)) ?? [], property.address) ?? (key ? otherByAddress.get(key) : undefined);
     if (other) return `Still listed on the "${other.sheet}" sheet.`;
-    if (unreadable.has(token(resolveCommunityName(property.community)))) return 'A workbook row in this community has no readable lot. It could be this home.';
+    if (unreadable.has(token(resolveCommunityName(property.community)))) return 'A workbook row in this community has no readable block/lot. It could be this home.';
     return null;
   };
   const absentRow = (property: StageProperty, sold: boolean) => ({
@@ -411,7 +411,7 @@ export const applyStageImport = async (client: { query: (...args: any[]) => Prom
   const { rows: properties } = await client.query(STAGE_IMPORT_PROPERTIES_QUERY);
   const fresh = previewStageRows(source, properties);
   if (fresh.some(row => row.choice || row.status === 'Repeated')) {
-    throw new Error('Choose only one workbook row for each lot.');
+    throw new Error('Choose only one workbook row for each home.');
   }
   if (fresh.some((row, index) => !['Ready', 'New property'].includes(row.status) ||
     row.status !== submitted[index].status || row.expectedVersion !== submitted[index].expectedVersion)) {

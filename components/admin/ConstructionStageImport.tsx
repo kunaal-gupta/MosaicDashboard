@@ -11,6 +11,7 @@ type Cell = typeof fields[number][0];
 type Comparison = { field: string; before: string | number | null; after: string | number | null; changed: boolean };
 type ImportRow = Partial<Record<Cell, string>> & {
   description: string;
+  listPrice?: string;
   sheet?: string;
   rowNumber?: number;
   propertyId: string | null;
@@ -38,7 +39,7 @@ type Group = ActionGroup | 'choose' | 'attention' | 'unchanged';
 const actionGroups: ActionGroup[] = ['update', 'add', 'sold'];
 const groupOrder: Group[] = ['choose', ...actionGroups, 'attention', 'unchanged'];
 const groups: Record<Group, { title: string; rule: string; done: string; icon: React.ElementType; tone: string }> = {
-  choose: { title: 'Choose a row', rule: 'The workbook lists these lots more than once with different data', done: '', icon: ListChecks,
+  choose: { title: 'Choose a row', rule: 'Listed more than once with different data. The lowest price is selected, or the first row if prices match.', done: '', icon: ListChecks,
     tone: 'bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300' },
   update: { title: 'Update listings', rule: 'In the workbook and on Radar', done: 'Updated', icon: RefreshCw,
     tone: 'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300' },
@@ -80,6 +81,16 @@ const byChoice = (entries: Entry[]) => {
   for (const entry of entries) lots.set(entry.row.choice!, [...(lots.get(entry.row.choice!) ?? []), entry]);
   return [...lots.values()];
 };
+const priceOf = (row: ImportRow) => {
+  const price = row.changes.find(change => change.field === 'List price')?.after;
+  return typeof price === 'number' ? price : Infinity;
+};
+// Strictly lower wins, so the first workbook row is kept when prices match.
+const lowestPriced = (lot: Entry[]) => lot.filter(({ row }) => choosable(row) && !row.caution)
+  .reduce<Entry | null>((best, entry) => !best || priceOf(entry.row) < priceOf(best.row) ? entry : best, null);
+const defaultChoices = (entries: Entry[]) => byChoice(entries.filter(({ row }) => row.choice)).flatMap(lot => lowestPriced(lot)?.key ?? []);
+const blankInWorkbook = (row: ImportRow, cell: Cell) =>
+  !(cell === 'newListPrice' ? row.newListPrice?.trim() || row.listPrice?.trim() : row[cell]?.trim());
 const differences = (rows: ImportRow[]) => {
   const differs = (read: (row: ImportRow) => unknown) => new Set(rows.map(row => String(read(row) ?? '').trim().toLowerCase())).size > 1;
   return [
@@ -168,6 +179,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
   const [edits, setEdits] = useState<Record<number, Partial<Record<Cell, string>>>>({});
   const [editing, setEditing] = useState<{ index: number; cell: Cell } | null>(null);
   const [filter, setFilter] = useState<Group | 'all'>('all');
+  const [allFields, setAllFields] = useState(false);
   const [showUnchanged, setShowUnchanged] = useState(false);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -247,7 +259,8 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
       form.append('file', next);
       const data = checkPreview<Preview>(await request('/preview', { method: 'POST', body: form }));
       setPreview(data);
-      setSelected(new Set(entriesOf(data).flatMap(({ key, row }) => preselected(row) ? [key] : [])));
+      const loaded = entriesOf(data);
+      setSelected(new Set([...loaded.flatMap(({ key, row }) => preselected(row) ? [key] : []), ...defaultChoices(loaded)]));
     } catch (err) { setError(errorText(err)); }
     finally { setBusy(false); }
   };
@@ -266,7 +279,11 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
         }),
       }));
       const before = new Map(entries.map(({ key, row }) => [key, row]));
-      setSelected(new Set(entriesOf(next).flatMap(({ key, index, row }) => {
+      const nextEntries = entriesOf(next);
+      // Lots that only now need a choice get the default. Earlier choices, and skips, stay.
+      const settled = new Set(entries.flatMap(({ row }) => row.choice ? [row.choice] : []));
+      const newChoices = defaultChoices(nextEntries.filter(({ row }) => row.choice && !settled.has(row.choice)));
+      setSelected(new Set([...newChoices, ...nextEntries.flatMap(({ key, index, row }) => {
         if (!choosable(row) || (!row.choice && !isAction(row))) return [];
         const old = before.get(key);
         // Edits can create a conflict between rows, or settle one.
@@ -275,7 +292,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
         const same = old && old.status === row.status && old.expectedVersion === row.expectedVersion;
         if (same) return selected.has(key) ? [key] : [];
         return preselected(row) && (index === null || Boolean(edits[index])) ? [key] : [];
-      })));
+      })]));
       setPreview({ ...preview, ...next });
       setEdits({});
       setEditing(null);
@@ -324,7 +341,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     return next;
   });
 
-  const renderCell = ({ row, index }: Entry, cell: Cell, field: string) => {
+  const renderCell = ({ row, index }: Entry, cell: Cell, field: string, labelled = false) => {
     const comparison = row.changes.find(change => change.field === field);
     const draft = index === null ? undefined : edits[index]?.[cell];
     const label = `${field.toLowerCase()} for ${rowName(row)}`;
@@ -360,9 +377,10 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
         </button>;
       }
     }
-    return <div key={cell} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 text-sm lg:block">
-      <span className={`text-xs leading-5 lg:hidden ${muted}`}>{field}</span>
-      <div className="min-w-0">{content}</div>
+    return <div key={cell} className={`grid grid-cols-[6rem_minmax(0,1fr)] gap-3 text-sm ${labelled ? 'sm:w-72 sm:grid-cols-[4.5rem_minmax(0,1fr)]' : 'lg:block'}`}>
+      <span className={`text-xs ${labelled ? 'leading-7' : 'leading-5 lg:hidden'} ${muted}`}>{field}</span>
+      <div className="min-w-0">{content}{labelled && draft === undefined && comparison?.before != null && blankInWorkbook(row, cell) &&
+        <span className={`block text-xs ${muted}`}>Blank in the workbook, so Radar stays as is</span>}</div>
     </div>;
   };
 
@@ -375,14 +393,14 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     return <li key={key} className={`relative grid gap-2 px-4 py-3.5 pl-12 transition-colors sm:px-5 sm:pl-14 lg:gap-y-1 lg:py-2.5 lg:pl-5 hover:bg-slate-50 dark:hover:bg-slate-800/40 ${rowGrid} ${lot ? (picked ? 'bg-emerald-50/60 dark:bg-emerald-900/20' : '') : skipped ? 'bg-slate-50 dark:bg-slate-950/40' : ''}`}>
       <div className="absolute left-4 top-4 sm:left-5 lg:static lg:pt-1.5">
         {lot && !applied && <input type="radio" name={`variance-${row.choice}`} className={checkbox} disabled={locked || !choosable(row)} checked={picked}
-          aria-label={`Use ${row.sheet} row ${row.rowNumber} for ${rowName(row)}`} onChange={() => choose(lot, key)} />}
+          aria-label={`Option ${lot.indexOf(entry) + 1} for ${rowName(row)}`} onChange={() => choose(lot, key)} />}
         {!lot && action && !applied && <input type="checkbox" className={checkbox} disabled={locked} checked={selected.has(key)}
           aria-label={`${groups[group].title}: ${rowName(row)}`} onChange={event => select([key], event.target.checked)} />}
         {saved?.has(key) && <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
       </div>
       <div className="min-w-0 text-sm lg:py-1">
         <p className="font-semibold text-slate-950 dark:text-white">{(lot && row.address) || rowName(row)}</p>
-        <p className={`mt-0.5 text-xs ${muted}`}>{row.community}{row.blockLot && `, lot ${row.blockLot}`}{entry.index !== null && `, row ${row.rowNumber}`}</p>
+        <p className={`mt-0.5 text-xs ${muted}`}>{row.community}{row.blockLot && `, block/lot ${row.blockLot}`}</p>
         {applied && (action || lot) && <p className="mt-1 text-xs font-semibold">{skipped ? 'Skipped' : groups[outcomeOf(row)].done || 'Already matched Radar'}</p>}
       </div>
       {row.changes.length > 0 ? fields.map(([cell, field]) => renderCell(entry, cell, field))
@@ -391,6 +409,25 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
         {(row.caution || needsFix) && <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
         <span>{row.caution ? `${row.caution}${applied ? '' : ' Check it before selecting.'}` : row.message}</span>
       </p>}
+    </li>;
+  };
+
+  // One row of a repeated lot, limited to the fields that set the rows apart.
+  const renderOption = (entry: Entry, lot: Entry[], different: string[]) => {
+    const { key, row } = entry;
+    const picked = (saved ?? selected).has(key);
+    const note = row.caution ?? (choosable(row) ? null : row.message);
+    return <li key={key} className={`flex flex-col gap-x-8 gap-y-2 px-4 py-2.5 sm:flex-row sm:flex-wrap sm:px-5 ${picked ? 'bg-emerald-50/60 dark:bg-emerald-900/20' : ''}`}>
+      <label className="flex min-w-0 cursor-pointer items-start gap-x-4 gap-y-2">
+        {applied ? <span className="mt-1.5 w-4">{picked && <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-label="Used" />}</span>
+          : <input type="radio" name={`variance-${row.choice}`} className={`${checkbox} mt-1.5`} disabled={locked || !choosable(row)} checked={picked}
+              aria-label={`Option ${lot.indexOf(entry) + 1} for ${rowName(row)}`} onChange={() => choose(lot, key)} />}
+        <span className="flex min-w-0 flex-1 flex-col gap-x-8 gap-y-2 sm:flex-row sm:flex-wrap">
+          {different.includes('Address') && <span className="py-1 text-sm">{row.address || 'No address'}</span>}
+          {fields.filter(([, field]) => different.includes(field)).map(([cell, field]) => renderCell(entry, cell, field, true))}
+        </span>
+      </label>
+      {note && <p className="flex w-full items-start gap-2 text-xs text-amber-800 dark:text-amber-300"><TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />{note}</p>}
     </li>;
   };
 
@@ -410,25 +447,31 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
             <p className={`text-sm ${muted}`}>{groups.choose.rule}</p>
           </div>
         </div>
-        {!applied && lots.length > 0 && <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{lots.length - undecided} of {plural(lots.length, 'lot')} chosen</p>}
+        {lots.length > 0 && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          <button type="button" aria-pressed={allFields} onClick={() => { setAllFields(!allFields); setEditing(null); }}
+            className={`rounded font-semibold text-slate-600 hover:underline dark:text-slate-300 ${focusRing}`}>{allFields ? 'Show only differences' : 'Show all fields'}</button>
+          {!applied && <p className="font-medium text-slate-700 dark:text-slate-200">{lots.length - undecided} of {plural(lots.length, 'block/lot')} chosen</p>}
+        </div>}
       </div>
       {visible.length > 0 ? <>
-        {columnHeadings}
+        {allFields && columnHeadings}
         {visible.map(lot => {
           const [{ row }] = lot;
-          const name = `${row.community}, lot ${row.blockLot}`;
+          const name = `${rowName(row)}, ${row.community}, block/lot ${row.blockLot}`;
           const different = differences(lot.map(entry => entry.row));
           return <fieldset key={row.choice} className="min-w-0 border-t border-slate-200 lg:[&:nth-of-type(1)]:border-t-0 dark:border-slate-700">
             <legend className="sr-only">Choose the workbook row for {name}</legend>
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-1 pt-3 text-sm sm:px-5">
-              <p><span className="font-semibold text-slate-950 dark:text-white">{name}</span>{different.length > 0 && <span className={muted}>: different {different.join(', ').toLowerCase()}</span>}</p>
+              <p><span className="font-semibold text-slate-950 dark:text-white">{rowName(row)}</span> <span className={`ml-1 text-xs ${muted}`}>{row.community}, block/lot {row.blockLot}</span></p>
               {!applied && lot.some(({ key }) => selected.has(key)) && <button type="button" disabled={locked} onClick={() => choose(lot, null)}
-                className={`rounded font-semibold text-slate-600 hover:underline disabled:opacity-50 dark:text-slate-300 ${focusRing}`}>Clear choice</button>}
+                className={`rounded font-semibold text-slate-600 hover:underline disabled:opacity-50 dark:text-slate-300 ${focusRing}`}>Skip this home</button>}
             </div>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">{lot.map(entry => renderRow(entry, 'choose', lot))}</ul>
+            {/* Rows can differ only in details the preview does not list, such as the model. Show everything then. */}
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">{lot.map(entry => allFields || !different.length
+              ? renderRow(entry, 'choose', lot) : renderOption(entry, lot, different))}</ul>
           </fieldset>;
         })}
-      </> : <p className={`border-t border-slate-200 px-5 py-4 text-sm dark:border-slate-700 ${muted}`}>{lots.length ? 'No lots here match your search.' : 'Nothing to choose.'}</p>}
+      </> : <p className={`border-t border-slate-200 px-5 py-4 text-sm dark:border-slate-700 ${muted}`}>{lots.length ? 'Nothing here matches your search.' : 'Nothing to choose.'}</p>}
     </section>;
   };
 
@@ -521,7 +564,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
         <label className="relative w-full sm:w-64">
           <span className="sr-only">Search the preview</span>
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
-          <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Address, community or lot" className={`${input} pl-9`} />
+          <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Address or block/lot" className={`${input} pl-9`} />
         </label>
       </div>
       <div className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-sm ${muted}`}>
@@ -535,7 +578,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
       {!applied && <div className={`${panel} sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3 shadow-lg sm:px-5`}>
         <p className="text-sm text-slate-700 dark:text-slate-200" role="status">
           {dirty ? 'You edited some values. Recheck them before confirming.'
-            : <>{chosen('update').length} to update, {chosen('add').length} to add, {chosen('sold').length} to mark sold{undecided > 0 && <span className="block text-amber-800 dark:text-amber-300">{plural(undecided, 'lot')} without a chosen row will be skipped</span>}</>}
+            : <>{chosen('update').length} to update, {chosen('add').length} to add, {chosen('sold').length} to mark sold{undecided > 0 && <span className="block text-amber-800 dark:text-amber-300">{plural(undecided, 'block/lot')} without a chosen row will be skipped</span>}</>}
         </p>
         {dirty ? <div className="flex gap-2">
           <button type="button" disabled={busy} onClick={() => { setEdits({}); setEditing(null); }} className={secondaryButton}>Discard edits</button>

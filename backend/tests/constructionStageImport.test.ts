@@ -72,13 +72,13 @@ test('cautions when an absent lot may still be in the workbook', () => {
   const absent = property({ ...rohit, property_id: 'absent', block_lot: '10-12', address: '46 Cheval Close' });
   const elsewhere = source({ description: 'U 11-12, 46 CHEVAL CLOSE', saleStatus: 'Available', listPrice: '500000' });
   const renamed = previewVarianceSheet([elsewhere], [absent]);
-  assert.match(renamed.soldRows[0].caution!, /Same address/);
+  assert.match(renamed.soldRows[0].caution!, /has this address as/);
   assert.match(renamed.rows[0].caution!, /duplicate/);
   assert.match(previewVarianceSheet([source()], [absent],
     [{ sheet: 'Completed Units', community: 'Cambrian', lot: '10-12', address: '' }]).soldRows[0].caution!, /Completed Units/);
   assert.equal(previewVarianceSheet([source()], [absent],
     [{ sheet: 'Completed Units', community: 'Cambrian', lot: '10-12', address: '46 Cuddie Drive' }]).soldRows[0].caution, null);
-  assert.match(previewVarianceSheet([source({ description: 'Lot unknown' })], [absent]).soldRows[0].caution!, /no readable lot/);
+  assert.match(previewVarianceSheet([source({ description: 'Lot unknown' })], [absent]).soldRows[0].caution!, /no readable block\/lot/);
   assert.equal(previewVarianceSheet([source({ project: 'Cherot', description: 'Total' })], [absent]).soldRows[0].caution, null);
 });
 
@@ -88,7 +88,7 @@ test('uses one of several identical rows and offers a choice between different o
   const same = source({ rowNumber: 9, description: 'U 10-9, 34 CHEVAL CLOSE', stageLabel: '16', saleStatus: 'Active', listPrice: '1', newListPrice: '$500,000' });
   const identical = previewStageRows([listed, same], [property(rohit)]);
   assert.deepEqual(identical.map(row => [row.status, row.choice]), [['Ready', null], ['Repeated', null]]);
-  assert.match(identical[1].message, /Price Sheet row 3/);
+  assert.match(identical[1].message, /Same data as another row/);
 
   const cheaper = source({ ...same, newListPrice: '490000' });
   const different = previewStageRows([listed, same, cheaper], [property(rohit)]);
@@ -103,7 +103,7 @@ test('uses one of several identical rows and offers a choice between different o
 
   const absent = property({ ...rohit, property_id: 'absent', block_lot: '10-12', address: '46 Cheval Close' });
   const wrongLot = source({ rowNumber: 4, description: 'U 10-09, 46 Cheval Close' });
-  assert.match(previewVarianceSheet([listed, wrongLot], [property(rohit), absent]).soldRows[0].caution!, /Same address/);
+  assert.match(previewVarianceSheet([listed, wrongLot], [property(rohit), absent]).soldRows[0].caution!, /has this address as/);
 });
 
 test('matches the right Radar record when several share a lot', () => {
