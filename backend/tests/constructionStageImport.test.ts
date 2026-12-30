@@ -19,7 +19,7 @@ test('extracts block/lot and address independently and maps confirmed stage labe
   assert.deepEqual(splitStageDescription('U 10-09'), { blockLot: '10-09', address: '' });
 });
 
-test('matches by community and block/lot regardless of address', () => {
+test('matches by community, block/lot and address', () => {
   const [row] = previewStageRows([source({ project: 'Glenridding   Ravine Townhomes' })], [property({ community: 'Glenridding Ravine' })]);
   assert.equal(row.community, 'Glenridding Ravine');
   assert.equal(row.status, 'Ready');
@@ -27,16 +27,21 @@ test('matches by community and block/lot regardless of address', () => {
   for (const overrides of [{ community: 'Cherot' }, { block_lot: '10-12' }]) {
     assert.equal(previewStageRows([source()], [property(overrides)])[0].status, 'Unmatched');
   }
-  for (const description of ['U 10-09', 'U 10-09, 46 Cheval Close']) {
+  for (const description of ['U 10-09', 'U 10-09, TBD', 'U 10-09, 34 Cheval Cl NW']) {
     assert.equal(previewStageRows([source({ description })], [property()])[0].status, 'Ready');
   }
+  assert.equal(previewStageRows([source({ description: 'U 10-09, 46 Cheval Close' })], [property()])[0].propertyId, null);
+  assert.equal(previewStageRows([source({ description: 'U 06-67, #3, 16231 19 Avenue SW' })],
+    [property({ block_lot: '6-67', address: 'Unit 3 16231 19 Ave' })])[0].status, 'Ready');
   assert.equal(previewStageRows([source({ description: 'U 10-09', saleStatus: 'Available', listPrice: '500000' })], [])[0].status, 'Unmatched');
   assert.equal(previewStageRows([source()], [property({ construction_stage: 16 })])[0].status, 'Unchanged');
   assert.equal(previewStageRows([source()], [property({ transaction_id: null })])[0].status, 'No transaction');
   assert.equal(previewStageRows([source()], [property(), property({ property_id: 'other' })])[0].status, 'Ambiguous');
-  const duplicateLot = source({ rowNumber: 4, description: 'U 10-09, 46 Cheval Close' });
+  const duplicateLot = source({ rowNumber: 4, stageLabel: 'Stage 3' });
   const choices = previewStageRows([source(), duplicateLot], []);
   assert.ok(choices[0].choice && choices.every(row => row.choice === choices[0].choice));
+  const neighbours = previewStageRows([source(), source({ rowNumber: 4, description: 'U 10-09, 46 Cheval Close' })], []);
+  assert.ok(neighbours.every(row => row.choice === null));
   const invalid = previewStageRows([source({ stageLabel: 'Unknown' })], [property()])[0];
   assert.equal(invalid.status, 'Invalid');
   assert.deepEqual(invalid.changes[0], { field: 'Stage', before: 14, after: 'Unknown', changed: true });
@@ -114,15 +119,18 @@ test('matches the right Radar record when several share a lot', () => {
   assert.match(twice.rows[0].message, /2 records for this lot.*Data Manager/);
 });
 
-test('treats another address under a listed lot as a separate home', async () => {
+test('treats another address on the same lot as a separate home', async () => {
   const listed = source({ saleStatus: 'Available', listPrice: '500000' });
   const other = source({ ...listed, rowNumber: 4, description: 'U 10-09, 46 Cuddie Drive' });
-  const rows = previewStageRows([listed, other], [property(rohit)]);
-  assert.deepEqual(rows.map(row => [row.status, row.choice]), [['Ready', null], ['New property', null]]);
-  assert.match(rows[1].caution!, /34 CHEVAL CLOSE/);
-  // Applying it alone keeps the same meaning.
+  const { rows, soldRows } = previewVarianceSheet([listed, other], [property(rohit)]);
+  assert.deepEqual(rows.map(row => [row.status, row.choice, row.caution]), [['Ready', null, null], ['New property', null, null]]);
+  assert.equal(soldRows.length, 0);
   const [alone] = previewStageRows(validateStageInput([rows[1]]), [property(rohit)]);
   assert.deepEqual([alone.status, alone.expectedVersion], [rows[1].status, rows[1].expectedVersion]);
+  // With Radar's address missing from the workbook, it could be a corrected address.
+  const renamed = previewVarianceSheet([other], [property(rohit)]);
+  assert.match(renamed.rows[0].caution!, /34 CHEVAL CLOSE.*same home/);
+  assert.match(renamed.soldRows[0].caution!, /46 Cuddie Drive.*same home/);
 });
 
 test('keeps other builders out and accepts Sold from the workbook', () => {
