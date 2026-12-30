@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { Readable } from 'node:stream';
 import { resolveCommunityName } from './communityMatcher.js';
+import { addressKey } from './homeAddress.js';
 
 export const MAX_STAGE_IMPORT_ROWS = 5000;
 export type StageSourceRow = { sheet: string; rowNumber: number; project: string; description: string; stageLabel: string; saleStatus?: string; listPrice?: string; newListPrice?: string; notes?: string; model?: string; style?: string };
@@ -175,18 +176,6 @@ export const validateStageInput = (input: unknown): StageSourceRow[] => {
     return Object.fromEntries(['rowNumber', ...required, ...optional].map(key => [key, row[key]])) as StageSourceRow;
   });
 };
-
-const STREET_TYPES: Record<string, string> = {
-  av: 'avenue', ave: 'avenue', blvd: 'boulevard', cir: 'circle', cl: 'close', cr: 'crescent', cres: 'crescent', crt: 'court', ct: 'court',
-  dr: 'drive', ln: 'lane', lp: 'loop', pl: 'place', pt: 'point', rd: 'road', st: 'street', terr: 'terrace', wy: 'way',
-};
-// Compares addresses across spellings such as "34 Cheval Cl" and "34 CHEVAL CLOSE NW".
-// Placeholders without a house number ("TBD") cannot identify a home.
-const addressKey = (address: string | null | undefined) => /\d/.test(address ?? '')
-  ? text(address).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/)
-    .filter(word => word && !['nw', 'ne', 'sw', 'se', 'unit', 'suite'].includes(word))
-    .map(word => STREET_TYPES[word] ?? word).join('')
-  : '';
 
 // A lot number and address together identify a home. When either side has no usable
 // address, the lot number alone has to do. If Radar still holds several records, such

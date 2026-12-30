@@ -2,6 +2,7 @@ import { recordBuildbaseApiHealth } from './buildbaseFailureAnnouncements.js';
 import { fetchBuildbaseWithRetry } from './buildbaseApiFetch.js';
 import { pool } from '../db.js';
 import { resolveCommunityName } from './communityMatcher.js';
+import { addressKey, findHomeOnLot } from './homeAddress.js';
 import { fetch, Agent } from 'undici';
 
 const buildbaseDispatcher = new Agent({
@@ -485,7 +486,7 @@ const logBuildbaseEvent = async (
 // Preserve all recorded Buildbase activity. Older deleted history cannot be reconstructed.
 export const cleanupBuildbaseSyncHistory = async () => ({eventsDeleted:0,batchesDeleted:0});
 
-const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<NormalizedPreviewRow[]> => {
+export const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<NormalizedPreviewRow[]> => {
   const communityListings = Array.isArray(body?.communityListings) ? body.communityListings : [];
   const rowsByProperty = new Map<string, NormalizedPreviewRow>();
 
@@ -573,13 +574,14 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
         // BuildBase can return the same home in more than one quick-possession
         // group. Applying every copy creates two transaction snapshots whenever
         // those copies contain different prices. The upsert below identifies a
-        // inventory property by community/block-lot, so collapse the payload by
+        // inventory property by community/block-lot/address, so collapse the payload by
         // that same identity before comparing it with the database. Keep the
         // last API occurrence: it is also the value that the old sequential
         // apply left as the current (latest) transaction.
         const propertyKey = [
           row.property.community,
-          row.property.block_lot
+          row.property.block_lot,
+          addressKey(row.property.address) || row.property.address
         ]
           .map((value) => String(value ?? '').trim().toLowerCase())
           .join('__');
@@ -595,11 +597,7 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
 
   const { rows: existingRows } = await pool.query(
     `
-      SELECT DISTINCT ON (
-        LOWER(TRIM(p.community)),
-        LOWER(TRIM(p.block_lot))
-      )
-        p.*, t.transaction_id, t.status AS last_status, t.dom AS last_dom,
+      SELECT p.*, t.transaction_id, t.status AS last_status, t.dom AS last_dom,
         t.list_price AS last_list_price, t.sold_price AS last_sold_price,
         t.sold_date AS last_sold_date
       FROM properties p
@@ -619,10 +617,7 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
               LOWER(TRIM(incoming.value ->> 'blockLot'))
       )
         AND p.is_our_inventory IS TRUE
-      ORDER BY
-        LOWER(TRIM(p.community)),
-        LOWER(TRIM(p.block_lot)),
-        p.added_date DESC NULLS LAST
+      ORDER BY p.added_date DESC NULLS LAST
     `,
     [
       JSON.stringify(
@@ -635,20 +630,16 @@ const normalizeBuildbaseRows = async (body: BuildbasePayload): Promise<Normalize
     [community, blockLot]
       .map((value) => String(value ?? '').trim().toLowerCase())
       .join('__');
-  const existingMap = new Map<string, any>();
+  const existingByLot = new Map<string, any[]>();
   for (const existingRow of existingRows) {
-    existingMap.set(
-      identityKey(existingRow.community, existingRow.block_lot),
-      existingRow
-    );
+    const lot = identityKey(existingRow.community, existingRow.block_lot);
+    existingByLot.set(lot, [...(existingByLot.get(lot) ?? []), existingRow]);
   }
 
   for (const row of rows) {
-    const existing = existingMap.get(
-      identityKey(
-        row.property.community,
-        row.property.block_lot
-      )
+    const existing = findHomeOnLot(
+      existingByLot.get(identityKey(row.property.community, row.property.block_lot)) ?? [],
+      row.property.address
     );
     if (!existing) continue;
     row.existingPropertyId = existing.property_id;
@@ -723,7 +714,8 @@ export const previewBuildbaseInventory = async (actor?: Actor) => {
 const fetchPreviousSnapshot = async (
   client: any,
   community: string,
-  blockLot: string
+  blockLot: string,
+  address: string
 ) => {
   const result = await client.query(
     `
@@ -743,12 +735,11 @@ const fetchPreviousSnapshot = async (
         AND LOWER(TRIM(p.block_lot)) = LOWER(TRIM($1::jsonb ->> 'blockLot'))
         AND p.is_our_inventory IS TRUE
       ORDER BY p.added_date DESC NULLS LAST
-      LIMIT 1
     `,
     [JSON.stringify({ community, blockLot })]
   );
 
-  return result.rows[0] ?? null;
+  return findHomeOnLot<any>(result.rows, address) ?? null;
 };
 
 
@@ -801,7 +792,8 @@ const upsertFromPreviewRow = async (client: any, row: NormalizedPreviewRow) => {
   const previous = await fetchPreviousSnapshot(
     client,
     propertyPayload.community,
-    propertyPayload.block_lot
+    propertyPayload.block_lot,
+    propertyPayload.address
   );
   const newPropertyPayload = previous
     ? propertyPayload
