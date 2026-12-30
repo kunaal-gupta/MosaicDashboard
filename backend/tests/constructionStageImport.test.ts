@@ -127,10 +127,10 @@ test('treats another address on the same lot as a separate home', async () => {
   assert.equal(soldRows.length, 0);
   const [alone] = previewStageRows(validateStageInput([rows[1]]), [property(rohit)]);
   assert.deepEqual([alone.status, alone.expectedVersion], [rows[1].status, rows[1].expectedVersion]);
-  // With Radar's address missing from the workbook, it could be a corrected address.
+  // This holds even when Radar's home on the lot is missing from the workbook.
   const renamed = previewVarianceSheet([other], [property(rohit)]);
-  assert.match(renamed.rows[0].caution!, /34 CHEVAL CLOSE.*same home/);
-  assert.match(renamed.soldRows[0].caution!, /46 Cuddie Drive.*same home/);
+  assert.deepEqual([renamed.rows[0].status, renamed.rows[0].caution], ['New property', null]);
+  assert.deepEqual(renamed.soldRows.map(row => [row.propertyId, row.caution]), [['property1', null]]);
 });
 
 test('keeps other builders out and accepts Sold from the workbook', () => {

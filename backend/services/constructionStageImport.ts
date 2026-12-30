@@ -335,7 +335,6 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
     return (rowsByLot.get(identity(property.community, property.block_lot)) ?? []).every(row =>
       address !== '' && addressKey(row.address) !== '' && addressKey(row.address) !== address);
   });
-  const absentByLot = new Map(absent.map(property => [identity(property.community, property.block_lot), property]));
 
   // A home can be in the workbook without matching by lot. Look for other signs
   // of it before treating its absence as a sale.
@@ -346,9 +345,6 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
     if (!key || !(row.choice || ['New property', 'Unmatched'].includes(row.status))) continue;
     unmatchedByAddress.set(key, row);
     if (row.status !== 'New property') continue;
-    // Radar's home on this lot is missing from the workbook, so its address may just have changed.
-    const sameLot = absentByLot.get(identity(row.community, row.blockLot));
-    if (sameLot) row.caution = `Radar has this lot as ${sameLot.address}, which is not in the workbook. It may be the same home.`;
     const existing = absentByAddress.get(key);
     if (existing) row.caution = `Radar already has this address as ${existing.community} ${existing.block_lot}. Adding it may create a duplicate.`;
   }
@@ -359,8 +355,6 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
     const key = addressKey(property.address);
     const sameAddress = key ? unmatchedByAddress.get(key) : undefined;
     if (sameAddress) return `Same address as ${sameAddress.sheet} row ${sameAddress.rowNumber}, under a different community or lot.`;
-    const sameLot = rowsByLot.get(identity(property.community, property.block_lot))?.find(row => !row.propertyId);
-    if (sameLot) return `The workbook lists this lot as ${sameLot.address}. It may be the same home.`;
     const other = otherByLot.get(identity(property.community, property.block_lot)) ?? (key ? otherByAddress.get(key) : undefined);
     if (other) return `Still listed on the "${other.sheet}" sheet.`;
     if (unreadable.has(token(resolveCommunityName(property.community)))) return 'A workbook row in this community has no readable lot. It could be this home.';
