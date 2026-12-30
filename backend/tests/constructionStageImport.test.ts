@@ -3,6 +3,7 @@ import test from 'node:test';
 import ExcelJS from 'exceljs';
 import { PGlite } from '@electric-sql/pglite';
 import { CONSTRUCTION_STAGE_SCHEMA } from '../services/constructionStageSchema.js';
+import { PROPERTY_IDENTITY_SCHEMA } from '../services/homeAddress.js';
 import { applyStageImport, normalizeBlockLot, parseStageLabel, previewStageRows, previewVarianceSheet, readStageWorkbook, splitStageDescription, validateStageInput, STAGE_IMPORT_PROPERTIES_QUERY, type StageProperty, type StageSourceRow } from '../services/constructionStageImport.js';
 
 const source = (overrides: Partial<StageSourceRow> = {}): StageSourceRow => ({ sheet: 'Price Sheet', rowNumber: 3, project: 'Cambrian Duplexes', description: 'U 10-09, 34 Cheval Close', stageLabel: 'Stage16', ...overrides });
@@ -74,10 +75,6 @@ test('cautions when an absent lot may still be in the workbook', () => {
   const renamed = previewVarianceSheet([elsewhere], [absent]);
   assert.match(renamed.soldRows[0].caution!, /has this address as/);
   assert.match(renamed.rows[0].caution!, /duplicate/);
-  assert.match(previewVarianceSheet([source()], [absent],
-    [{ sheet: 'Completed Units', community: 'Cambrian', lot: '10-12', address: '' }]).soldRows[0].caution!, /Completed Units/);
-  assert.equal(previewVarianceSheet([source()], [absent],
-    [{ sheet: 'Completed Units', community: 'Cambrian', lot: '10-12', address: '46 Cuddie Drive' }]).soldRows[0].caution, null);
   assert.match(previewVarianceSheet([source({ description: 'Lot unknown' })], [absent]).soldRows[0].caution!, /no readable block\/lot/);
   assert.equal(previewVarianceSheet([source({ project: 'Cherot', description: 'Total' })], [absent]).soldRows[0].caution, null);
 });
@@ -99,7 +96,9 @@ test('uses one of several identical rows and offers a choice between different o
 
   const models = [source({ ...listed, model: 'Ethan' }), source({ ...listed, rowNumber: 4, model: 'Ava' })];
   assert.ok(previewStageRows(models, []).every(row => row.choice));
-  assert.deepEqual(previewStageRows(models, [property(rohit)]).map(row => row.status), ['Ready', 'Repeated']);
+  // The model is saved only where Radar has none.
+  assert.ok(previewStageRows(models, [property(rohit)]).every(row => row.choice));
+  assert.deepEqual(previewStageRows(models, [property({ ...rohit, model: 'Ethan' })]).map(row => row.status), ['Ready', 'Repeated']);
 
   const absent = property({ ...rohit, property_id: 'absent', block_lot: '10-12', address: '46 Cheval Close' });
   const wrongLot = source({ rowNumber: 4, description: 'U 10-09, 46 Cheval Close' });
@@ -146,7 +145,7 @@ test('keeps other builders out and accepts Sold from the workbook', () => {
   assert.equal(previewStageRows([source({ saleStatus: 'On hold' })], [property(rohit)])[0].status, 'Invalid');
 });
 
-test('reads stage column by header and ignores completed-unit sheet without evaluating formulas', async () => {
+test('reads stage column by header and lists completed units separately without evaluating formulas', async () => {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Price Sheet');
   sheet.addRow(['Project', 'Description', 'Model', 'Style', 'Sales Status', 'Current Stage', 'Notes', 'New List Price', 'List Price']);
@@ -155,9 +154,10 @@ test('reads stage column by header and ignores completed-unit sheet without eval
   sheet.addRow(['Description', 'Project', 'Current Stage']);
   sheet.addRow(['U 10-13, 50 Cheval Close', 'Cambrian Duplexes', 'Stage 4']);
   workbook.addWorksheet('Completed Units').addRows([
-    ['COMMUNITY', 'LOT', 'ADDRESS', 'PLAN', 'PACKAGE', 'POSSESSION'], ['Cambrian', '10-20', '70 Cheval Close']]);
+    ['COMMUNITY', 'LOT', 'ADDRESS', 'PLAN', 'PACKAGE', 'POSSESSION'], ['Cambrian', '10-20', '70 Cheval Close', 'Landon', 'Ethereal Zen', 46096],
+    ['Cambrian', '10-12', '46 Cheval Cl', 'Ethan', '', 'Immediate'], ['Cambrian', '10-12', '46 Cuddie Drive', 'Fen']]);
   const data = await readStageWorkbook(Buffer.from(await workbook.xlsx.writeBuffer()));
-  assert.equal(data.rows.length, 3);
+  assert.equal(data.rows.length, 5);
   assert.deepEqual([data.rows[2].project, data.rows[2].stageLabel], ['Cambrian Duplexes', 'Stage 4']);
   assert.equal(data.rows[0].stageLabel, 'Initial');
   assert.equal(data.rows[1].stageLabel, 'Completed');
@@ -165,8 +165,11 @@ test('reads stage column by header and ignores completed-unit sheet without eval
   assert.equal(data.rows[0].listPrice, '449900');
   assert.equal(data.rows[0].newListPrice, '459900');
   assert.equal(data.rows[0].notes, 'Includes appliances');
-  assert.deepEqual(data.ignoredSheets, ['Completed Units']);
-  assert.deepEqual(data.otherLots, [{ sheet: 'Completed Units', community: 'Cambrian', lot: '10-20', address: '70 Cheval Close' }]);
+  assert.deepEqual(data.ignoredSheets, []);
+  // A home on both sheets is one row; the others stand alone.
+  assert.deepEqual([data.rows[1].model, data.rows[1].possession], ['Ethan', 'Immediate']);
+  assert.deepEqual(data.rows.slice(3).map(row => [row.sheet, row.description, row.model, row.style, row.possession]), [
+    ['Completed Units', '10-20, 70 Cheval Close', 'Landon', 'Ethereal Zen', '2026-03-15'], ['Completed Units', '10-12, 46 Cuddie Drive', 'Fen', '', '']]);
   sheet.getCell('F2').value = { formula: '1+1', result: 2 };
   const formulas = await readStageWorkbook(Buffer.from(await workbook.xlsx.writeBuffer()));
   assert.equal(formulas.rows[0].stageLabel, '2');
@@ -254,5 +257,47 @@ test('applies only current matched stages, preserves source possession and rejec
     assert.deepEqual(soldLog.map(row => [row.sold, row.details[0].action]), [[1, 'Sold']]);
     await assert.rejects(applyStageImport(client, [], undefined, selection), /changed since preview/);
     assert.equal(previewVarianceSheet([submitted], await current()).soldRows.length, 0);
+  } finally { await db.close(); }
+});
+
+test('counts homes on sheets without prices as listed and saves details Radar is missing', async () => {
+  const completed: StageSourceRow = { sheet: 'Completed Units', rowNumber: 2, project: 'Cambrian', description: '10-12, 46 Cheval Close',
+    stageLabel: '', model: 'Landon', style: 'Ethereal Zen', possession: '2026-03-15' };
+  const listed = property({ ...rohit, block_lot: '10-12', address: '46 Cheval Close', construction_stage: null, model: 'Ethan', interiors: ' ' });
+  const { rows, soldRows } = previewVarianceSheet(validateStageInput([completed]), [listed]);
+  assert.equal(soldRows.length, 0);
+  assert.equal(rows[0].status, 'Ready');
+  assert.ok(rows[0].changes.every(change => !change.changed));
+  // Radar's own model stays.
+  assert.deepEqual(rows[0].details.map(({ field, after }) => [field, after]), [['Interiors', 'Ethereal Zen'], ['Possession', '2026-03-15']]);
+  // A construction stage writes possession itself.
+  assert.deepEqual(previewStageRows([completed], [{ ...listed, construction_stage: 12 }])[0].details.map(({ field }) => field), ['Interiors']);
+  assert.equal(previewStageRows([completed], [{ ...listed, interiors: 'X', possession: 'Y' }])[0].status, 'Unchanged');
+  assert.deepEqual([previewStageRows([completed], [])[0].status, previewStageRows([{ ...completed, saleStatus: 'Available', newListPrice: '500000' }], [])[0].status],
+    ['Unchanged', 'New property']);
+
+  const db = new PGlite();
+  try {
+    // The rule older databases start with.
+    await db.exec(`CREATE TABLE properties (property_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), community TEXT, block_lot TEXT,
+      address TEXT, possession TEXT, is_our_inventory BOOLEAN, legal_plan TEXT DEFAULT '', listing_notes TEXT, model TEXT, interiors TEXT,
+      property_builder TEXT, UNIQUE (community, block_lot, legal_plan));
+      CREATE TABLE transactions (transaction_id UUID PRIMARY KEY DEFAULT gen_random_uuid(), property_id UUID REFERENCES properties,
+        list_price NUMERIC, updated_on TIMESTAMP DEFAULT now(), status TEXT, dom INTEGER, mls_number TEXT, mls_source TEXT, sold_price NUMERIC, sold_date TIMESTAMP);
+      INSERT INTO properties (community, block_lot, address, is_our_inventory, property_builder, listing_notes)
+        VALUES ('Cambrian','10-12','46 Cheval Close',true,'Rohit Homes','Keep me');
+      INSERT INTO transactions (property_id, status, list_price) SELECT property_id, 'Pending', 499900 FROM properties;`);
+    await db.exec(CONSTRUCTION_STAGE_SCHEMA);
+    await db.exec(PROPERTY_IDENTITY_SCHEMA);
+    await db.exec(PROPERTY_IDENTITY_SCHEMA);
+    const neighbour = source({ description: 'U 10-12, 46 Cuddie Drive', saleStatus: 'Available', listPrice: '484900', model: 'Fen' });
+    const submitted = previewStageRows([completed, neighbour], (await db.query<StageProperty>(STAGE_IMPORT_PROPERTIES_QUERY)).rows);
+    assert.deepEqual(await applyStageImport({ query: (sql, params) => db.query(sql, params) }, submitted), { updated: 1, added: 1, sold: 0 });
+    const saved = (await db.query<any>('SELECT address, model, interiors, possession, listing_notes FROM properties ORDER BY address')).rows;
+    assert.deepEqual(saved[0], { address: '46 Cheval Close', model: 'Landon', interiors: 'Ethereal Zen', possession: '2026-03-15', listing_notes: 'Keep me' });
+    assert.deepEqual([saved[1].address, saved[1].model], ['46 Cuddie Drive', 'Fen']);
+    // Filling in details leaves the listing itself alone.
+    assert.deepEqual((await db.query<any>(`SELECT status FROM transactions JOIN properties USING (property_id) WHERE address = '46 Cheval Close'`)).rows, [{ status: 'Pending' }]);
+    await assert.rejects(db.query(`INSERT INTO properties (community, block_lot, address) VALUES ('Cambrian','10-12','46 Cuddie Drive')`), /properties_home_identity_key/);
   } finally { await db.close(); }
 });

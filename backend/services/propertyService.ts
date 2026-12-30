@@ -31,6 +31,7 @@ const mapPropertyPayload = (payload: any) => ({
   separate_entrance: payload.separateEntrance ?? null,
   possession: payload.possession ?? null,
   possession_buildbase: payload.possessionBuildbase ?? null,
+  listing_notes: payload.listingNotes ?? null,
   landscaped: payload.landscaped ?? null,
   den_level: payload.denLevel ?? null,
   zero_lot_line: payload.zeroLotLine ?? null,
@@ -55,12 +56,13 @@ export const PropertyService = {
       payload.community,
       payload.blockLot,
       payload.legalPlan,
-      payload.isOurInventory === true
+      payload.isOurInventory === true,
+      payload.address
     );
     if (duplicate) {
       throw new Error(
         payload.isOurInventory === true
-          ? 'An inventory property with this Community and Block/Lot already exists'
+          ? 'An inventory property with this Community, Block/Lot and Address already exists'
           : 'An analytics property with this Community, Block/Lot, and Legal Plan already exists'
       );
     }
@@ -100,12 +102,14 @@ export const PropertyService = {
       community,
       blockLot,
       legalPlan,
-      isOurInventory === true
+      isOurInventory === true,
+      payload.address ?? existing.address,
+      id
     );
-    if (duplicate && duplicate.property_id !== id) {
+    if (duplicate) {
       throw new Error(
         isOurInventory === true
-          ? 'An inventory property with this Community and Block/Lot already exists'
+          ? 'An inventory property with this Community, Block/Lot and Address already exists'
           : 'An analytics property with this Community, Block/Lot, and Legal Plan already exists'
       );
     }
@@ -142,6 +146,7 @@ export const PropertyService = {
         payload.separateEntrance ?? existing.separate_entrance,
       possession: Object.prototype.hasOwnProperty.call(payload, 'possession') ? payload.possession : existing.possession,
       possession_buildbase: Object.prototype.hasOwnProperty.call(payload, 'possessionBuildbase') ? payload.possessionBuildbase : existing.possession_buildbase,
+      listing_notes: Object.prototype.hasOwnProperty.call(payload, 'listingNotes') ? payload.listingNotes?.trim() || null : existing.listing_notes,
       landscaped: payload.landscaped ?? existing.landscaped,
       den_level: payload.denLevel ?? existing.den_level,
       zero_lot_line: payload.zeroLotLine ?? existing.zero_lot_line,
