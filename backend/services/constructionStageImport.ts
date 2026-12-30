@@ -13,7 +13,7 @@ export type StageProperty = {
 };
 export type StageImportRow = StageSourceRow & {
   community: string; blockLot: string; address: string; stage: number | null;
-  status: 'Ready' | 'Unchanged' | 'Invalid' | 'Unmatched' | 'Ambiguous' | 'Duplicate' | 'No transaction' | 'New property';
+  status: 'Ready' | 'Unchanged' | 'Invalid' | 'Unmatched' | 'Ambiguous' | 'Repeated' | 'No transaction' | 'New property';
   message: string; propertyId: string | null; transactionId: string | null;
   currentStage: number | null; expectedVersion: string | null;
   changes: FieldComparison[];
@@ -21,6 +21,8 @@ export type StageImportRow = StageSourceRow & {
   importStatus: string | null; importPrice: number | null; importNotes: string | null;
   // A reason to look twice. Cautioned rows can be applied but are not preselected.
   caution: string | null;
+  // Set when several workbook rows describe this lot differently. Only one can be applied.
+  choice: string | null;
 };
 // Lots named on sheets without price columns, such as "Completed Units".
 export type OtherLot = { sheet: string; community: string; lot: string; address: string };
@@ -178,7 +180,7 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
   const rows = sources.map(source => {
     const row: StageImportRow = { ...source, community: resolveCommunityName(source.project), blockLot: '', address: '', stage: null,
       status: 'Invalid', message: '', propertyId: null, transactionId: null, currentStage: null, expectedVersion: null,
-      changes: [], matchedAddress: null, importStatus: null, importPrice: null, importNotes: null, caution: null };
+      changes: [], matchedAddress: null, importStatus: null, importPrice: null, importNotes: null, caution: null, choice: null };
     try {
       if (!text(source.project)) throw new Error('Project is required');
       Object.assign(row, splitStageDescription(source.description));
@@ -247,16 +249,27 @@ export const previewStageRows = (sources: StageSourceRow[], properties: StagePro
     } catch (error) { row.message = error instanceof Error ? error.message : 'Invalid row'; }
     return row;
   });
-  const counts = new Map<string, number>();
+  const byLot = new Map<string, StageImportRow[]>();
   for (const row of rows) {
-    if (!row.blockLot) continue;
+    // An ambiguous Radar match cannot be resolved by choosing a workbook row.
+    if (!row.blockLot || row.status === 'Ambiguous') continue;
     const key = identity(row.community, row.blockLot);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    byLot.set(key, [...(byLot.get(key) ?? []), row]);
   }
-  for (const row of rows) {
-    if (!row.blockLot || (counts.get(identity(row.community, row.blockLot)) ?? 0) <= 1) continue;
-    row.status = 'Duplicate';
-    row.message = 'More than one workbook row has this community and block/lot';
+  for (const [key, repeated] of byLot) {
+    // Rows match when importing any of them would have the same result. Model and
+    // style are saved only for new properties.
+    const [first, ...others] = repeated;
+    const outcome = (row: StageImportRow) => JSON.stringify([row.changes.map(({ after }) => after), token(row.address),
+      ...(row.propertyId ? [] : [text(row.model).toLowerCase(), text(row.style).toLowerCase()])]);
+    if (others.every(row => outcome(row) === outcome(first))) {
+      for (const row of others) {
+        row.status = 'Repeated';
+        row.message = `Same data as ${first.sheet} row ${first.rowNumber}, so only that row is used`;
+      }
+    } else {
+      for (const row of repeated) row.choice = key;
+    }
   }
   return rows;
 };
@@ -291,9 +304,9 @@ export const previewVarianceSheet = (sources: StageSourceRow[], properties: Stag
   const unmatchedByAddress = new Map<string, StageImportRow>();
   for (const row of rows) {
     const key = addressKey(row.address);
-    if (!key || !['New property', 'Unmatched'].includes(row.status)) continue;
+    if (!key || !(row.choice || ['New property', 'Unmatched'].includes(row.status))) continue;
     unmatchedByAddress.set(key, row);
-    const existing = absentByAddress.get(key);
+    const existing = row.status === 'New property' ? absentByAddress.get(key) : undefined;
     if (existing) row.caution = `Radar already has this address as ${existing.community} ${existing.block_lot}. Adding it may create a duplicate.`;
   }
   const otherByLot = new Map(otherLots.filter(row => row.lot).map(row => [identity(row.community, row.lot), row]));
@@ -353,6 +366,9 @@ export const applyStageImport = async (client: { query: (...args: any[]) => Prom
   const source = Array.isArray(submitted) && !submitted.length && sold.length ? [] : validateStageInput(submitted);
   const { rows: properties } = await client.query(STAGE_IMPORT_PROPERTIES_QUERY);
   const fresh = previewStageRows(source, properties);
+  if (fresh.some(row => row.choice || row.status === 'Repeated')) {
+    throw new Error('Choose only one workbook row for each lot.');
+  }
   if (fresh.some((row, index) => !['Ready', 'New property'].includes(row.status) ||
     row.status !== submitted[index].status || row.expectedVersion !== submitted[index].expectedVersion)) {
     throw new Error('Property matches or inventory values changed since preview. Preview again before importing.');
