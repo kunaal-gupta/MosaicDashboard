@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowRight, BadgeCheck, Check, ChevronDown, CirclePlus, FileSpreadsheet, Pencil, RefreshCw, Search, TriangleAlert, Upload, X } from 'lucide-react';
 
 const fields = [
   ['stageLabel', 'Stage'],
@@ -7,25 +8,67 @@ const fields = [
   ['notes', 'Notes'],
 ] as const;
 type Cell = typeof fields[number][0];
-type RowFilter = 'all' | 'changed' | 'unchanged';
 type Comparison = { field: string; before: string | number | null; after: string | number | null; changed: boolean };
 type ImportRow = Partial<Record<Cell, string>> & {
   description: string;
   sheet?: string;
   rowNumber?: number;
-  propertyId?: string;
+  propertyId: string | null;
   community: string;
   blockLot: string;
   address: string;
   matchedAddress: string | null;
   status: string;
   message: string;
+  caution: string | null;
   changes: Comparison[];
-  expectedVersion?: string | null;
+  expectedVersion: string | null;
 };
-type Preview = { fileName: string; rows: ImportRow[]; unaffectedRows: ImportRow[]; ignoredSheets: string[] };
-type ImportLog = { id: string; fileName: string; actorId: string; importedAt: string; updated: number; added: number };
+type PreviewRows = { rows: ImportRow[]; soldRows: ImportRow[]; unaffectedRows: ImportRow[] };
+type Preview = PreviewRows & { fileName: string; ignoredSheets: string[]; otherLots: unknown[] };
+type ImportLog = { id: string; fileName: string; actorId: string; importedAt: string; updated: number; added: number; sold: number };
 type LogDetail = { propertyId: string; address: string; community: string; action: string; changes: Comparison[] };
+
+// `index` is the position in preview.rows, which edits refer to. Inventory-only rows have none.
+type Entry = { key: string; index: number | null; row: ImportRow };
+type ActionGroup = 'update' | 'add' | 'sold';
+type Group = ActionGroup | 'attention' | 'unchanged';
+
+const actionGroups: ActionGroup[] = ['update', 'add', 'sold'];
+const groupOrder: Group[] = [...actionGroups, 'attention', 'unchanged'];
+const groups: Record<Group, { title: string; rule: string; done: string; icon: React.ElementType; tone: string }> = {
+  update: { title: 'Update listings', rule: 'In the workbook and on Radar', done: 'Updated', icon: RefreshCw,
+    tone: 'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300' },
+  add: { title: 'Add new listings', rule: 'In the workbook, not on Radar', done: 'Added', icon: CirclePlus,
+    tone: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
+  sold: { title: 'Mark as sold', rule: 'On Radar, not in the workbook', done: 'Marked sold', icon: BadgeCheck,
+    tone: 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300' },
+  attention: { title: 'Needs attention', rule: 'Cannot be imported until fixed', done: '', icon: TriangleAlert,
+    tone: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300' },
+  unchanged: { title: 'No change', rule: 'Already up to date or off the market', done: '', icon: Check,
+    tone: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
+};
+const groupOf = (row: ImportRow): Group => {
+  switch (row.status) {
+    case 'Ready': return 'update';
+    case 'New property': return 'add';
+    case 'Mark sold': return 'sold';
+    case 'Unchanged':
+    case 'Not in sheet': return 'unchanged';
+    default: return 'attention';
+  }
+};
+const editableRow = (row: ImportRow) => ['Ready', 'New property', 'Unchanged', 'Invalid', 'Unmatched', 'No transaction'].includes(row.status);
+const isAction = (row: ImportRow) => actionGroups.includes(groupOf(row) as ActionGroup);
+const rowKey = (index: number) => `row-${index}`;
+const inventoryKey = (row: ImportRow) => `inventory-${row.propertyId}`;
+const entriesOf = (preview: PreviewRows): Entry[] => [
+  ...preview.rows.map((row, index) => ({ key: rowKey(index), index, row })),
+  ...[...preview.soldRows, ...preview.unaffectedRows].map(row => ({ key: inventoryKey(row), index: null, row })),
+];
+const preselected = (row: ImportRow) => isAction(row) && !row.caution;
+const rowName = (row: ImportRow) => row.matchedAddress || row.address || row.description || 'Missing description';
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 const endpoint = '/api/admin-data/construction-stages';
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('mozaic_token') || ''}` });
@@ -41,73 +84,72 @@ const post = (path: string, data: unknown) => request(path, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
 });
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Variance Sheet request failed';
-const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 2 });
-const formatValue = (field: string, value: string | number | null) =>
-  value == null ? '—' : field === 'List price' && typeof value === 'number' ? money.format(value) : value;
-
-const changedText = 'text-emerald-700 dark:text-emerald-400';
-const FieldValues = ({ comparison, proposed, edited }: { comparison: Comparison; proposed?: React.ReactNode; edited?: boolean }) => (
-  <div className="min-w-28 space-y-2 whitespace-pre-line break-words">
-    <div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Original</p>
-      <p className="text-slate-950 dark:text-slate-100">{formatValue(comparison.field, comparison.before)}</p>
-    </div>
-    <div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Proposed</p>
-      <div className={comparison.changed || edited ? changedText : 'text-slate-950 dark:text-slate-100'}>
-        {proposed ?? <p className="font-semibold">{formatValue(comparison.field, comparison.after)}</p>}
-      </div>
-    </div>
-    <p className={comparison.changed || edited ? `text-xs font-medium ${changedText}` : 'text-xs text-slate-500 dark:text-slate-400'}>
-      {edited ? 'Edited' : comparison.changed ? 'Changed' : 'Unchanged'}
-    </p>
-  </div>
-);
-
-const editableRow = (row: ImportRow) => ['Ready', 'New property', 'Unchanged', 'Invalid', 'Unmatched', 'No transaction'].includes(row.status);
-const changedRow = (row: ImportRow) => ['Ready', 'New property'].includes(row.status);
-const unchangedRow = (row: ImportRow) => ['Unchanged', 'Not in sheet'].includes(row.status);
-const rowOrder = (row: ImportRow) => changedRow(row) ? 0 : unchangedRow(row) ? 2 : 1;
-
-const rowAction = (row: ImportRow, selected: boolean, saved: boolean, applied: boolean) => {
-  if (unchangedRow(row)) return 'No change';
-  if (!changedRow(row)) return row.status;
-  const isNew = row.status === 'New property';
-  if (applied) return saved ? (isNew ? 'Added' : 'Updated') : 'Skipped';
-  return selected ? (isNew ? 'Add new' : 'Update') : 'Skip';
+const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const formatValue = (field: string, value: string | number | null) => {
+  if (value == null || value === '') return '—';
+  if (typeof value !== 'number') return value;
+  return field === 'List price' ? money.format(value) : field === 'Stage' ? `Stage ${value}` : String(value);
 };
 
-const panel = 'rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900';
-const button = 'rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50';
-const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800';
+const panel = 'rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900';
+const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900';
+const button = `inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+const secondaryButton = `inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 ${focusRing}`;
+const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
+const checkbox = 'h-4 w-4 shrink-0 accent-emerald-700';
+const muted = 'text-slate-500 dark:text-slate-400';
+const rowGrid = 'lg:grid lg:grid-cols-[1.25rem_minmax(11rem,1.5fr)_minmax(7rem,.8fr)_minmax(7rem,.8fr)_minmax(8rem,1fr)_minmax(10rem,1.6fr)] lg:gap-x-5';
+
+const GroupIcon = ({ group }: { group: Group }) => {
+  const Icon = groups[group].icon;
+  return <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${groups[group].tone}`}><Icon className="h-4 w-4" aria-hidden="true" /></span>;
+};
+
+// Old value struck through above the new one. An unchanged value appears once.
+const Change = ({ comparison }: { comparison: Comparison }) => {
+  const { field, before, after, changed } = comparison;
+  if (!changed) return <span className={`whitespace-pre-line break-words ${muted}`}>{formatValue(field, after)}</span>;
+  const difference = field === 'List price' && typeof before === 'number' && typeof after === 'number' ? after - before : 0;
+  return <span className="block whitespace-pre-line break-words">
+    {before != null && before !== '' && <del className={`block text-xs ${muted}`}><span className="sr-only">Was </span>{formatValue(field, before)}</del>}
+    <span className="font-semibold text-slate-950 dark:text-white">{formatValue(field, after)}</span>
+    {difference !== 0 && <span className={`block text-xs ${muted}`}>{difference > 0 ? '+' : '−'}{money.format(Math.abs(difference))}</span>}
+  </span>;
+};
 
 export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promise<void> }) => {
   const [file, setFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [edits, setEdits] = useState<Record<number, Partial<Record<Cell, string>>>>({});
   const [editing, setEditing] = useState<{ index: number; cell: Cell } | null>(null);
-  const [filter, setFilter] = useState<RowFilter>('all');
-  const [selected, setSelected] = useState<number[]>([]);
+  const [filter, setFilter] = useState<Group | 'all'>('all');
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirmed, setConfirmed] = useState<ActionGroup[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [savedRows, setSavedRows] = useState<number[] | null>(null);
-  const applied = savedRows !== null;
+  const [saved, setSaved] = useState<Set<string> | null>(null);
+  const applied = saved !== null;
   const [logs, setLogs] = useState<ImportLog[] | null>(null);
   const [logError, setLogError] = useState('');
   const [openedLog, setOpenedLog] = useState<string | null>(null);
   const [logDetails, setLogDetails] = useState<Record<string, LogDetail[]>>({});
+  const fileInput = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+
   const dirty = Object.keys(edits).length > 0;
-  const readyCount = preview?.rows.filter(row => row.status === 'Ready').length ?? 0;
-  const visibleRows = (preview ? [...preview.rows, ...preview.unaffectedRows] : []).map((row, index) => ({ row, index }))
-    .filter(({ row }) => filter === 'all' || (filter === 'changed' ? changedRow(row) : unchangedRow(row)))
-    .sort((a, b) => rowOrder(a.row) - rowOrder(b.row));
-  const ready = visibleRows.flatMap(({ row, index }) => row.status === 'Ready' ? [index] : []);
-  const visibleIndexes = new Set(visibleRows.map(({ index }) => index));
-  const hiddenSelected = selected.filter(index => !visibleIndexes.has(index)).length;
-  const newCount = preview?.rows.filter(row => row.status === 'New property').length ?? 0;
-  const unaffected = preview?.unaffectedRows.length ?? 0;
-  const unchanged = preview?.rows.filter(row => row.status === 'Unchanged').length ?? 0;
+  const locked = busy || applied || dirty;
+  const entries = preview ? entriesOf(preview) : [];
+  const inGroup = (group: Group) => entries.filter(({ row }) => groupOf(row) === group);
+  const chosen = (group: Group) => inGroup(group).filter(({ key }) => selected.has(key));
+  const query = search.trim().toLowerCase();
+  const matchesSearch = ({ row }: Entry) => !query || [rowName(row), row.address, row.community, row.blockLot].join(' ').toLowerCase().includes(query);
+  // A partial workbook is the easiest way to mark the wrong homes sold.
+  const workbookCommunities = new Set(preview?.rows.map(row => row.community));
+  const missingCommunities = [...new Set(chosen('sold').map(({ row }) => row.community))].filter(name => !workbookCommunities.has(name));
+  const activeGroups = actionGroups.filter(group => chosen(group).length > 0);
 
   const loadLogs = useCallback(async () => {
     setLogError('');
@@ -132,24 +174,27 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
   const resetPreview = () => {
     setPreview(null);
     setFilter('all');
-    setSelected([]);
+    setSearch('');
+    setSelected(new Set());
     setEdits({});
     setEditing(null);
-    setSavedRows(null);
+    setSaved(null);
     setError('');
     setSuccess('');
   };
 
-  const previewFile = async () => {
-    if (!file) return;
+  const chooseFile = async (next: File | undefined) => {
+    if (!next || busy) return;
+    setFile(next);
     resetPreview();
+    if (!/\.xlsx$/i.test(next.name)) { setError('Choose an .xlsx workbook'); return; }
     setBusy(true);
     try {
       const form = new FormData();
-      form.append('file', file);
+      form.append('file', next);
       const data: Preview = await request('/preview', { method: 'POST', body: form });
       setPreview(data);
-      setSelected(data.rows.flatMap((row, index) => changedRow(row) ? [index] : []));
+      setSelected(new Set(entriesOf(data).flatMap(({ key, row }) => preselected(row) ? [key] : [])));
     } catch (err) { setError(errorText(err)); }
     finally { setBusy(false); }
   };
@@ -159,188 +204,292 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     setBusy(true);
     setError('');
     try {
-      const { rows, unaffectedRows }: Pick<Preview, 'rows' | 'unaffectedRows'> = await post('/preview-edits', {
+      const next: PreviewRows = await post('/preview-edits', {
+        otherLots: preview.otherLots,
         rows: preview.rows.map((row, index) => {
           const edit = edits[index];
           // An edited effective price replaces either workbook price column.
           return edit?.newListPrice !== undefined ? { ...row, ...edit, listPrice: '' } : { ...row, ...edit };
         }),
       });
-      setSelected(previous => {
-        const selectedBefore = new Set(previous);
-        return rows.flatMap((row, index) => {
-          const before = preview.rows[index];
-          if (row.status === 'New property') return before.status !== 'New property' || selectedBefore.has(index) ? [index] : [];
-          const keep = row.status === 'Ready' && row.expectedVersion === before.expectedVersion &&
-            (before.status === 'Ready' ? selectedBefore.has(index) : Boolean(edits[index]));
-          return keep ? [index] : [];
-        });
-      });
-      setPreview({ ...preview, rows, unaffectedRows });
+      const before = new Map(entries.map(({ key, row }) => [key, row]));
+      setSelected(new Set(entriesOf(next).flatMap(({ key, index, row }) => {
+        if (!isAction(row)) return [];
+        const old = before.get(key);
+        // Keep a choice only while it still means the same thing.
+        const same = old && old.status === row.status && old.expectedVersion === row.expectedVersion;
+        if (same) return selected.has(key) ? [key] : [];
+        return preselected(row) && (index === null || Boolean(edits[index])) ? [key] : [];
+      })));
+      setPreview({ ...preview, ...next });
       setEdits({});
       setEditing(null);
     } catch (err) { setError(errorText(err)); }
     finally { setBusy(false); }
   };
 
+  const openConfirmation = () => {
+    setConfirmed([]);
+    setError('');
+    dialog.current?.showModal();
+  };
+
   const apply = async () => {
-    if (!preview || !selected.length || applied || dirty) return;
+    if (!preview || locked || !activeGroups.length || !activeGroups.every(group => confirmed.includes(group))) return;
     setBusy(true);
     setError('');
     try {
-      const { updated, added } = await post('/apply', {
-        fileName: preview.fileName, rows: selected.map(index => preview.rows[index]),
+      const { updated, added, sold } = await post('/apply', {
+        fileName: preview.fileName,
+        rows: preview.rows.filter((_, index) => selected.has(rowKey(index))),
+        soldRows: chosen('sold').map(({ row }) => ({ propertyId: row.propertyId, expectedVersion: row.expectedVersion })),
       });
-      setSavedRows(selected);
-      setSelected([]);
+      setSaved(selected);
+      setSelected(new Set());
       setEditing(null);
-      setSuccess(`Import saved. ${updated} updated · ${added} added.`);
+      setSuccess(`Import saved. ${updated} updated, ${added} added, ${sold} marked as sold.`);
+      dialog.current?.close();
       await Promise.all([onApplied(), loadLogs()]);
-    } catch (err) { setError(errorText(err)); }
-    finally { setBusy(false); }
+    } catch (err) {
+      dialog.current?.close();
+      setError(errorText(err));
+    } finally { setBusy(false); }
   };
 
-  const selectRow = (index: number, checked: boolean) => setSelected(previous =>
-    checked ? [...new Set([...previous, index])] : previous.filter(value => value !== index));
+  const select = (keys: string[], checked: boolean) => setSelected(previous => {
+    const next = new Set(previous);
+    keys.forEach(key => checked ? next.add(key) : next.delete(key));
+    return next;
+  });
 
-  return <div className="space-y-5">
-    <section className={panel}>
-      <h2 className="text-lg font-bold text-slate-900 dark:text-white">Variance Sheet</h2>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Upload an Excel workbook to review construction stages, sale status, list prices and property notes.</p>
-      <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Available imports as Active and Conditional imports as Pending. New List Price takes priority when filled in. Blank cells leave saved values unchanged.</p>
-      <div className="mt-5 flex flex-wrap items-end gap-3">
-        <label className="flex min-w-0 flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Excel workbook (.xlsx, up to 10 MB)
-          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={event => {
-            setFile(event.target.files?.[0] ?? null);
-            resetPreview();
-          }} className="max-w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 dark:file:bg-slate-700 dark:file:text-white" />
-        </label>
-        <button type="button" disabled={!file || busy} onClick={previewFile} className={button}>{busy && !preview ? 'Processing…' : 'Preview workbook'}</button>
+  const renderCell = ({ row, index }: Entry, cell: Cell, field: string) => {
+    const comparison = row.changes.find(change => change.field === field);
+    const draft = index === null ? undefined : edits[index]?.[cell];
+    const label = `${field.toLowerCase()} for ${rowName(row)}`;
+    let content: React.ReactNode = comparison ? <Change comparison={comparison} /> : <span className={muted}>—</span>;
+    if (draft !== undefined) {
+      const kept = !draft.trim();
+      content = <span className="block whitespace-pre-line break-words">
+        <span className="font-semibold text-slate-950 dark:text-white">{kept ? formatValue(field, comparison?.before ?? null) : draft}</span>
+        <span className="block text-xs text-amber-800 dark:text-amber-300">{kept ? 'Keeping saved value' : 'Edited'}</span>
+      </span>;
+    }
+    if (index !== null && !applied && editableRow(row)) {
+      if (editing?.index === index && editing.cell === cell) {
+        const props = {
+          className: input,
+          disabled: busy,
+          autoFocus: true,
+          value: draft ?? comparison?.after ?? '',
+          'aria-label': `New ${label}`,
+          onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+            const value = event.target.value;
+            setEdits(previous => ({ ...previous, [index]: { ...previous[index], [cell]: value } }));
+          },
+          onBlur: () => setEditing(null),
+        };
+        content = cell === 'notes' ? <textarea {...props} rows={3} /> : <input {...props} />;
+      } else {
+        content = <button type="button" aria-label={`Edit ${label}`} disabled={busy} onClick={() => setEditing({ index, cell })}
+          className={`group -mx-2 -my-1 flex w-[calc(100%+1rem)] items-start justify-between gap-2 rounded-lg px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-slate-800 ${focusRing}`}>
+          <span className="min-w-0">{content}</span>
+          <Pencil className="mt-1 h-3 w-3 shrink-0 text-slate-400 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-visible:opacity-100" aria-hidden="true" />
+        </button>;
+      }
+    }
+    return <div key={cell} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-3 text-sm lg:block">
+      <span className={`text-xs leading-5 lg:hidden ${muted}`}>{field}</span>
+      <div className="min-w-0">{content}</div>
+    </div>;
+  };
+
+  const renderRow = (entry: Entry, group: Group) => {
+    const { key, row } = entry;
+    const action = isAction(row);
+    const skipped = action && !(saved ?? selected).has(key);
+    return <li key={key} className={`relative grid gap-3 px-4 py-4 pl-12 sm:px-5 sm:pl-14 lg:gap-y-1 lg:pl-5 ${rowGrid} ${skipped ? 'bg-slate-50 dark:bg-slate-950/40' : ''}`}>
+      <div className="absolute left-4 top-[1.125rem] sm:left-5 lg:static lg:pt-0.5">
+        {action && !applied && <input type="checkbox" className={checkbox} disabled={locked} checked={selected.has(key)}
+          aria-label={`${groups[group].title}: ${rowName(row)}`} onChange={event => select([key], event.target.checked)} />}
+        {saved?.has(key) && <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
       </div>
+      <div className="min-w-0 text-sm">
+        <p className="font-semibold text-slate-950 dark:text-white">{rowName(row)}</p>
+        <p className="text-slate-600 dark:text-slate-300">{row.community}{row.blockLot && `, lot ${row.blockLot}`}</p>
+        <p className={`text-xs ${muted}`}>{entry.index === null ? 'Radar inventory' : `${row.sheet}, row ${row.rowNumber}`}</p>
+        {applied && action && <p className="mt-1 text-xs font-semibold">{skipped ? 'Skipped' : groups[group].done}</p>}
+      </div>
+      {fields.map(([cell, field]) => renderCell(entry, cell, field))}
+      {(row.caution || !action) && <p className={`flex items-start gap-2 text-xs lg:col-span-5 lg:col-start-2 lg:mt-2 ${row.caution || group === 'attention' ? 'text-amber-800 dark:text-amber-300' : muted}`}>
+        {(row.caution || group === 'attention') && <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+        <span>{row.caution ? `${row.caution}${applied ? '' : ' Check it before selecting.'}` : row.message}</span>
+      </p>}
+    </li>;
+  };
+
+  const renderGroup = (group: Group) => {
+    const all = inGroup(group);
+    const visible = all.filter(matchesSearch);
+    const action = actionGroups.includes(group as ActionGroup);
+    if (!action && !visible.length && filter !== group) return null;
+    const keys = visible.map(({ key }) => key);
+    const picked = keys.filter(key => selected.has(key)).length;
+    return <section key={group} aria-labelledby={`variance-${group}`} className={`${panel} overflow-hidden`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <GroupIcon group={group} />
+          <div>
+            <h3 id={`variance-${group}`} className="font-bold text-slate-950 dark:text-white">{groups[group].title} <span className={`font-normal ${muted}`}>{all.length}</span></h3>
+            <p className={`text-sm ${muted}`}>{groups[group].rule}</p>
+          </div>
+        </div>
+        {action && !applied && keys.length > 0 && <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+          <input type="checkbox" className={checkbox} disabled={locked} checked={picked === keys.length}
+            ref={element => { if (element) element.indeterminate = picked > 0 && picked < keys.length; }}
+            onChange={event => select(keys, event.target.checked)} />
+          {picked} of {keys.length} selected
+        </label>}
+      </div>
+      {visible.length > 0 ? <>
+        <div aria-hidden="true" className={`hidden border-t border-slate-200 bg-slate-50 px-5 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300 ${rowGrid}`}>
+          <span />{['Property', ...fields.map(([, field]) => field)].map(name => <span key={name}>{name}</span>)}
+        </div>
+        <ul className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+          {visible.map(entry => renderRow(entry, group))}
+        </ul>
+      </> : <p className={`border-t border-slate-200 px-5 py-4 text-sm dark:border-slate-700 ${muted}`}>{all.length ? 'No listings here match your search.' : 'Nothing to do here.'}</p>}
+    </section>;
+  };
+
+  const tab = (value: Group | 'all', label: string, count: number) => <button key={value} type="button" aria-pressed={filter === value}
+    onClick={() => { setFilter(value); setEditing(null); }}
+    className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${focusRing} ${filter === value
+      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
+    {label} <span className="font-normal tabular-nums">{count}</span>
+  </button>;
+
+  return <div className="mx-auto max-w-7xl space-y-5">
+    <section className={`${panel} p-5 sm:p-6`}>
+      <h2 className="text-xl font-bold text-slate-950 dark:text-white">Rohit Homes inventory</h2>
+      <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">Upload the full Variance Sheet to bring Radar in line with it. Only Rohit Homes listings are affected, and nothing is saved until you confirm.</p>
+      <ul className="mt-5 grid gap-4 sm:grid-cols-3">
+        {actionGroups.map(group => <li key={group} className="flex items-center gap-3">
+          <GroupIcon group={group} />
+          <span className="text-sm"><span className="block font-semibold text-slate-950 dark:text-white">{groups[group].title}</span><span className={muted}>{groups[group].rule}</span></span>
+        </li>)}
+      </ul>
+      <div onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+        onDrop={event => { event.preventDefault(); setDragging(false); void chooseFile(event.dataTransfer.files[0]); }}
+        className={`mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border-2 border-dashed p-5 ${dragging ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-900/30' : 'border-slate-300 dark:border-slate-600'}`}>
+        <div className="flex min-w-0 items-center gap-3">
+          <FileSpreadsheet className="h-8 w-8 shrink-0 text-slate-400" aria-hidden="true" />
+          <div className="min-w-0 text-sm">
+            <p className="break-words font-semibold text-slate-950 dark:text-white">{file?.name ?? 'Drop the workbook here'}</p>
+            <p className={muted}>{busy && !preview ? 'Comparing with Radar…' : 'Excel .xlsx, up to 10 MB'}</p>
+          </div>
+        </div>
+        <input ref={fileInput} type="file" className="hidden" aria-label="Variance Sheet workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onChange={event => { void chooseFile(event.target.files?.[0]); event.target.value = ''; }} />
+        <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className={preview ? secondaryButton : button}>
+          <Upload className="h-4 w-4" aria-hidden="true" />{file ? 'Choose another file' : 'Choose file'}
+        </button>
+      </div>
+      <p className={`mt-3 text-xs ${muted}`}>Available imports as Active and Conditional as Pending. New List Price is used when filled in. Blank cells keep the saved value.</p>
     </section>
 
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</p>}
-    {success && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{success}</p>}
-    {preview && <section className={panel}>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h3 className="font-bold text-slate-900 dark:text-white">{preview.fileName}</h3>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{readyCount} changed · {newCount} new · {unchanged} unchanged in workbook · {unaffected} Rohit Homes lots absent · {preview.rows.length - readyCount - newCount - unchanged} need attention</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {dirty && <button type="button" disabled={busy} onClick={reviewEdits} className={button}>Review edited cells</button>}
-          <button type="button" disabled={busy || applied || dirty || !selected.length} onClick={apply} className={button}>{applied ? 'Import complete' : `Apply ${selected.length} selected`}</button>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm font-medium">
-          Show
-          <select className={input} value={filter} onChange={event => { setFilter(event.target.value as RowFilter); setEditing(null); }}>
-            <option value="all">All rows</option>
-            <option value="changed">Rows with changes</option>
-            <option value="unchanged">Unchanged rows</option>
-          </select>
-        </label>
-        {hiddenSelected > 0 && <p className="text-sm text-slate-500">{hiddenSelected} selected outside this filter will also be applied.</p>}
-      </div>
-      {!!preview.ignoredSheets.length && <p className="mt-3 text-sm text-slate-500">Skipped sheets without supported headers ({preview.ignoredSheets.join(', ')}).</p>}
-      {dirty && <p role="status" className="mt-3 text-sm text-amber-800 dark:text-amber-300">Review your edited cells to refresh the matches and comparisons before applying.</p>}
-      {visibleRows.length === 0 && <p className="mt-3 text-sm text-slate-500">No rows match this filter.</p>}
-      <div className="mt-4 max-h-[65vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
-        <table className="w-full text-left text-sm text-slate-700 dark:text-slate-200">
-          <thead className="sticky top-0 bg-slate-100 text-xs uppercase dark:bg-slate-800"><tr>
-            <th className="p-3">
-              <label className="flex items-center gap-2 whitespace-nowrap">
-                <input type="checkbox" disabled={busy || applied || dirty || !ready.length}
-                  checked={ready.length > 0 && ready.every(index => selected.includes(index))}
-                  onChange={event => setSelected(previous => event.target.checked
-                    ? [...new Set([...previous, ...ready])] : previous.filter(index => !ready.includes(index)))} />
-                Select updates
-              </label>
-            </th>
-            {['Property', 'Stage', 'Status', 'List price', 'Notes', 'Import action'].map(label => <th key={label} className="whitespace-nowrap p-3">{label}</th>)}
-          </tr></thead>
-          <tbody>{visibleRows.map(({ row, index }) => (
-            <tr key={row.status === 'Not in sheet' ? `inventory-${row.propertyId}` : `${row.sheet}-${row.rowNumber}`} className="border-t border-slate-100 align-top dark:border-slate-800">
-              <td className="p-3">
-                {row.status === 'New property' ? <select aria-label={`Import choice for ${row.address}`} className={input} disabled={busy || applied || dirty} value={selected.includes(index) ? 'add' : 'skip'}
-                  onChange={event => selectRow(index, event.target.value === 'add')}>
-                  <option value="skip">Skip</option><option value="add">Add</option>
-                </select> : row.status === 'Ready' && <input aria-label={`Select update for ${row.matchedAddress || row.address || row.blockLot}`} type="checkbox" disabled={busy || applied || dirty} checked={selected.includes(index)} onChange={event => selectRow(index, event.target.checked)} />}
-              </td>
-              <td className="min-w-48 p-3">
-                <p className="font-semibold">{row.matchedAddress || row.address || row.description || 'Missing description'}</p>
-                <p>{row.community} {row.blockLot && `· ${row.blockLot}`}</p>
-                <p className="mt-1 text-xs text-slate-500">{row.status === 'Not in sheet' ? 'Inventory only' : `${row.sheet} · Row ${row.rowNumber}`}</p>
-              </td>
-              {fields.map(([cell, field]) => {
-                const comparison = row.changes.find(change => change.field === field);
-                const draft = edits[index]?.[cell];
-                const label = `Proposed ${field.toLowerCase()} for ${row.community}, lot ${row.blockLot}`;
-                const isEditing = editing?.index === index && editing.cell === cell;
-                const editProps = {
-                  className: input,
-                  disabled: busy,
-                  value: draft ?? comparison?.after ?? '',
-                  'aria-label': label,
-                  onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-                    const value = event.target.value;
-                    setEdits(previous => ({ ...previous, [index]: { ...previous[index], [cell]: value } }));
-                  },
-                  onBlur: () => setEditing(null),
-                };
-                const proposedText = draft === undefined ? formatValue(field, comparison?.after ?? null)
-                  : !draft.trim() ? formatValue(field, comparison?.before ?? null) : draft;
-                let proposed: React.ReactNode;
-                if (!applied && editableRow(row)) {
-                  proposed = isEditing
-                    ? (cell === 'notes' ? <textarea {...editProps} rows={3} autoFocus /> : <input {...editProps} autoFocus />)
-                    : <button type="button" aria-label={`Edit ${label}`} disabled={busy} onClick={() => setEditing({ index, cell })}
-                        className="w-full rounded-md border border-dashed border-slate-300 px-2 py-1 text-left font-semibold hover:border-emerald-600 dark:border-slate-600">
-                        {proposedText}
-                      </button>;
-                }
-                return <td key={cell} className={`p-3 ${cell === 'notes' ? 'min-w-48 max-w-80' : 'min-w-32'}`}>
-                  {comparison && <FieldValues comparison={comparison} proposed={proposed} edited={draft !== undefined} />}
-                </td>;
-              })}
-              <td className="min-w-52 p-3">
-                <p className={`font-semibold ${changedRow(row) && (savedRows ?? selected).includes(index) ? changedText : ''}`}>
-                  {edits[index] ? 'Edited' : rowAction(row, selected.includes(index), Boolean(savedRows?.includes(index)), applied)}
-                </p>
-                {(!applied || !changedRow(row)) && <p className="mt-1 text-xs">{row.message}</p>}
-              </td>
-            </tr>
-          ))}</tbody>
-        </table>
-      </div>
-    </section>}
+    {success && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">{success}</p>}
 
-    <section className={panel}>
+    {preview && <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Filter preview" className="-mx-1 flex max-w-full gap-1 overflow-x-auto p-1">
+          {tab('all', 'All', entries.length)}
+          {groupOrder.map(group => tab(group, groups[group].title, inGroup(group).length))}
+        </div>
+        <label className="relative w-full sm:w-64">
+          <span className="sr-only">Search the preview</span>
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+          <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Address, community or lot" className={`${input} pl-9`} />
+        </label>
+      </div>
+      {!!preview.ignoredSheets.length && <p className={`text-sm ${muted}`}>Sheets not imported: {preview.ignoredSheets.join(', ')}.</p>}
+      {groupOrder.filter(group => filter === 'all' || filter === group).map(renderGroup)}
+
+      {!applied && <div className={`${panel} sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3 shadow-lg sm:px-5`}>
+        <p className="text-sm text-slate-700 dark:text-slate-200" role="status">
+          {dirty ? 'You edited some values. Recheck them before confirming.'
+            : <>{chosen('update').length} to update, {chosen('add').length} to add, {chosen('sold').length} to mark sold</>}
+        </p>
+        {dirty ? <div className="flex gap-2">
+          <button type="button" disabled={busy} onClick={() => { setEdits({}); setEditing(null); }} className={secondaryButton}>Discard edits</button>
+          <button type="button" disabled={busy} onClick={reviewEdits} className={button}>{busy ? 'Checking…' : 'Recheck edits'}</button>
+        </div> : <button type="button" disabled={locked || !activeGroups.length} onClick={openConfirmation} className={button}>Review and confirm<ArrowRight className="h-4 w-4" aria-hidden="true" /></button>}
+      </div>}
+    </>}
+
+    <dialog ref={dialog} aria-labelledby="variance-confirm" onCancel={event => { if (busy) event.preventDefault(); }}
+      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 dark:bg-slate-900 dark:text-slate-100">
+      <div className="flex items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
+        <div>
+          <h2 id="variance-confirm" className="text-lg font-bold">Confirm changes to Radar</h2>
+          <p className={`mt-1 text-sm ${muted}`}>Tick each type of change to confirm it.</p>
+        </div>
+        <button type="button" aria-label="Close" disabled={busy} onClick={() => dialog.current?.close()} className={`rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800 ${focusRing}`}><X className="h-4 w-4" aria-hidden="true" /></button>
+      </div>
+      <ul className="divide-y divide-slate-200 px-5 py-2 sm:px-6 dark:divide-slate-700">
+        {actionGroups.map(group => {
+          const picked = chosen(group);
+          return <li key={group} className={`py-4 ${picked.length ? '' : 'opacity-60'}`}>
+            <label className="flex items-center gap-3">
+              <input type="checkbox" className={checkbox} disabled={busy || !picked.length} checked={confirmed.includes(group)}
+                onChange={event => setConfirmed(previous => event.target.checked ? [...previous, group] : previous.filter(value => value !== group))} />
+              <GroupIcon group={group} />
+              <span className="text-sm"><span className="block font-semibold">{groups[group].title}: {picked.length}</span><span className={muted}>{groups[group].rule}</span></span>
+            </label>
+            {picked.length > 0 && <details className="ml-7 mt-2 text-sm">
+              <summary className={`w-fit cursor-pointer rounded font-medium text-slate-600 dark:text-slate-300 ${focusRing}`}>Show {plural(picked.length, 'listing')}</summary>
+              <ul className={`mt-2 max-h-40 space-y-1 overflow-y-auto ${muted}`}>{picked.map(({ key, row }) => <li key={key}>{rowName(row)}, {row.community}</li>)}</ul>
+            </details>}
+            {group === 'sold' && missingCommunities.length > 0 && <p className="ml-7 mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+              The workbook has no rows for {missingCommunities.join(', ')}. If it is only a partial sheet, cancel and clear those listings first.
+            </p>}
+          </li>;
+        })}
+      </ul>
+      <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 p-5 sm:px-6 dark:border-slate-700">
+        <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className={secondaryButton}>Cancel</button>
+        <button type="button" disabled={busy || !activeGroups.every(group => confirmed.includes(group))} onClick={apply} className={button}>{busy ? 'Saving…' : 'Apply changes'}</button>
+      </div>
+    </dialog>
+
+    <section className={`${panel} p-5 sm:p-6`}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Import log</h2>
-        <button type="button" onClick={loadLogs} className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Refresh</button>
+        <h2 className="text-lg font-bold text-slate-950 dark:text-white">Import history</h2>
+        <button type="button" onClick={loadLogs} className={`rounded text-sm font-semibold text-emerald-700 dark:text-emerald-400 ${focusRing}`}>Refresh</button>
       </div>
       {logError && <p role="alert" className="mt-3 text-sm text-rose-700 dark:text-rose-300">{logError}</p>}
-      {!logError && !logs && <p className="mt-3 text-sm text-slate-500">Loading import log…</p>}
-      {logs?.length === 0 && <p className="mt-3 text-sm text-slate-500">No Variance Sheet imports have been recorded yet.</p>}
+      {!logError && !logs && <p className={`mt-3 text-sm ${muted}`}>Loading import history…</p>}
+      {logs?.length === 0 && <p className={`mt-3 text-sm ${muted}`}>No Variance Sheet imports yet.</p>}
       <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-700">
         {logs?.map(log => <li key={log.id} className="py-3">
-          <button type="button" aria-expanded={openedLog === log.id} onClick={() => openLog(log.id)} className="flex w-full flex-wrap items-center justify-between gap-2 text-left text-sm">
-            <span className="font-semibold">{log.fileName}</span>
-            <span className="text-slate-500 dark:text-slate-400">{new Date(log.importedAt).toLocaleString()} · {log.updated} updated · {log.added} added</span>
+          <button type="button" aria-expanded={openedLog === log.id} onClick={() => openLog(log.id)} className={`flex w-full items-center justify-between gap-3 rounded text-left text-sm ${focusRing}`}>
+            <span className="min-w-0"><span className="block break-words font-semibold text-slate-950 dark:text-white">{log.fileName}</span>
+              <span className={muted}>{new Date(log.importedAt).toLocaleString()}: {log.updated} updated, {log.added} added, {log.sold} sold</span></span>
+            <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 ${openedLog === log.id ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
-          {openedLog === log.id && <div className="mt-3 space-y-2">
-            {!logDetails[log.id] && <p className="text-sm text-slate-500">Loading changes…</p>}
-            {logDetails[log.id]?.map(detail => <div key={detail.propertyId} className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
-              <p className="font-semibold">{detail.address} · {detail.community} · {detail.action}</p>
-              <dl className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {detail.changes.map(comparison => <div key={comparison.field}>
-                  <dt className="font-medium">{comparison.field}</dt>
-                  <dd><FieldValues comparison={comparison} /></dd>
-                </div>)}
-              </dl>
-            </div>)}
+          {openedLog === log.id && <div className="mt-3">
+            {!logDetails[log.id] && <p className={`text-sm ${muted}`}>Loading changes…</p>}
+            <ul className="divide-y divide-slate-200 rounded-xl bg-slate-50 px-4 dark:divide-slate-700 dark:bg-slate-800/60">
+              {logDetails[log.id]?.map(detail => <li key={detail.propertyId} className="py-3 text-sm">
+                <p className="font-semibold text-slate-950 dark:text-white">{detail.address}, {detail.community} <span className={`font-normal ${muted}`}>{detail.action === 'Sold' ? 'Marked sold' : detail.action}</span></p>
+                <dl className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {detail.changes.map(comparison => <div key={comparison.field}>
+                    <dt className={`text-xs ${muted}`}>{comparison.field}</dt>
+                    <dd><Change comparison={comparison} /></dd>
+                  </div>)}
+                </dl>
+              </li>)}
+            </ul>
           </div>}
         </li>)}
       </ul>

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { pool } from '../db.js';
 import { requireAuth, requireSuperAdmin } from '../middleware/auth.js';
-import { applyStageImport, previewVarianceSheet, readStageWorkbook, validateStageInput, STAGE_IMPORT_PROPERTIES_QUERY } from '../services/constructionStageImport.js';
+import { applyStageImport, previewVarianceSheet, readStageWorkbook, validateOtherLots, validateStageInput, STAGE_IMPORT_PROPERTIES_QUERY } from '../services/constructionStageImport.js';
 
 const router = Router();
 router.use(requireAuth, requireSuperAdmin);
@@ -14,7 +14,7 @@ router.post('/preview', (req, res) => {
     try {
       const source = await readStageWorkbook(req.file.buffer);
       const { rows: properties } = await pool.query(STAGE_IMPORT_PROPERTIES_QUERY);
-      res.json({ fileName: req.file.originalname, ...previewVarianceSheet(source.rows, properties), ignoredSheets: source.ignoredSheets });
+      res.json({ fileName: req.file.originalname, ...previewVarianceSheet(source.rows, properties, source.otherLots), ignoredSheets: source.ignoredSheets, otherLots: source.otherLots });
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : 'Could not preview workbook' });
     }
@@ -23,8 +23,9 @@ router.post('/preview', (req, res) => {
 router.post('/preview-edits', async (req, res) => {
   try {
     const source = validateStageInput(req.body?.rows);
+    const otherLots = validateOtherLots(req.body?.otherLots);
     const { rows: properties } = await pool.query(STAGE_IMPORT_PROPERTIES_QUERY);
-    res.json(previewVarianceSheet(source, properties));
+    res.json(previewVarianceSheet(source, properties, otherLots));
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Could not preview edits' });
   }
@@ -32,7 +33,7 @@ router.post('/preview-edits', async (req, res) => {
 
 router.get('/logs', async (_req, res) => {
   const { rows } = await pool.query(`SELECT id, file_name AS "fileName", actor_id AS "actorId",
-    imported_at AS "importedAt", added, updated FROM public.variance_sheet_import_log
+    imported_at AS "importedAt", added, updated, sold FROM public.variance_sheet_import_log
     ORDER BY id DESC LIMIT 30`);
   res.json(rows);
 });
@@ -53,7 +54,7 @@ router.post('/apply', async (req, res) => {
     const result = await applyStageImport(client, req.body?.rows, {
       fileName: typeof req.body?.fileName === 'string' ? req.body.fileName.slice(0, 255) : 'Variance Sheet',
       actorId: String(req.user!.id),
-    });
+    }, req.body?.soldRows ?? []);
     await client.query('COMMIT');
     res.json(result);
   } catch (error) {

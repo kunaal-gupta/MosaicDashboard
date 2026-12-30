@@ -592,6 +592,7 @@ const initDb = async () => {
         updated INTEGER NOT NULL,
         details JSONB NOT NULL
       );
+      ALTER TABLE public.variance_sheet_import_log ADD COLUMN IF NOT EXISTS sold INTEGER NOT NULL DEFAULT 0;
     `);
     await client.query(BUILDING_TYPE_SCHEMA);
 
