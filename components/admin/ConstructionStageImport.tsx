@@ -83,6 +83,11 @@ const request = async (path: string, options?: RequestInit) => {
 const post = (path: string, data: unknown) => request(path, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
 });
+// A backend that was not restarted after an update omits the sold listings.
+const checkPreview = <T extends PreviewRows>(data: T): T => {
+  if (!Array.isArray(data.soldRows)) throw new Error('The Radar backend is running an older version. Restart it, then upload the workbook again.');
+  return data;
+};
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Variance Sheet request failed';
 const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const formatValue = (field: string, value: string | number | null) => {
@@ -192,7 +197,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     try {
       const form = new FormData();
       form.append('file', next);
-      const data: Preview = await request('/preview', { method: 'POST', body: form });
+      const data = checkPreview<Preview>(await request('/preview', { method: 'POST', body: form }));
       setPreview(data);
       setSelected(new Set(entriesOf(data).flatMap(({ key, row }) => preselected(row) ? [key] : [])));
     } catch (err) { setError(errorText(err)); }
@@ -204,14 +209,14 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     setBusy(true);
     setError('');
     try {
-      const next: PreviewRows = await post('/preview-edits', {
+      const next = checkPreview<PreviewRows>(await post('/preview-edits', {
         otherLots: preview.otherLots,
         rows: preview.rows.map((row, index) => {
           const edit = edits[index];
           // An edited effective price replaces either workbook price column.
           return edit?.newListPrice !== undefined ? { ...row, ...edit, listPrice: '' } : { ...row, ...edit };
         }),
-      });
+      }));
       const before = new Map(entries.map(({ key, row }) => [key, row]));
       setSelected(new Set(entriesOf(next).flatMap(({ key, index, row }) => {
         if (!isAction(row)) return [];
