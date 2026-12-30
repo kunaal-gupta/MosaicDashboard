@@ -506,7 +506,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
           <Upload className="h-4 w-4" aria-hidden="true" />{file ? 'Choose another file' : 'Choose file'}
         </button>
       </div>
-      <p className={`mt-3 text-xs ${muted}`}>Available imports as Active and Conditional as Pending. New List Price is used when filled in. Blank cells keep the saved value.</p>
+      <p className={`mt-3 text-xs ${muted}`}>Available and Available - Internal Only import as Active, and Conditional as Pending. New List Price is used when filled in. Blank cells keep the saved value.</p>
     </section>
 
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</p>}

@@ -134,13 +134,15 @@ const identity = (community: string, blockLot: string) =>
   [token(resolveCommunityName(community)), normalizeBlockLot(blockLot)].join('|');
 
 const parseSaleStatus = (value: string) => {
-  switch (text(value).toLowerCase()) {
+  // Ignore spacing and dash style, as in "Available - Internal Only".
+  switch (token(value)) {
     case 'available':
+    case 'availableinternalonly':
     case 'active': return 'Active';
     case 'conditional':
     case 'pending': return 'Pending';
     case 'sold': return 'Sold';
-    default: throw new Error('Sale Status must be Available, Active, Conditional, Pending, or Sold');
+    default: throw new Error('Sale Status must be Available, Available - Internal Only, Active, Conditional, Pending, or Sold');
   }
 };
 
