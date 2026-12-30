@@ -134,12 +134,12 @@ const formatValue = (field: string, value: string | number | null) => {
   return field === 'List price' ? money.format(value) : field === 'Stage' ? `Stage ${value}` : String(value);
 };
 
-const panel = 'rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900';
+const panel = 'rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900';
 const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900';
-const button = `inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
-const secondaryButton = `inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 ${focusRing}`;
+const button = `inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+const secondaryButton = `inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 ${focusRing}`;
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
-const checkbox = 'h-4 w-4 shrink-0 accent-emerald-700';
+const checkbox = 'h-4 w-4 shrink-0 rounded accent-emerald-600';
 const muted = 'text-slate-500 dark:text-slate-400';
 const pill = 'inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-black uppercase';
 const cellPadding = 'px-4 py-3 align-top';
@@ -151,35 +151,27 @@ const GroupIcon = ({ group }: { group: Group }) => {
 };
 
 const statusTone: Record<string, string> = {
-  active: 'bg-emerald-500', pending: 'bg-amber-500', sold: 'bg-rose-500',
+  active: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  pending: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  sold: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
 };
-const oldValue = 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300';
-const newValue = 'bg-green-100 text-green-900 dark:bg-green-950/60 dark:text-green-200';
+const oldValue = 'text-red-600 dark:text-red-400';
+const newValue = 'text-emerald-600 dark:text-emerald-400';
+type ValueProps = { field: string; before: string | number | null; after: string | number | null; isNew?: boolean };
 
-const Value = ({ field, value }: { field: string; value: string | number | null }) => {
-  const dot = field === 'Status' ? statusTone[String(value).toLowerCase()] : undefined;
-  return <span className={`whitespace-pre-line break-words ${field === 'Notes' ? '' : 'tabular-nums'}`}>
-    {dot && <span aria-hidden="true" className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle ${dot}`} />}{formatValue(field, value)}
+// What Radar has now sits struck out above what it will have. `isNew` listings have
+// nothing to compare with, so their values stand alone.
+const Diff = ({ field, before, after, isNew }: ValueProps) => {
+  const changed = !isNew && before !== after;
+  const tone = field === 'Status' ? statusTone[String(after).toLowerCase()] : undefined;
+  const difference = changed && field === 'List price' && typeof before === 'number' && typeof after === 'number' ? after - before : 0;
+  return <span className="block whitespace-pre-line break-words text-sm">
+    {changed && before != null && before !== '' && <del className={`mb-0.5 block text-xs font-semibold ${oldValue}`}><span className="sr-only">On Radar: </span>{formatValue(field, before)}</del>}
+    {changed && <span className="sr-only">After import: </span>}
+    <span className={tone ? `${pill} ${tone}` : changed ? `font-bold ${newValue}`
+      : field === 'List price' ? 'font-bold text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}>{formatValue(field, after)}</span>
+    {difference !== 0 && <span className={`block whitespace-nowrap text-xs ${muted}`}>{money.format(Math.abs(difference))} {difference > 0 ? 'higher' : 'lower'}</span>}
   </span>;
-};
-
-// One joined block: what Radar has now above what it will have.
-const Diff = ({ field, before, after }: { field: string; before: string | number | null; after: string | number | null }) => {
-  const difference = field === 'List price' && typeof before === 'number' && typeof after === 'number' ? after - before : 0;
-  return <span className="block w-full overflow-hidden rounded-lg text-[13px] leading-5">
-    {before != null && before !== '' && <span className={`block px-2.5 py-1 ${oldValue}`}>
-      <span className="sr-only">On Radar: </span><del><Value field={field} value={before} /></del>
-    </span>}
-    <span className={`block px-2.5 py-1 font-semibold ${newValue}`}>
-      <span className="sr-only">After import: </span><Value field={field} value={after} />
-      {difference !== 0 && <span className="block text-xs font-normal">{money.format(Math.abs(difference))} {difference > 0 ? 'higher' : 'lower'}</span>}
-    </span>
-  </span>;
-};
-// `isNew` listings have nothing to compare with, so their values stand alone.
-const Change = ({ comparison: { field, before, after, changed }, isNew }: { comparison: Comparison; isNew?: boolean }) => {
-  if (changed && !isNew) return <Diff field={field} before={before} after={after} />;
-  return <span className={`block py-1 text-[13px] leading-5 ${changed ? 'font-medium text-slate-950 dark:text-white' : muted}`}><Value field={field} value={after} /></span>;
 };
 
 const FilterMenu = ({ label, options, values, onChange }: { label: string; options: string[]; values: string[]; onChange: (values: string[]) => void }) => {
@@ -385,12 +377,12 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     const comparison = row.changes.find(change => change.field === field);
     const draft = index === null ? undefined : edits[index]?.[cell];
     const label = `${field.toLowerCase()} for ${rowName(row)}`;
-    let content: React.ReactNode = comparison ? <Change comparison={comparison} isNew={row.status === 'New property'} /> : null;
+    let content: React.ReactNode = comparison ? <Diff {...comparison} isNew={row.status === 'New property'} /> : null;
     if (draft !== undefined) {
       const kept = !draft.trim();
       const before = comparison?.before;
       content = <span className="block space-y-1">
-        {kept ? <Change comparison={{ field, before: null, after: before ?? null, changed: false }} /> : <Diff field={field} before={before ?? null} after={draft} />}
+        <Diff field={field} before={before ?? null} after={kept ? before ?? null : draft} />
         <span className="block text-xs text-amber-800 dark:text-amber-300">{kept ? 'Keeping saved value' : 'Edited'}</span>
       </span>;
     }
@@ -437,7 +429,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     const note = row.caution ? `${row.caution}${applied ? '' : ' Check it before selecting.'}`
       : needsFix || row.status === 'Repeated' || (row.status === 'Unchanged' && !row.propertyId) ? row.message : null;
     const sameDetails = onlyDifferences && lot!.every(other => JSON.stringify(other.row.details) === JSON.stringify(row.details));
-    return <tr key={key} className={`${picked || lotPicked ? groups[group].tint : ''} ${lot && !first ? 'border-t border-dashed border-slate-200 dark:border-slate-700' : 'border-t border-slate-200 dark:border-slate-700'}`}>
+    return <tr key={key} className={`${picked || lotPicked ? groups[group].tint : ''} ${lot && !first ? 'border-t border-dashed border-slate-200/70 dark:border-slate-800' : 'border-t border-slate-100 dark:border-slate-800'}`}>
       <td className="py-3 pl-5 pr-1 align-top">
         {!applied && lot && <input type="radio" name={`variance-${row.choice}`} className={`${checkbox} mt-1`} disabled={locked || !choosable(row)} checked={picked}
           aria-label={`Option ${lot.indexOf(entry) + 1} for ${rowName(row)}`} onChange={() => choose(lot, key)} />}
@@ -448,7 +440,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
       {first && <>
         <td rowSpan={lot?.length} className={`min-w-44 ${cellPadding}`}>
           <p className="font-bold text-slate-900 dark:text-white">{rowName(row)}</p>
-          <p className={`text-xs ${muted}`}>{row.blockLot ? `Block/lot ${row.blockLot}` : 'No block/lot'}</p>
+          <p className="text-xs text-slate-400">{row.blockLot ? `Block/lot ${row.blockLot}` : 'No block/lot'}</p>
           {lot && !applied && lotPicked && <button type="button" disabled={locked} onClick={() => choose(lot, null)}
             className={`mt-2 text-slate-600 dark:text-slate-300 ${linkButton}`}>Skip this home</button>}
         </td>
@@ -457,14 +449,14 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
       {row.changes.length > 0 ? fields.map(column => {
         const [cell, field] = column;
         if (onlyDifferences && !different.includes(field)) return first && <td key={cell} rowSpan={lot!.length} className={`text-xs ${cellPadding} ${muted}`}>Same in each</td>;
-        return <td key={cell} className={`${cell === 'notes' ? 'min-w-52' : 'min-w-36'} px-4 py-2 align-top`}>{renderCell(entry, column, Boolean(lot))}</td>;
+        return <td key={cell} className={`${cell === 'notes' ? 'min-w-52' : 'min-w-36'} px-4 py-3 align-top`}>{renderCell(entry, column, Boolean(lot))}</td>;
       }) : <td colSpan={fields.length} className={`text-slate-600 dark:text-slate-300 ${cellPadding}`}>{row.message}</td>}
       <td className={`min-w-56 ${cellPadding}`}>
         <span className={`${pill} ${unused ? groups.unchanged.tone : outcome.tone}`}>
           {unused ? lotPicked ? 'Not used' : 'Skipped' : applied && picked ? outcome.done || 'Already matched' : outcome.badge}</span>
         {different.includes('Address') && <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">{row.address || 'No address'}</p>}
         {row.details.length > 0 && !sameDetails && <dl className="mt-2 space-y-1 text-xs">{row.details.map(({ field, after }) => <div key={field} className="flex flex-wrap items-center gap-1.5">
-          <dt className={muted}>{field}</dt><dd className={`rounded-md px-2 py-0.5 font-semibold ${newValue}`}>{after}</dd>
+          <dt className={muted}>{field}</dt><dd className={`font-bold ${newValue}`}>{after}</dd>
         </div>)}</dl>}
         {note && row.changes.length > 0 && <p className={`mt-1.5 max-w-xs text-xs ${row.caution || needsFix ? 'text-amber-800 dark:text-amber-300' : muted}`}>{note}</p>}
       </td>
@@ -485,14 +477,14 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
     // Nothing to do in this group, so it stays closed until asked for.
     const closable = group === 'unchanged' && filter === 'all' && !narrowed;
     return <tbody key={group}>
-      <tr className="border-t border-slate-200 bg-slate-100/70 dark:border-slate-700 dark:bg-slate-800/50">
-        <td className="py-2.5 pl-5 pr-1 align-middle">{action && <input type="checkbox" className={`${checkbox} block`} disabled={locked} checked={picked === keys.length}
+      <tr className="border-t border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <td className="pb-2.5 pl-5 pr-1 pt-5 align-middle">{action && <input type="checkbox" className={`${checkbox} block`} disabled={locked} checked={picked === keys.length}
           aria-label={`Select all shown: ${groups[group].title}`}
           ref={element => { if (element) element.indeterminate = picked > 0 && picked < keys.length; }}
           onChange={event => select(keys, event.target.checked)} />}</td>
-        <th scope="rowgroup" colSpan={7} className="px-4 py-2.5 text-left font-normal">
+        <th scope="rowgroup" colSpan={7} className="px-4 pb-2.5 pt-5 text-left font-normal">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-bold text-slate-900 dark:text-white">{groups[group].title}</span>
+            <span className={`${pill} ${groups[group].tone}`}>{groups[group].title}</span>
             <span className={`text-xs ${muted}`}>{groups[group].rule}</span>
             {action && <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{picked} of {keys.length} selected</span>}
             {group === 'choose' && !applied && <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{lots.length - undecided} of {lots.length} chosen</span>}
@@ -510,7 +502,8 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
 
   return <div className="space-y-6">
     <section className={`${panel} p-5 sm:p-6`}>
-      <h2 className="text-xl font-bold text-slate-950 dark:text-white">Rohit Homes inventory</h2>
+      <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-600">Rohit Homes inventory</p>
+      <h2 className="mt-1 text-2xl font-bold text-slate-950 dark:text-white">Variance Sheet</h2>
       {!preview && <>
       <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-slate-300">Upload the full Variance Sheet to bring Radar in line with it. Only Rohit Homes listings are affected, and nothing is saved until you confirm.</p>
       <ul className="mt-5 grid gap-4 sm:grid-cols-3">
@@ -558,9 +551,8 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
             <h3 id="variance-preview" className="font-bold text-slate-950 dark:text-white">{applied ? 'Imported changes' : 'Comparison with Radar'}</h3>
             <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-xs ${muted}`}>
-              <span className="flex items-center gap-1.5"><del className={`rounded-md px-2 py-0.5 ${oldValue}`}>Red</del>On Radar today</span>
-              <span className="flex items-center gap-1.5"><span className={`rounded-md px-2 py-0.5 font-semibold ${newValue}`}>Green</span>After import</span>
-              <span>Grey values stay the same</span>
+              <span className="flex items-center gap-1.5"><del className={`font-semibold ${oldValue}`}>Red</del>On Radar today</span>
+              <span className="flex items-center gap-1.5"><span className={`font-bold ${newValue}`}>Green</span>After import</span>
             </div>
           </div>
           <div className="mt-4 flex flex-col gap-2 xl:flex-row xl:items-center">
@@ -663,7 +655,7 @@ export const ConstructionStageImport = ({ onApplied }: { onApplied: () => Promis
                 <dl className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {detail.changes.map(comparison => <div key={comparison.field}>
                     <dt className={`text-xs ${muted}`}>{comparison.field}</dt>
-                    <dd><Change comparison={comparison} /></dd>
+                    <dd><Diff {...comparison} /></dd>
                   </div>)}
                 </dl>
               </li>)}
